@@ -22,13 +22,13 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 [ INFO]: src\loader.rs@455: [seL4] Segment: Phys 0x001082EF..0x007141B0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
 [ INFO]: src\loader.rs@455: [seL4] Segment: Phys 0x00801050..0x00C11800 (Virt 0xFFFFFFFF80801050, Filesz: 2043 KB, Memsz: 4161 KB)
 [BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
-[ INFO]: src\loader.rs@379: [BOOTLOADER] Read 88408 bytes from EFI volume
+[ INFO]: src\loader.rs@379: [BOOTLOADER] Read 97032 bytes from EFI volume
 [ INFO]: src\loader.rs@307: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
 [ INFO]: src\loader.rs@379: [BOOTLOADER] Read 4703232 bytes from EFI volume
 [ INFO]: src\loader.rs@307: [ELF64] Validated 'kash-storage-pd (Block I/O Driver PD)': entry=0x0000000000007058, 4 PT_LOAD segments
 [ INFO]: src\loader.rs@431: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001DE40000
 [ INFO]: src\loader.rs@613: [seL4] Multiboot 1 struct active at physical 0x000000001DE3F000
-[ INFO]: src\loader.rs@614: [seL4] Module 0 (rootserver.elf): 0x1DDF9018..0x1DE0E970 (86 KB)
+[ INFO]: src\loader.rs@614: [seL4] Module 0 (rootserver.elf): 0x1DDF9018..0x1DE10B20 (94 KB)
 [ INFO]: src\loader.rs@616: [seL4] Module 1 (storage.elf): 0x1C831018..0x1CCAD418 (4593 KB)
 [ INFO]: src\loader.rs@618: [seL4] Total Usable RAM: 450 MiB in 28 descriptors
 [BOOTLOADER] Multiboot 1 struct configured at physical pointer
@@ -43,7 +43,7 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 2 boot module(s):
-  module #0: start=0x1ddf9018 end=0x1de0e970 size=0x15958 name='rootserver.elf'
+  module #0: start=0x1ddf9018 end=0x1de10b20 size=0x17b08 name='rootserver.elf'
   module #1: start=0x1c831018 end=0x1ccad418 size=0x47c400 name='storage.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size a0000 type 1
@@ -109,8 +109,8 @@ ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
 ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0x21000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1021000 p_start=0x1de0f000 p_end=0x1de30000
-Moving loaded userland images to final location: from=0x1de0f000 to=0xc12000 size=0x21000
+size=0x23000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1023000 p_start=0x1de11000 p_end=0x1de34000
+Moving loaded userland images to final location: from=0x1de11000 to=0xc12000 size=0x23000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 Available phys memory regions: 12
@@ -127,29 +127,29 @@ Available phys memory regions: 12
   [1e4c3000..1e4cf000)
   [1fe00000..1fe46000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff8000c33000)
+  [ffffff8000100000..ffffff8000c35000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x0000000001022000
+[ROOTSERVER] BootInfo frame virtual address: 0x0000000001024000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x0000000001021000
-[ROOTSERVER] Empty slot region: [269..4096) (3827 available slots)
-[ROOTSERVER] Userland image frames: [20..53) (33 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x0000000001023000
+[ROOTSERVER] Empty slot region: [271..4096) (3825 available slots)
+[ROOTSERVER] Userland image frames: [20..55) (35 frames)
 [ROOTSERVER] Userland paging structures: [16..19)
-[ROOTSERVER] Untyped memory slots: [53..269) (216 total regions)
+[ROOTSERVER] Untyped memory slots: [55..271) (216 total regions)
 [ROOTSERVER] Usable Untyped RAM: 449 MiB across 72 regions
-[ROOTSERVER] Device Memory: 3642 MiB across 129 regions
+[ROOTSERVER] Device Memory: 3641 MiB across 129 regions
 [ROOTSERVER] Extra BootInfo size: 2092 bytes
 [ROOTSERVER] Additional BootInfo chunk ID: 1 (784 bytes)
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1f77d000
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2493 MHz
+[ROOTSERVER] Calibrated TSC frequency: 2495 MHz
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.
 
@@ -164,13 +164,13 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[spawn] child-a ok tcb=#271 vspace=#272 fault_ep=#1
-[spawn] child-b ok tcb=#279 vspace=#280 fault_ep=#2
+[spawn] child-a ok tcb=#273 vspace=#274 fault_ep=#1
+[spawn] child-b ok tcb=#281 vspace=#282 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#287 vspace=#288 fault_ep=#1
+[spawn] child-c ok tcb=#289 vspace=#290 fault_ep=#1
 <<seL4(CPU 0) [handleInvocation/323 T0xffffff8008018400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
@@ -265,4 +265,14 @@ Booting all finished, dropped to user space
 [disposable] amnesic cell destroyed: RAM scrubbed (0 nonzero bytes), zone key zeroized, unrecoverable
 [starvation] untrusted cell allocation ceiling hit (quota=8192 KiB): DENIED, other cells unaffected, UI responsive
 [MILESTONE M8] Cells Qubes-style isolation, quotas, amnesic lifecycle: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M9: Driver Boxes, Crash Recovery & Quarantine
+-----------------------------------------------------------------
+[dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists
+[supervisor] driver boxes active: UsbVM, NetVM, StorageVM (heartbeat interval=100ms)
+[supervisor] netvm fault caught (ip=0x0000000001004120, reason=DivideByZero), restarting
+[supervisor] netvm restarted successfully, data path recovered, peer domains unaffected
+[supervisor] netvm exceeded crash threshold (6/5), permanently quarantined
+[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS
 [ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.

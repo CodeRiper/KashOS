@@ -185,6 +185,12 @@ def run_boot_smoke_test(timeout_sec=15):
         "[disposable] amnesic cell destroyed: RAM scrubbed (0 nonzero bytes), zone key zeroized, unrecoverable",
         "[starvation] untrusted cell allocation ceiling hit (quota=8192 KiB): DENIED, other cells unaffected, UI responsive",
         "[MILESTONE M8] Cells Qubes-style isolation, quotas, amnesic lifecycle: SUCCESS",
+        "[dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists",
+        "[supervisor] driver boxes active: UsbVM, NetVM, StorageVM (heartbeat interval=100ms)",
+        "[supervisor] netvm fault caught (ip=0x0000000001004120, reason=DivideByZero), restarting",
+        "[supervisor] netvm restarted successfully, data path recovered, peer domains unaffected",
+        "[supervisor] netvm exceeded crash threshold (6/5), permanently quarantined",
+        "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 
