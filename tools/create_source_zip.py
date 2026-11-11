@@ -9,7 +9,6 @@ def create_source_zip():
     excluded_dirs = {
         "target",
         "node_modules",
-        ".git",
         "venv",
         ".gemini",
         "__pycache__",
@@ -20,9 +19,7 @@ def create_source_zip():
         ".vdi",
         ".img",
         ".iso",
-        ".png",
-        ".zip",
-        ".lock"
+        ".zip"
     }
 
     print(f"Creating {zip_path} from {root_dir}...")
@@ -32,16 +29,16 @@ def create_source_zip():
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for root, dirs, files in os.walk(root_dir):
             # Filter directories in place
-            dirs[:] = [d for d in dirs if d not in excluded_dirs and not d.startswith(".")]
+            dirs[:] = [d for d in dirs if d not in excluded_dirs]
 
             for file in files:
                 ext = os.path.splitext(file)[1].lower()
-                # Do not exclude PNG fixtures in testdata (needed for cargo test)
-                if ext == ".png" and "testdata" in root.lower():
-                    pass
+                # Exclude root-level diagnostic screenshot dumps, but keep evidence and testdata PNGs
+                if ext == ".png":
+                    lower_root = root.lower()
+                    if "evidence" not in lower_root and "testdata" not in lower_root and "assets" not in lower_root:
+                        continue
                 elif ext in excluded_exts:
-                    continue
-                if file.startswith("."):
                     continue
 
                 abs_file = os.path.join(root, file)
