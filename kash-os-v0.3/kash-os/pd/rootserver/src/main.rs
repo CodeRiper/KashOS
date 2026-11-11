@@ -20,6 +20,7 @@ mod console;
 mod cells;
 mod driverbox;
 mod protections;
+mod opsec;
 mod hwprobe;
 mod network;
 mod refmon;
@@ -742,6 +743,11 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // Milestone M10: Hardware Protections Measured at Runtime
         // -----------------------------------------------------------------
         protections::run_milestone_m10(false);
+
+        // -----------------------------------------------------------------
+        // Milestone M11: Anti-Forensics, Throttle & Stateless OPSEC
+        // -----------------------------------------------------------------
+        opsec::run_milestone_m11();
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");
     }

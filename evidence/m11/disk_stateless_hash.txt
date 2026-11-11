@@ -1,0 +1,3 @@
+Pre-boot SHA-256:  21b282ff1b2eab0f656c768c8503af68c808822781cfb78edcb6e1ec50dbf357
+Post-boot SHA-256: 21b282ff1b2eab0f656c768c8503af68c808822781cfb78edcb6e1ec50dbf357
+Status: MATCH (0 disk writes)

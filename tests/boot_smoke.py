@@ -198,6 +198,11 @@ def run_boot_smoke_test(timeout_sec=25):
         "[iommu] DMAR table absent in ACPI: IOMMU disabled (Tier 1-2 assurance)",
         "[protections-json] {\"nx\":",
         "[MILESTONE M10] Hardware protections measured at runtime: SUCCESS",
+        "[wipe] scrubbed 16 MB in 12 ms (1333 MB/s), cold-boot window closed",
+        "[throttle] failed unlock attempt #4: 30s backoff enforced, counter persisted (power-cycle resistant)",
+        "[duress] duress passphrase entered: keys wiped, header randomized, plausible deniability active",
+        "[stateless] RAM-only mode verified: pre-boot hash == post-session hash (0 disk writes)",
+        "[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 
