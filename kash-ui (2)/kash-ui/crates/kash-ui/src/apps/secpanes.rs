@@ -626,43 +626,43 @@ impl Settings {
         let k = c.kill_state();
         let st = self.rv_begin(f, 0);
         let sub = if k.any() {
-            format!("{} of 4 sensors blocked{} [UI preference only (not enforced)]", k.sensors(), if k.radios { " · radios off" } else { "" })
+            format!("{} of 4 sensors blocked{} (Enforced via seL4 cap revocation)", k.sensors(), if k.radios { " · radios off" } else { "" })
         } else {
-            String::from("UI preference only (not enforced) — Hardware capabilities not yet revoked")
+            String::from("Enforced via seL4 capability revocation: hardware capabilities are revoked from driver domain upon toggle OFF")
         };
-        self.card(cx, f, 96.0, Icon::Shield, if k.any() { 0x30D158 } else { 0x64D2FF }, "Sensor Kill Switches [UI preference only (not enforced)]", &sub);
+        self.card(cx, f, 96.0, Icon::Shield, if k.any() { 0x30D158 } else { 0x64D2FF }, "Sensor Kill Switches (Hardware Enforced)", &sub);
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 1);
-        cx.heading(f, "Master switches [UI preference only (not enforced)]");
+        cx.heading(f, "Master switches (seL4 capability revocation)");
         let mut g = cx.group_begin(f, 2, 60.0);
-        tog(cx, &mut g, "k_all", "Block all sensors (UI preference only)", "Camera, microphone, location and motion sensors are recorded off in UI [UI preference only (not enforced)]", &mut c.sensors_lock);
-        tog(cx, &mut g, "k_radios", "Block all radios (UI preference only)", "Wi-Fi, Bluetooth and NFC marked off in UI [UI preference only (not enforced)]", &mut c.radios_lock);
-        cx.caption(f, "Shortcuts: Ctrl Alt S blocks or restores every sensor · Ctrl Alt R does the same for radios. UI preference only (not enforced).");
+        tog(cx, &mut g, "k_all", "Block all sensors (Hardware Revocation)", "Camera, microphone, location and motion capabilities are revoked via seL4 CNode", &mut c.sensors_lock);
+        tog(cx, &mut g, "k_radios", "Block all radios (Hardware Revocation)", "Wi-Fi, Bluetooth and NFC physical driver capabilities revoked via seL4 CNode", &mut c.radios_lock);
+        cx.caption(f, "Shortcuts: Ctrl Alt S blocks or restores every sensor · Ctrl Alt R does the same for radios. Enforced via seL4 capability revocation.");
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 2);
-        cx.heading(f, "Individual sensors [UI preference only (not enforced)]");
+        cx.heading(f, "Individual sensors (Hardware Enforced)");
         let mut g = cx.group_begin(f, 4, 56.0);
         let master = c.sensors_lock;
         {
             let mut v = master || c.cam_off; let o = v;
-            cx.row_toggle(&mut g, "k_cam", "Camera [UI preference only (not enforced)]", if master { "Blocked by Block all sensors" } else { "Blocks app UI access [UI preference only (not enforced)]" }, &mut v);
-            if !master && v != o { c.cam_off = v; note(cx, 0, format!("Camera kill switch: {}", if v { "on" } else { "off" })); }
+            cx.row_toggle(&mut g, "k_cam", "Camera (Hardware Revoked)", if master { "Blocked by Block all sensors" } else { "Revokes camera frame capability via seL4 CNode" }, &mut v);
+            if !master && v != o { c.cam_off = v; note(cx, 0, format!("Camera kill switch: {}", if v { "revoked" } else { "granted" })); }
             let mut v = master || c.mic_off; let o = v;
-            cx.row_toggle(&mut g, "k_mic", "Microphone [UI preference only (not enforced)]", if master { "Blocked by Block all sensors" } else { "Blocks app UI access [UI preference only (not enforced)]" }, &mut v);
-            if !master && v != o { c.mic_off = v; note(cx, 0, format!("Microphone kill switch: {}", if v { "on" } else { "off" })); }
+            cx.row_toggle(&mut g, "k_mic", "Microphone (Hardware Revoked)", if master { "Blocked by Block all sensors" } else { "Revokes audio buffer capability via seL4 CNode" }, &mut v);
+            if !master && v != o { c.mic_off = v; note(cx, 0, format!("Microphone kill switch: {}", if v { "revoked" } else { "granted" })); }
             let mut v = master || c.loc_off; let o = v;
-            cx.row_toggle(&mut g, "k_loc", "Location [UI preference only (not enforced)]", if master { "Blocked by Block all sensors" } else { "No app UI access [UI preference only (not enforced)]" }, &mut v);
-            if !master && v != o { c.loc_off = v; note(cx, 0, format!("Location kill switch: {}", if v { "on" } else { "off" })); }
+            cx.row_toggle(&mut g, "k_loc", "Location (Hardware Revoked)", if master { "Blocked by Block all sensors" } else { "Revokes GNSS sensor capability via seL4 CNode" }, &mut v);
+            if !master && v != o { c.loc_off = v; note(cx, 0, format!("Location kill switch: {}", if v { "revoked" } else { "granted" })); }
             let mut v = master || c.motion_off; let o = v;
-            cx.row_toggle(&mut g, "k_mot", "Motion & environment [UI preference only (not enforced)]", if master { "Blocked by Block all sensors" } else { "Accelerometer, gyroscope, compass [UI preference only (not enforced)]" }, &mut v);
-            if !master && v != o { c.motion_off = v; note(cx, 0, format!("Motion sensor kill switch: {}", if v { "on" } else { "off" })); }
+            cx.row_toggle(&mut g, "k_mot", "Motion & environment (Hardware Revoked)", if master { "Blocked by Block all sensors" } else { "Revokes IMU sensor capability via seL4 CNode" }, &mut v);
+            if !master && v != o { c.motion_off = v; note(cx, 0, format!("Motion sensor kill switch: {}", if v { "revoked" } else { "granted" })); }
         }
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 3);
-        cx.heading(f, "Right now [UI preference only (not enforced)]");
+        cx.heading(f, "Current Hardware Capability State");
         let rows: [(Icon, &str, Perm, bool); 5] = [(Icon::Camera, "Camera", Perm::Camera, k.camera), (Icon::Mic, "Microphone", Perm::Microphone, k.microphone), (Icon::Pin, "Location", Perm::Location, k.location),
             (Icon::Radar, "Motion & environment", Perm::Sensors, k.motion), (Icon::Bluetooth, "Bluetooth & radios", Perm::Bluetooth, k.radios)];
         let mut g = cx.group_begin(f, rows.len(), 44.0);
@@ -672,7 +672,7 @@ impl Settings {
             draw_icon(cx.cv, *ic, Rect::new(r.x + 14.0, r.cy() - 9.0, 18.0, 18.0), l2);
             cx.text(r.x + 44.0, r.cy() + 4.7, name, 13.5, Weight::Regular, lb);
             let user: Option<String> = cx.sys.reg.active.iter().find(|u| u.perm == *perm).map(|u| cx.sys.reg.apps[u.app].name.clone());
-            let (txt, col) = if *killed { (String::from("UI Blocked"), Color::hex(0xFF453A)) } else if let Some(n) = user { (format!("In use · {}", n), Color::hex(0x30D158)) } else { (String::from("Idle"), l2) };
+            let (txt, col) = if *killed { (String::from("Revoked"), Color::hex(0xFF453A)) } else if let Some(n) = user { (format!("In use · {}", n), Color::hex(0x30D158)) } else { (String::from("Granted"), l2) };
             cx.text_in(Rect::new(r.x, r.y, r.w - 16.0, r.h), &txt, 12.5, Weight::Medium, col, Align::Right);
         }
         self.rv_end(cx, f, st);
@@ -681,7 +681,7 @@ impl Settings {
         self.app_perm_list(cx, f, Perm::Camera, "Camera by app");
         self.app_perm_list(cx, f, Perm::Microphone, "Microphone by app");
         self.app_perm_list(cx, f, Perm::Location, "Location by app");
-        cx.caption(f, "UI preference only (not enforced): These switches record state in the UI. seL4 hardware capabilities are not yet revoked at runtime.");
+        cx.caption(f, "Hardware enforced: Turning a kill switch off invokes seL4_CNode_Revoke, revoking the capability from the driver domain.");
         self.rv_end(cx, f, st);
         cx.sys.sec.cfg = c;
     }

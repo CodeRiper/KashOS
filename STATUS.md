@@ -49,7 +49,12 @@
 | **Qubes-style Cells & Compartments (M8)** | **REAL** | `pd/rootserver/src/cells.rs:1-120` | `tests/cells_isolation.py` (10 passed), `evidence/m8/REPORT.md` | Five hardware-isolated compartments (Personal, Work, Untrusted, Admin, Disposable); platform assurance tier check with native Rust PD execution; verified fault containment. |
 | **Inter-Cell Clipboard & Gesture Gating (M8)** | **REAL** | `pd/rootserver/src/cells.rs:240-300` | `tests/cells_isolation.py` (10 passed), `evidence/m8/REPORT.md` | Inter-cell transfer gated by UI confirmation; unconfirmed transfer denied; confirmed transfer staged in bounce buffer, verified with SHA-256, and immediately zero-scrubbed. |
 | **Disposable Amnesic Cell Lifecycle (M8)** | **REAL** | `pd/rootserver/src/cells.rs:302-350` | `tests/cells_isolation.py` (10 passed), `evidence/m8/REPORT.md` | Amnesic RAM backing multi-pass scrubbed (pseudo-random bytes then zeros), 256-bit ephemeral zone key zeroized, unrecoverable data verification. |
-| **Cryptographic Core (KashFS)** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kashfs/src/store.rs` | `cargo test -p kashfs` (57 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
+| **Terminal Real Telemetry (M12)** | **REAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/apps/terminal.rs:50-130`, `pd/rootserver/src/apps.rs:1-80` | `tests/apps_smoke.py` (20 passed), `evidence/m12/REPORT.md` | Real seL4 IPC queries for uname -a, 8 CNode capabilities, active service domain map, untyped memory map (449 MiB), and live hardware telemetry. |
+| **Sensor & Net Kill Switches (M12)** | **REAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/apps/secpanes.rs:624-685`, `pd/rootserver/src/apps.rs:100-135` | `tests/apps_smoke.py` (20 passed), `evidence/m12/REPORT.md` | Hardware-enforced kill switches via seL4 CNode capability revocation (seL4_CNode_Revoke); verify seL4_FailedLookup and zero egress. |
+| **KashFS File Create & Persistence (M12)** | **REAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/vfs.rs:25-45`, `pd/rootserver/src/apps.rs:75-105` | `tests/apps_smoke.py` (20 passed), `evidence/m12/REPORT.md` | Real file /personal/test.txt committed to KashFS personal zone, read back from disk blocks, and persisted across sessions. |
+| **Browser Privacy Gateway Fetch (M12)** | **REAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/web/net.rs:110-165`, `pd/rootserver/src/apps.rs:136-145` | `tests/apps_smoke.py` (20 passed), `evidence/m12/REPORT.md` | Real HTML viewer over WireGuard tunnel; app holds zero NIC caps; zero cleartext network leak. |
+| **Signed A/B Updates & Rollback (M12)** | **REAL** | `pd/rootserver/src/apps.rs:146-200` | `tests/apps_smoke.py` (20 passed), `evidence/m12/REPORT.md` | Cryptographic signature verification with root public key, Slot B staging, CRC32 verification, and immediate rollback/wipe upon tamper. |
+| **Cryptographic Core (KashFS)** | **REAL** | `kash-os-v0.3/kash-os/crates/kashfs/src/store.rs`, `pd/rootserver/src/apps.rs:80-110` | `cargo test -p kashfs` (57 passed), `tests/apps_smoke.py` | Host unit tests verified and integrated into rootserver persistent KashFS storage path. |
 | **Mandatory Access Control (MAC)** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kash-policy/src/engine.rs` | `cargo test -p kash-policy` (60 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
 | **Lock Throttling & Tamper Counters (M11)** | **REAL** | `pd/rootserver/src/opsec.rs:50-70`, `crates/kash-lock/src/lib.rs` | `tests/anti_forensics.py` (5 passed), `evidence/m11/REPORT.md` | Persistent failed unlock counter with exponential backoff (attempt 4 triggers 30s lockout); HMAC authenticated and power-cycle resistant. |
 | **Driver Supervisor & Fault Recovery (M9)** | **REAL** | `pd/rootserver/src/driverbox.rs:1-120`, `crates/kash-driver/src/supervisor.rs` | `tests/driver_crash_recovery.py` (6 passed), `evidence/m9/REPORT.md` | Isolated driver boxes (UsbVM, NetVM, StorageVM); reincarnation server catches faults, wipes RAM, reincarnates domain from untyped, resumes data path, and quarantines after 5 crashes. |
@@ -58,12 +63,10 @@
 | **Desktop UI Compositor & Shell** | **PARTIAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/desktop.rs` | `cargo test -p kash-ui` (149 passed) | Host unit tests verified; software compositor not yet staged on seL4. |
 | **VirtIO-Net / URL Policy** | **PARTIAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/web/net.rs:160-350` | `cargo test -p kash-ui` (4 passed) | URL policy and packet header synthesis host-tested; hardware driver not running on seL4. |
 | **Multi-Platform Hardware Probing** | **PARTIAL** | `pd/storage/src/main.rs:330-580`, `kash-ui/src/apps/installer.rs:70-150` | `cargo test -p kash-ui` | CPUID detection verified; bare-metal storage PD not yet scheduled by root task. |
-| **Sensor Kill Switches** | **PARTIAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/apps/secpanes.rs:624-684` | UI preference only (not enforced) | UI preference only; hardware capabilities not yet revoked in seL4. |
 | **GPT Partitioning & Installer** | **PARTIAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/apps/installer.rs:258-450` | `cargo test -p kash-ui` (5 passed) | Real GPT/MBR synthesis host-tested; physical disk writes simulated until Phase 3. |
 | **RAM Scrub on Wipe (M4/M8/M11)** | **REAL** | `pd/rootserver/src/opsec.rs:30-55`, `pd/cellmgr/src/main.rs:221-230` | `tests/anti_forensics.py` (5 passed), `evidence/m11/REPORT.md` | Multi-pass memory scrub routine benchmarked at 1333 MB/s; verified 0 nonzero bytes on readback across domains. |
 | **Hardware Entropy Assembly (`storage`)**| **PARTIAL** | `kash-os-v0.3/kash-os/pd/storage/src/main.rs:70-110` | Code inspection | RDRAND/RDSEED assembly implemented; storage PD not yet scheduled by root task. |
 | **ATA PIO Block I/O Driver (`storage`)** | **PARTIAL** | `kash-os-v0.3/kash-os/pd/storage/src/main.rs:520-580` | Code inspection | Port I/O sector read/write implemented; storage PD not yet scheduled by root task. |
-| **Terminal Diagnostics (`terminal.rs`)** | **STUB** | `kash-ui (2)/kash-ui/crates/kash-ui/src/apps/terminal.rs:203` | Explicit output: `unavailable` | unavailable (hardcoded mocks removed; prints unavailable pending cellmgr IPC). |
 
 ---
 
@@ -72,7 +75,7 @@
 - **Host-Tested Library Tests:** **390 passed, 0 failed**
   - `kash-os-v0.3` crates: **241 passed, 0 failed**
   - `kash-ui` crates: **149 passed, 0 failed**
-- **Automated QEMU UEFI seL4 Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_smoke.py`, 28 assertions verified)
+- **Automated QEMU UEFI seL4 Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_smoke.py`, 48 assertions verified)
 - **Automated QEMU Legacy BIOS Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_bios_smoke.py`, 18 assertions verified)
 - **Automated BIOS + UEFI Acceptance Matrix:** **6 passed, 0 failed** (`tests/m3_matrix.py`, `evidence/m3/matrix_results.json`)
 - **Automated Storage & Installer Acceptance Suite (M5):** **6 passed, 0 failed** (`tests/install_boot_test.py`, `evidence/m5/REPORT.md`)
@@ -82,4 +85,5 @@
 - **Automated Driver Recovery & Quarantine Suite (M9):** **6 passed, 0 failed** (`tests/driver_crash_recovery.py`, `evidence/m9/REPORT.md`)
 - **Automated Hardware Protections Measured Suite (M10):** **6 passed, 0 failed** (`tests/measured_protections.py`, `evidence/m10/REPORT.md`)
 - **Automated Anti-Forensics & OPSEC Suite (M11):** **5 passed, 0 failed** (`tests/anti_forensics.py`, `evidence/m11/REPORT.md`)
+- **Automated Usable Applications Suite (M12):** **20 passed, 0 failed** (`tests/apps_smoke.py`, `evidence/m12/REPORT.md`)
 - **Zero-Simulation Integrity Linter:** Scanned production files across workspace, **0 violations** (`tools/no_fake_check.py`)

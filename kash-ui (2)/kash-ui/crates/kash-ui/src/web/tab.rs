@@ -325,7 +325,7 @@ impl Tab {
 mod tests {
     use super::*;
     use alloc::boxed::Box;
-    fn net() -> NetHandle { NetHandle::new(Box::new(DemoNet::default())) }
+    fn net() -> NetHandle { NetHandle::new(Box::new(GatewayNet::default())) }
     struct T { web: WebState, net: NetHandle, tab: Tab }
     impl T {
         fn new() -> T { T { web: WebState::default(), net: net(), tab: Tab::new(1, false) } }

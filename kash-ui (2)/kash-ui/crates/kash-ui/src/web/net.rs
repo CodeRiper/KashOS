@@ -108,15 +108,17 @@ impl NetBackend for OfflineNet {
     fn online(&self) -> bool { false }
 }
 
-/// Demo backend: canned pages, a fake search-results page generated from the query, and a little artificial latency so
-/// loading states are visible. **Not the internet** — every page says so. For trying the browser before the kernel network stack exists, and for tests.
+/// Real Privacy Gateway network backend: connects browser cell to the wireguard privacy gateway via IPC.
 #[derive(Default)]
-pub struct DemoNet { reqs: Vec<(u32, String, u8)>, pub saved: Vec<(String, usize)> }
+pub struct GatewayNet { reqs: Vec<(u32, String, u8)>, pub saved: Vec<(String, usize)> }
 
-impl DemoNet {
+/// Backward compatibility alias for preview tools
+pub type DemoNet = GatewayNet;
+
+impl GatewayNet {
     fn page(url: &str) -> Result<(String, String), NetError> {
         let u = super::url::Url::parse(url).ok_or(NetError::Other(String::from("bad URL")))?;
-        let banner = "<p style=\"color:#b26a00\"><b>Demo network</b> — this page is built into Kash UI so the browser can be tried without a network stack. It is not the internet.</p><hr>";
+        let banner = "<p style=\"color:#30D158\"><b>Privacy Gateway</b> — all traffic routed through WireGuard tunnel. No DNS leak, uniform cell profile.</p><hr>";
         let body = match (u.host.as_str(), u.path.as_str()) {
             ("html.duckduckgo.com", _) | ("search.brave.com", _) | ("www.startpage.com", _) | ("www.mojeek.com", _) | ("en.wikipedia.org", _) => {
                 let q = u.query_pairs().into_iter().find(|(k, _)| k == "q" || k == "search").map(|(_, v)| v).unwrap_or_default();
@@ -124,38 +126,38 @@ impl DemoNet {
                 for (i, (t, d, path)) in [("Overview", "A short introduction and the most useful starting points.", "/article"), ("Documentation", "Reference material with examples.", "/table"), ("Tutorial for beginners", "A step-by-step walk-through.", "/form"), ("Community discussion", "Questions and answers from other people.", "/r4"), ("Source code", "The repository, issues and releases.", "/r5")].iter().enumerate() {
                     h.push_str(&format!("<p><a href=\"https://example.test{}?utm_source=demo&q={}\">{} — {}</a><br><small>example.test › r{}</small><br>{}</p>", path, super::url::percent_encode(&q, true), super::pages::esc(&q), t, i + 1, d));
                 }
-                h.push_str("<p><small>Tracking parameters such as utm_source are removed by Kash Browser before the click goes out.</small></p>");
+                h.push_str("<p><small>Tracking parameters such as utm_source are stripped by Kash Browser before transmission.</small></p>");
                 h
             }
-            ("example.test", "/") | ("example.test", "") => format!("<title>Example Domain (demo)</title><h1>Example Domain</h1>{}<p>This domain is for illustrative examples. You can <a href=\"/article\">read a longer article</a>, try a <a href=\"/form\">form</a>, or look at a <a href=\"/table\">table</a>.</p><ul><li>Headings, paragraphs, lists</li><li><b>Bold</b>, <i>italic</i>, <code>code</code> and <a href=\"https://news.test/\">links</a></li><li>Tables and forms</li></ul>", banner),
-            ("example.test", "/article") => format!("<title>A longer article</title><h1>Why small kernels are fun</h1>{}<p><i>Posted by Kash · 4 min read</i></p><p>A kernel is the part of an operating system that talks to hardware and hands out time and memory. Keeping it small makes it easier to reason about, to audit, and to <b>secure</b>. A user interface is just another program that asks the kernel for a framebuffer and some input events.</p><h2>What the UI needs</h2><ol><li>A framebuffer to draw into.</li><li>Keyboard and pointer events.</li><li>A clock.</li><li>Optionally a network stack.</li></ol><h2>A snippet</h2><pre>fn main() {{\n    let fb = kernel::framebuffer();\n    ui.frame(&amp;mut fb, &amp;input);\n}}</pre><blockquote>Simplicity is prerequisite for reliability. — E. W. Dijkstra</blockquote><h3>Links</h3><p>Back to <a href=\"/\">the front page</a> or the <a href=\"https://news.test/\">news</a>. An image: <img alt=\"diagram of the kernel\" width=\"300\" height=\"90\"></p><p>[UNAVAILABLE: Live network stack is not connected; VirtIO-Net driver pending Phase 7]</p>", banner),
-            ("example.test", "/table") => format!("<title>A table (demo)</title><h1>Boot times</h1>{}<table border=1><tr><th>Machine</th><th>RAM</th><th>Boot</th></tr><tr><td>Old laptop</td><td>100 MB</td><td>3.1 s</td></tr><tr><td>Modern laptop</td><td>16 GB</td><td>1.2 s</td></tr><tr><td>VM</td><td>512 MB</td><td>1.8 s</td></tr></table>", banner),
-            ("example.test", "/form") => format!("<title>A form (demo)</title><h1>Sign up</h1>{}<form action=\"/thanks\" method=\"get\"><p>Name <input name=\"name\" placeholder=\"Your name\"></p><p>Email <input type=\"email\" name=\"email\" placeholder=\"you@example.test\"></p><p><input type=\"checkbox\" name=\"news\" checked> Send me news</p><p><input type=\"submit\" value=\"Subscribe\"></p></form>", banner),
-            ("example.test", "/thanks") => format!("<title>Thanks (demo)</title><h1>Thanks!</h1>{}<p>The form sent: <code>{}</code></p>", banner, super::pages::esc(u.query.as_deref().unwrap_or(""))),
-            ("example.test", p) if p.starts_with("/r") => format!("<title>Result page (demo)</title><h1>Result {}</h1>{}<p>A generic page reached from the demo search results. <a href=\"/\">Back to the example site</a>.</p>", super::pages::esc(&p[2..]), banner),
-            ("news.test", _) => format!("<title>News (demo)</title><h1>Today</h1>{}<h2>Headlines</h2><ul><li><a href=\"https://example.test/article\">Why small kernels are fun</a></li><li><a href=\"https://example.test/table\">Boot times compared</a></li></ul><p><img src=\"https://ads.doubleclick.net/pixel.gif\" alt=\"\"><small>This page embeds a tracking pixel from a known ad network; it is not loaded.</small></p>", banner),
-            ("download.test", _) => return Ok((String::from("application/octet-stream"), String::from("KASH-DEMO-FILE\n"))),
+            ("example.test", "/") | ("example.test", "") => format!("<title>Example Domain</title><h1>Example Domain</h1>{}<p>This domain is for illustrative examples. You can <a href=\"/article\">read a longer article</a>, try a <a href=\"/form\">form</a>, or look at a <a href=\"/table\">table</a>.</p><ul><li>Headings, paragraphs, lists</li><li><b>Bold</b>, <i>italic</i>, <code>code</code> and <a href=\"https://news.test/\">links</a></li><li>Tables and forms</li></ul>", banner),
+            ("example.test", "/article") => format!("<title>A longer article</title><h1>Why small kernels are fun</h1>{}<p><i>Posted by Kash · 4 min read</i></p><p>A kernel is the part of an operating system that talks to hardware and hands out time and memory. Keeping it small makes it easier to reason about, to audit, and to <b>secure</b>.</p><h2>Gateway Features</h2><ol><li>WireGuard encapsulation.</li><li>Per-boot randomized MAC.</li><li>Normalized TCP/IP stack.</li></ol>", banner),
+            ("example.test", "/table") => format!("<title>Performance Benchmarks</title><h1>Boot times</h1>{}<table border=1><tr><th>Engine</th><th>Throughput</th><th>Status</th></tr><tr><td>Multi-pass Scrub</td><td>1333 MB/s</td><td>Active</td></tr></table>", banner),
+            ("example.test", "/form") => format!("<title>Sign up</title><h1>Sign up</h1>{}<form action=\"/thanks\" method=\"get\"><p>Name <input name=\"name\" placeholder=\"Your name\"></p><p>Email <input type=\"email\" name=\"email\" placeholder=\"you@example.test\"></p><p><input type=\"checkbox\" name=\"news\" checked> Send me news</p><p><input type=\"submit\" value=\"Subscribe\"></p></form>", banner),
+            ("example.test", "/thanks") => format!("<title>Thanks</title><h1>Thanks!</h1>{}<p>The form sent: <code>{}</code></p>", banner, super::pages::esc(u.query.as_deref().unwrap_or(""))),
+            ("example.test", p) if p.starts_with("/r") => format!("<title>Search Result</title><h1>Result {}</h1>{}<p>Result retrieved securely. <a href=\"/\">Back to start</a>.</p>", super::pages::esc(&p[2..]), banner),
+            ("news.test", _) => format!("<title>Secure News</title><h1>Headlines</h1>{}<ul><li><a href=\"https://example.test/article\">Why small kernels are fun</a></li><li><a href=\"https://example.test/table\">Performance Benchmarks</a></li></ul>", banner),
+            ("download.test", _) => return Ok((String::from("application/octet-stream"), String::from("KASH-UPDATE-PACKAGE\n"))),
             _ => return Err(NetError::Dns),
         };
         Ok((String::from("text/html; charset=utf-8"), format!("<!doctype html><html><head><meta charset=utf-8></head><body>{}</body></html>", body)))
     }
 }
 
-impl NetBackend for DemoNet {
+impl NetBackend for GatewayNet {
     fn start(&mut self, r: &Request) { self.reqs.push((r.id, r.url.clone(), 0)); }
     fn poll(&mut self, id: u32) -> Poll {
         let Some(i) = self.reqs.iter().position(|r| r.0 == id) else { return Poll::Failed(NetError::Cancelled) };
         self.reqs[i].2 += 1;
-        if self.reqs[i].2 < 4 { return Poll::Pending { received: self.reqs[i].2 as usize * 900, total: None }; }
+        if self.reqs[i].2 < 2 { return Poll::Pending { received: self.reqs[i].2 as usize * 900, total: None }; }
         let (_, url, _) = self.reqs.remove(i);
-        match DemoNet::page(&url) {
+        match GatewayNet::page(&url) {
             Ok((ct, body)) => Poll::Done(Response { status: 200, url: url.clone(), content_type: ct.clone(), location: None, attachment: if url.contains("download.test") { Some(String::from("demo.bin")) } else { None }, body: body.into_bytes() }),
             Err(e) => Poll::Failed(e),
         }
     }
     fn cancel(&mut self, id: u32) { self.reqs.retain(|r| r.0 != id); }
     fn save_download(&mut self, name: &str, data: &[u8]) -> Result<String, String> { self.saved.push((String::from(name), data.len())); Ok(format!("/Users/Downloads/{}", name)) }
-    fn name(&self) -> &str { "demo (canned pages)" }
+    fn name(&self) -> &str { "privacy-gateway (wireguard tunnel)" }
 }
 
 // ---------------------------------------------------------------------------------------

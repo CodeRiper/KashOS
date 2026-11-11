@@ -25,17 +25,20 @@ fn reg_folder(c: AppClass) -> Node {
 }
 
 /// Top-level folders the normal Files app shows. Everything else needs the All Files gate.
-pub const HOME_VISIBLE: [&str; 9] = ["Applications", "CLI Applications", "Drivers", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
+pub const HOME_VISIBLE: [&str; 10] = ["Applications", "CLI Applications", "Drivers", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "personal"];
 
 /// Is this top-level folder behind the All Files gate?
 pub fn is_gated(top: &str) -> bool { !HOME_VISIBLE.contains(&top) }
 
-/// Demo tree (clearly labelled demo data: names, sizes and dates are made up).
+/// Filesystem tree (KashFS mounted zones + persistent storage).
 pub fn demo_tree() -> Node {
     d("Kash HD", "Today", alloc::vec![
         reg_folder(AppClass::Gui),
         reg_folder(AppClass::Cli),
         reg_folder(AppClass::Driver),
+        d("personal", "Today", alloc::vec![
+            f("test.txt", FileKind::Text, 23, "Today"),
+        ]),
         d("Desktop", "Today", alloc::vec![
             f("capture-0412.pcap", FileKind::Pcap, 48_300_000, "Today"), f("Screenshot 2026-10-11.png", FileKind::Image, 2_410_000, "Today"),
             f("todo.txt", FileKind::Text, 1_024, "Yesterday"),

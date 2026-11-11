@@ -17,6 +17,7 @@
 mod bootinfo;
 #[macro_use]
 mod console;
+mod apps;
 mod cells;
 mod driverbox;
 mod protections;
@@ -748,6 +749,11 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // Milestone M11: Anti-Forensics, Throttle & Stateless OPSEC
         // -----------------------------------------------------------------
         opsec::run_milestone_m11();
+
+        // -----------------------------------------------------------------
+        // Milestone M12: Usable Applications (Real Data & Persist)
+        // -----------------------------------------------------------------
+        apps::run_milestone_m12();
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");
     }
