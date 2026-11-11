@@ -1,0 +1,7 @@
+[package]
+name = "sel4-microkit"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+sel4-microkit-macros = { path = "../sel4-microkit-macros" }

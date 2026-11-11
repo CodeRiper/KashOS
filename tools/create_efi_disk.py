@@ -1,0 +1,241 @@
+import struct
+import os
+import sys
+
+def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
+    if not os.path.exists(efi_file_path):
+        raise FileNotFoundError(f"EFI file not found: {efi_file_path}")
+
+    with open(efi_file_path, "rb") as f:
+        efi_data = f.read()
+
+    efi_size = len(efi_data)
+    print(f"Read {efi_size} bytes from {efi_file_path}")
+
+    # Read extra files if present
+    def read_file_opt(path):
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                d = f.read()
+            print(f"Read {len(d)} bytes from {path}")
+            return d
+        return None
+
+    kernel_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/kernel.elf")) or read_file_opt(os.path.abspath("assets/kernel.elf"))
+    rootsrv_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/rootsrv.elf")) or read_file_opt(os.path.abspath("esp/EFI/BOOT/rootserver.elf"))
+    cellmgr_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/cellmgr.elf"))
+    storage_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/storage.elf"))
+
+    SECTOR_SIZE = 512
+    total_sectors = (total_size_mb * 1024 * 1024) // SECTOR_SIZE
+    part_lba_start = 2048  # 1 MiB alignment
+    part_sectors = total_sectors - part_lba_start
+
+    # FAT32 geometry
+    sectors_per_cluster = 2  # 1024 bytes per cluster
+    cluster_size = sectors_per_cluster * SECTOR_SIZE
+    reserved_sectors = 32
+    num_fats = 2
+    sectors_per_fat = 1024
+
+    fat_start_sector = part_lba_start + reserved_sectors
+    data_start_sector = fat_start_sector + (num_fats * sectors_per_fat)
+
+    total_data_sectors = total_sectors - data_start_sector
+    total_clusters = total_data_sectors // sectors_per_cluster
+    print(f"Total sectors: {total_sectors}, Data clusters: {total_clusters}")
+
+    if total_clusters < 65525:
+        raise ValueError(f"Too few clusters for FAT32 ({total_clusters} < 65525). Increase image size.")
+
+    # Clusters allocation:
+    # Cluster 2: Root dir
+    # Cluster 3: EFI dir
+    # Cluster 4: BOOT dir
+    # Cluster 5 ..: BOOTX64.EFI, then KERNEL.ELF, CELLMGR.ELF, STORAGE.ELF
+    next_cluster = 5
+    def alloc_clusters(data_len):
+        nonlocal next_cluster
+        if not data_len:
+            return 0, 0
+        cnt = (data_len + cluster_size - 1) // cluster_size
+        s = next_cluster
+        e = s + cnt - 1
+        next_cluster += cnt
+        return s, e
+
+    efi_start_cluster, efi_end_cluster = alloc_clusters(efi_size)
+    print(f"BOOTX64.EFI takes {efi_end_cluster - efi_start_cluster + 1} clusters ({efi_start_cluster} to {efi_end_cluster})")
+
+    kernel_start_cluster, kernel_end_cluster = alloc_clusters(len(kernel_data) if kernel_data else 0)
+    if kernel_data:
+        print(f"KERNEL.ELF takes {kernel_end_cluster - kernel_start_cluster + 1} clusters ({kernel_start_cluster} to {kernel_end_cluster})")
+
+    rootsrv_start_cluster, rootsrv_end_cluster = alloc_clusters(len(rootsrv_data) if rootsrv_data else 0)
+    if rootsrv_data:
+        print(f"ROOTSRV.ELF takes {rootsrv_end_cluster - rootsrv_start_cluster + 1} clusters ({rootsrv_start_cluster} to {rootsrv_end_cluster})")
+
+    cellmgr_start_cluster, cellmgr_end_cluster = alloc_clusters(len(cellmgr_data) if cellmgr_data else 0)
+    if cellmgr_data:
+        print(f"CELLMGR.ELF takes {cellmgr_end_cluster - cellmgr_start_cluster + 1} clusters ({cellmgr_start_cluster} to {cellmgr_end_cluster})")
+
+    storage_start_cluster, storage_end_cluster = alloc_clusters(len(storage_data) if storage_data else 0)
+    if storage_data:
+        print(f"STORAGE.ELF takes {storage_end_cluster - storage_start_cluster + 1} clusters ({storage_start_cluster} to {storage_end_cluster})")
+
+    # Build Disk Image Buffer
+    disk = bytearray(total_sectors * SECTOR_SIZE)
+
+    # 1. MBR at Sector 0
+    disk[510:512] = b"\x55\xAA"
+    disk[446] = 0x80
+    disk[447:450] = b"\x00\x20\x21"
+    disk[450] = 0xEF  # EFI System Partition
+    disk[451:454] = b"\xFF\xFF\xFF"
+    struct.pack_into("<I", disk, 454, part_lba_start)
+    struct.pack_into("<I", disk, 458, part_sectors)
+
+    # 2. VBR at part_lba_start
+    vbr_offset = part_lba_start * SECTOR_SIZE
+    disk[vbr_offset:vbr_offset+3] = b"\xEB\x58\x90"
+    disk[vbr_offset+3:vbr_offset+11] = b"MSWIN4.1"
+    struct.pack_into("<H", disk, vbr_offset + 11, SECTOR_SIZE)
+    disk[vbr_offset + 13] = sectors_per_cluster
+    struct.pack_into("<H", disk, vbr_offset + 14, reserved_sectors)
+    disk[vbr_offset + 16] = num_fats
+    struct.pack_into("<H", disk, vbr_offset + 17, 0)
+    struct.pack_into("<H", disk, vbr_offset + 19, 0)
+    disk[vbr_offset + 21] = 0xF8
+    struct.pack_into("<H", disk, vbr_offset + 22, 0)
+    struct.pack_into("<H", disk, vbr_offset + 24, 32)
+    struct.pack_into("<H", disk, vbr_offset + 26, 64)
+    struct.pack_into("<I", disk, vbr_offset + 28, part_lba_start)
+    struct.pack_into("<I", disk, vbr_offset + 32, part_sectors)
+
+    # FAT32 Extended BPB
+    struct.pack_into("<I", disk, vbr_offset + 36, sectors_per_fat)
+    struct.pack_into("<H", disk, vbr_offset + 40, 0)
+    struct.pack_into("<H", disk, vbr_offset + 42, 0)
+    struct.pack_into("<I", disk, vbr_offset + 44, 2)  # Root cluster = 2
+    struct.pack_into("<H", disk, vbr_offset + 48, 1)  # FSInfo = 1
+    struct.pack_into("<H", disk, vbr_offset + 50, 6)  # Backup VBR = 6
+    disk[vbr_offset + 64] = 0x80
+    disk[vbr_offset + 66] = 0x29
+    struct.pack_into("<I", disk, vbr_offset + 67, 0x19283746)
+    disk[vbr_offset + 71:vbr_offset + 82] = b"KASHOS ESP "
+    disk[vbr_offset + 82:vbr_offset + 90] = b"FAT32   "
+    disk[vbr_offset + 510:vbr_offset + 512] = b"\x55\xAA"
+
+    # Backup VBR at Sector 6
+    backup_vbr_offset = (part_lba_start + 6) * SECTOR_SIZE
+    disk[backup_vbr_offset:backup_vbr_offset + 512] = disk[vbr_offset:vbr_offset + 512]
+
+    # FSInfo Sector at Sector 1
+    fsinfo_offset = (part_lba_start + 1) * SECTOR_SIZE
+    last_allocated = next_cluster - 1
+    struct.pack_into("<I", disk, fsinfo_offset, 0x41615252)
+    struct.pack_into("<I", disk, fsinfo_offset + 484, 0x61417272)
+    struct.pack_into("<I", disk, fsinfo_offset + 488, total_clusters - (last_allocated - 2 + 1))
+    struct.pack_into("<I", disk, fsinfo_offset + 492, last_allocated + 1)
+    struct.pack_into("<I", disk, fsinfo_offset + 508, 0xAA550000)
+
+    # Backup FSInfo at Sector 7
+    backup_fsinfo_offset = (part_lba_start + 7) * SECTOR_SIZE
+    disk[backup_fsinfo_offset:backup_fsinfo_offset + 512] = disk[fsinfo_offset:fsinfo_offset + 512]
+
+    # 3. FAT Tables
+    fat1_offset = fat_start_sector * SECTOR_SIZE
+    fat2_offset = (fat_start_sector + sectors_per_fat) * SECTOR_SIZE
+
+    def set_fat_entry(cluster, value):
+        struct.pack_into("<I", disk, fat1_offset + (cluster * 4), value & 0x0FFFFFFF)
+        struct.pack_into("<I", disk, fat2_offset + (cluster * 4), value & 0x0FFFFFFF)
+
+    set_fat_entry(0, 0x0FFFFFF8)
+    set_fat_entry(1, 0x0FFFFFFF)
+    set_fat_entry(2, 0x0FFFFFFF)  # Root
+    set_fat_entry(3, 0x0FFFFFFF)  # EFI
+    set_fat_entry(4, 0x0FFFFFFF)  # BOOT
+
+    def chain_file(start_c, end_c):
+        if start_c and end_c and start_c <= end_c:
+            for c in range(start_c, end_c):
+                set_fat_entry(c, c + 1)
+            set_fat_entry(end_c, 0x0FFFFFFF)
+
+    chain_file(efi_start_cluster, efi_end_cluster)
+    chain_file(kernel_start_cluster, kernel_end_cluster)
+    chain_file(rootsrv_start_cluster, rootsrv_end_cluster)
+    chain_file(cellmgr_start_cluster, cellmgr_end_cluster)
+    chain_file(storage_start_cluster, storage_end_cluster)
+
+    # 4. Directory Entries & Data
+    def cluster_offset(cluster_num):
+        return (data_start_sector + ((cluster_num - 2) * sectors_per_cluster)) * SECTOR_SIZE
+
+    def make_dir_entry(name8_3, attr, first_cluster, file_size=0):
+        entry = bytearray(32)
+        entry[0:11] = name8_3.encode('ascii')
+        entry[11] = attr
+        struct.pack_into("<H", entry, 20, (first_cluster >> 16) & 0xFFFF)
+        struct.pack_into("<H", entry, 26, first_cluster & 0xFFFF)
+        struct.pack_into("<I", entry, 28, file_size)
+        return entry
+
+    # Cluster 2: Root Directory contains "EFI"
+    root_off = cluster_offset(2)
+    disk[root_off:root_off+32] = make_dir_entry("EFI        ", 0x10, 3)
+
+    # Cluster 3: "EFI" Directory contains "." (3), ".." (0), and "BOOT" (4)
+    efi_off = cluster_offset(3)
+    disk[efi_off:efi_off+32] = make_dir_entry(".          ", 0x10, 3)
+    disk[efi_off+32:efi_off+64] = make_dir_entry("..         ", 0x10, 0)
+    disk[efi_off+64:efi_off+96] = make_dir_entry("BOOT       ", 0x10, 4)
+
+    # Cluster 4: "BOOT" Directory contains "." (4), ".." (3), and boot files
+    boot_off = cluster_offset(4)
+    disk[boot_off:boot_off+32] = make_dir_entry(".          ", 0x10, 4)
+    disk[boot_off+32:boot_off+64] = make_dir_entry("..         ", 0x10, 3)
+    disk[boot_off+64:boot_off+96] = make_dir_entry("BOOTX64 EFI", 0x20, efi_start_cluster, efi_size)
+    
+    entry_idx = 3
+    if kernel_data:
+        disk[boot_off + entry_idx * 32 : boot_off + (entry_idx + 1) * 32] = make_dir_entry("KERNEL  ELF", 0x20, kernel_start_cluster, len(kernel_data))
+        entry_idx += 1
+    if rootsrv_data:
+        disk[boot_off + entry_idx * 32 : boot_off + (entry_idx + 1) * 32] = make_dir_entry("ROOTSRV ELF", 0x20, rootsrv_start_cluster, len(rootsrv_data))
+        entry_idx += 1
+    if cellmgr_data:
+        disk[boot_off + entry_idx * 32 : boot_off + (entry_idx + 1) * 32] = make_dir_entry("CELLMGR ELF", 0x20, cellmgr_start_cluster, len(cellmgr_data))
+        entry_idx += 1
+    if storage_data:
+        disk[boot_off + entry_idx * 32 : boot_off + (entry_idx + 1) * 32] = make_dir_entry("STORAGE ELF", 0x20, storage_start_cluster, len(storage_data))
+        entry_idx += 1
+
+    # Data payloads
+    efi_off_data = cluster_offset(efi_start_cluster)
+    disk[efi_off_data:efi_off_data+efi_size] = efi_data
+
+    if kernel_data:
+        k_off = cluster_offset(kernel_start_cluster)
+        disk[k_off:k_off+len(kernel_data)] = kernel_data
+    if rootsrv_data:
+        r_off = cluster_offset(rootsrv_start_cluster)
+        disk[r_off:r_off+len(rootsrv_data)] = rootsrv_data
+    if cellmgr_data:
+        c_off = cluster_offset(cellmgr_start_cluster)
+        disk[c_off:c_off+len(cellmgr_data)] = cellmgr_data
+    if storage_data:
+        s_off = cluster_offset(storage_start_cluster)
+        disk[s_off:s_off+len(storage_data)] = storage_data
+
+    # Write to image file
+    with open(output_img_path, "wb") as f:
+        f.write(disk)
+
+    print(f"Successfully generated {output_img_path} ({len(disk)} bytes, {total_size_mb} MB) with verified seL4 kernel and staged bootloader.")
+
+if __name__ == "__main__":
+    efi_src = os.path.abspath("esp/EFI/BOOT/BOOTX64.EFI")
+    out_img = os.path.abspath("kashos-uefi.img")
+    create_fat32_esp_image(efi_src, out_img, total_size_mb=128)

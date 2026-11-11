@@ -1,0 +1,6 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)
+[ INFO]:  src\main.rs@021: ==================================================
+[ INFO]:  src\main.rs@022:      KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  
+[ INFO]:  src\main.rs@023: ==================================================
+[ INFO]:  src\main.rs@038: Display initialized: 1280x800 (stride: 1280)

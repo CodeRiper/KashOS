@@ -1,0 +1,25 @@
+[package]
+name = "kash-storage"
+description = "Kash storage server logic: KashFS integration with identity-based disks, scoped file handles, crypto-erase and unlock flow (no_std + alloc)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+kash-abi = { path = "../kash-abi" }
+kash-policy = { path = "../kash-policy" }
+kash-fs-api = { path = "../kash-fs-api" }
+kash-lock = { path = "../kash-lock" }
+# No default features: the storage server runs in a no_std protection domain.
+kashfs = { path = "../kashfs", default-features = false }
+zeroize = { version = "1", default-features = false, features = ["alloc"] }
+
+[dev-dependencies]
+# Host tests: `std` gives KashFS an OS random generator; `reference` gives the conformance
+# suite that every Vfs implementation must pass.
+kashfs = { path = "../kashfs" }
+kash-fs-api = { path = "../kash-fs-api", features = ["reference"] }
+
+[lints]
+workspace = true

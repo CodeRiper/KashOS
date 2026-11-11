@@ -1,0 +1,20 @@
+[package]
+name = "kash-cellmgr"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kash-abi = { path = "../../crates/kash-abi" }
+kash-policy = { path = "../../crates/kash-policy" }
+
+# Pin ONE commit of rust-sel4 that matches your Microkit SDK (see docs/ROADMAP.md, M0).
+# The safest way: copy the `sel4-microkit` dependency line, the rust-toolchain file and the
+# target specification from https://github.com/seL4/rust-microkit-demo, which is known to build.
+sel4-microkit = { path = "../../crates/sel4-microkit" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"

@@ -1,0 +1,15 @@
+[package]
+name = "kash-ui"
+version = "0.1.0"
+edition = "2021"
+description = "Kash UI — desktop UI for KashOS: no_std software-rendered Liquid-Glass shell (dock, menu bar, Files, Settings)"
+license = "MIT"
+
+[dependencies]
+libm = "0.2"
+# glyph outlines are read straight from the embedded font files on demand (no per-glyph heap, unlike a pre-expanded font)
+ttf-parser = { version = "0.25", default-features = false, features = ["no-std-float"] }
+
+[dev-dependencies]
+# only used by a test that checks the on-demand rasteriser against fontdue
+fontdue = { version = "0.9", default-features = false, features = ["hashbrown"] }

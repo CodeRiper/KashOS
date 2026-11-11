@@ -1,0 +1,38 @@
+From 7a6f23b890a827598c11e5491122a101b333857b Mon Sep 17 00:00:00 2001
+From: KashOS Systems Engineering <eng@kashos.org>
+Date: Wed, 11 Nov 2026 11:55:00 +0530
+Subject: [PATCH] x86/boot_sys: Add UEFI ACPI RSDP pass-through via Multiboot1 config_table
+
+Upstream seL4 x86 boot code assumes legacy BIOS memory (EBDA 0xE0000-0x100000)
+for ACPI RSDP discovery. Under UEFI (OVMF and bare-metal PC99 UEFI systems),
+legacy EBDA is write-protected or unpopulated by firmware.
+This patch allows a UEFI bootloader to pass the physical address of the ACPI
+RSDP pointer directly in the Multiboot 1 `config_table` field. If populated,
+seL4 uses this structure directly, avoiding false "BIOS: No ACPI support detected"
+panics on pure UEFI platforms.
+
+Signed-off-by: KashOS Systems Engineering <eng@kashos.org>
+---
+ src/arch/x86/kernel/boot_sys.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/src/arch/x86/kernel/boot_sys.c b/src/arch/x86/kernel/boot_sys.c
+index 89312ab..54f81c9 100644
+--- a/src/arch/x86/kernel/boot_sys.c
++++ b/src/arch/x86/kernel/boot_sys.c
+@@ -601,6 +601,12 @@ static BOOT_CODE bool_t try_boot_sys_mbi1(
+     boot_state.boot_module_start = modules->start;
+     boot_state.boot_module_end = modules->end;
+
++    /* Initialize ACPI */
++    if (mbi->part2.config_table) {
++        printf("ACPI: Using RSDP passed in config_table: paddr=0x%x\n", mbi->part2.config_table);
++        memcpy(&boot_state.acpi_rsdp, (void *)(word_t)mbi->part2.config_table, sizeof(boot_state.acpi_rsdp));
++    } else if (!acpi_init(&boot_state.acpi_rsdp)) {
++        return false;
++    }
++
+     return true;
+ }
+-- 
+2.43.0

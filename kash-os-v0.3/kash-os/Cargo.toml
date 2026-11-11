@@ -1,0 +1,41 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/kash-abi",
+    "crates/kash-policy",
+    "crates/kash-driver",
+    "crates/kash-lock",
+    "crates/kash-perm",
+    "crates/kash-sandbox",
+    "crates/kash-fs-api",
+    "crates/kashfs",
+    "crates/kash-storage",
+]
+# Protection-domain crates need the seL4 toolchain (see docs/ROADMAP.md, milestone M0),
+# so they are built separately and are NOT part of the host workspace.
+exclude = ["pd", "crates/kashfs/fuzz"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.80"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+# Security-critical code must not have hidden panic paths.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "warn"
+
+# Moved here from crates/kashfs/Cargo.toml (profiles only work in the workspace root).
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+overflow-checks = true

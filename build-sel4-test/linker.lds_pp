@@ -1,0 +1,383 @@
+/*
+ * Copyright 2014, General Dynamics C4 Systems
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+/*
+ * Copyright 2020, Data61, CSIRO (ABN 41 687 119 230)
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+/*
+ * Copyright 2014, General Dynamics C4 Systems
+ *
+ * SPDX-License-Identifier: BSD-2-Clause
+ */
+/* Compile-time configuration parameters. Might be set by the build system. */
+/* disabled: CONFIG_PLAT_IMX7 */
+/* disabled: CONFIG_ARCH_AARCH32 */
+/* disabled: CONFIG_ARCH_AARCH64 */
+/* disabled: CONFIG_ARCH_ARM_HYP */
+/* disabled: CONFIG_ARCH_RISCV32 */
+/* disabled: CONFIG_ARCH_RISCV64 */
+/* disabled: CONFIG_ARCH_IA32 */
+/* disabled: CONFIG_ARCH_ARM */
+/* disabled: CONFIG_ARCH_RISCV */
+/* disabled: CONFIG_PLAT_ALLWINNERA20 */
+/* disabled: CONFIG_PLAT_AM335X */
+/* disabled: CONFIG_PLAT_ARIANE */
+/* disabled: CONFIG_PLAT_BCM2711 */
+/* disabled: CONFIG_PLAT_BCM2712 */
+/* disabled: CONFIG_PLAT_BCM2837 */
+/* disabled: CONFIG_PLAT_CHESHIRE */
+/* disabled: CONFIG_PLAT_HIFIVE_P550 */
+/* disabled: CONFIG_PLAT_EXYNOS5 */
+/* disabled: CONFIG_PLAT_FVP */
+/* disabled: CONFIG_PLAT_HIFIVE */
+/* disabled: CONFIG_PLAT_IMX6 */
+/* disabled: CONFIG_PLAT_IMX7_SABRE */
+/* disabled: CONFIG_PLAT_IMX8MQ_EVK */
+/* disabled: CONFIG_PLAT_IMX8MM_EVK */
+/* disabled: CONFIG_PLAT_IMX8MP_EVK */
+/* disabled: CONFIG_PLAT_IMX93 */
+/* disabled: CONFIG_PLAT_MAAXBOARD */
+/* disabled: CONFIG_PLAT_ODROIDC2 */
+/* disabled: CONFIG_PLAT_ODROIDC4 */
+/* disabled: CONFIG_PLAT_OMAP3 */
+/* disabled: CONFIG_PLAT_POLARFIRE */
+/* disabled: CONFIG_PLAT_QEMU_ARM_VIRT */
+/* disabled: CONFIG_PLAT_QEMU_RISCV_VIRT */
+/* disabled: CONFIG_PLAT_QUARTZ64 */
+/* disabled: CONFIG_PLAT_RK3568 */
+/* disabled: CONFIG_PLAT_ROCKETCHIP */
+/* disabled: CONFIG_PLAT_ROCKPRO64 */
+/* disabled: CONFIG_PLAT_BANANAPIF3 */
+/* disabled: CONFIG_PLAT_SPIKE */
+/* disabled: CONFIG_PLAT_STAR64 */
+/* disabled: CONFIG_PLAT_STM32MP2 */
+/* disabled: CONFIG_PLAT_TK1 */
+/* disabled: CONFIG_PLAT_TQMA8XQP1GB */
+/* disabled: CONFIG_PLAT_TX1 */
+/* disabled: CONFIG_PLAT_TX2 */
+/* disabled: CONFIG_PLAT_ZYNQ7000 */
+/* disabled: CONFIG_PLAT_ZYNQMP */
+/* disabled: CONFIG_ARM_CORTEX_A7 */
+/* disabled: CONFIG_ARM_CORTEX_A8 */
+/* disabled: CONFIG_ARM_CORTEX_A9 */
+/* disabled: CONFIG_ARM_CORTEX_A15 */
+/* disabled: CONFIG_ARM_CORTEX_A35 */
+/* disabled: CONFIG_ARM_CORTEX_A53 */
+/* disabled: CONFIG_ARM_CORTEX_A55 */
+/* disabled: CONFIG_ARM_CORTEX_A57 */
+/* disabled: CONFIG_ARM_CORTEX_A72 */
+/* disabled: CONFIG_ARM_CORTEX_A76 */
+/* disabled: CONFIG_ARCH_ARM_V7A */
+/* disabled: CONFIG_ARCH_ARM_V7VE */
+/* disabled: CONFIG_ARCH_ARM_V8A */
+/* disabled: CONFIG_KERNEL_MCS */
+/* disabled: CONFIG_BENCHMARK_GENERIC */
+/* disabled: CONFIG_BENCHMARK_TRACK_KERNEL_ENTRIES */
+/* disabled: CONFIG_BENCHMARK_TRACEPOINTS */
+/* disabled: CONFIG_BENCHMARK_TRACK_UTILISATION */
+/* disabled: CONFIG_ENABLE_BENCHMARKS */
+/* disabled: CONFIG_KERNEL_LOG_BUFFER */
+/* disabled: CONFIG_ARCH_X86_GENERIC */
+/* disabled: CONFIG_ARCH_X86_WESTMERE */
+/* disabled: CONFIG_ARCH_X86_SANDY */
+/* disabled: CONFIG_ARCH_X86_IVY */
+/* disabled: CONFIG_ARCH_X86_HASWELL */
+/* disabled: CONFIG_ARCH_X86_BROADWELL */
+/* disabled: CONFIG_ARCH_X86_SKYLAKE */
+/* disabled: CONFIG_IRQ_PIC */
+/* disabled: CONFIG_X2APIC */
+/* disabled: CONFIG_USE_LOGICAL_IDS */
+/* disabled: CONFIG_VTX */
+/* disabled: CONFIG_X86_64_VTX_64BIT_GUESTS */
+/* disabled: CONFIG_IOMMU */
+/* disabled: CONFIG_HUGE_PAGE */
+/* disabled: CONFIG_SUPPORT_PCID */
+/* disabled: CONFIG_SYSENTER */
+/* disabled: CONFIG_XSAVE */
+/* disabled: CONFIG_XSAVE_XSAVE */
+/* disabled: CONFIG_XSAVE_XSAVES */
+/* disabled: CONFIG_XSAVE_XSAVEOPT */
+/* disabled: CONFIG_XSAVE_XSAVEC */
+/* disabled: CONFIG_FSGSBASE_INST */
+/* disabled: CONFIG_FSGSBASE_GDT */
+/* disabled: CONFIG_MULTIBOOT_GRAPHICS_MODE_TEXT */
+/* disabled: CONFIG_MULTIBOOT_GRAPHICS_MODE_LINEAR */
+/* disabled: CONFIG_EXPORT_PMC_USER */
+/* disabled: CONFIG_KERNEL_X86_DANGEROUS_MSR */
+/* disabled: CONFIG_KERNEL_X86_IBRS_STIBP */
+/* disabled: CONFIG_KERNEL_X86_IBRS_BASIC */
+/* disabled: CONFIG_KERNEL_X86_IBRS_ALL */
+/* disabled: CONFIG_KERNEL_X86_IBPB_ON_CONTEXT_SWITCH */
+/* disabled: CONFIG_KERNEL_X86_RSB_ON_CONTEXT_SWITCH */
+/* disabled: CONFIG_EXCEPTION_FASTPATH */
+/* disabled: CONFIG_SIGNAL_FASTPATH */
+/* disabled: CONFIG_ENABLE_SMP_SUPPORT */
+/* disabled: CONFIG_VERIFICATION_BUILD */
+/* disabled: CONFIG_BINARY_VERIFICATION_BUILD */
+/* disabled: CONFIG_HARDWARE_DEBUG_API */
+/* disabled: CONFIG_KERNEL_INVOCATION_REPORT_ERROR_IPC */
+/* disabled: CONFIG_COLOUR_PRINTING */
+/* disabled: CONFIG_KERNEL_OPT_LEVEL_OS */
+/* disabled: CONFIG_KERNEL_OPT_LEVEL_O0 */
+/* disabled: CONFIG_KERNEL_OPT_LEVEL_O1 */
+/* disabled: CONFIG_KERNEL_OPT_LEVEL_O3 */
+/* disabled: CONFIG_KERNEL_FWHOLE_PROGRAM */
+/* disabled: CONFIG_DANGEROUS_CODE_INJECTION */
+/* disabled: CONFIG_DEBUG_DISABLE_PREFETCHERS */
+/* disabled: CONFIG_CLZ_32 */
+/* disabled: CONFIG_CLZ_64 */
+/* disabled: CONFIG_CTZ_32 */
+/* disabled: CONFIG_CTZ_64 */
+/* disabled: CONFIG_CLZ_NO_BUILTIN */
+/* disabled: CONFIG_CTZ_NO_BUILTIN */
+
+/* Set ENABLE_SMP_SUPPORT for kernel source files */
+/*
+ * Copyright 2014, General Dynamics C4 Systems
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+/* Each architecture defines a set of constants in #defines. These
+ * constants describe the memory regions of the kernel's portion of the
+ * address space including the physical memory window, the kernel ELF
+ * region, and the device region.
+ *
+ *  - USER_TOP: The first address after the end of user memory
+ *
+ *  - PADDR_BASE: The first physical address mapped in the kernel's
+ *    physical memory window.
+ *  - PPTR_BASE: The first virtual address of the kernel's physical
+ *    memory window.
+ *  - PPTR_TOP: The first virtual address after the end of the kernel's
+ *    physical memory window.
+ *
+ *  - KERNEL_ELF_PADDR_BASE: The first physical address used to map the
+ *    initial kernel image. The kernel ELF is mapped contiguously
+ *    starting at this address.
+ *  - KERNEL_ELF_BASE: The first virtual address used to map the initial
+ *    kernel image.
+ *
+ *  - KDEV_BASE: The first virtual address used to map devices.
+ */
+/* The offset from a physical address to a virtual address in the
+ * physical memory window. */
+/* The last address in the physical memory region mapped into the
+ * physical memory window */
+/* The kernel base offset is a way to translate the kernel image segment
+ * from virtual to physical. This translation must be a single offset
+ * for for the entire segment (i.e. the kernel image must be contiguous
+ * both virtually and physically) */
+/*
+ * Copyright 2020, Data61, CSIRO (ABN 41 687 119 230)
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+/*
+ * Copyright 2020, Data61, CSIRO (ABN 41 687 119 230)
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+/*
+ * Copyright 2014, General Dynamics C4 Systems
+ *
+ * SPDX-License-Identifier: GPL-2.0-only
+ */
+/* Provide a helper macro to define integer constants that are not of the
+ * default type 'int', but 'unsigned long [long]'. When such constants are
+ * shared between assembly and C code, some assemblers will fail because they
+ * don't support C-style integer suffixes like 'ul'. Using a macro works around
+ * this, as the suffix is only applied when the C compiler is used and dropped
+ * when the assembler runs.
+ */
+/* Time constants are defined to use the 'unsigned long long'. Rationale is,
+ * that the C rules define the calculation result is determined by largest type
+ * involved. Enforcing the largest possible type C provides avoids pitfalls with
+ * 32-bit overflows when values are getting quite large. Keep in mind that even
+ * 2^32 milli-seconds roll over within 50 days, which is an uptime that embedded
+ * systems will reach easily and it resembles not even two months in a calendar
+ * calculation. In addition, using the largest integer type C currently defines
+ * enforces that all calculations results need a cast back to a 32-bit type
+ * explicitly. This might feel annoying, but practically it makes code more
+ * robust and enforces thinking about potential overflows.
+ * Note that at this stage of the includes, we do not have defined the type
+ * uint64_t yet, so we can't use any definitions around it, but have to stick to
+ * plain C types. Neither moving the time constant definitions behind the
+ * uint64_t type definitions nor including the header with the uint64_t
+ * definitions here is currently a feasible option.
+ */
+
+/*
+ *          2^64 +-------------------+
+ *               | Kernel Page PDPT  | --+
+ *   2^64 - 2^39 +-------------------+ PPTR_BASE
+ *               |    TLB Bitmaps    |   |
+ *               +-------------------+   |
+ *               |                   |   |
+ *               |     Unmapped      |   |
+ *               |                   |   |
+ *   2^64 - 2^47 +-------------------+   |
+ *               |                   |   |
+ *               |   Unaddressable   |   |
+ *               |                   |   |
+ *          2^47 +-------------------+ USER_TOP
+ *               |                   |   |
+ *               |       User        |   |
+ *               |                   |   |
+ *           0x0 +-------------------+   |
+ *                                       |
+ *                         +-------------+
+ *                         |
+ *                         v
+ *          2^64 +-------------------+
+ *               |                   |
+ *               |                   |     +------+      +------+
+ *               |                   | --> |  PD  | -+-> |  PT  |
+ *               |  Kernel Devices   |     +------+  |   +------+
+ *               |                   |               |
+ *               |                   |               +-> Log Buffer
+ *               |                   |
+ *   2^64 - 2^30 +-------------------+ KDEV_BASE
+ *               |                   |
+ *               |                   |     +------+
+ *               |    Kernel ELF     | --> |  PD  |
+ *               |                   |     +------+
+ *               |                   |
+ *   2^64 - 2^29 +-------------------+ PPTR_TOP / KERNEL_ELF_BASE
+ *               |                   |
+ *               |  Physical Memory  |
+ *               |       Window      |
+ *               |                   |
+ *   2^64 - 2^39 +-------------------+ PPTR_BASE
+ */
+/* WARNING: some of these constants are also defined in linker.lds
+ * These constants are written out in full instead of using bit arithmetic
+ * because they need to defined like this in linker.lds
+ */
+/* Define USER_TOP to be 1 before the last address before sign extension occurs.
+ * This ensures that
+ *  1. user addresses never needed to be sign extended to be valid canonical addresses
+ *  2. the user cannot map the last page before addresses need sign extension. This prevents
+ *     the user doing a syscall as the very last instruction and the CPU calculated PC + 2
+ *     from being an invalid (non sign extended) address
+ */
+/* The first physical address to map into the kernel's physical memory
+ * window */
+/* The base address in virtual memory to use for the 1:1 physical memory
+ * mapping. Our kernel window is 2^39 bits (2^9 * 1gb) and the virtual
+ * address range is 48 bits. Therefore our base is 2^48 - 2^39 */
+/* Below the main kernel window we have any slots for the TLB bitmap */
+/* The kernel binary itself is placed in the bottom 1gb of the top
+ * 2gb of virtual address space. This is so we can use the 'kernel'
+ * memory model of GCC, which requires all symbols to be linked
+ * within the top 2GiB of memory. This is (2^48 - 2 ^ 31) */
+/* The physical memory address to use for mapping the kernel ELF */
+/* For use by the linker (only integer constants allowed) */
+/* Kernel mapping starts directly after the physical memory window */
+/* For use by the linker (only integer constants allowed) */
+/* Put the kernel devices at the very beginning of the top
+ * 1GB. This means they are precisely after the kernel binary
+ * region. This is 2^48 - 2^30 */
+/* The kernel log buffer is a large page mapped into the second index
+ * of the page directory that is only otherwise used for the kernel
+ * device page table. */
+
+ENTRY(_start)
+KLOAD_PADDR = 0x00100000;
+KLOAD_VADDR = (0xffffffff80000000 + 0x00100000);
+/* WARNING: constants also defined in plat/machine/hardware.h */
+OUTPUT_FORMAT(elf64-x86-64)
+KERNEL_OFFSET = KLOAD_VADDR - KLOAD_PADDR;
+PHDRS {
+    phys PT_LOAD FILEHDR PHDRS ;
+    boot PT_LOAD ;
+    virt PT_LOAD ;
+}
+SECTIONS
+{
+    /* load kernel to 1M to avoid the famous IA-32 memory holes below */
+    . = KLOAD_PADDR + SIZEOF_HEADERS;
+    /* code/data only needed during bootstrapping, linked to physical addresses */
+    .phys . :
+    {
+        *(.mbh)
+        *(.phys.text)
+        *(.phys.data)
+        . = . + 1;
+    } :phys
+    .phys.bss ADDR(.phys) + SIZEOF(.phys) + 4K (NOLOAD) :
+    {
+        . = ALIGN(16);
+        boot_stack_bottom = .;
+        . = . + 2K;
+        boot_stack_top = .;
+        *(.phys.bss)
+    } :phys
+    . = ALIGN(4K) + KERNEL_OFFSET;
+    . = . + (ABSOLUTE(ADDR(.phys) + SIZEOF(.phys)) & (4K - 1));
+    .boot . : AT(ADDR(.boot) - KERNEL_OFFSET)
+    {
+        *(.boot.text)
+        *(.boot.data)
+    } :boot
+    .boot.bss . (NOLOAD) : AT(ADDR(.boot.bss) - KERNEL_OFFSET)
+    {
+        *(.boot.bss)
+    } :boot
+    /* Align up so that the SKIM portion of the kernel is by itself
+       on large pages */
+    . = ALIGN(2M);
+    ki_boot_end = .;
+    ki_skim_start = .;
+    . = . + (ABSOLUTE(ADDR(.boot) + SIZEOF(.boot)) & (8K - 1));
+    .text . : AT(ADDR(.text) - KERNEL_OFFSET)
+    {
+        *(.text)
+    } :virt
+    .rodata . : AT(ADDR(.rodata) - KERNEL_OFFSET)
+    {
+        *(.rodata)
+        *(.rodata.*)
+    } :virt
+    .skim_data . : AT(ADDR(.skim_data) - KERNEL_OFFSET)
+    {
+        *(.skim.data)
+        *(.skim.data.*)
+    } :virt
+    .skim_bss . (NOLOAD) : AT(ADDR(.skim_bss) - KERNEL_OFFSET)
+    {
+        *(.skim.bss)
+        *(.skim.bss.*)
+    } :virt
+    /* Align up so that the SKIM portion of the kernel is by itself
+       on large pages */
+    . = ALIGN(2M);
+    ki_skim_end = .;
+    .data . : AT(ADDR(.data) - KERNEL_OFFSET)
+    {
+        *(.data)
+    } :virt
+    .bss . (NOLOAD) : AT(ADDR(.bss) - KERNEL_OFFSET)
+    {
+        *(.bss)
+        *(COMMON) /* fallback in case '-fno-common' is not used */
+    } :virt
+    . = ALIGN(4K);
+    ._idle_thread . (NOLOAD): AT(ADDR(._idle_thread) - KERNEL_OFFSET)
+    {
+ __idle_thread_start = .;
+        *(._idle_thread)
+ __idle_thread_end = .;
+    } :virt
+    . = ALIGN(4K);
+    ki_end = .;
+    /DISCARD/ :
+    {
+        *(.eh_frame)
+        *(.note.gnu.build-id)
+        *(.comment)
+    }
+}

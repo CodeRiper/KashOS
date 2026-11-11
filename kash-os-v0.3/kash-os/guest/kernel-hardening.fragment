@@ -1,0 +1,74 @@
+# Kernel config fragment for the Debian guest kernel (merge with scripts/kconfig/merge_config.sh).
+# Written from the Kernel Self Protection Project recommendations and my memory of option
+# names. Several options need kernel >= 6.6. After merging, run `make olddefconfig` and check
+# the result with the kernel-hardening-checker tool; drop options your version does not have.
+#
+# Goal: the guest kernel is ASSUMED to be attacked from inside the VM. Make exploits harder
+# and remove everything an app VM does not need.
+
+# ---- exploit mitigation ------------------------------------------------------------
+CONFIG_STRICT_KERNEL_RWX=y
+CONFIG_STACKPROTECTOR_STRONG=y
+CONFIG_VMAP_STACK=y
+CONFIG_FORTIFY_SOURCE=y
+CONFIG_HARDENED_USERCOPY=y
+CONFIG_SLAB_FREELIST_RANDOM=y
+CONFIG_SLAB_FREELIST_HARDENED=y
+CONFIG_RANDOM_KMALLOC_CACHES=y
+CONFIG_SHUFFLE_PAGE_ALLOCATOR=y
+CONFIG_INIT_ON_ALLOC_DEFAULT_ON=y
+CONFIG_INIT_ON_FREE_DEFAULT_ON=y
+CONFIG_INIT_STACK_ALL_ZERO=y
+CONFIG_ZERO_CALL_USED_REGS=y
+CONFIG_RANDOMIZE_BASE=y
+CONFIG_RANDOMIZE_KSTACK_OFFSET_DEFAULT=y
+CONFIG_LIST_HARDENED=y
+CONFIG_BUG_ON_DATA_CORRUPTION=y
+CONFIG_SCHED_STACK_END_CHECK=y
+CONFIG_DEBUG_WX=y
+CONFIG_SECCOMP=y
+CONFIG_SECCOMP_FILTER=y
+
+# ---- security modules ---------------------------------------------------------------
+CONFIG_SECURITY=y
+CONFIG_SECURITY_YAMA=y
+CONFIG_SECURITY_APPARMOR=y
+# Landlock lets each app sandbox itself. Also put it first in CONFIG_LSM, for example
+# CONFIG_LSM="landlock,lockdown,yama,integrity,apparmor"
+CONFIG_SECURITY_LANDLOCK=y
+CONFIG_SECURITY_LOCKDOWN_LSM=y
+CONFIG_SECURITY_LOCKDOWN_LSM_EARLY=y
+CONFIG_LOCK_DOWN_KERNEL_FORCE_CONFIDENTIALITY=y
+CONFIG_SECURITY_DMESG_RESTRICT=y
+CONFIG_BPF_UNPRIV_DEFAULT_OFF=y
+
+# ---- attack surface an app VM does not need -----------------------------------------
+# CONFIG_MODULES is not set
+# CONFIG_DEVMEM is not set
+# CONFIG_DEVPORT is not set
+# CONFIG_KEXEC is not set
+# CONFIG_HIBERNATION is not set
+# CONFIG_PROC_KCORE is not set
+# CONFIG_COMPAT_BRK is not set
+# CONFIG_BINFMT_MISC is not set
+# CONFIG_IO_URING is not set
+# CONFIG_USERFAULTFD is not set
+# CONFIG_LEGACY_PTYS is not set
+# CONFIG_X86_IOPL_IOPERM is not set
+# CONFIG_LEGACY_VSYSCALL_XONLY is not set
+CONFIG_LEGACY_VSYSCALL_NONE=y
+# Web browsers use user namespaces for their sandbox, so keep USER_NS (and restrict who can
+# create them with sysctl instead, see sysctl-99-kash.conf).
+CONFIG_USER_NS=y
+
+# ---- the only devices the guest gets: virtIO ----------------------------------------
+CONFIG_VIRTIO=y
+CONFIG_VIRTIO_MMIO=y
+CONFIG_VIRTIO_PCI=y
+CONFIG_VIRTIO_BLK=y
+CONFIG_VIRTIO_NET=y
+CONFIG_VIRTIO_CONSOLE=y
+CONFIG_VIRTIO_INPUT=y
+CONFIG_DRM_VIRTIO_GPU=y
+CONFIG_SND_VIRTIO=y
+# No physical device drivers are needed in an app cell; disable what you do not use.

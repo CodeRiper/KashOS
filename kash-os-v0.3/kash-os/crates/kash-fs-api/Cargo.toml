@@ -1,0 +1,16 @@
+[package]
+name = "kash-fs-api"
+description = "The contract your own filesystem implements to plug into Kash (no_std)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = []
+# Builds the std-only reference filesystem (MemFs) and the conformance test-suite.
+# Enable it as a *dev-dependency* feature in your own FS crate to test against the contract.
+reference = []
+
+[lints]
+workspace = true

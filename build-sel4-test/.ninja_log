@@ -1,0 +1,125 @@
+# ninja log v7
+71	276	8160261242201291	generated_prune/plat_mode/machine/hardware_gen.h	7242517c6285d226
+71	276	8160261242201291	generated_prune/arch/object/structures_gen.h	7242517c6285d226
+71	276	8160261242201291	generated_prune/sel4/shared_types_gen.h	7242517c6285d226
+71	276	8160261242201291	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated_prune/plat_mode/machine/hardware_gen.h	7242517c6285d226
+71	276	8160261242201291	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated_prune/arch/object/structures_gen.h	7242517c6285d226
+71	276	8160261242201291	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated_prune/sel4/shared_types_gen.h	7242517c6285d226
+35	636	8160796959365124	kernel_all.c	396a717457cd6c6d
+35	636	8160796959365124	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all.c	396a717457cd6c6d
+27	651	8160784652246691	generated/invocations_all.json	d5b3e84c3ac9436
+27	651	8160784652246691	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/invocations_all.json	d5b3e84c3ac9436
+26	1114	8160261250010152	gen_headers/api/invocation.h	ecc5adfb4705fb78
+26	1114	8160261250010152	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/gen_headers/api/invocation.h	ecc5adfb4705fb78
+35	1123	8160261250026604	gen_headers/arch/api/invocation.h	2173fac33fca477c
+35	1123	8160261250026604	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/gen_headers/arch/api/invocation.h	2173fac33fca477c
+47	1124	8160261250026604	gen_headers/arch/api/sel4_invocation.h	1594b792ab1e8fe6
+47	1124	8160261250026604	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/gen_headers/arch/api/sel4_invocation.h	1594b792ab1e8fe6
+60	69294	8160261932131151	gen_headers/arch/api/syscall.h	8a54effb55d8dffa
+60	69294	8160261932131151	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/gen_headers/arch/api/syscall.h	8a54effb55d8dffa
+665	848	8160784654343789	kernel_bf_gen_target_1_pbf_temp.c	91b428a08f649253
+665	848	8160784654343789	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_bf_gen_target_1_pbf_temp.c	91b428a08f649253
+638	814	8160796961206470	kernel_all_pp_prune_wrapper_temp.c	a241632216bcc5e5
+638	814	8160796961206470	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all_pp_prune_wrapper_temp.c	a241632216bcc5e5
+848	987	8160784654542497	CMakeFiles/kernel_bf_gen_target_1_pbf_temp_lib.dir/kernel_bf_gen_target_1_pbf_temp.c.obj	12995064235355dc
+988	1156	8160784657390983	generated/plat_mode/machine/hardware.bf.pbf	6092d13fff0d956
+988	1156	8160784657390983	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/plat_mode/machine/hardware.bf.pbf	6092d13fff0d956
+814	1135	8160796961331377	CMakeFiles/kernel_all_pp_prune_wrapper_temp_lib.dir/kernel_all_pp_prune_wrapper_temp.c.obj	609e6dd84f4ebf5d
+1136	1319	8160796966284969	kernel_all_pp_prune.c	f3ce3a6d7c05094e
+1136	1319	8160796966284969	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all_pp_prune.c	f3ce3a6d7c05094e
+1320	1854	8160796971331862	generated/plat_mode/machine/hardware_gen.h	98a202672a365c09
+1320	1854	8160796971331862	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/plat_mode/machine/hardware_gen.h	98a202672a365c09
+1854	2048	8160796973539190	kernel_bf_gen_target_11_pbf_temp.c	ad9518b8f2e26415
+1854	2048	8160796973539190	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_bf_gen_target_11_pbf_temp.c	ad9518b8f2e26415
+2049	2160	8160796973679109	CMakeFiles/kernel_bf_gen_target_11_pbf_temp_lib.dir/kernel_bf_gen_target_11_pbf_temp.c.obj	44e0473ea57cf26c
+2160	2314	8160796976175636	generated/arch/object/structures.bf.pbf	78ad124cd116e016
+2160	2314	8160796976175636	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures.bf.pbf	78ad124cd116e016
+2314	2839	8160796981257657	generated/arch/object/structures_gen.h	72db00a7afc1ff68
+2314	2839	8160796981257657	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h	72db00a7afc1ff68
+2840	3031	8160796983352722	kernel_bf_gen_target_111_pbf_temp.c	b9badea699b49483
+2840	3031	8160796983352722	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_bf_gen_target_111_pbf_temp.c	b9badea699b49483
+3031	3156	8160796983506940	CMakeFiles/kernel_bf_gen_target_111_pbf_temp_lib.dir/kernel_bf_gen_target_111_pbf_temp.c.obj	e416f00e806876bd
+3157	3354	8160796986556699	generated/sel4/shared_types.bf.pbf	672c14fde4daa737
+3157	3354	8160796986556699	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/sel4/shared_types.bf.pbf	672c14fde4daa737
+3354	3882	8160796991694126	generated/sel4/shared_types_gen.h	f5fedcc93bee79b9
+3354	3882	8160796991694126	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/sel4/shared_types_gen.h	f5fedcc93bee79b9
+3903	4117	8160796994015743	linker_ld_wrapper_temp.c	6d63d638346843ad
+3903	4117	8160796994015743	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/linker_ld_wrapper_temp.c	6d63d638346843ad
+3883	4100	8160796993998469	kernel_all_copy.c	40de1e52ce3b1095
+3883	4100	8160796993998469	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all_copy.c	40de1e52ce3b1095
+4118	4251	8160796994369403	CMakeFiles/linker_ld_wrapper_temp_lib.dir/linker_ld_wrapper_temp.c.obj	2147c278b550ab3e
+4252	4439	8160796997426064	linker.lds_pp	f0f9f33f6ff65cc2
+4252	4439	8160796997426064	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/linker.lds_pp	f0f9f33f6ff65cc2
+4101	4478	8160796994211876	CMakeFiles/kernel_i_wrapper_temp_lib.dir/kernel_all_copy.c.obj	bddd5eaab224958d
+4479	4659	8160796999647418	kernel_all.i	e9f9b116826e7f81
+4479	4659	8160796999647418	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all.i	e9f9b116826e7f81
+4659	5251	8160797005565931	circular_includes_valid	3b6b02a24081dd31
+4659	5251	8160797005565931	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/circular_includes_valid	3b6b02a24081dd31
+5278	5649	8160784698837682	CMakeFiles/kernel.elf.dir/src/arch/x86/multiboot.S.obj	e0ca608a7cd4e574
+5294	5652	8160784699005601	CMakeFiles/kernel.elf.dir/src/arch/x86/idle.S.obj	30fc257a50a37205
+5305	5645	8160784699110072	CMakeFiles/kernel.elf.dir/src/arch/x86/64/machine_asm.S.obj	9d0b4cb11030bc39
+5331	5686	8160784699375452	CMakeFiles/kernel.elf.dir/src/arch/x86/64/head.S.obj	3023c8bc1d4ddbb3
+5317	5699	8160784699232768	CMakeFiles/kernel.elf.dir/src/arch/x86/64/traps.S.obj	7770d86f386f5c68
+5251	8258	8160797005702549	CMakeFiles/kernel.elf.dir/kernel_all.c.obj	f51e92be5a206261
+8259	9073	8160797035777297	kernel.elf	1da99ad011da9095
+39	239	8160784648341452	libsel4/libsel4_shared_types_gen_pbf_temp.c	9ff0aad7116b4388
+39	239	8160784648341452	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/libsel4_shared_types_gen_pbf_temp.c	9ff0aad7116b4388
+54	259	8160784648397260	libsel4/libsel4_sel4_arch_types_gen_pbf_temp.c	bfc7e93e8b642278
+54	259	8160784648397260	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/libsel4_sel4_arch_types_gen_pbf_temp.c	bfc7e93e8b642278
+260	365	8160784648671905	libsel4/CMakeFiles/libsel4_sel4_arch_types_gen_pbf_temp_lib.dir/libsel4_sel4_arch_types_gen_pbf_temp.c.obj	a2002a02c1f001a8
+240	348	8160784648465795	libsel4/CMakeFiles/libsel4_shared_types_gen_pbf_temp_lib.dir/libsel4_shared_types_gen_pbf_temp.c.obj	f81b4af15203486
+365	544	8160784651372236	libsel4/sel4_arch_include/x86_64/sel4/sel4_arch/types.pbf	e966c3407ef34e99
+365	544	8160784651372236	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/sel4_arch_include/x86_64/sel4/sel4_arch/types.pbf	e966c3407ef34e99
+349	530	8160784651220290	libsel4/include/sel4/shared_types.pbf	2eb3ae67d871c848
+349	530	8160784651220290	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/include/sel4/shared_types.pbf	2eb3ae67d871c848
+530	1245	8160784658037109	libsel4/include/sel4/shared_types_gen.h	717129cbbf940f3c
+530	1245	8160784658037109	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/include/sel4/shared_types_gen.h	717129cbbf940f3c
+544	1244	8160784658047082	libsel4/sel4_arch_include/x86_64/sel4/sel4_arch/types_gen.h	94cd91f4d3829c7
+544	1244	8160784658047082	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/sel4_arch_include/x86_64/sel4/sel4_arch/types_gen.h	94cd91f4d3829c7
+644	2201	8160262592019998	libsel4/arch_include/x86/sel4/arch/invocation.h	7515d184bf73768
+644	2201	8160262592019998	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/arch_include/x86/sel4/arch/invocation.h	7515d184bf73768
+662	2208	8160262592250676	libsel4/include/interfaces/sel4_client.h	790f0c2a86ce38a6
+662	2208	8160262592250676	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/include/interfaces/sel4_client.h	790f0c2a86ce38a6
+706	2235	8160262592528131	libsel4/sel4_arch_include/x86_64/sel4/sel4_arch/invocation.h	e58b9dad52140333
+706	2235	8160262592528131	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/sel4_arch_include/x86_64/sel4/sel4_arch/invocation.h	e58b9dad52140333
+681	2243	8160262592590355	libsel4/include/sel4/invocation.h	c46dbea59db3f234
+681	2243	8160262592590355	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/include/sel4/invocation.h	c46dbea59db3f234
+694	70107	8160263271450767	libsel4/include/sel4/syscall.h	ddd250dc2f6ae13f
+694	70107	8160263271450767	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/libsel4/include/sel4/syscall.h	ddd250dc2f6ae13f
+36	666	8160800926733906	kernel_all.c	396a717457cd6c6d
+36	666	8160800926733906	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all.c	396a717457cd6c6d
+668	837	8160800928513327	kernel_all_pp_prune_wrapper_temp.c	a241632216bcc5e5
+668	837	8160800928513327	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all_pp_prune_wrapper_temp.c	a241632216bcc5e5
+837	1140	8160800928665884	CMakeFiles/kernel_all_pp_prune_wrapper_temp_lib.dir/kernel_all_pp_prune_wrapper_temp.c.obj	609e6dd84f4ebf5d
+1142	1371	8160800933867666	kernel_all_pp_prune.c	f3ce3a6d7c05094e
+1142	1371	8160800933867666	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all_pp_prune.c	f3ce3a6d7c05094e
+1371	2019	8160800940015998	generated/plat_mode/machine/hardware_gen.h	98a202672a365c09
+1371	2019	8160800940015998	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/plat_mode/machine/hardware_gen.h	98a202672a365c09
+2020	2171	8160800941897292	kernel_bf_gen_target_11_pbf_temp.c	ad9518b8f2e26415
+2020	2171	8160800941897292	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_bf_gen_target_11_pbf_temp.c	ad9518b8f2e26415
+2171	2278	8160800942010491	CMakeFiles/kernel_bf_gen_target_11_pbf_temp_lib.dir/kernel_bf_gen_target_11_pbf_temp.c.obj	44e0473ea57cf26c
+2278	2443	8160800944584763	generated/arch/object/structures.bf.pbf	78ad124cd116e016
+2278	2443	8160800944584763	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures.bf.pbf	78ad124cd116e016
+2444	2975	8160800949734224	generated/arch/object/structures_gen.h	72db00a7afc1ff68
+2444	2975	8160800949734224	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h	72db00a7afc1ff68
+2976	3129	8160800951444068	kernel_bf_gen_target_111_pbf_temp.c	b9badea699b49483
+2976	3129	8160800951444068	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_bf_gen_target_111_pbf_temp.c	b9badea699b49483
+3129	3228	8160800951595544	CMakeFiles/kernel_bf_gen_target_111_pbf_temp_lib.dir/kernel_bf_gen_target_111_pbf_temp.c.obj	e416f00e806876bd
+3229	3392	8160800954062671	generated/sel4/shared_types.bf.pbf	672c14fde4daa737
+3229	3392	8160800954062671	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/sel4/shared_types.bf.pbf	672c14fde4daa737
+3393	3906	8160800958979105	generated/sel4/shared_types_gen.h	f5fedcc93bee79b9
+3393	3906	8160800958979105	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/sel4/shared_types_gen.h	f5fedcc93bee79b9
+3907	4066	8160800960803315	kernel_all_copy.c	40de1e52ce3b1095
+3907	4066	8160800960803315	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all_copy.c	40de1e52ce3b1095
+3919	4088	8160800961000257	linker_ld_wrapper_temp.c	6d63d638346843ad
+3919	4088	8160800961000257	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/linker_ld_wrapper_temp.c	6d63d638346843ad
+4088	4192	8160800961180553	CMakeFiles/linker_ld_wrapper_temp_lib.dir/linker_ld_wrapper_temp.c.obj	2147c278b550ab3e
+4193	4387	8160800963972777	linker.lds_pp	f0f9f33f6ff65cc2
+4193	4387	8160800963972777	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/linker.lds_pp	f0f9f33f6ff65cc2
+4067	4414	8160800960970734	CMakeFiles/kernel_i_wrapper_temp_lib.dir/kernel_all_copy.c.obj	bddd5eaab224958d
+4415	4579	8160800965951369	kernel_all.i	e9f9b116826e7f81
+4415	4579	8160800965951369	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/kernel_all.i	e9f9b116826e7f81
+4580	5169	8160800971804654	circular_includes_valid	3b6b02a24081dd31
+4580	5169	8160800971804654	C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/circular_includes_valid	3b6b02a24081dd31
+5169	7841	8160800971996413	CMakeFiles/kernel.elf.dir/kernel_all.c.obj	f51e92be5a206261
+7842	8548	8160800998726402	kernel.elf	1da99ad011da9095

@@ -1,0 +1,10 @@
+[package]
+name = "kash-lock"
+description = "Kash session security: unlock throttling, duress wipe, idle lock, auto-reboot (no_std)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

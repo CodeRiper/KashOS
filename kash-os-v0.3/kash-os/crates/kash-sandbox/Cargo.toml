@@ -1,0 +1,16 @@
+[package]
+name = "kash-sandbox"
+description = "Renders a bubblewrap sandbox command line from an app manifest and its current permissions (std)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+kash-perm = { path = "../kash-perm" }
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+kash-policy = { path = "../kash-policy" }

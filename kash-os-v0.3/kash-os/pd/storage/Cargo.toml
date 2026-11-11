@@ -1,0 +1,20 @@
+[package]
+name = "kash-storage-pd"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kash-abi = { path = "../../crates/kash-abi" }
+kash-policy = { path = "../../crates/kash-policy" }
+kash-storage = { path = "../../crates/kash-storage" }
+kashfs = { path = "../../crates/kashfs", default-features = false }
+
+# Pin ONE commit of rust-sel4 that matches your Microkit SDK (see docs/ROADMAP.md, milestone M0).
+sel4-microkit = { path = "../../crates/sel4-microkit" }
+
+[profile.dev]
+panic = "abort"
+
+[profile.release]
+panic = "abort"

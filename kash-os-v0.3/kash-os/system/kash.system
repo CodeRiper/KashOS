@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  KASH reference system description (Microkit "SDF").   *** A SKETCH, NOT VALIDATED ***
+
+  I could not run the Microkit tool where I wrote this, so check it with the `microkit`
+  tool of your pinned SDK and fix any attribute names. It shows the IDEA:
+
+    * In Microkit, authority is what is written in this file. A channel that is not declared
+      here does not exist: there is no kernel object, no capability, nothing to attack.
+      So the policy's `Peer` rules and this file must agree (a future tool should generate
+      this file FROM kash-policy, as LionsOS does with `sdfgen`).
+    * Each cell's VMM is a CHILD of `cellmgr`. Only a parent may stop/restart a child, and
+      the parent receives the child's faults.
+    * `cellmgr` maps each guest-RAM region read/write so it can zero it after the cell stops.
+    * Cells cannot talk to each other at all: there is no channel between two VMMs.
+    * A callee of a protected procedure call must have a higher priority than its callers.
+
+  Real systems also need: kernel/dtb/initrd regions for every VMM (see libvmm's examples),
+  virtIO queues and the sDDF network/block PDs, a timer PD, the vault, the crypt PD and
+  your filesystem PD. Limits: max 63 PDs, max 63 channels per PD (Microkit 2.3.x).
+-->
+<system>
+
+    <!-- Guest RAM, one region per cell. 512 MiB here; size from the policy. -->
+    <memory_region name="ram_personal" size="0x2000_0000" />
+    <memory_region name="ram_work"     size="0x2000_0000" />
+    <memory_region name="ram_browser"  size="0x2000_0000" />
+
+    <!-- Trusted UI: compositor + input. The only source of user gestures. -->
+    <protection_domain name="ui" priority="150">
+        <program_image path="kash-ui.elf" />
+    </protection_domain>
+
+    <!-- Storage: KashFS (crates/kashfs + kash-storage) around the block virtualiser's queue.
+         It never maps the disk controller itself (see docs/DRIVERS.md): that stays in the
+         block driver PD, named in system/kash.system but not shown in this sketch. -->
+    <protection_domain name="storage" priority="190">
+        <program_image path="kash-storage.elf" />
+    </protection_domain>
+
+    <protection_domain name="cellmgr" priority="200">
+        <program_image path="kash-cellmgr.elf" />
+
+        <!-- So the manager can wipe a cell's RAM before the cell may start again. -->
+        <map mr="ram_personal" vaddr="0x1_0000_0000" perms="rw" />
+        <map mr="ram_work"     vaddr="0x2_0000_0000" perms="rw" />
+        <map mr="ram_browser"  vaddr="0x3_0000_0000" perms="rw" />
+
+        <!-- Child ids (40..) must not collide with this PD's channel ids (0..3). -->
+        <protection_domain name="vmm_personal" id="40" priority="100">
+            <program_image path="vmm.elf" />
+            <map mr="ram_personal" vaddr="0x4000_0000" perms="rw" setvar_vaddr="guest_ram_vaddr" />
+            <virtual_machine name="personal">
+                <vcpu id="0" />
+                <map mr="ram_personal" vaddr="0x4000_0000" perms="rwx" />
+            </virtual_machine>
+        </protection_domain>
+
+        <protection_domain name="vmm_work" id="41" priority="100">
+            <program_image path="vmm.elf" />
+            <map mr="ram_work" vaddr="0x4000_0000" perms="rw" setvar_vaddr="guest_ram_vaddr" />
+            <virtual_machine name="work">
+                <vcpu id="0" />
+                <map mr="ram_work" vaddr="0x4000_0000" perms="rwx" />
+            </virtual_machine>
+        </protection_domain>
+
+        <protection_domain name="vmm_browser" id="42" priority="100">
+            <program_image path="vmm.elf" />
+            <map mr="ram_browser" vaddr="0x4000_0000" perms="rw" setvar_vaddr="guest_ram_vaddr" />
+            <virtual_machine name="browser">
+                <vcpu id="0" />
+                <map mr="ram_browser" vaddr="0x4000_0000" perms="rwx" />
+            </virtual_machine>
+        </protection_domain>
+    </protection_domain>
+
+    <!-- UI -> cellmgr (id 0 in cellmgr). The kernel tells cellmgr the call came on channel 0,
+         so only the UI PD can ever be treated as "the human". -->
+    <channel>
+        <end pd="ui" id="0" pp="true" />
+        <end pd="cellmgr" id="0" />
+    </channel>
+
+    <!-- Each VMM -> cellmgr (ids 1..3 in cellmgr; must match CELL_CHANNELS in main.rs). -->
+    <channel>
+        <end pd="vmm_personal" id="1" pp="true" />
+        <end pd="cellmgr" id="1" />
+    </channel>
+    <channel>
+        <end pd="vmm_work" id="1" pp="true" />
+        <end pd="cellmgr" id="2" />
+    </channel>
+    <channel>
+        <end pd="vmm_browser" id="1" pp="true" />
+        <end pd="cellmgr" id="3" />
+    </channel>
+
+    <!-- UI -> storage (channel 0 in storage): reset_cell_data, unlock, lock, drain_events.
+         Only this channel's requests count as "the human did this" (pd/storage/src/main.rs
+         CH_UI), the same rule the cell manager uses for lifecycle requests. -->
+    <channel>
+        <end pd="ui" id="1" pp="true" />
+        <end pd="storage" id="0" />
+    </channel>
+
+    <!-- Each VMM -> storage (channels 10..12 in storage, matching CELL_CHANNELS in
+         pd/storage/src/main.rs). A VMM can only ask for "my disk"; there is no field in the
+         kash-abi wire format for naming another cell's volume. -->
+    <channel>
+        <end pd="vmm_personal" id="2" pp="true" />
+        <end pd="storage" id="10" />
+    </channel>
+    <channel>
+        <end pd="vmm_work" id="2" pp="true" />
+        <end pd="storage" id="11" />
+    </channel>
+    <channel>
+        <end pd="vmm_browser" id="2" pp="true" />
+        <end pd="storage" id="12" />
+    </channel>
+
+    <!-- NOT declared on purpose: any channel between two VMMs, and any channel from storage
+         to a VMM's guest-RAM region (storage only ever sees the blocks it is sent). -->
+
+</system>

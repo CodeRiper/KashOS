@@ -1,0 +1,13 @@
+[package]
+name = "kash-policy"
+description = "Kash security policy: static validation + runtime engine (no_std)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+kash-abi = { path = "../kash-abi" }
+
+[lints]
+workspace = true

@@ -1,0 +1,228 @@
+//! The file tree the shell shows (Files, the Dock's folder stacks, Spotlight, the photo / video viewers) and the
+//! “All Files” access gate.
+//!
+//! * [`Vfs`] is a *snapshot* the kernel hands over (`Desktop::load_fs`). Until it does, a demo tree stands in so every screen has
+//!   something to show. The UI never invents files in a real tree.
+//! * [`Access`] is the unlock state of the whole-filesystem view. The UI check (`verify_local`) is a demo of the flow — the kernel
+//!   must be the one that verifies the passphrase and grants the namespace (`kernel_verify = true` + `UiEvent::AllFilesAuth`),
+//!   and must refuse paths outside the home folders while the gate is shut. Hiding things in the UI is not a security boundary.
+use alloc::string::String;
+use alloc::vec::Vec;
+use crate::icons::FileKind;
+use crate::registry::{AppClass, Registry};
+
+/// One file or folder. `date` is display text (“Today”, “Oct 10”), `size` is bytes, folders have `children`.
+#[derive(Clone, Debug)]
+pub struct Node { pub name: String, pub kind: FileKind, pub size: u64, pub date: &'static str, pub children: Vec<Node> }
+
+fn d(name: &str, date: &'static str, ch: Vec<Node>) -> Node { Node { name: String::from(name), kind: FileKind::Folder, size: 0, date, children: ch } }
+fn f(name: &str, kind: FileKind, size: u64, date: &'static str) -> Node { Node { name: String::from(name), kind, size, date, children: Vec::new() } }
+
+fn reg_folder(c: AppClass) -> Node {
+    let r = Registry::new();
+    let ch: Vec<Node> = r.apps.iter().filter(|a| a.class == c).map(|a| f(&a.name, c.file_kind(), a.size, a.date)).collect();
+    d(c.folder(), "Oct 9", ch)
+}
+
+/// Top-level folders the normal Files app shows. Everything else needs the All Files gate.
+pub const HOME_VISIBLE: [&str; 9] = ["Applications", "CLI Applications", "Drivers", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
+
+/// Is this top-level folder behind the All Files gate?
+pub fn is_gated(top: &str) -> bool { !HOME_VISIBLE.contains(&top) }
+
+/// Demo tree (clearly labelled demo data: names, sizes and dates are made up).
+pub fn demo_tree() -> Node {
+    d("Kash HD", "Today", alloc::vec![
+        reg_folder(AppClass::Gui),
+        reg_folder(AppClass::Cli),
+        reg_folder(AppClass::Driver),
+        d("Desktop", "Today", alloc::vec![
+            f("capture-0412.pcap", FileKind::Pcap, 48_300_000, "Today"), f("Screenshot 2026-10-11.png", FileKind::Image, 2_410_000, "Today"),
+            f("todo.txt", FileKind::Text, 1_024, "Yesterday"),
+        ]),
+        d("Documents", "Oct 10", alloc::vec![
+            d("Reports", "Oct 10", alloc::vec![
+                f("VAPT-mediaxis.pdf", FileKind::Pdf, 3_420_000, "Oct 2"), f("fleet-scan-summary.pdf", FileKind::Pdf, 1_870_000, "Aug 18"),
+                f("sortex-env-exposure.pdf", FileKind::Pdf, 912_000, "Aug 18"),
+            ]),
+            d("Source", "Oct 8", alloc::vec![
+                f("main.rs", FileKind::Code, 6_100, "Oct 8"), f("kvault.rs", FileKind::Code, 41_300, "Oct 6"), f("space.rs", FileKind::Code, 28_900, "Oct 6"),
+                f("Cargo.toml", FileKind::Text, 612, "Oct 3"),
+            ]),
+            f("Phantom-Architecture.pdf", FileKind::Pdf, 5_240_000, "Sep 22"), f("Resume.docx", FileKind::Doc, 184_000, "Sep 30"),
+            f("CTF-notes.txt", FileKind::Text, 9_300, "Oct 1"),
+        ]),
+        d("Downloads", "Today", alloc::vec![
+            f("phantom-kernel.iso", FileKind::Iso, 11_300_000, "Today"), f("tools.zip", FileKind::Archive, 220_000_000, "Oct 9"),
+            f("wordlists.zip", FileKind::Archive, 1_400_000_000, "Sep 28"), f("kali-nethunter.iso", FileKind::Iso, 3_800_000_000, "Sep 5"),
+        ]),
+        d("Pictures", "Oct 5", alloc::vec![
+            f("golden-gate.png", FileKind::Image, 4_800_000, "Oct 5"), f("hud-concept.png", FileKind::Image, 2_100_000, "Oct 2"),
+            f("desk-setup.jpg", FileKind::Image, 3_300_000, "Sep 20"), f("logo-ghost.png", FileKind::Image, 310_000, "Sep 18"),
+            f("lab-rack.jpg", FileKind::Image, 5_900_000, "Sep 3"),
+        ]),
+        d("Music", "Aug 30", alloc::vec![
+            f("Midnight City.mp3", FileKind::Audio, 8_100_000, "Aug 30"), f("Resonance.mp3", FileKind::Audio, 6_900_000, "Aug 30"),
+            f("Nightcall.mp3", FileKind::Audio, 9_400_000, "Aug 30"),
+        ]),
+        d("Videos", "Oct 12", alloc::vec![
+            f("boot-sequence.avi", FileKind::Video, 4_200_000, "Oct 12"), f("lab-walkthrough.mp4", FileKind::Video, 148_000_000, "Oct 4"),
+            f("ctf-finals.mkv", FileKind::Video, 612_000_000, "Sep 14"),
+        ]),
+        // ── behind the All Files gate ──
+        d("Users", "Today", alloc::vec![ d("akash", "Today", alloc::vec![]), d("Shared", "Oct 1", alloc::vec![]) ]),
+        d("System", "Today", alloc::vec![
+            f("phantom-kernel", FileKind::App, 2_400_000, "Today"), f("kcore.cap", FileKind::Doc, 80_000, "Today"), f("kvault.img", FileKind::Archive, 536_870_912, "Today"),
+        ]),
+        { let mut v = d("Vault", "Today", alloc::vec![]); v.kind = FileKind::Vault; v },
+    ])
+}
+
+/// The tree plus a revision counter (bumped on `set_root`, so caches can notice).
+#[derive(Clone, Debug)]
+pub struct Vfs { pub root: Node, pub rev: u32 }
+
+impl Vfs {
+    pub fn demo() -> Vfs { Vfs { root: demo_tree(), rev: 1 } }
+    pub fn set_root(&mut self, root: Node) { self.root = root; self.rev = self.rev.wrapping_add(1); }
+    /// Walk `path` from the root; stops at the deepest folder that exists.
+    pub fn node<'a>(&'a self, path: &[String]) -> &'a Node {
+        let mut n = &self.root;
+        for p in path { if let Some(c) = n.children.iter().find(|c| &c.name == p) { n = c; } else { break; } }
+        n
+    }
+    pub fn exists(&self, path: &[String]) -> bool {
+        let mut n = &self.root;
+        for p in path { match n.children.iter().find(|c| &c.name == p) { Some(c) => n = c, None => return false } }
+        true
+    }
+    /// Children of `path`. With `all == false` the gated top-level folders are left out.
+    pub fn list(&self, path: &[String], all: bool) -> Vec<Node> {
+        let n = self.node(path);
+        n.children.iter().filter(|c| all || !path.is_empty() || !is_gated(&c.name)).cloned().collect()
+    }
+    /// Resolve a `/`-separated path string to its parts.
+    pub fn parts(p: &str) -> Vec<String> { p.split('/').filter(|s| !s.is_empty()).map(String::from).collect() }
+}
+
+// ─────────────────────────── All Files gate ───────────────────────────
+
+/// Minutes of inactivity before the gate shuts again (index into this, see `Access::idle_opt`).
+pub const IDLE_MINUTES: [i64; 4] = [2, 5, 15, 60];
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AccessEvent {
+    /// The user entered a passphrase and asked the kernel to verify it (only when `kernel_verify` is on).
+    AuthRequest { login: String, passphrase: String },
+    /// The gate opened. The kernel should expose the full namespace to this session.
+    Unlocked,
+    /// The gate shut (manual, idle timeout, screen lock, sign-out). The kernel must withdraw the namespace.
+    Locked,
+    /// Wrong passphrase (consecutive failures since the last success).
+    Denied(u32),
+    /// The duress passphrase was typed: unlock the decoy tree instead.
+    Duress,
+}
+
+#[derive(Clone, Debug)]
+pub struct Access {
+    pub unlocked: bool,
+    /// unix seconds at which the unlock lapses if nothing touches it
+    pub expires: i64,
+    /// index into `IDLE_MINUTES`
+    pub idle_opt: usize,
+    /// ask the kernel to verify (UI waits for `Desktop::all_files_result`) instead of checking locally (demo)
+    pub kernel_verify: bool,
+    /// a kernel verdict is awaited
+    pub pending: bool,
+    pub fails: u32,
+    /// unix seconds until which new attempts are refused
+    pub locked_until: i64,
+    /// lock again when the screen locks
+    pub lock_with_screen: bool,
+    pub events: Vec<AccessEvent>,
+}
+
+impl Access {
+    pub fn new() -> Access { Access { unlocked: false, expires: 0, idle_opt: 1, kernel_verify: false, pending: false, fails: 0, locked_until: 0, lock_with_screen: true, events: Vec::new() } }
+    pub fn idle_secs(&self) -> i64 { IDLE_MINUTES[self.idle_opt.min(IDLE_MINUTES.len() - 1)] * 60 }
+    pub fn grant(&mut self, now: i64) { self.unlocked = true; self.expires = now + self.idle_secs(); self.fails = 0; self.locked_until = 0; self.pending = false; self.events.push(AccessEvent::Unlocked); }
+    /// Any use of the whole-filesystem view pushes the deadline out.
+    pub fn touch(&mut self, now: i64) { if self.unlocked { self.expires = now + self.idle_secs(); } }
+    pub fn lock(&mut self) { if self.unlocked { self.unlocked = false; self.events.push(AccessEvent::Locked); } self.pending = false; }
+    pub fn expired(&self, now: i64) -> bool { self.unlocked && now >= self.expires }
+    pub fn deny(&mut self, now: i64) {
+        self.fails += 1; self.pending = false;
+        self.events.push(AccessEvent::Denied(self.fails));
+        // 5 wrong in a row → refuse for 30 s, doubling with every further failure (capped at 10 min)
+        if self.fails >= 5 { let k = (self.fails - 5).min(5); self.locked_until = now + (30i64 << k).min(600); }
+    }
+    pub fn lockout_left(&self, now: i64) -> i64 { (self.locked_until - now).max(0) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(s: &str) -> Vec<String> { Vfs::parts(s) }
+
+    #[test]
+    fn home_view_hides_gated_folders() {
+        let fs = Vfs::demo();
+        let home: Vec<String> = fs.list(&[], false).iter().map(|n| n.name.clone()).collect();
+        for g in ["System", "Vault", "Users"] { assert!(!home.iter().any(|n| n == g), "{} must be gated", g); }
+        for v in ["Documents", "Pictures", "Videos", "Downloads"] { assert!(home.iter().any(|n| n == v), "{} should be visible", v); }
+        let all: Vec<String> = fs.list(&[], true).iter().map(|n| n.name.clone()).collect();
+        for g in ["System", "Vault", "Users"] { assert!(all.iter().any(|n| n == g)); }
+        assert!(is_gated("System") && !is_gated("Documents"));
+    }
+
+    #[test]
+    fn paths_resolve_and_missing_ones_do_not() {
+        let fs = Vfs::demo();
+        assert!(fs.exists(&p("Documents/Reports/VAPT-mediaxis.pdf")));
+        assert!(!fs.exists(&p("Documents/nope")));
+        assert_eq!(fs.node(&p("Pictures")).children.len(), 5);
+        assert_eq!(Vfs::parts("/a//b/"), alloc::vec![String::from("a"), String::from("b")]);
+    }
+
+    #[test]
+    fn set_root_bumps_rev() {
+        let mut fs = Vfs::demo(); let r = fs.rev;
+        fs.set_root(Node { name: String::from("x"), kind: FileKind::Folder, size: 0, date: "", children: Vec::new() });
+        assert_ne!(fs.rev, r); assert!(fs.list(&[], true).is_empty());
+    }
+
+    #[test]
+    fn gate_grants_expires_and_locks_with_events() {
+        let mut a = Access::new();
+        assert!(!a.unlocked && !a.expired(1000));
+        a.grant(1000);
+        assert!(a.unlocked && a.expires == 1000 + 5 * 60);
+        assert!(!a.expired(1000 + 299)); assert!(a.expired(1000 + 300));
+        a.touch(1200); assert_eq!(a.expires, 1200 + 300);
+        a.lock(); assert!(!a.unlocked);
+        a.lock(); // second lock is silent
+        assert_eq!(a.events, alloc::vec![AccessEvent::Unlocked, AccessEvent::Locked]);
+        a.touch(5000); assert!(!a.unlocked, "touch never opens the gate");
+    }
+
+    #[test]
+    fn five_failures_lock_out_with_growing_delay() {
+        let mut a = Access::new();
+        for i in 0..4 { a.deny(100 + i); assert_eq!(a.lockout_left(100 + i), 0); }
+        a.deny(104); assert_eq!(a.lockout_left(104), 30);
+        a.deny(105); assert_eq!(a.lockout_left(105), 60);
+        for _ in 0..10 { a.deny(200); }
+        assert_eq!(a.lockout_left(200), 600, "capped at 10 minutes");
+        a.grant(900); assert_eq!(a.fails, 0); assert_eq!(a.lockout_left(900), 0);
+    }
+
+    #[test]
+    fn idle_options_are_minutes() {
+        let mut a = Access::new();
+        a.idle_opt = 0; assert_eq!(a.idle_secs(), 120);
+        a.idle_opt = 3; assert_eq!(a.idle_secs(), 3600);
+        a.idle_opt = 99; assert_eq!(a.idle_secs(), 3600, "out-of-range index is clamped");
+    }
+}

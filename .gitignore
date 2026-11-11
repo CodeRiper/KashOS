@@ -1,0 +1,23 @@
+# Build targets
+target/
+**/target/
+build-sel4-test/CMakeFiles/
+build-sel4-test/CMakeTmp/
+
+# Large disk images and virtual machines
+*.vdi
+*.img
+*.iso
+source.zip
+
+# Python caches
+__pycache__/
+*.pyc
+
+# IDE / Editor files
+.vscode/
+.idea/
+
+# OS files
+Thumbs.db
+Desktop.ini

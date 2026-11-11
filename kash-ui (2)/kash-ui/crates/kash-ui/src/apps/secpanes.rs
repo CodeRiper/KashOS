@@ -1,0 +1,690 @@
+//! Settings → Security section: Security Center, Exploit Protection, Device Unlock, Hardware & Ports, Network Privacy, Data & Sensors.
+//! All options are plain state in `sys.sec` / `sys.reg`; the kernel is expected to enforce them (see security.rs).
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+use crate::anim::*;
+use crate::apps::privacy::ps_control;
+use crate::apps::settings::Settings;
+use crate::color::*;
+use crate::geom::*;
+use crate::gfx::*;
+use crate::icons::*;
+use crate::mathf::*;
+use crate::registry::*;
+use crate::security::*;
+use crate::text::*;
+use crate::ui::*;
+
+fn note(cx: &mut Ctx, sev: u8, text: String) { let t = cx.sys.unix_secs; cx.sys.sec.log(t, sev, text); }
+
+fn ago(now: i64, t: i64) -> String {
+    let d = (now - t).max(0);
+    if d < 60 { String::from("just now") } else if d < 3600 { format!("{} min ago", d / 60) } else if d < 86400 { format!("{} h ago", d / 3600) } else { format!("{} d ago", d / 86400) }
+}
+
+/// Toggle row that records the change in the security log.
+fn tog(cx: &mut Ctx, g: &mut Group, id: &str, label: &str, sub: &str, v: &mut bool) {
+    let old = *v;
+    cx.row_toggle(g, id, label, sub, v);
+    if *v != old { note(cx, 0, format!("{}: {}", label, if *v { "on" } else { "off" })); }
+}
+
+/// Row with a ‹ value › stepper. The value text glides in from the direction of travel.
+fn step(cx: &mut Ctx, g: &mut Group, id: &str, label: &str, sub: &str, opts: &[&str], v: &mut usize) {
+    let r = cx.group_row(g);
+    let lc = cx.th.label(); let c2 = cx.th.label2();
+    if sub.is_empty() { cx.text(r.x + 14.0, r.cy() + 4.7, label, 13.5, Weight::Regular, lc); }
+    else {
+        cx.text(r.x + 14.0, r.cy() - 2.0, label, 13.5, Weight::Regular, lc);
+        let sub = cx.fonts.fit(sub, 11.5, Weight::Regular, r.w - 14.0 - 228.0 - 18.0);
+        cx.text(r.x + 14.0, r.cy() + 13.0, &sub, 11.5, Weight::Regular, c2);
+    }
+    let w = 210.0; let x0 = r.right() - 14.0 - w; let cy = r.cy();
+    let pill = Rect::new(x0, cy - 13.0, w, 26.0);
+    let (bl, br) = (Rect::new(x0, cy - 13.0, 28.0, 26.0), Rect::new(x0 + w - 28.0, cy - 13.0, 28.0, 26.0));
+    let hl = cx.hit(id_of(id) ^ 0x5701, bl); let hr = cx.hit(id_of(id) ^ 0x5702, br);
+    let n = opts.len();
+    let old = *v;
+    if hl.clicked && *v > 0 { *v -= 1; }
+    if hr.clicked && *v + 1 < n { *v += 1; }
+    let cf = cx.th.control_fill();
+    cx.cv.fill_rrect(pill, 13.0, cf);
+    let hvl = cx.anim(id2(id_of(id), 0x5703), if hl.hovered && *v > 0 { 1.0 } else { 0.0 });
+    let hvr = cx.anim(id2(id_of(id), 0x5704), if hr.hovered && *v + 1 < n { 1.0 } else { 0.0 });
+    let hf = cx.th.hover_fill();
+    if hvl > 0.01 { cx.cv.fill_rrect(bl.inset(1.0), 12.0, hf.fade(hvl)); }
+    if hvr > 0.01 { cx.cv.fill_rrect(br.inset(1.0), 12.0, hf.fade(hvr)); }
+    let (on, off) = (cx.th.label(), cx.th.label4());
+    draw_icon(cx.cv, Icon::ChevL, Rect::new(bl.cx() - 6.0, cy - 6.0, 12.0, 12.0), if *v > 0 { on } else { off });
+    draw_icon(cx.cv, Icon::ChevR, Rect::new(br.cx() - 6.0, cy - 6.0, 12.0, 12.0), if *v + 1 < n { on } else { off });
+    let a = cx.anim_p(id2(id_of(id), 0x5705), *v as f32, Preset::Snappy);
+    let off_x = (*v as f32 - a) * 18.0;
+    let mid = Rect::new(x0 + 28.0, cy - 13.0, w - 56.0, 26.0);
+    cx.cv.push_clip(mid);
+    cx.text_in(Rect::new(mid.x + off_x, mid.y, mid.w, mid.h), opts[(*v).min(n - 1)], 12.5, Weight::Medium, lc, Align::Center);
+    cx.cv.pop_clip();
+    if *v != old { note(cx, 0, format!("{}: {}", label, opts[(*v).min(n - 1)])); }
+}
+
+/// Small coloured capsule with an icon; returns its width.
+fn chip(cx: &mut Ctx, x: f32, y: f32, ic: Icon, text: &str, col: Color) -> f32 {
+    let tw = cx.measure(text, 11.5, Weight::Medium);
+    let w = tw + 34.0;
+    let r = Rect::new(x, y, w, 24.0);
+    cx.cv.fill_rrect(r, 12.0, col.fade(0.15));
+    draw_icon(cx.cv, ic, Rect::new(r.x + 8.0, r.cy() - 6.5, 13.0, 13.0), col);
+    cx.text(r.x + 25.0, r.cy() + 4.2, text, 11.5, Weight::Medium, col);
+    w
+}
+
+fn dot(cx: &mut Ctx, x: f32, y: f32, col: Color) { cx.cv.fill_circle(x, y, 8.0, col.fade(0.16)); cx.cv.fill_circle(x, y, 3.6, col); }
+
+fn sev_col(sev: u8) -> Color { match sev { 0 => Color::hex(0x8E8E93), 1 => Color::hex(0xFF9F0A), _ => Color::hex(0xFF453A) } }
+
+/// Icon + title of a pane at the top (same look as `Settings::card`).
+fn app_icon_of(cx: &mut Ctx, i: usize, r: Rect) {
+    let (k, c) = { let a = &cx.sys.reg.apps[i]; (a.kind, a.class) };
+    match k { Some(k) => cx.app_icon(k, r), None => cx.file_icon(c.file_kind(), r) }
+}
+
+impl Settings {
+    /// Start a staggered reveal block: the block slides up and fades in `i * 60 ms` after the pane opened.
+    fn rv_begin(&self, f: &mut Form, i: usize) -> (f32, f32) {
+        let t = ease_out_cubic((self.pane_age - i as f32 * 0.06) / 0.42);
+        f.y += (1.0 - t) * 16.0;
+        (f.y, t)
+    }
+    fn rv_end(&self, cx: &mut Ctx, f: &mut Form, st: (f32, f32)) {
+        let (y0, t) = st;
+        if t < 0.999 {
+            let wb = cx.th.window_bg();
+            let r = Rect::new(f.x - 14.0, y0 - 8.0, f.w + 28.0, (f.y - y0) + 12.0);
+            cx.cv.fill_rect(r, wb.fade(1.0 - t));
+        }
+        f.y -= (1.0 - t) * 16.0;
+    }
+
+    // ═══════════════════════════════════════ Security Center ═══════════════════════════════════════
+    pub(crate) fn pane_sec_center(&mut self, cx: &mut Ctx, f: &mut Form) {
+        let cs = checks(&*cx.sys);
+        let sc = score(&cs) as f32;
+        self.ring.set(sc);
+        self.ring.update(cx.io.dt);
+        let shown = self.ring.x.clamp(0.0, 100.0);
+        let (gname, gcol) = grade(shown);
+        let gc = Color::hex(gcol);
+        let (n_ok, n_all) = (cs.iter().filter(|c| c.ok).count(), cs.len());
+        let pidx = cx.sys.sec.preset_index();
+
+        // ── hero ──
+        let st = self.rv_begin(f, 0);
+        let r = Rect::new(f.x, f.y, f.w, 176.0);
+        cx.group_box(r);
+        let (ccx, ccy) = (r.x + 98.0, r.cy());
+        for i in 0..7 { let k = i as f32 / 7.0; cx.cv.fill_circle(ccx, ccy, 82.0 - k * 22.0, gc.fade(0.035 * (1.0 - k * 0.5))); }
+        let lab = cx.th.label();
+        cx.cv.ring(ccx, ccy, 58.0, 12.0, lab.fade(0.08));
+        if shown > 0.4 {
+            let a0 = -PI * 0.5;
+            let a1 = a0 + TAU * (shown / 100.0).min(0.9995);
+            cx.cv.arc(ccx, ccy, 58.0, a0, a1, 12.0, gc);
+        }
+        cx.text_in(Rect::new(ccx - 50.0, ccy - 30.0, 100.0, 46.0), &format!("{}", round(shown) as i32), 40.0, Weight::Bold, lab, Align::Center);
+        cx.text_in(Rect::new(ccx - 50.0, ccy + 14.0, 100.0, 18.0), gname, 12.5, Weight::Semibold, gc, Align::Center);
+        let tx = r.x + 208.0;
+        cx.text(tx, r.y + 44.0, "Security Posture", 19.0, Weight::Bold, lab);
+        let l2 = cx.th.label2();
+        let prof = if pidx < 3 { PRESETS[pidx].0 } else { "Custom" };
+        cx.text(tx, r.y + 66.0, &format!("{} of {} protections active · {} profile", n_ok, n_all, prof), 12.5, Weight::Regular, l2);
+        let mut cxp = tx;
+        let gw = cx.sys.anon_gateway && cx.sys.kill_switch;
+        cxp += chip(cx, cxp, r.y + 90.0, Icon::Incognito, if gw { "Gateway on" } else { "Gateway off" }, Color::hex(if gw { 0x30D158 } else { 0xFF9F0A })) + 8.0;
+        let ld = cx.sys.reg.lockdown;
+        cxp += chip(cx, cxp, r.y + 90.0, Icon::Shield, if ld { "Lockdown on" } else { "Lockdown off" }, Color::hex(if ld { 0x30D158 } else { 0x8E8E93 })) + 8.0;
+        let ar = cx.sys.sec.auto_reboot_secs();
+        let art = if ar > 0.0 { format!("Auto-reboot {}", fmt_short(ar)) } else { String::from("Auto-reboot off") };
+        let aw = chip(cx, tx, r.y + 122.0, Icon::Reboot, &art, Color::hex(if ar > 0.0 { 0x0A84FF } else { 0x8E8E93 }));
+        let ucol = if cx.sys.sec.cfg.usb <= 2 { 0x30D158 } else { 0xFF9F0A };
+        let um = format!("USB: {}", USB_MODE[cx.sys.sec.cfg.usb.min(3)]);
+        chip(cx, tx + aw + 8.0, r.y + 122.0, Icon::Usb, &um, Color::hex(ucol));
+        f.y += 176.0 + 18.0;
+        self.rv_end(cx, f, st);
+
+        // ── profiles ──
+        let st = self.rv_begin(f, 1);
+        cx.heading(f, "Security Profile");
+        if pidx == 3 { let c = cx.th.accent(); cx.text_in(Rect::new(f.x, f.y - 22.0, f.w - 6.0, 20.0), "Custom — individual settings differ", 11.5, Weight::Medium, c, Align::Right); }
+        let gap = 10.0; let cw = (f.w - gap * 2.0) / 3.0; let ch = 124.0;
+        let cols = [0x0A84FF, 0xFF9F0A, 0xFF453A];
+        let icons = [Icon::Shield, Icon::Lock, Icon::Incognito];
+        for i in 0..3 {
+            let rr = Rect::new(f.x + i as f32 * (cw + gap), f.y, cw, ch);
+            let id = format!("preset{}", i);
+            let h = cx.hit(id_of(&id), rr);
+            let hv = cx.anim(id2(id_of(&id), 1), if h.hovered { 1.0 } else { 0.0 });
+            let sel = pidx == i;
+            let st_t = cx.anim_p(id2(id_of(&id), 2), if sel { 1.0 } else { 0.0 }, Preset::Bouncy);
+            let rr2 = rr.offset(0.0, -2.0 * hv);
+            let c = Color::hex(cols[i]);
+            if hv > 0.01 { cx.cv.shadow_rrect(rr2.offset(0.0, 3.0), 14.0, 10.0, Color::rgba(0, 0, 0, (40.0 * hv) as u8), true); }
+            let gb = cx.th.group_bg();
+            cx.cv.fill_rrect(rr2, 14.0, gb);
+            if st_t > 0.01 { cx.cv.fill_rrect(rr2, 14.0, c.fade(0.10 * saturate(st_t))); cx.cv.stroke_rrect(rr2, 14.0, 2.0, c.fade(saturate(st_t))); }
+            else { let sep = cx.th.separator(); cx.cv.stroke_rrect(rr2, 14.0, 0.8, sep); }
+            let tile = Rect::new(rr2.x + 14.0, rr2.y + 14.0, 34.0, 34.0);
+            cx.cv.fill_rrect(tile, 10.0, Paint::VGrad { y0: tile.y, y1: tile.bottom(), c0: c.lighten(0.18), c1: c });
+            draw_icon(cx.cv, icons[i], tile.inset(8.0), Color::WHITE);
+            if st_t > 0.02 {
+                let s = saturate(st_t).min(1.15);
+                let b = Rect::new(rr2.right() - 14.0 - 22.0 * s, rr2.y + 14.0 + 6.0 * (1.0 - s), 22.0 * s, 22.0 * s);
+                cx.cv.fill_circle(b.cx(), b.cy(), b.w * 0.5, c);
+                draw_icon(cx.cv, Icon::Check, b.inset(b.w * 0.2), Color::WHITE);
+            }
+            let lb = cx.th.label(); let l2 = cx.th.label2();
+            cx.text(rr2.x + 14.0, rr2.y + 70.0, PRESETS[i].0, 14.0, Weight::Semibold, lb);
+            let lines = cx.fonts.wrap(PRESETS[i].1, 11.0, Weight::Regular, cw - 26.0);
+            for (k, l) in lines.iter().take(3).enumerate() { cx.text(rr2.x + 14.0, rr2.y + 88.0 + k as f32 * 14.0, l, 11.0, Weight::Regular, l2); }
+            if h.clicked && !sel {
+                apply_preset(cx.sys, i);
+                cx.cmds.push(Cmd::Toast(format!("{} security profile applied", PRESETS[i].0)));
+            }
+        }
+        f.y += ch + 18.0;
+        cx.caption(f, "Profiles change many settings at once. You can still adjust every option afterwards; the profile then reads Custom.");
+        self.rv_end(cx, f, st);
+
+        // ── recommendations ──
+        let st = self.rv_begin(f, 2);
+        let fails: Vec<usize> = (0..cs.len()).filter(|i| !cs[*i].ok).collect();
+        let fixable: Vec<usize> = fails.iter().copied().filter(|i| matches!(cs[*i].action, Action::Fix(_))).collect();
+        let head = if fails.is_empty() { String::from("Recommendations") } else { format!("Recommendations · {}", fails.len()) };
+        cx.heading(f, &head);
+        if fixable.len() > 1 && cx.button("fixall", Rect::new(f.x + f.w - 96.0, f.y - 27.0, 96.0, 24.0), "Fix all", true) {
+            for i in fixable.iter() { if let Action::Fix(func) = cs[*i].action { func(cx.sys); } }
+            note(cx, 1, format!("Applied {} recommended fixes", fixable.len()));
+            cx.cmds.push(Cmd::Toast(format!("Applied {} fixes", fixable.len())));
+        }
+        if fails.is_empty() {
+            let mut g = cx.group_begin(f, 1, 56.0);
+            let r = cx.group_row(&mut g);
+            let green = Color::hex(0x30D158);
+            cx.cv.fill_circle(r.x + 28.0, r.cy(), 15.0, green.fade(0.16));
+            draw_icon(cx.cv, Icon::Check, Rect::new(r.x + 20.0, r.cy() - 8.0, 16.0, 16.0), green);
+            let lb = cx.th.label(); let l2 = cx.th.label2();
+            cx.text(r.x + 54.0, r.cy() - 2.0, "Everything recommended is on", 13.5, Weight::Medium, lb);
+            cx.text(r.x + 54.0, r.cy() + 13.0, "Your security posture has no open recommendations.", 11.5, Weight::Regular, l2);
+        } else {
+            let mut g = cx.group_begin(f, fails.len(), 54.0);
+            for (n, i) in fails.iter().enumerate() {
+                let r = cx.group_row(&mut g);
+                let c = &cs[*i];
+                let warn = Color::hex(0xFF9F0A);
+                cx.cv.fill_circle(r.x + 28.0, r.cy(), 15.0, warn.fade(0.16));
+                draw_icon(cx.cv, Icon::Warn, Rect::new(r.x + 20.0, r.cy() - 8.5, 16.0, 16.0), warn);
+                let lb = cx.th.label(); let l2 = cx.th.label2();
+                cx.text(r.x + 54.0, r.cy() - 2.0, c.title, 13.5, Weight::Medium, lb);
+                let d = cx.fonts.fit(c.detail, 11.5, Weight::Regular, r.w - 54.0 - 112.0);
+                cx.text(r.x + 54.0, r.cy() + 13.0, &d, 11.5, Weight::Regular, l2);
+                let br = Rect::new(r.right() - 14.0 - 76.0, r.cy() - 13.0, 76.0, 26.0);
+                match &c.action {
+                    Action::Fix(func) => { if cx.button(&format!("fix{}", n), br, "Fix", true) { func(cx.sys); note(cx, 1, format!("Fixed: {}", c.title)); } }
+                    Action::Review(p) => { if cx.button(&format!("rev{}", n), br, "Review", false) { cx.sys.settings_pane_request = Some(*p); } }
+                    Action::Firmware => { cx.text_in(br, "Firmware", 12.0, Weight::Medium, l2, Align::Right); }
+                }
+            }
+        }
+        self.rv_end(cx, f, st);
+
+        // ── hardware / kernel status ──
+        let st = self.rv_begin(f, 3);
+        cx.heading(f, "Hardware & kernel protections");
+        let rows = cx.sys.sec.hw.rows();
+        let mut g = cx.group_begin(f, rows.len(), 44.0);
+        for (name, sub, ft) in rows.iter() {
+            let r = cx.group_row(&mut g);
+            let col = match ft { Feat::On => Color::hex(0x30D158), Feat::Off => Color::hex(0xFF9F0A), Feat::Absent => Color::hex(0x8E8E93) };
+            dot(cx, r.x + 24.0, r.cy(), col);
+            let lb = cx.th.label(); let l2 = cx.th.label2();
+            cx.text(r.x + 46.0, r.cy() - 2.0, name, 13.0, Weight::Regular, lb);
+            cx.text(r.x + 46.0, r.cy() + 12.0, sub, 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), ft.label(), 12.0, Weight::Medium, if *ft == Feat::On { col } else { l2 }, Align::Right);
+        }
+        let src = cx.sys.sec.hw.source;
+        cx.caption(f, src);
+        self.rv_end(cx, f, st);
+
+        // ── events ──
+        let st = self.rv_begin(f, 4);
+        cx.heading(f, "Recent security events");
+        let now = cx.sys.unix_secs;
+        let evs: Vec<SecEvent> = cx.sys.sec.events.iter().take(6).cloned().collect();
+        let mut g = cx.group_begin(f, evs.len().max(1), 42.0);
+        if evs.is_empty() { let r = cx.group_row(&mut g); let l2 = cx.th.label2(); cx.text(r.x + 14.0, r.cy() + 4.7, "Nothing to report.", 13.0, Weight::Regular, l2); }
+        for e in evs.iter() {
+            let r = cx.group_row(&mut g);
+            dot(cx, r.x + 24.0, r.cy(), sev_col(e.sev));
+            let lb = cx.th.label(); let l2 = cx.th.label2();
+            let t = cx.fonts.fit(&e.text, 12.5, Weight::Regular, r.w - 46.0 - 96.0);
+            cx.text(r.x + 46.0, r.cy() + 4.5, &t, 12.5, Weight::Regular, lb);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), &ago(now, e.t), 11.5, Weight::Regular, l2, Align::Right);
+        }
+        if cx.button("openlog", Rect::new(f.x + f.w - 168.0, f.y - 8.0, 168.0, 28.0), "Open Permission Log", false) { cx.sys.privacy_goto_log = true; }
+        f.y += 38.0;
+        self.rv_end(cx, f, st);
+    }
+
+    // ═══════════════════════════════════════ Exploit Protection ═══════════════════════════════════════
+    pub(crate) fn pane_exploit(&mut self, cx: &mut Ctx, f: &mut Form) {
+        let mut c = cx.sys.sec.cfg;
+        let st = self.rv_begin(f, 0);
+        let r = self.card(cx, f, 96.0, Icon::Cpu, 0xFF9F0A, "Exploit Protection", "Make memory-corruption bugs hard or impossible to exploit");
+        let _ = r;
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 1);
+        cx.heading(f, "Memory safety");
+        let mut g = cx.group_begin(f, 4, 56.0);
+        step(cx, &mut g, "x_tag", "Memory tagging", "Catches use-after-free and overflow bugs", &MEM_TAG, &mut c.mem_tag);
+        tog(cx, &mut g, "x_wx", "Enforce W^X", "No page is ever writable and executable at once", &mut c.wx);
+        tog(cx, &mut g, "x_alloc", "Hardened allocator", "Guard pages, randomised placement and free-list quarantine", &mut c.hardened_alloc);
+        tog(cx, &mut g, "x_zero", "Zero memory on free", "Stops data leaking between allocations", &mut c.zero_free);
+        cx.caption(f, "Uses hardware memory tagging when the CPU has it; otherwise the kernel allocator tags pointers in software.");
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 2);
+        cx.heading(f, "Control-flow integrity");
+        let mut g = cx.group_begin(f, 2, 56.0);
+        tog(cx, &mut g, "x_aslr", "Address-space randomisation", "Kernel and every app load at a random base", &mut c.kaslr);
+        tog(cx, &mut g, "x_stack", "Stack canaries and shadow stacks", "Detect and stop corrupted return addresses", &mut c.stack_prot);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 3);
+        cx.heading(f, "Defaults for newly installed apps");
+        let mut g = cx.group_begin(f, 3, 56.0);
+        tog(cx, &mut g, "x_jit", "Allow JIT compilation", "Writable + executable memory for just-in-time compilers", &mut c.jit_default);
+        tog(cx, &mut g, "x_dyn", "Allow dynamic code loading", "Load and run code from files or memory after launch", &mut c.dyn_code_default);
+        tog(cx, &mut g, "x_dbg", "Allow debugger attach", "Other processes may ptrace the app", &mut c.debug_default);
+        cx.caption(f, "Exceptions for a single app live in Privacy & Security → Applications → the app → Exploit protection.");
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 4);
+        cx.heading(f, "Apps with exceptions");
+        let list: Vec<usize> = (0..cx.sys.reg.apps.len()).filter(|i| { let s = cx.sys.reg.apps[*i].sec; s.compat || s.jit || s.dyn_code || s.debuggable }).collect();
+        if list.is_empty() {
+            let mut g = cx.group_begin(f, 1, 48.0);
+            let r = cx.group_row(&mut g); let l2 = cx.th.label2();
+            cx.text(r.x + 14.0, r.cy() + 4.7, "No app weakens exploit protection.", 13.0, Weight::Regular, l2);
+        } else {
+            let mut g = cx.group_begin(f, list.len(), 52.0);
+            for i in list.iter() {
+                let r = cx.group_row(&mut g);
+                let h = cx.hit(id_of(&format!("xe{}", i)), r);
+                let hv = cx.anim(id2(id_of(&format!("xe{}", i)), 3), if h.hovered { 1.0 } else { 0.0 });
+                if hv > 0.01 { let hf = cx.th.hover_fill().fade(hv); cx.cv.fill_rrect(r.inset(1.0), 10.0, hf); }
+                app_icon_of(cx, *i, Rect::new(r.x + 12.0, r.cy() - 15.0, 30.0, 30.0));
+                let (name, s) = { let a = &cx.sys.reg.apps[*i]; (a.name.clone(), a.sec) };
+                let lb = cx.th.label();
+                cx.text(r.x + 54.0, r.cy() + 4.7, &name, 13.5, Weight::Regular, lb);
+                let mut x = r.right() - 30.0;
+                let tags: [(bool, &str, u32); 4] = [(s.debuggable, "Debuggable", 0x5E5CE6), (s.dyn_code, "Dynamic code", 0xBF5AF2), (s.jit, "JIT", 0xFF9F0A), (s.compat, "Compatibility", 0xFF453A)];
+                for (on, t, col) in tags.iter() {
+                    if !*on { continue; }
+                    let w = cx.measure(t, 11.0, Weight::Medium) + 18.0;
+                    x -= w;
+                    let cr = Rect::new(x, r.cy() - 10.0, w, 20.0);
+                    let cc = Color::hex(*col);
+                    cx.cv.fill_rrect(cr, 10.0, cc.fade(0.16));
+                    cx.text_in(cr, t, 11.0, Weight::Medium, cc, Align::Center);
+                    x -= 6.0;
+                }
+                let l3 = cx.th.label3();
+                draw_icon(cx.cv, Icon::ChevR, Rect::new(r.right() - 24.0, r.cy() - 6.0, 12.0, 12.0), l3);
+                if h.clicked { cx.sys.privacy_request = Some(name); }
+            }
+        }
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 5);
+        cx.heading(f, "Diagnostics");
+        let mut g = cx.group_begin(f, 1, 56.0);
+        tog(cx, &mut g, "x_crash", "Keep crash reports on this device", "Never sent anywhere; readable in the security log", &mut c.crash_reports);
+        self.rv_end(cx, f, st);
+        cx.sys.sec.cfg = c;
+    }
+
+    // ═══════════════════════════════════════ Device Unlock ═══════════════════════════════════════
+    pub(crate) fn pane_unlock(&mut self, cx: &mut Ctx, f: &mut Form) {
+        let mut c = cx.sys.sec.cfg;
+        let st = self.rv_begin(f, 0);
+        self.card(cx, f, 96.0, Icon::Key, 0xBF5AF2, "Device Unlock", "How KashOS knows it is really you");
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 1);
+        cx.heading(f, "Unlock method");
+        let mut g = cx.group_begin(f, 1, 56.0);
+        { let r = cx.group_row(&mut g); let lb = cx.th.label(); let l2 = cx.th.label2();
+          cx.text(r.x + 14.0, r.cy() - 2.0, "Unlock with", 13.5, Weight::Regular, lb);
+          cx.text(r.x + 14.0, r.cy() + 13.0, if c.unlock_pin { "Digits on a keypad — fast, with scrambling" } else { "Letters, digits and symbols — strongest" }, 11.5, Weight::Regular, l2);
+          let mut s = if c.unlock_pin { 1 } else { 0 };
+          if cx.segmented("seg_unlock_mode", Rect::new(r.right() - 14.0 - 200.0, r.cy() - 14.0, 200.0, 28.0), &["Passphrase", "PIN"], &mut s) { c.unlock_pin = s == 1; note(cx, 1, format!("Unlock method: {}", if c.unlock_pin { "PIN" } else { "Passphrase" })); } }
+        self.rv_end(cx, f, st);
+
+        if c.unlock_pin {
+            let st = self.rv_begin(f, 2);
+            cx.heading(f, "PIN");
+            let mut g = cx.group_begin(f, 2, 48.0);
+            let mut pf = core::mem::take(&mut self.pin_f);
+            for (i, (lab, ph, id)) in [("New PIN", "6 or more digits", "pin_new"), ("Verify", "Re-enter", "pin_ver")].iter().enumerate() {
+                let r = cx.group_row(&mut g);
+                let lb = cx.th.label();
+                cx.text(r.x + 14.0, r.cy() + 4.7, lab, 13.5, Weight::Regular, lb);
+                cx.text_field(id, Rect::new(r.right() - 14.0 - 236.0, r.cy() - 15.0, 236.0, 30.0), &mut pf[i], ph, None);
+                pf[i].text.retain(|ch| ch.is_ascii_digit());
+                if pf[i].text.len() > 16 { pf[i].text.truncate(16); }
+                pf[i].caret = pf[i].caret.min(pf[i].text.chars().count());
+            }
+            let br = Rect::new(f.x + f.w - 120.0, f.y - 8.0, 120.0, 30.0);
+            if cx.button("pin_save", br, "Set PIN", true) {
+                if pf[0].text.len() < 6 { self.pin_msg = (String::from("Use at least 6 digits."), false); }
+                else if pf[0].text != pf[1].text { self.pin_msg = (String::from("The two entries don’t match."), false); }
+                else { cx.sys.sec.pin = pf[0].text.clone(); pf[0].text.clear(); pf[1].text.clear(); pf[0].caret = 0; pf[1].caret = 0; self.pin_msg = (String::from("PIN updated."), true); note(cx, 1, String::from("PIN changed")); cx.cmds.push(Cmd::Toast(String::from("PIN updated"))); }
+            }
+            let l2 = cx.th.label2();
+            cx.text(f.x + 6.0, f.y + 12.0, &format!("Current PIN is {} digits long.", cx.sys.sec.pin.len()), 12.0, Weight::Regular, l2);
+            f.y += 38.0;
+            if !self.pin_msg.0.is_empty() { let col = if self.pin_msg.1 { Color::hex(0x30D158) } else { Color::hex(0xFF453A) }; cx.text(f.x + 6.0, f.y - 4.0, &self.pin_msg.0.clone(), 12.0, Weight::Medium, col); f.y += 16.0; }
+            self.pin_f = pf;
+            self.rv_end(cx, f, st);
+        }
+
+        let st = self.rv_begin(f, 3);
+        cx.heading(f, "Keypad privacy");
+        let mut g = cx.group_begin(f, 1, 56.0);
+        tog(cx, &mut g, "u_scr", "Scramble keypad", "Digit positions shuffle every time, so smudges and shoulder-surfing reveal nothing", &mut c.pin_scramble);
+        // live preview of the keypad
+        let pr = Rect::new(f.x, f.y - 6.0, f.w, 70.0);
+        cx.group_box(pr);
+        let lay = keypad_layout(self.pin_seed, c.pin_scramble);
+        let kw = 34.0; let gap = 6.0;
+        let sh = ease_out_cubic(self.pin_shuf);
+        for i in 0..10 {
+            let dy = (1.0 - sh) * if i % 2 == 0 { -12.0 } else { 12.0 };
+            let kr = Rect::new(pr.x + 16.0 + i as f32 * (kw + gap), pr.cy() - 17.0 + dy, kw, 34.0);
+            let cf = cx.th.control_fill();
+            cx.cv.fill_rrect(kr, 10.0, cf.fade(0.35 + 0.65 * sh));
+            let lb = cx.th.label();
+            cx.text_in(kr, &format!("{}", lay[i]), 15.0, Weight::Medium, lb.fade(0.25 + 0.75 * sh), Align::Center);
+        }
+        if cx.button("u_shuffle", Rect::new(pr.right() - 14.0 - 104.0, pr.cy() - 14.0, 104.0, 28.0), "Shuffle", false) { self.pin_seed = self.pin_seed.wrapping_mul(1664525).wrapping_add(1013904223); self.pin_shuf = 0.0; }
+        f.y += 70.0 - 6.0 + 18.0 - 12.0;
+        cx.caption(f, "Preview of the lock-screen keypad. With scrambling on, it looks different every time you wake the screen.");
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 4);
+        cx.heading(f, "Brute-force protection");
+        let mut g = cx.group_begin(f, 2, 56.0);
+        let mut w = c.wipe_after;
+        let names: Vec<&str> = WIPE_AFTER.iter().map(|x| x.0).collect();
+        step(cx, &mut g, "u_wipe", "Erase keys after failed attempts", "Destroys the vault keys; recovery key required afterwards", &names, &mut w);
+        c.wipe_after = w;
+        tog(cx, &mut g, "u_2fa", "Require a security key as well", "Passphrase plus a FIDO2 USB key — the kernel needs a USB-HID driver", &mut c.two_factor);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 5);
+        cx.heading(f, "Auto-reboot");
+        let mut g = cx.group_begin(f, 1, 56.0);
+        let names: Vec<&str> = AUTO_REBOOT.iter().map(|x| x.0).collect();
+        step(cx, &mut g, "u_reboot", "Restart when locked for", "Memory is wiped and keys return to their encrypted-at-rest state", &names, &mut c.auto_reboot);
+        let t = if cx.sys.sec.auto_reboot_left().is_some() { "The countdown starts when the screen locks and stops when you unlock. The lock screen shows a warning for the last 10 minutes." } else { "Auto-reboot is off. Locked sessions stay in memory until you restart." };
+        cx.caption(f, t);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 6);
+        cx.heading(f, "Prompts");
+        let mut g = cx.group_begin(f, 2, 56.0);
+        tog(cx, &mut g, "u_delay", "Permission prompt safety delay", "Allow and Deny ignore clicks for the first second", &mut c.prompt_delay);
+        let mut nl = cx.sys.notif_locked;
+        tog(cx, &mut g, "u_notl", "Show notifications on the lock screen", "Hidden entirely while Lockdown Mode is on", &mut nl);
+        cx.sys.notif_locked = nl;
+        self.rv_end(cx, f, st);
+        cx.sys.sec.cfg = c;
+    }
+
+    // ═══════════════════════════════════════ Hardware & Ports ═══════════════════════════════════════
+    pub(crate) fn pane_hardware(&mut self, cx: &mut Ctx, f: &mut Form) {
+        let mut c = cx.sys.sec.cfg;
+        let st = self.rv_begin(f, 0);
+        self.card(cx, f, 96.0, Icon::Usb, 0x636366, "Hardware & Ports", "Control what can talk to this computer");
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 1);
+        cx.heading(f, "Ports");
+        let mut g = cx.group_begin(f, 3, 56.0);
+        step(cx, &mut g, "h_usb", "USB and Thunderbolt data", USB_NOTE[c.usb.min(3)], &USB_MODE, &mut c.usb);
+        tog(cx, &mut g, "h_dma", "Block unverified DMA", "IOMMU confines every device to the memory it was given", &mut c.dma_guard);
+        tog(cx, &mut g, "h_new", "Ask before enabling new hardware", "New devices stay off until you approve them", &mut c.hotplug_prompt);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 2);
+        cx.heading(f, "Radios");
+        let mut g = cx.group_begin(f, 2, 56.0);
+        step(cx, &mut g, "h_bt", "Bluetooth auto-off", "Turn off after this long with no device connected", &RADIO_TIMEOUT, &mut c.bt_timeout);
+        step(cx, &mut g, "h_wifi", "Wi-Fi auto-off", "Turn off after this long with no network", &RADIO_TIMEOUT, &mut c.wifi_timeout);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 3);
+        cx.heading(f, "Sensor kill switches");
+        let mut g = cx.group_begin(f, 1, 56.0);
+        {
+            let r = cx.group_row(&mut g);
+            let k = c.kill_state();
+            let (lc, l2) = (cx.th.label(), cx.th.label2());
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Sensor Kill Switches", 13.5, Weight::Regular, lc);
+            let sub = if k.any() { format!("{} of 4 sensors blocked{}", k.sensors(), if k.radios { " · radios off" } else { "" }) } else { String::from("Camera, microphone, location, motion sensors and radios") };
+            cx.text(r.x + 14.0, r.cy() + 13.0, &sub, 11.5, Weight::Regular, l2);
+            let h = cx.hit(id_of("h_kill_open"), r);
+            draw_icon(cx.cv, Icon::ChevR, Rect::new(r.right() - 28.0, r.cy() - 6.0, 12.0, 12.0), cx.th.label4());
+            if h.clicked { cx.cmds.push(Cmd::OpenSettingsPane(P_SENSORS)); }
+        }
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 4);
+        cx.heading(f, "Drivers");
+        let drivers = cx.sys.reg.of_class(AppClass::Driver);
+        let mut g = cx.group_begin(f, drivers.len(), 50.0);
+        for i in drivers.iter() {
+            let r = cx.group_row(&mut g);
+            let (name, signed, dma) = { let a = &cx.sys.reg.apps[*i]; (a.name.clone(), a.signed, a.perms[Perm::Dma.idx()]) };
+            let blocked = cx.sys.reg.blocked(*i);
+            cx.file_icon(AppClass::Driver.file_kind(), Rect::new(r.x + 12.0, r.cy() - 15.0, 30.0, 30.0));
+            let lb = cx.th.label(); let l2 = cx.th.label2();
+            cx.text(r.x + 54.0, r.cy() - 2.0, &name, 13.0, Weight::Regular, lb);
+            let sub = if blocked { "Blocked — unsigned driver" } else if !signed { "Unsigned — allowed by your policy" } else if dma == PS::NA { "Signed by KashOS" } else { "Signed by KashOS · uses DMA" };
+            cx.text(r.x + 54.0, r.cy() + 12.5, sub, 11.0, Weight::Regular, if blocked { Color::hex(0xFF453A) } else { l2 });
+            let (txt, col) = if blocked { ("Blocked", 0xFF453A) } else if !signed { ("Unsigned", 0xFF9F0A) } else { ("Loaded", 0x30D158) };
+            let w = cx.measure(txt, 11.5, Weight::Medium) + 20.0;
+            let cr = Rect::new(r.right() - 14.0 - w, r.cy() - 10.0, w, 20.0);
+            let cc = Color::hex(col);
+            cx.cv.fill_rrect(cr, 10.0, cc.fade(0.16));
+            cx.text_in(cr, txt, 11.5, Weight::Medium, cc, Align::Center);
+        }
+        if cx.button("h_perm", Rect::new(f.x + f.w - 210.0, f.y - 8.0, 210.0, 28.0), "Driver permissions…", false) { cx.sys.settings_pane_request = Some(P_PRIVACY); }
+        f.y += 38.0;
+        self.rv_end(cx, f, st);
+        cx.sys.sec.cfg = c;
+    }
+
+    // ═══════════════════════════════════════ Network Privacy ═══════════════════════════════════════
+    pub(crate) fn pane_netpriv(&mut self, cx: &mut Ctx, f: &mut Form) {
+        let mut c = cx.sys.sec.cfg;
+        let st = self.rv_begin(f, 0);
+        self.card(cx, f, 96.0, Icon::Incognito, 0x5E5CE6, "Network Privacy", "Hide who you are and what you look up");
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 1);
+        cx.heading(f, "Anonymity Gateway");
+        let mut g = cx.group_begin(f, 4, 56.0);
+        let (mut a, mut k, mut p) = (cx.sys.anon_gateway, cx.sys.kill_switch, cx.sys.packet_filter);
+        tog(cx, &mut g, "n_gw", "Route all traffic through the gateway", "Nothing leaves this machine except through the tunnel", &mut a);
+        tog(cx, &mut g, "n_ks", "Kill-switch", "Block the network completely if the gateway drops", &mut k);
+        tog(cx, &mut g, "n_pf", "Packet filter", "Default-deny firewall for every app and driver", &mut p);
+        tog(cx, &mut g, "n_in", "Block all inbound connections", "Nothing can start a connection to this computer", &mut c.block_inbound);
+        cx.sys.anon_gateway = a; cx.sys.kill_switch = k; cx.sys.packet_filter = p;
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 2);
+        cx.heading(f, "Identity on the network");
+        let mut g = cx.group_begin(f, 3, 56.0);
+        step(cx, &mut g, "n_mac", "Random MAC address", "A fresh hardware address so networks cannot track you", &MAC_RAND, &mut c.mac_rand);
+        tog(cx, &mut g, "n_host", "Hide device name", "Announce a generic hostname instead of “kash”", &mut c.generic_host);
+        tog(cx, &mut g, "n_v6", "IPv6 privacy addresses", "Temporary random addresses that change regularly", &mut c.ipv6_priv);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 3);
+        cx.heading(f, "Lookups");
+        let mut g = cx.group_begin(f, 3, 56.0);
+        step(cx, &mut g, "n_dns", "DNS", "Hides your lookups from the local network", &DNS_MODE, &mut c.dns);
+        step(cx, &mut g, "n_cc", "Connectivity checks", "Detect captive portals without telling a third party", &CONN_CHECK, &mut c.conn_check);
+        step(cx, &mut g, "n_ts", "Time synchronisation", "Authenticated time keeps certificates valid", &TIME_SYNC, &mut c.time_sync);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 4);
+        self.app_perm_list(cx, f, Perm::Network, "Network access by app");
+        self.rv_end(cx, f, st);
+        cx.sys.sec.cfg = c;
+    }
+
+    // ═══════════════════════════════════════ Data & Sensors ═══════════════════════════════════════
+    pub(crate) fn pane_data(&mut self, cx: &mut Ctx, f: &mut Form) {
+        let mut c = cx.sys.sec.cfg;
+        let st = self.rv_begin(f, 0);
+        self.card(cx, f, 96.0, Icon::Tap, 0x32ADE6, "Data & Sensors", "Give apps only what they need — and nothing more");
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 1);
+        cx.heading(f, "Defaults for new apps");
+        let mut g = cx.group_begin(f, 2, 56.0);
+        step(cx, &mut g, "d_sens", "Motion & sensors", "Accelerometer, gyroscope, light and other sensors", &SENSORS_DEF, &mut c.sensors_default);
+        tog(cx, &mut g, "d_scope", "Storage and Contact Scopes", "New apps only see the files and contacts you hand them", &mut c.scopes_default);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 2);
+        cx.heading(f, "Clipboard");
+        let mut g = cx.group_begin(f, 2, 56.0);
+        step(cx, &mut g, "d_clip", "Clear clipboard after", "Copied passwords do not linger", &CLIP_CLEAR, &mut c.clip_clear);
+        tog(cx, &mut g, "d_paste", "Ask before apps read the clipboard", "Apps only get what you explicitly paste", &mut c.secure_paste);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 3);
+        cx.heading(f, "Screen and input");
+        let mut g = cx.group_begin(f, 3, 56.0);
+        tog(cx, &mut g, "d_cap", "Hide sensitive windows from capture", "Password fields and the vault are blank in screenshots and screen sharing", &mut c.capture_block);
+        tog(cx, &mut g, "d_kb", "Secure keyboard entry", "Other apps cannot observe what you type", &mut c.secure_kb);
+        tog(cx, &mut g, "d_exif", "Strip metadata from shared photos", "Removes location, camera model and timestamps", &mut c.exif_strip);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 4);
+        self.app_perm_list(cx, f, Perm::Sensors, "Motion & sensors by app");
+        self.rv_end(cx, f, st);
+        let st = self.rv_begin(f, 5);
+        self.app_perm_list(cx, f, Perm::Clipboard, "Clipboard by app");
+        self.rv_end(cx, f, st);
+        cx.sys.sec.cfg = c;
+    }
+
+    /// List every app that declares `perm` with an Allow / Ask / Deny control.
+    fn app_perm_list(&mut self, cx: &mut Ctx, f: &mut Form, perm: Perm, title: &str) {
+        cx.heading(f, title);
+        let list = cx.sys.reg.for_perm(perm);
+        if list.is_empty() {
+            let mut g = cx.group_begin(f, 1, 48.0);
+            let r = cx.group_row(&mut g); let l2 = cx.th.label2();
+            cx.text(r.x + 14.0, r.cy() + 4.7, "No app asks for this.", 13.0, Weight::Regular, l2);
+            return;
+        }
+        let mut g = cx.group_begin(f, list.len(), 48.0);
+        let now = cx.sys.unix_secs;
+        for i in list.iter() {
+            let r = cx.group_row(&mut g);
+            let (name, cur) = { let a = &cx.sys.reg.apps[*i]; (a.name.clone(), cx.sys.reg.effective(*i, perm)) };
+            app_icon_of(cx, *i, Rect::new(r.x + 12.0, r.cy() - 14.0, 28.0, 28.0));
+            let lb = cx.th.label();
+            let n = cx.fonts.fit(&name, 13.5, Weight::Regular, r.w - 52.0 - 210.0);
+            cx.text(r.x + 52.0, r.cy() + 4.7, &n, 13.5, Weight::Regular, lb);
+            let id = format!("pl{}_{}", perm.idx(), i);
+            if let Some(ns) = ps_control(cx, &id, Rect::new(r.right() - 14.0 - 186.0, r.cy() - 13.0, 186.0, 26.0), cur, true) { cx.sys.reg.set(*i, perm, ns, now); }
+        }
+        f.y += 0.0;
+    }
+}
+
+impl Settings {
+    // ═══════════════════════════════════════ Sensor Kill Switches ═════════════════════════════════
+    pub(crate) fn pane_sensors(&mut self, cx: &mut Ctx, f: &mut Form) {
+        let mut c = cx.sys.sec.cfg;
+        let k = c.kill_state();
+        let st = self.rv_begin(f, 0);
+        let sub = if k.any() { format!("{} of 4 sensors blocked{}", k.sensors(), if k.radios { " · radios off" } else { "" }) } else { String::from("Everything is available to apps you have allowed") };
+        self.card(cx, f, 96.0, Icon::Shield, if k.any() { 0x30D158 } else { 0x64D2FF }, "Sensor Kill Switches", &sub);
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 1);
+        cx.heading(f, "Master switches");
+        let mut g = cx.group_begin(f, 2, 60.0);
+        tog(cx, &mut g, "k_all", "Block all sensors", "Camera, microphone, location and motion & environment sensors are off for every app", &mut c.sensors_lock);
+        tog(cx, &mut g, "k_radios", "Block all radios", "Wi-Fi, Bluetooth and NFC are powered down — like airplane mode, but you choose", &mut c.radios_lock);
+        cx.caption(f, "Shortcuts: Ctrl Alt S blocks or restores every sensor · Ctrl Alt R does the same for radios. Also in Control Center and Spotlight.");
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 2);
+        cx.heading(f, "Individual sensors");
+        let mut g = cx.group_begin(f, 4, 56.0);
+        let master = c.sensors_lock;
+        {
+            let mut v = master || c.cam_off; let o = v;
+            cx.row_toggle(&mut g, "k_cam", "Camera", if master { "Blocked by Block all sensors" } else { "Blocks every app, even those you have allowed" }, &mut v);
+            if !master && v != o { c.cam_off = v; note(cx, 0, format!("Camera kill switch: {}", if v { "on" } else { "off" })); }
+            let mut v = master || c.mic_off; let o = v;
+            cx.row_toggle(&mut g, "k_mic", "Microphone", if master { "Blocked by Block all sensors" } else { "Blocks every app, even those you have allowed" }, &mut v);
+            if !master && v != o { c.mic_off = v; note(cx, 0, format!("Microphone kill switch: {}", if v { "on" } else { "off" })); }
+            let mut v = master || c.loc_off; let o = v;
+            cx.row_toggle(&mut g, "k_loc", "Location", if master { "Blocked by Block all sensors" } else { "No app can read your position, Wi-Fi or GPS" }, &mut v);
+            if !master && v != o { c.loc_off = v; note(cx, 0, format!("Location kill switch: {}", if v { "on" } else { "off" })); }
+            let mut v = master || c.motion_off; let o = v;
+            cx.row_toggle(&mut g, "k_mot", "Motion & environment", if master { "Blocked by Block all sensors" } else { "Accelerometer, gyroscope, compass, light and pressure" }, &mut v);
+            if !master && v != o { c.motion_off = v; note(cx, 0, format!("Motion sensor kill switch: {}", if v { "on" } else { "off" })); }
+        }
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 3);
+        cx.heading(f, "Right now");
+        let rows: [(Icon, &str, Perm, bool); 5] = [(Icon::Camera, "Camera", Perm::Camera, k.camera), (Icon::Mic, "Microphone", Perm::Microphone, k.microphone), (Icon::Pin, "Location", Perm::Location, k.location),
+            (Icon::Radar, "Motion & environment", Perm::Sensors, k.motion), (Icon::Bluetooth, "Bluetooth & radios", Perm::Bluetooth, k.radios)];
+        let mut g = cx.group_begin(f, rows.len(), 44.0);
+        for (ic, name, perm, killed) in rows.iter() {
+            let r = cx.group_row(&mut g);
+            let (lb, l2) = (cx.th.label(), cx.th.label2());
+            draw_icon(cx.cv, *ic, Rect::new(r.x + 14.0, r.cy() - 9.0, 18.0, 18.0), l2);
+            cx.text(r.x + 44.0, r.cy() + 4.7, name, 13.5, Weight::Regular, lb);
+            let user: Option<String> = cx.sys.reg.active.iter().find(|u| u.perm == *perm).map(|u| cx.sys.reg.apps[u.app].name.clone());
+            let (txt, col) = if *killed { (String::from("Blocked"), Color::hex(0xFF453A)) } else if let Some(n) = user { (format!("In use · {}", n), Color::hex(0x30D158)) } else { (String::from("Idle"), l2) };
+            cx.text_in(Rect::new(r.x, r.y, r.w - 16.0, r.h), &txt, 12.5, Weight::Medium, col, Align::Right);
+        }
+        self.rv_end(cx, f, st);
+
+        let st = self.rv_begin(f, 4);
+        self.app_perm_list(cx, f, Perm::Camera, "Camera by app");
+        self.app_perm_list(cx, f, Perm::Microphone, "Microphone by app");
+        self.app_perm_list(cx, f, Perm::Location, "Location by app");
+        cx.caption(f, "While a switch is on, every app reads as Denied here whatever you granted — turning it off brings the grants back. Apps cannot tell a killed sensor from one that is unplugged.");
+        cx.caption(f, "These switches are shell state. The kernel receives UiEvent::KillSwitches and must power the devices down and refuse their syscalls (see README).");
+        self.rv_end(cx, f, st);
+        cx.sys.sec.cfg = c;
+    }
+}
+
+fn fmt_short(secs: f32) -> String {
+    let s = secs as u64;
+    if s >= 86400 { format!("{} d", s / 86400) } else if s >= 3600 { format!("{} h", s / 3600) } else { format!("{} min", s / 60) }
+}
