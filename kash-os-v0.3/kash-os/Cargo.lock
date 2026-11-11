@@ -242,6 +242,10 @@ name = "kash-fs-api"
 version = "0.3.0"
 
 [[package]]
+name = "kash-hwprobe"
+version = "0.3.0"
+
+[[package]]
 name = "kash-lock"
 version = "0.3.0"
 

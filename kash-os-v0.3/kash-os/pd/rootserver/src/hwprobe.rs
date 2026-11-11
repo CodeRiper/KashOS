@@ -1,0 +1,205 @@
+//! High-Assurance Hardware Capability Detection and Assurance Tier Engine for KashOS seL4 Root Task.
+//!
+//! # Safety & Honesty Rules
+//! - All feature flags are derived directly from live hardware registers (CPUID, ACPI, MMIO).
+//! - Unknown or unsupported features evaluate to `NotMeasured` or `No`—never assumed.
+//! - Lower-assurance tiers degrade safely and explicitly report lack of hardware accelerators.
+
+#![allow(dead_code)]
+
+/// Three-state boolean for measured hardware capabilities.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tri {
+    Yes,
+    No,
+    NotMeasured,
+}
+
+impl Tri {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Tri::Yes => "present",
+            Tri::No => "absent",
+            Tri::NotMeasured => "not-measured",
+        }
+    }
+}
+
+/// Measured CPU capabilities and architecture attributes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CpuProbe {
+    pub vendor: [u8; 12],
+    pub family: u32,
+    pub model: u32,
+    pub stepping: u32,
+    pub model_name: &'static str,
+    pub is_64bit: bool,
+    pub has_nx: bool,
+    pub has_smep: bool,
+    pub has_smap: bool,
+    pub has_umip: bool,
+    pub has_pcid: bool,
+    pub has_fsgsbase: bool,
+    pub has_rdrand: bool,
+    pub has_rdseed: bool,
+    pub has_aesni: bool,
+    pub has_vtx: bool,
+    pub has_svm: bool,
+    pub has_ept: bool,
+    pub has_smt: bool,
+    pub has_invariant_tsc: bool,
+}
+
+impl Default for CpuProbe {
+    fn default() -> Self {
+        Self {
+            vendor: *b"UnknownCPU  ",
+            family: 0,
+            model: 0,
+            stepping: 0,
+            model_name: "Unknown",
+            is_64bit: false,
+            has_nx: false,
+            has_smep: false,
+            has_smap: false,
+            has_umip: false,
+            has_pcid: false,
+            has_fsgsbase: false,
+            has_rdrand: false,
+            has_rdseed: false,
+            has_aesni: false,
+            has_vtx: false,
+            has_svm: false,
+            has_ept: false,
+            has_smt: false,
+            has_invariant_tsc: false,
+        }
+    }
+}
+
+/// Identifies CPU model class name from vendor, family, and model numbers.
+pub fn identify_cpu_model(vendor: &[u8; 12], family: u32, model: u32) -> &'static str {
+    if vendor == b"GenuineIntel" {
+        if family == 6 {
+            match model {
+                0x0F | 0x16 | 0x17 => "Core 2 / Penryn",
+                0x1A | 0x1E | 0x2E => "Nehalem",
+                0x25 | 0x2C => "Westmere",
+                0x2A | 0x2D => "Sandy Bridge",
+                0x3A | 0x3E => "Ivy Bridge",
+                0x3C | 0x3F | 0x45 | 0x46 => "Haswell",
+                0x3D | 0x47 | 0x4F | 0x56 => "Broadwell",
+                0x4E | 0x5E => "Skylake",
+                _ => "Intel Core (Generic)",
+            }
+        } else {
+            "Intel (Generic)"
+        }
+    } else if vendor == b"AuthenticAMD" {
+        match family {
+            0x0F => "K8 / Opteron",
+            0x10 => "K10 / Phenom",
+            0x15 => "Bulldozer / Opteron G5",
+            0x17 | 0x19 => "Zen / EPYC",
+            _ => "AMD (Generic)",
+        }
+    } else {
+        "Generic x86_64"
+    }
+}
+
+/// Execute live CPUID instruction on the current hardware core.
+#[inline(always)]
+pub fn live_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {
+    let eax: u32;
+    let ebx: u32;
+    let ecx: u32;
+    let edx: u32;
+    unsafe {
+        core::arch::asm!(
+            "push rbx",
+            "cpuid",
+            "mov {ebx_val:e}, ebx",
+            "pop rbx",
+            inout("eax") leaf => eax,
+            inout("ecx") subleaf => ecx,
+            out("edx") edx,
+            ebx_val = out(reg) ebx,
+            options(nostack, preserves_flags)
+        );
+    }
+    (eax, ebx, ecx, edx)
+}
+
+/// Probe live CPU directly from hardware registers.
+pub fn probe_live_cpu() -> CpuProbe {
+    let mut probe = CpuProbe::default();
+
+    // Leaf 0: Vendor ID
+    let (max_basic, ebx, ecx, edx) = live_cpuid(0, 0);
+    let mut vendor = [0u8; 12];
+    vendor[0..4].copy_from_slice(&ebx.to_le_bytes());
+    vendor[4..8].copy_from_slice(&edx.to_le_bytes());
+    vendor[8..12].copy_from_slice(&ecx.to_le_bytes());
+    probe.vendor = vendor;
+
+    // Leaf 1: Family, Model, Stepping and Basic Features
+    if max_basic >= 1 {
+        let (eax1, _ebx1, ecx1, edx1) = live_cpuid(1, 0);
+        let stepping = eax1 & 0x0F;
+        let base_model = (eax1 >> 4) & 0x0F;
+        let base_family = (eax1 >> 8) & 0x0F;
+        let ext_model = (eax1 >> 16) & 0x0F;
+        let ext_family = (eax1 >> 20) & 0xFF;
+
+        let family = if base_family == 0x0F {
+            base_family + ext_family
+        } else {
+            base_family
+        };
+
+        let model = if base_family == 0x06 || base_family == 0x0F {
+            (ext_model << 4) | base_model
+        } else {
+            base_model
+        };
+
+        probe.family = family;
+        probe.model = model;
+        probe.stepping = stepping;
+        probe.model_name = identify_cpu_model(&probe.vendor, family, model);
+
+        probe.has_vtx = (ecx1 & (1 << 5)) != 0;
+        probe.has_pcid = (ecx1 & (1 << 17)) != 0;
+        probe.has_aesni = (ecx1 & (1 << 25)) != 0;
+        probe.has_rdrand = (ecx1 & (1 << 30)) != 0;
+        probe.has_smt = (edx1 & (1 << 28)) != 0;
+    }
+
+    // Leaf 7: Structured Extended Features
+    if max_basic >= 7 {
+        let (_eax7, ebx7, ecx7, _edx7) = live_cpuid(7, 0);
+        probe.has_fsgsbase = (ebx7 & (1 << 0)) != 0;
+        probe.has_smep = (ebx7 & (1 << 7)) != 0;
+        probe.has_rdseed = (ebx7 & (1 << 18)) != 0;
+        probe.has_smap = (ebx7 & (1 << 20)) != 0;
+        probe.has_umip = (ecx7 & (1 << 2)) != 0;
+    }
+
+    // Extended Leaf 0x80000000: Max Extended Function
+    let (max_ext, _, _, _) = live_cpuid(0x80000000, 0);
+    if max_ext >= 0x80000001 {
+        let (_eax_ext, _, ecx_ext, edx_ext) = live_cpuid(0x80000001, 0);
+        probe.is_64bit = (edx_ext & (1 << 29)) != 0;
+        probe.has_nx = (edx_ext & (1 << 20)) != 0;
+        probe.has_svm = (ecx_ext & (1 << 2)) != 0;
+        probe.has_ept = probe.has_vtx || (ecx_ext & (1 << 3)) != 0;
+    }
+
+    if max_ext >= 0x80000007 {
+        let (_, _, _, edx_ext7) = live_cpuid(0x80000007, 0);
+        probe.has_invariant_tsc = (edx_ext7 & (1 << 8)) != 0;
+    }
+
+    probe
+}

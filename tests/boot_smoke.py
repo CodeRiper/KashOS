@@ -133,6 +133,10 @@ def run_boot_smoke_test(timeout_sec=15):
         "[ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified",
         "[ROOTSERVER] IPC Buffer memory test: PASSED",
         "[ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.",
+        "[hwprobe] cpu=",
+        "[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=449MiB",
+        "[tier] DMA unprotected | No hardware root of trust | Software entropy | Native+VM cells",
+        "[hwprobe-json] {\"cpu\":",
         "[spawn] child-a ok tcb=",
         "[spawn] child-b ok tcb=",
         "[child-b] heartbeat 1",
@@ -152,6 +156,16 @@ def run_boot_smoke_test(timeout_sec=15):
         else:
             print(f"ASSERTION FAILURE: Missing root task emission '{line}' in serial log!")
             sys.exit(1)
+
+    # Extract hwprobe json if present
+    for line in final_output.splitlines():
+        if line.startswith("[hwprobe-json] "):
+            json_str = line[len("[hwprobe-json] "):].strip()
+            os.makedirs(os.path.join("evidence", "m2"), exist_ok=True)
+            with open(os.path.join("evidence", "m2", "hwprobe.json"), "w", encoding="utf-8") as f:
+                f.write(json_str + "\n")
+            print(f"Captured hardware probe JSON to evidence/m2/hwprobe.json")
+            break
 
     print("\n✓ BOOT SMOKE TEST PASSED: seL4 microkernel (17.0.0 + local patches) and Ring 3 child domains executed successfully without triple fault!")
 

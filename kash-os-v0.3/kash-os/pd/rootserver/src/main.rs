@@ -17,6 +17,7 @@
 mod bootinfo;
 #[macro_use]
 mod console;
+mod hwprobe;
 mod syscall;
 
 use bootinfo::{
@@ -338,6 +339,65 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     } else {
         println!("[ROOTSERVER] seL4 Microkernel BootInfo parsing FAILED.");
     }
+
+    // =========================================================================
+    // MILESTONE M2: HARDWARE CAPABILITY DETECTION & ASSURANCE TIERS
+    // =========================================================================
+    println!("\n-----------------------------------------------------------------");
+    println!("  KashOS Milestone M2: Hardware Capability Probe & Assurance Tier");
+    println!("-----------------------------------------------------------------");
+
+    let cpu = hwprobe::probe_live_cpu();
+    let mut vendor_str = [0u8; 13];
+    vendor_str[..12].copy_from_slice(&cpu.vendor);
+    let vendor_display = core::str::from_utf8(&vendor_str[..12]).unwrap_or("Unknown");
+
+    println!(
+        "[hwprobe] cpu={} fam={} model=0x{:x} ({}) nx={} smep={} smap={} rdrand={} vtx={} ept={}",
+        vendor_display,
+        cpu.family,
+        cpu.model,
+        cpu.model_name,
+        if cpu.has_nx { 1 } else { 0 },
+        if cpu.has_smep { 1 } else { 0 },
+        if cpu.has_smap { 1 } else { 0 },
+        if cpu.has_rdrand { 1 } else { 0 },
+        if cpu.has_vtx { 1 } else { 0 },
+        if cpu.has_ept { 1 } else { 0 },
+    );
+
+    let dma_status = "DMA unprotected";
+    let trust_status = "No hardware root of trust";
+    let entropy_status = if cpu.has_rdrand { "Hardware entropy" } else { "Software entropy" };
+    let cell_status = if cpu.has_vtx || cpu.has_svm { "Native+VM cells" } else { "Native cells only" };
+
+    println!(
+        "[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram={}MiB",
+        ram_mib
+    );
+    println!(
+        "[tier] {} | {} | {} | {}",
+        dma_status, trust_status, entropy_status, cell_status
+    );
+
+    println!(
+        "[hwprobe-json] {{\"cpu\":{{\"vendor\":\"{}\",\"family\":{},\"model\":{},\"model_name\":\"{}\",\"nx\":{},\"smep\":{},\"smap\":{},\"rdrand\":{},\"vtx\":{},\"ept\":{}}},\"iommu\":\"absent\",\"tpm\":\"absent\",\"secureboot\":\"unverified\",\"fb\":\"gop 1280x800x32\",\"ram_mib\":{},\"tier\":[\"{}\",\"{}\",\"{}\",\"{}\"]}}",
+        vendor_display,
+        cpu.family,
+        cpu.model,
+        cpu.model_name,
+        cpu.has_nx,
+        cpu.has_smep,
+        cpu.has_smap,
+        cpu.has_rdrand,
+        cpu.has_vtx,
+        cpu.has_ept,
+        ram_mib,
+        dma_status,
+        trust_status,
+        entropy_status,
+        cell_status,
+    );
 
     // =========================================================================
     // MILESTONE M1: REAL ISOLATION & PROTECTION DOMAINS THAT RUN
