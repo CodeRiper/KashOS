@@ -471,13 +471,13 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
     }
     serial_print("[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)\n");
 
-    // 2. Read Root Task: ROOTSRV.ELF (Module 0)
-    let rootserver_bytes = read_boot_file(cstr16!("\\EFI\\BOOT\\ROOTSRV.ELF"))
-        .or_else(|_| read_boot_file(cstr16!("EFI\\BOOT\\rootsrv.elf")))
-        .or_else(|_| read_boot_file(cstr16!("\\EFI\\BOOT\\ROOTSERVER.ELF")))
+    // 2. Read Root Task: ROOTSERVER.ELF (Module 0)
+    let rootserver_bytes = read_boot_file(cstr16!("\\EFI\\BOOT\\ROOTSERVER.ELF"))
         .or_else(|_| read_boot_file(cstr16!("EFI\\BOOT\\rootserver.elf")))
+        .or_else(|_| read_boot_file(cstr16!("\\EFI\\BOOT\\ROOTSRV.ELF")))
+        .or_else(|_| read_boot_file(cstr16!("EFI\\BOOT\\rootsrv.elf")))
         .or_else(|_| read_boot_file(cstr16!("\\EFI\\BOOT\\CELLMGR.ELF")))
-        .map_err(|_| "Failed to load /EFI/BOOT/rootsrv.elf from boot volume")?;
+        .map_err(|_| "Failed to load /EFI/BOOT/rootserver.elf from boot volume")?;
 
     let (r_hdr, _r_phdrs) = parse_elf64(&rootserver_bytes, "seL4 Root Server (Initial Task)")?;
 

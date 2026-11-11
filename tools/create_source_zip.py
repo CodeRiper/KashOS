@@ -36,7 +36,10 @@ def create_source_zip():
 
             for file in files:
                 ext = os.path.splitext(file)[1].lower()
-                if ext in excluded_exts:
+                # Do not exclude PNG fixtures in testdata (needed for cargo test)
+                if ext == ".png" and "testdata" in root.lower():
+                    pass
+                elif ext in excluded_exts:
                     continue
                 if file.startswith("."):
                     continue

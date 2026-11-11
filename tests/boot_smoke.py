@@ -127,7 +127,6 @@ def run_boot_smoke_test(timeout_sec=15):
 
     # Strictly assert lines emitted by Ring 3 Rust Root Task
     rootserver_assertions = [
-        "[ROOTSERVER] Upstream seL4-17.0.0 microkernel verified.",
         "[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).",
         "[ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)",
         "[ROOTSERVER] Usable Untyped RAM: 449 MiB",
@@ -140,6 +139,10 @@ def run_boot_smoke_test(timeout_sec=15):
         "[RETYPE] Instantiated Child VSpace PML4 at slot #",
         "[RETYPE] Instantiated 4x Physical 4K Frames at slots",
         "[RETYPE] Capability Re-Typing Complete. All child objects instantiated.",
+        "[SUPERVISOR] Child TCB priority assigned (Priority 254): SUCCESS",
+        "[SUPERVISOR] Delegated IPC Endpoint into Child CSpace Slot #1: SUCCESS",
+        "[SUPERVISOR] Delegated Physical RAM Frame into Child CSpace Slot #2: SUCCESS",
+        "[SUPERVISOR] Child Domain Confinement & Lifecycle Suspension: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 

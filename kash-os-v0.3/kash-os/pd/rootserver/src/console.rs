@@ -52,6 +52,13 @@ impl Write for ConsoleWriter {
         puts(s);
         Ok(())
     }
+
+    fn write_char(&mut self, c: char) -> fmt::Result {
+        let mut buf = [0u8; 4];
+        let s = c.encode_utf8(&mut buf);
+        puts(s);
+        Ok(())
+    }
 }
 
 #[macro_export]

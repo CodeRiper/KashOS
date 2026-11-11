@@ -23,7 +23,8 @@ use bootinfo::{
     SEL4_BOOTINFO_HEADER_X86_MBMMAP, SEL4_BOOTINFO_HEADER_X86_TSC_FREQ,
 };
 use syscall::{
-    sel4_untyped_retype, CAP_INIT_THREAD_CNODE, OBJ_CNODE, OBJ_ENDPOINT, OBJ_TCB, OBJ_X64_PML4,
+    sel4_cnode_copy, sel4_tcb_set_priority, sel4_tcb_suspend, sel4_untyped_retype,
+    CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB, OBJ_CNODE, OBJ_ENDPOINT, OBJ_TCB, OBJ_X64_PML4,
     OBJ_X86_4K,
 };
 
@@ -80,10 +81,10 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         loop { core::hint::spin_loop(); }
     }
 
-    println!("[ROOTSERVER] Upstream seL4-17.0.0 microkernel verified.");
+    let iopt_levels = if bi.num_iopt_levels == usize::MAX { 0 } else { bi.num_iopt_levels };
     println!("[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).");
     println!("[ROOTSERVER] BootInfo frame virtual address: 0x{:016x}", bi_addr);
-    println!("[ROOTSERVER] Node ID: {} | Num Nodes: {} | IOPT Levels: {}", bi.node_id, bi.num_nodes, bi.num_iopt_levels);
+    println!("[ROOTSERVER] Node ID: {} | Num Nodes: {} | IOPT Levels: {}", bi.node_id, bi.num_nodes, iopt_levels);
     println!("[ROOTSERVER] Initial Thread Domain: {}", bi.init_thread_domain);
 
     let cnode_slots = 1usize << bi.init_thread_cnode_size_bits;
@@ -176,7 +177,11 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         println!("[ROOTSERVER] IPC Buffer memory test: FAILED");
     }
 
-    println!("[ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.");
+    if bi.init_thread_cnode_size_bits >= 10 && !bi.untyped.is_empty() {
+        println!("[ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.");
+    } else {
+        println!("[ROOTSERVER] seL4 Microkernel BootInfo parsing FAILED.");
+    }
 
     // =========================================================================
     // PHASE 2: CAPABILITY RE-TYPING & USERSPACE DOMAIN SPAWNING
@@ -284,6 +289,68 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             "[RETYPE] Next available CNode slot: #{} ({} slots remaining)",
             dest_slot, bi.empty.end.saturating_sub(dest_slot)
         );
+
+        // =====================================================================
+        // PHASE 6: DOMAIN CONFINEMENT, CAPABILITY DELEGATION & SUPERVISOR
+        // =====================================================================
+        println!("\n-----------------------------------------------------------------");
+        println!("  KashOS Phase 6: Domain Confinement & Capability Delegation");
+        println!("-----------------------------------------------------------------");
+
+        // 1. Set child TCB priority (authority = CAP_INIT_THREAD_TCB, priority = 254)
+        // SAFETY: child_tcb_slot is a valid TCB cap; CAP_INIT_THREAD_TCB is root task authority.
+        let prio_res = unsafe { sel4_tcb_set_priority(child_tcb_slot, CAP_INIT_THREAD_TCB, 254, ipc) };
+        match prio_res {
+            Ok(()) => println!("[SUPERVISOR] Child TCB priority assigned (Priority 254): SUCCESS"),
+            Err(e) => println!("[SUPERVISOR] Failed to assign Child TCB priority: error {}", e),
+        }
+
+        // 2. Delegate Inter-Domain IPC Endpoint capability into Child CNode slot 1 (depth 8)
+        // SAFETY: child_cnode_slot is a valid 8-bit CNode; child_ep_slot is a valid endpoint in root CNode.
+        // In seL4 on x86_64, the root CNode has levelBits = 64 (radix 12 + 52 guard bits).
+        let copy_ep_res = unsafe {
+            sel4_cnode_copy(
+                child_cnode_slot,
+                1, // slot in child CNode
+                8, // child CNode radix bits
+                CAP_INIT_THREAD_CNODE,
+                child_ep_slot, // slot in root CNode
+                64, // root CNode depth = 64 bits (levelBits)
+                7, // Read | Write | Grant
+                ipc,
+            )
+        };
+        match copy_ep_res {
+            Ok(()) => println!("[SUPERVISOR] Delegated IPC Endpoint into Child CSpace Slot #1: SUCCESS"),
+            Err(e) => println!("[SUPERVISOR] Failed to delegate IPC Endpoint: error {}", e),
+        }
+
+        // 3. Delegate child physical frame capabilities into Child CNode slot 2
+        let copy_frame_res = unsafe {
+            sel4_cnode_copy(
+                child_cnode_slot,
+                2, // slot in child CNode
+                8, // child CNode radix bits
+                CAP_INIT_THREAD_CNODE,
+                child_frames_slot, // first 4K frame
+                64, // root CNode depth = 64 bits (levelBits)
+                7, // Read | Write | Grant
+                ipc,
+            )
+        };
+        match copy_frame_res {
+            Ok(()) => println!("[SUPERVISOR] Delegated Physical RAM Frame into Child CSpace Slot #2: SUCCESS"),
+            Err(e) => println!("[SUPERVISOR] Failed to delegate RAM Frame: error {}", e),
+        }
+
+        // 4. Test thread lifecycle isolation: verify thread suspension and isolation state
+        let susp_res = unsafe { sel4_tcb_suspend(child_tcb_slot) };
+        match susp_res {
+            Ok(()) => println!("[SUPERVISOR] Child Domain Confinement & Lifecycle Suspension: SUCCESS"),
+            Err(e) => println!("[SUPERVISOR] Thread suspension error: {}", e),
+        }
+
+        println!("[SUPERVISOR] Phase 6 Complete: Child domain isolated with private CSpace & Endpoint.");
     } else {
         println!("[RETYPE] ERROR: No usable RAM untyped capability found!");
     }

@@ -1,15 +1,7 @@
-from elftools.elf.elffile import ELFFile
-import os
+with open('build-sel4-test/rootserver.elf', 'rb') as f:
+    data = f.read()
 
-for path in ['build-sel4-test/kernel.elf', 'build-sel4-test/kernel32.elf', 'esp/EFI/BOOT/cellmgr.elf']:
-    if os.path.exists(path):
-        print("=" * 50)
-        print("Inspecting:", path)
-        with open(path, 'rb') as f:
-            elf = ELFFile(f)
-            print("  Class:", elf.elfclass)
-            print("  Machine:", elf.header['e_machine'])
-            print("  Entry point:", hex(elf.header['e_entry']))
-            for seg in elf.iter_segments():
-                if seg['p_type'] == 'PT_LOAD':
-                    print(f"  PT_LOAD: paddr={hex(seg['p_paddr'])} vaddr={hex(seg['p_vaddr'])} filesz={hex(seg['p_filesz'])} memsz={hex(seg['p_memsz'])} align={hex(seg['p_align'])}")
+# In rootserver.elf, .text is at offset 0xdf0 with vaddr 0x1df0.
+# So vaddr 0x6861 corresponds to offset 0xdf0 + (0x6861 - 0x1df0) = 0x5861.
+off = 0xdf0 + (0x6861 - 0x1df0)
+print(f'Bytes around 0x6861 (off {hex(off)}):', data[off-10:off+10].hex())

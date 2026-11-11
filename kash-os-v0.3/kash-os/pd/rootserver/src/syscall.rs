@@ -8,8 +8,10 @@ pub const INVOCATION_TCB_READ_REGISTERS: usize = 2;
 pub const INVOCATION_TCB_WRITE_REGISTERS: usize = 3;
 pub const INVOCATION_TCB_CONFIGURE: usize = 5;
 pub const INVOCATION_TCB_SET_PRIORITY: usize = 6;
-pub const INVOCATION_TCB_RESUME: usize = 12;
 pub const INVOCATION_TCB_SUSPEND: usize = 11;
+pub const INVOCATION_TCB_RESUME: usize = 12;
+pub const INVOCATION_CNODE_COPY: usize = 20;
+pub const INVOCATION_CNODE_MINT: usize = 21;
 
 /// Object types from seL4 objecttype.h (x86_64).
 pub const OBJ_UNTYPED: usize = 0;
@@ -117,6 +119,83 @@ pub unsafe fn sel4_untyped_retype(
 
     let err_label = message_info_label(ret_info);
     if err_label == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Set thread execution priority.
+pub unsafe fn sel4_tcb_set_priority(
+    tcb_cap: usize,
+    authority: usize,
+    priority: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = authority;
+    let info = message_info_new(INVOCATION_TCB_SET_PRIORITY, 0, 1, 1);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        tcb_cap,
+        info,
+        priority,
+        0,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Copy a capability from `src_root[src_index]` into `dest_cnode[dest_index]`.
+pub unsafe fn sel4_cnode_copy(
+    dest_cnode: usize,
+    dest_index: usize,
+    dest_depth: usize,
+    src_root: usize,
+    src_index: usize,
+    src_depth: usize,
+    rights: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = src_root;
+    ipc.msg[4] = rights;
+
+    let info = message_info_new(INVOCATION_CNODE_COPY, 0, 1, 5);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        dest_cnode,
+        info,
+        dest_index,
+        dest_depth,
+        src_index,
+        src_depth,
+    );
+
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Suspend thread execution.
+pub unsafe fn sel4_tcb_suspend(tcb_cap: usize) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_TCB_SUSPEND, 0, 0, 0);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, 0, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Resume thread execution.
+pub unsafe fn sel4_tcb_resume(tcb_cap: usize) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_TCB_RESUME, 0, 0, 0);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, 0, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
         Err(mr0)

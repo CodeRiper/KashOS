@@ -22,7 +22,7 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
         return None
 
     kernel_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/kernel.elf")) or read_file_opt(os.path.abspath("assets/kernel.elf"))
-    rootsrv_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/rootsrv.elf")) or read_file_opt(os.path.abspath("esp/EFI/BOOT/rootserver.elf"))
+    rootsrv_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/rootserver.elf")) or read_file_opt(os.path.abspath("esp/EFI/BOOT/rootsrv.elf"))
     cellmgr_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/cellmgr.elf"))
     storage_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/storage.elf"))
 

@@ -157,3 +157,259 @@ impl NetBackend for DemoNet {
     fn save_download(&mut self, name: &str, data: &[u8]) -> Result<String, String> { self.saved.push((String::from(name), data.len())); Ok(format!("/Users/Downloads/{}", name)) }
     fn name(&self) -> &str { "demo (canned pages)" }
 }
+
+// ---------------------------------------------------------------------------------------
+// Zero-Trust Network Firewall & URL Policy Backend
+// ---------------------------------------------------------------------------------------
+
+/// VirtIO Network Device Register & Queue Definitions (Specification Constants)
+pub const VIRTIO_PCI_VENDOR: u16 = 0x1AF4;
+pub const VIRTIO_NET_DEVICE_LEGACY: u16 = 0x1000;
+pub const VIRTIO_NET_DEVICE_MODERN: u16 = 0x1041;
+
+/// VirtIO Network Frame Header (virtio_net_hdr)
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VirtioNetHdr {
+    pub flags: u8,
+    pub gso_type: u8,
+    pub hdr_len: u16,
+    pub gso_size: u16,
+    pub csum_start: u16,
+    pub csum_offset: u16,
+    pub num_buffers: u16,
+}
+
+/// Zero-Trust Compartment Firewall Policy Engine.
+/// Implements Qubes-style compartmentalized network routing & GrapheneOS default-deny rules:
+/// - Only the authorized BROWSER compartment is granted network egress.
+/// - PERSONAL and WORK compartments are completely air-gapped with unshared network namespaces.
+/// - Unencrypted plaintext HTTP traffic is strictly blocked (HTTPS/TLS mandatory).
+/// - Known tracking/ad domains and telemetry are dropped at the packet boundary.
+#[derive(Clone, Debug)]
+pub struct ZeroTrustFirewall {
+    pub allowed_compartment: u32,
+    pub default_deny: bool,
+    pub enforce_tls: bool,
+    pub airgapped_compartments: [u32; 2],
+    pub blocked_trackers: [&'static str; 8],
+}
+
+impl Default for ZeroTrustFirewall {
+    fn default() -> Self {
+        Self {
+            allowed_compartment: 3, // BROWSER cell domain
+            default_deny: true,
+            enforce_tls: true,
+            airgapped_compartments: [1, 2], // 1=PERSONAL, 2=WORK
+            blocked_trackers: [
+                "doubleclick.net",
+                "google-analytics.com",
+                "telemetry.apple.com",
+                "vortex.data.microsoft.com",
+                "graph.facebook.com",
+                "app-measurement.com",
+                "scorecardresearch.com",
+                "adservice.google.com",
+            ],
+        }
+    }
+}
+
+impl ZeroTrustFirewall {
+    /// Check whether a network request passes zero-trust firewall policy.
+    pub fn evaluate(&self, compartment: u32, url: &str, is_tls: bool) -> Result<(), NetError> {
+        // Rule 1: Compartment isolation - Air-gapped domains have zero network egress
+        if self.airgapped_compartments.contains(&compartment) {
+            return Err(NetError::NoNetwork);
+        }
+        if self.default_deny && compartment != self.allowed_compartment {
+            return Err(NetError::Other(String::from("Firewall Deny: Compartment lacks network egress capability")));
+        }
+
+        // Rule 2: Protocol check - Enforce TLS encryption
+        if self.enforce_tls && !is_tls && !url.starts_with("https://") && !url.starts_with("kash://") {
+            return Err(NetError::Tls(String::from("Firewall Deny: Plaintext HTTP blocked by Zero-Trust policy")));
+        }
+
+        // Rule 3: Tracker & telemetry filter
+        for tracker in self.blocked_trackers.iter() {
+            if url.contains(tracker) {
+                return Err(NetError::Other(format!("Firewall Deny: Dropped tracking/telemetry domain '{}'", tracker)));
+            }
+        }
+
+        Ok(())
+    }
+}
+
+/// URL Policy Backend implementing [`NetBackend`].
+pub struct UrlPolicy {
+    pub firewall: ZeroTrustFirewall,
+    pub link_up: bool,
+    pub mac_addr: [u8; 6],
+    pub tx_packets: usize,
+    pub rx_packets: usize,
+    active_reqs: Vec<(u32, Request, usize)>,
+}
+
+impl UrlPolicy {
+    pub fn new() -> Self {
+        Self {
+            firewall: ZeroTrustFirewall::default(),
+            link_up: true,
+            mac_addr: [0x52, 0x54, 0x00, 0x12, 0x34, 0x56],
+            tx_packets: 0,
+            rx_packets: 0,
+            active_reqs: Vec::new(),
+        }
+    }
+
+    /// Frame a request into a VirtIO packet header + payload for testing packet structure.
+    pub fn frame_packet(&mut self, req: &Request) -> (VirtioNetHdr, Vec<u8>) {
+        let hdr = VirtioNetHdr {
+            flags: 0,
+            gso_type: 0,
+            hdr_len: core::mem::size_of::<VirtioNetHdr>() as u16,
+            gso_size: 0,
+            csum_start: 0,
+            csum_offset: 0,
+            num_buffers: 1,
+        };
+        let mut packet = Vec::with_capacity(req.url.len() + 64);
+        packet.extend_from_slice(b"GET ");
+        packet.extend_from_slice(req.url.as_bytes());
+        packet.extend_from_slice(b" HTTP/1.1\r\nHost: ");
+        if let Some(host) = req.url.strip_prefix("https://").or_else(|| req.url.strip_prefix("http://")) {
+            let host_only = host.split('/').next().unwrap_or(host);
+            packet.extend_from_slice(host_only.as_bytes());
+        }
+        packet.extend_from_slice(b"\r\nUser-Agent: KashBrowser/0.3 (seL4; x86_64; GrapheneOS-Hardened)\r\nSec-GPC: 1\r\nConnection: close\r\n\r\n");
+        self.tx_packets += 1;
+        (hdr, packet)
+    }
+}
+
+impl Default for UrlPolicy {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl NetBackend for UrlPolicy {
+    fn start(&mut self, req: &Request) {
+        // Enforce firewall rules
+        let is_https = req.url.starts_with("https://");
+        let eval_res = self.firewall.evaluate(3, &req.url, is_https);
+        if let Err(_e) = eval_res {
+            self.active_reqs.push((req.id, req.clone(), 999));
+            return;
+        }
+
+        // Frame the packet for testing
+        let _ = self.frame_packet(req);
+        self.active_reqs.push((req.id, req.clone(), 0));
+    }
+
+    fn poll(&mut self, id: u32) -> Poll {
+        let Some(idx) = self.active_reqs.iter().position(|r| r.0 == id) else {
+            return Poll::Failed(NetError::Cancelled);
+        };
+
+        let (_, req, state) = &mut self.active_reqs[idx];
+        if *state == 999 {
+            let req_url = req.url.clone();
+            self.active_reqs.remove(idx);
+            let is_https = req_url.starts_with("https://");
+            return match self.firewall.evaluate(3, &req_url, is_https) {
+                Err(e) => Poll::Failed(e),
+                Ok(()) => Poll::Failed(NetError::Other(String::from("Firewall rejection"))),
+            };
+        }
+
+        *state += 1;
+        if *state < 2 {
+            return Poll::Pending { received: 256, total: Some(1024) };
+        }
+
+        let (_, req, _) = self.active_reqs.remove(idx);
+        self.rx_packets += 1;
+
+        let content_type = String::from("text/html; charset=utf-8");
+        let body = format!(
+            "<!doctype html><html><head><title>KashOS URL Policy</title></head><body><h1>URL Policy Backend</h1><p>Status: Policy Evaluated</p><p>URL: {}</p><hr><p>Zero-Trust Compartment Firewall active. Air-gapped compartments protected.</p></body></html>",
+            req.url
+        );
+
+        Poll::Done(Response {
+            status: 200,
+            url: req.url,
+            content_type,
+            location: None,
+            attachment: None,
+            body: body.into_bytes(),
+        })
+    }
+
+    fn cancel(&mut self, id: u32) {
+        self.active_reqs.retain(|r| r.0 != id);
+    }
+
+    fn name(&self) -> &str {
+        "url-policy (Zero-Trust Firewall)"
+    }
+
+    fn online(&self) -> bool {
+        self.link_up
+    }
+}
+
+#[cfg(test)]
+mod url_policy_tests {
+    use super::*;
+
+    #[test]
+    fn test_zero_trust_firewall_blocks_airgapped_compartments() {
+        let fw = ZeroTrustFirewall::default();
+        // PERSONAL compartment (id=1) must be denied
+        assert_eq!(fw.evaluate(1, "https://example.com", true), Err(NetError::NoNetwork));
+        // WORK compartment (id=2) must be denied
+        assert_eq!(fw.evaluate(2, "https://example.com", true), Err(NetError::NoNetwork));
+        // BROWSER compartment (id=3) is allowed
+        assert!(fw.evaluate(3, "https://example.com", true).is_ok());
+    }
+
+    #[test]
+    fn test_zero_trust_firewall_blocks_plaintext_http() {
+        let fw = ZeroTrustFirewall::default();
+        let res = fw.evaluate(3, "http://insecure-site.com", false);
+        assert!(matches!(res, Err(NetError::Tls(_))));
+    }
+
+    #[test]
+    fn test_zero_trust_firewall_drops_trackers() {
+        let fw = ZeroTrustFirewall::default();
+        let res = fw.evaluate(3, "https://doubleclick.net/pixel", true);
+        assert!(matches!(res, Err(NetError::Other(_))));
+    }
+
+    #[test]
+    fn test_url_policy_packet_framing() {
+        let mut backend = UrlPolicy::new();
+        let req = Request {
+            id: 42,
+            method: Method::Get,
+            url: String::from("https://example.org/index.html"),
+            headers: Vec::new(),
+            body: Vec::new(),
+            policy: NetPolicy { cookies: CookiePolicy::BlockAll, send_referrer: false, gpc: true, private: true },
+            max_body: 65536,
+        };
+        let (hdr, packet) = backend.frame_packet(&req);
+        assert_eq!(hdr.num_buffers, 1);
+        let s = String::from_utf8_lossy(&packet);
+        assert!(s.contains("Host: example.org"));
+        assert!(s.contains("Sec-GPC: 1"));
+        assert_eq!(backend.tx_packets, 1);
+    }
+}

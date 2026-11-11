@@ -28,5 +28,5 @@ python3 tests/boot_smoke.py
 
 echo ""
 echo "============================================================"
-echo "  ALL TESTS PASSED CLEANLY (375 unit tests + QEMU seL4 boot)"
+echo "  ALL TESTS PASSED CLEANLY (383 unit tests + QEMU seL4 boot)"
 echo "============================================================"

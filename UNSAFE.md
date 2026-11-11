@@ -30,6 +30,9 @@
 | `src/main.rs:69` | `&*(bi_addr as *const BootInfo)` | `bi_addr` is passed in `RDI` by the seL4 microkernel and verified non-null and page-aligned. Points to the 4 KiB mapped `seL4_BootInfo` frame. |
 | `src/main.rs:125` | `walk_extra_headers` pointer arithmetic | Iterates over extra bootinfo headers appended by the kernel. Offsets and lengths are strictly bounded within `bi.extra_len`. |
 | `src/main.rs:160` | `&mut *bi.ipc_buffer` readback test | Verifies read/write access to the thread's IPC buffer mapped at `bi.ipc_buffer` by seL4. |
+| `src/syscall.rs:126` | `sel4_tcb_set_priority` | Invokes `seL4_TCB_SetPriority` with authority capability (`CAP_INIT_THREAD_TCB`) to configure child thread priority. |
+| `src/syscall.rs:151` | `sel4_cnode_copy` | Invokes `seL4_CNode_Copy` with 64-bit source root depth and 8-bit child CNode radix to delegate endpoints and memory frames. |
+| `src/syscall.rs:182` | `sel4_tcb_suspend` / `resume` | Invokes `seL4_TCB_Suspend` and `seL4_TCB_Resume` to supervise child thread execution lifecycle. |
 
 ---
 

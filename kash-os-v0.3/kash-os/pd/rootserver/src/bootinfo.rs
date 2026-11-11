@@ -173,10 +173,11 @@ impl BootInfo {
     }
 
     /// Calculate total memory-mapped device I/O bytes managed by untyped capabilities.
+    /// Only physical device MMIO below 4 GiB is counted (excluding the 128 TiB upper physical address placeholder).
     pub fn total_device_bytes(&self) -> usize {
         let mut total = 0usize;
         for u in self.untypeds() {
-            if u.is_device_mem() {
+            if u.is_device_mem() && u.paddr < 0x100000000 {
                 total = total.saturating_add(u.size_bytes());
             }
         }
@@ -188,9 +189,9 @@ impl BootInfo {
         self.untypeds().iter().filter(|u| !u.is_device_mem()).count()
     }
 
-    /// Count device memory untypeds.
+    /// Count physical device memory untypeds below 4 GiB.
     pub fn count_device_untypeds(&self) -> usize {
-        self.untypeds().iter().filter(|u| u.is_device_mem()).count()
+        self.untypeds().iter().filter(|u| u.is_device_mem() && u.paddr < 0x100000000).count()
     }
 
     /// Walk extra bootinfo chunks appended after the primary 4 KiB BootInfo frame.

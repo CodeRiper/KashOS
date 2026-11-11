@@ -59,11 +59,9 @@ def main():
         assert entry == 0x1000000, f"Expected entrypoint 0x1000000, got 0x{entry:x}"
 
     # Deploy
-    dest1 = os.path.join(root_dir, 'esp', 'EFI', 'BOOT', 'rootsrv.elf')
     dest2 = os.path.join(root_dir, 'esp', 'EFI', 'BOOT', 'rootserver.elf')
-    shutil.copy2(out_elf, dest1)
     shutil.copy2(out_elf, dest2)
-    print(f"Copied to {dest1} and {dest2}")
+    print(f"Copied to {dest2}")
     return True
 
 if __name__ == '__main__':

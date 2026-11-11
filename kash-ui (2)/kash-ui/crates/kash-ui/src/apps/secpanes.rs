@@ -625,40 +625,44 @@ impl Settings {
         let mut c = cx.sys.sec.cfg;
         let k = c.kill_state();
         let st = self.rv_begin(f, 0);
-        let sub = if k.any() { format!("{} of 4 sensors blocked{}", k.sensors(), if k.radios { " · radios off" } else { "" }) } else { String::from("Everything is available to apps you have allowed") };
-        self.card(cx, f, 96.0, Icon::Shield, if k.any() { 0x30D158 } else { 0x64D2FF }, "Sensor Kill Switches", &sub);
+        let sub = if k.any() {
+            format!("{} of 4 sensors blocked{} [UI preference only (not enforced)]", k.sensors(), if k.radios { " · radios off" } else { "" })
+        } else {
+            String::from("UI preference only (not enforced) — Hardware capabilities not yet revoked")
+        };
+        self.card(cx, f, 96.0, Icon::Shield, if k.any() { 0x30D158 } else { 0x64D2FF }, "Sensor Kill Switches [UI preference only (not enforced)]", &sub);
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 1);
-        cx.heading(f, "Master switches");
+        cx.heading(f, "Master switches [UI preference only (not enforced)]");
         let mut g = cx.group_begin(f, 2, 60.0);
-        tog(cx, &mut g, "k_all", "Block all sensors", "Camera, microphone, location and motion & environment sensors are off for every app", &mut c.sensors_lock);
-        tog(cx, &mut g, "k_radios", "Block all radios", "Wi-Fi, Bluetooth and NFC are powered down — like airplane mode, but you choose", &mut c.radios_lock);
-        cx.caption(f, "Shortcuts: Ctrl Alt S blocks or restores every sensor · Ctrl Alt R does the same for radios. Also in Control Center and Spotlight.");
+        tog(cx, &mut g, "k_all", "Block all sensors (UI preference only)", "Camera, microphone, location and motion sensors are recorded off in UI [UI preference only (not enforced)]", &mut c.sensors_lock);
+        tog(cx, &mut g, "k_radios", "Block all radios (UI preference only)", "Wi-Fi, Bluetooth and NFC marked off in UI [UI preference only (not enforced)]", &mut c.radios_lock);
+        cx.caption(f, "Shortcuts: Ctrl Alt S blocks or restores every sensor · Ctrl Alt R does the same for radios. UI preference only (not enforced).");
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 2);
-        cx.heading(f, "Individual sensors");
+        cx.heading(f, "Individual sensors [UI preference only (not enforced)]");
         let mut g = cx.group_begin(f, 4, 56.0);
         let master = c.sensors_lock;
         {
             let mut v = master || c.cam_off; let o = v;
-            cx.row_toggle(&mut g, "k_cam", "Camera", if master { "Blocked by Block all sensors" } else { "Blocks every app, even those you have allowed" }, &mut v);
+            cx.row_toggle(&mut g, "k_cam", "Camera [UI preference only (not enforced)]", if master { "Blocked by Block all sensors" } else { "Blocks app UI access [UI preference only (not enforced)]" }, &mut v);
             if !master && v != o { c.cam_off = v; note(cx, 0, format!("Camera kill switch: {}", if v { "on" } else { "off" })); }
             let mut v = master || c.mic_off; let o = v;
-            cx.row_toggle(&mut g, "k_mic", "Microphone", if master { "Blocked by Block all sensors" } else { "Blocks every app, even those you have allowed" }, &mut v);
+            cx.row_toggle(&mut g, "k_mic", "Microphone [UI preference only (not enforced)]", if master { "Blocked by Block all sensors" } else { "Blocks app UI access [UI preference only (not enforced)]" }, &mut v);
             if !master && v != o { c.mic_off = v; note(cx, 0, format!("Microphone kill switch: {}", if v { "on" } else { "off" })); }
             let mut v = master || c.loc_off; let o = v;
-            cx.row_toggle(&mut g, "k_loc", "Location", if master { "Blocked by Block all sensors" } else { "No app can read your position, Wi-Fi or GPS" }, &mut v);
+            cx.row_toggle(&mut g, "k_loc", "Location [UI preference only (not enforced)]", if master { "Blocked by Block all sensors" } else { "No app UI access [UI preference only (not enforced)]" }, &mut v);
             if !master && v != o { c.loc_off = v; note(cx, 0, format!("Location kill switch: {}", if v { "on" } else { "off" })); }
             let mut v = master || c.motion_off; let o = v;
-            cx.row_toggle(&mut g, "k_mot", "Motion & environment", if master { "Blocked by Block all sensors" } else { "Accelerometer, gyroscope, compass, light and pressure" }, &mut v);
+            cx.row_toggle(&mut g, "k_mot", "Motion & environment [UI preference only (not enforced)]", if master { "Blocked by Block all sensors" } else { "Accelerometer, gyroscope, compass [UI preference only (not enforced)]" }, &mut v);
             if !master && v != o { c.motion_off = v; note(cx, 0, format!("Motion sensor kill switch: {}", if v { "on" } else { "off" })); }
         }
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 3);
-        cx.heading(f, "Right now");
+        cx.heading(f, "Right now [UI preference only (not enforced)]");
         let rows: [(Icon, &str, Perm, bool); 5] = [(Icon::Camera, "Camera", Perm::Camera, k.camera), (Icon::Mic, "Microphone", Perm::Microphone, k.microphone), (Icon::Pin, "Location", Perm::Location, k.location),
             (Icon::Radar, "Motion & environment", Perm::Sensors, k.motion), (Icon::Bluetooth, "Bluetooth & radios", Perm::Bluetooth, k.radios)];
         let mut g = cx.group_begin(f, rows.len(), 44.0);
@@ -668,7 +672,7 @@ impl Settings {
             draw_icon(cx.cv, *ic, Rect::new(r.x + 14.0, r.cy() - 9.0, 18.0, 18.0), l2);
             cx.text(r.x + 44.0, r.cy() + 4.7, name, 13.5, Weight::Regular, lb);
             let user: Option<String> = cx.sys.reg.active.iter().find(|u| u.perm == *perm).map(|u| cx.sys.reg.apps[u.app].name.clone());
-            let (txt, col) = if *killed { (String::from("Blocked"), Color::hex(0xFF453A)) } else if let Some(n) = user { (format!("In use · {}", n), Color::hex(0x30D158)) } else { (String::from("Idle"), l2) };
+            let (txt, col) = if *killed { (String::from("UI Blocked"), Color::hex(0xFF453A)) } else if let Some(n) = user { (format!("In use · {}", n), Color::hex(0x30D158)) } else { (String::from("Idle"), l2) };
             cx.text_in(Rect::new(r.x, r.y, r.w - 16.0, r.h), &txt, 12.5, Weight::Medium, col, Align::Right);
         }
         self.rv_end(cx, f, st);
@@ -677,8 +681,7 @@ impl Settings {
         self.app_perm_list(cx, f, Perm::Camera, "Camera by app");
         self.app_perm_list(cx, f, Perm::Microphone, "Microphone by app");
         self.app_perm_list(cx, f, Perm::Location, "Location by app");
-        cx.caption(f, "While a switch is on, every app reads as Denied here whatever you granted — turning it off brings the grants back. Apps cannot tell a killed sensor from one that is unplugged.");
-        cx.caption(f, "These switches are shell state. The kernel receives UiEvent::KillSwitches and must power the devices down and refuse their syscalls (see README).");
+        cx.caption(f, "UI preference only (not enforced): These switches record state in the UI. seL4 hardware capabilities are not yet revoked at runtime.");
         self.rv_end(cx, f, st);
         cx.sys.sec.cfg = c;
     }
