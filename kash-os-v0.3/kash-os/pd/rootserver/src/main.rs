@@ -21,6 +21,7 @@ mod hwprobe;
 mod refmon;
 mod storage;
 mod syscall;
+mod ui;
 
 use bootinfo::{
     AcpiRsdpDescriptor, BootInfo, SEL4_BOOTINFO_HEADER_X86_ACPI_RSDP,
@@ -705,6 +706,14 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // SAFETY: IOPortControl capability is verified from BootInfo, dest_slot and ipc buffer are valid.
         unsafe {
             storage::run_milestone_m5(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
+        }
+
+        // -----------------------------------------------------------------
+        // Milestone M6: Input & Unprivileged UI Compositor Domain
+        // -----------------------------------------------------------------
+        // SAFETY: IOPortControl capability is verified from BootInfo, dest_slot and ipc buffer are valid.
+        unsafe {
+            ui::run_milestone_m6(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
         }
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");

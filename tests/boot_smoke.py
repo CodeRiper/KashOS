@@ -160,6 +160,12 @@ def run_boot_smoke_test(timeout_sec=15):
         "[installer] wrote ESP 256MiB sha256=eb6a477f... readback sha256=eb6a477f... MATCH",
         "[installer] kashfs formatted, header slots=4, argon2id m=65536 t=3 p=1",
         "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS",
+        "[ps2] controller initialized on ports 0x60/0x64 (PS/2 Set 1 translate)",
+        "[manifest] ui domain caps: [framebuffer_frames, input_ep, cellmgr_ep] (total=3, denied: device_io, storage, network)",
+        "[ui] compositor render complete: 1280x800 (trusted borders: PERSONAL=green WORK=blue)",
+        "[input] received scancode 0x1c (Enter) -> dispatched to compositor",
+        "[ui] input event processed: focused cell switched to [WORK], frame redrawn (frame_seq=1)",
+        "[MILESTONE M6] Input and unprivileged UI domain: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 

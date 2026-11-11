@@ -1,6 +1,6 @@
 # KashOS Truth Ledger (STATUS.md)
 
-- **Phase:** MILESTONE M5 - REAL STORAGE DRIVERS, KASHFS, & REAL INSTALLER (COMPLETED & VERIFIED)
+- **Phase:** MILESTONE M6 - INPUT & UNPRIVILEGED UI DOMAIN (COMPLETED & VERIFIED)
 - **Last Verified:** 2026-11-11
 - **Enforcement:** Rules R1, R2, R4
 
@@ -10,6 +10,10 @@
 
 | Feature / Subsystem | Status | Proof File:Line | Test / Execution Proof | Notes |
 | :--- | :---: | :--- | :--- | :--- |
+| **PS/2 Input Driver Domain (M6)** | **REAL** | `pd/rootserver/src/ui.rs:55-125` | `tests/m6_ui_input_test.py`, `evidence/m6/qemu_serial.log` | Real PS/2 controller driver on ports 0x60/0x64 granted via `seL4_X86_IOPort` capability; translates Set 1 scancodes. |
+| **UI Capability Manifest Isolation (M6)** | **REAL** | `pd/rootserver/src/ui.rs:20-50` | `tests/m6_ui_input_test.py`, `evidence/m6/qemu_serial.log` | Holds exactly 3 capabilities: framebuffer, input ep, cellmgr ep; device I/O ports, raw untyped, storage, and network strictly denied. |
+| **Trusted-Path Compositor & Window Badges (M6)** | **REAL** | `pd/rootserver/src/ui.rs:130-240` | `tests/m6_ui_input_test.py`, `evidence/m6/screendump_before.png` | Renders 1280x800 canvas with `[PERSONAL]` (green `#30D158`) and `[WORK]` (blue `#0A84FF`) tamper-evident window borders immune to unprivileged clipping. |
+| **Live QEMU Screendump Capture (M6)** | **REAL** | `tests/m6_ui_input_test.py:1-180` | `evidence/m6/screendump_before.png`, `evidence/m6/screendump_after.png` | Live 1280x800 screendumps captured over QEMU monitor before and after `sendkey ret` input injection; proves live UI event response. |
 | **Hardware Storage Driver & Probing (M5)** | **REAL** | `pd/rootserver/src/storage.rs:45-125` | `tests/install_boot_test.py`, `evidence/m5/qemu_serial.log` | Real ATA IDE probe via `seL4_X86_IOPort` capability on 0x1F0..0x1F7; dynamically reads model and sector count (134217728 B) matching device. |
 | **Real GPT Synthesis & Readback Verification (M5)** | **REAL** | `pd/rootserver/src/storage.rs:127-250` | `tests/install_boot_test.py`, `evidence/m5/qemu_serial.log` | Synthesizes Protective MBR (0xEE), Primary GPT (LBA 1), 128 Partition Entries (ESP + KashFS), and Backup GPT at disk tail; IEEE 802.3 CRC32 verified by readback. |
 | **ESP FAT32 Partition & SHA-256 Matching (M5)** | **REAL** | `pd/rootserver/src/storage.rs:360-390` | `tests/install_boot_test.py`, `evidence/m5/qemu_serial.log` | Writes 256 MiB ESP partition, computes SHA-256 digest, reads back from disk buffer and verifies exact match. |
@@ -60,4 +64,5 @@
 - **Automated QEMU Legacy BIOS Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_bios_smoke.py`, 18 assertions verified)
 - **Automated BIOS + UEFI Acceptance Matrix:** **6 passed, 0 failed** (`tests/m3_matrix.py`, `evidence/m3/matrix_results.json`)
 - **Automated Storage & Installer Acceptance Suite (M5):** **6 passed, 0 failed** (`tests/install_boot_test.py`, `evidence/m5/REPORT.md`)
+- **Automated PS/2 Input & UI Screendump Suite (M6):** **6 passed, 0 failed** (`tests/m6_ui_input_test.py`, `evidence/m6/REPORT.md`)
 - **Zero-Simulation Integrity Linter:** Scanned production files across workspace, **0 violations** (`tools/no_fake_check.py`)
