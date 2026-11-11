@@ -1,0 +1,156 @@
+﻿
+running 140 tests
+test media::inflate::tests::output_cap_stops_a_bomb ... ok
+test media::inflate::tests::stored_and_fixed_blocks ... ok
+test media::inflate::tests::garbage_is_an_error_not_a_panic ... ok
+test media::tests::avi_other_containers_and_codecs_are_refused_by_name ... ok
+test media::tests::backend_handle_prefers_kernel_codec_then_builtin ... ok
+test media::tests::bmp_24_and_palette_exact ... ok
+test media::tests::bmp_32_bit_decodes ... ok
+test media::tests::avi_mjpeg_opens_seeks_and_decodes ... ok
+test media::tests::gif_animation_frames_and_delays ... ok
+test media::tests::gif_frame_cap_is_honoured ... ok
+test media::tests::downscale_keeps_aspect_and_average_colour ... ok
+test media::tests::gif_interlaced ... ok
+test media::tests::jpeg_420_and_422 ... ok
+test media::tests::jpeg_444_matches_libjpeg ... ok
+test media::tests::jpeg_dc_only_thumbnail_matches_full_decode_average ... ok
+test media::tests::jpeg_exif_orientation_is_read ... ok
+test media::tests::jpeg_grey ... ok
+test media::tests::jpeg_progressive_is_refused_clearly ... ok
+test media::tests::jpeg_restart_markers ... ok
+test media::tests::jpeg_size_from_headers ... ok
+test media::tests::memory_budget_is_enforced ... ok
+test media::tests::png_16_bit_grey ... ok
+test media::tests::png_1_bit_and_8_bit_grey ... ok
+test media::tests::png_interlaced_adam7 ... ok
+test media::tests::png_palette_with_trns ... ok
+test media::tests::png_rgb_exact ... ok
+test media::tests::png_rgba_exact ... ok
+test media::tests::unknown_and_unsupported_formats_are_named ... ok
+test pointer::tests::decodes_basic_packet ... ok
+test pointer::tests::pointer_clamps_and_accelerates ... ok
+test pointer::tests::resyncs_on_garbage_and_drops_overflow ... ok
+test pointer::tests::sign_extension_and_wheel ... ok
+test pointer::tests::wheel_is_consumed_once ... ok
+test security::tests::grants_come_back_when_the_switch_is_released ... ok
+test security::tests::individual_switch_only_affects_its_sensor_and_sync_is_idempotent ... ok
+test security::tests::master_switch_blocks_every_sensor_for_every_app ... ok
+test security::tests::paranoid_profile_ships_with_location_and_motion_killed ... ok
+test security::tests::radios_lock_turns_the_radios_off_and_denies_bluetooth ... ok
+test security::tests::running_use_is_cut_the_moment_the_switch_flips ... ok
+test shell::dock::tests::launch_bounce_is_three_ballistic_hops_that_land_on_the_baseline ... ok
+test shell::dock::tests::zoom_curve_peaks_under_the_pointer_and_spread_widens_it ... ok
+test shell::dock::tests::zoom_peak_covers_a_useful_range ... ok
+test shell::style::tests::every_preset_has_the_transparent_macos_bar_and_fusion_has_no_chips ... ok
+test shell::widgetkit::tests::every_kind_round_trips_its_key ... ok
+test shell::widgetkit::tests::live_sig_changes_exactly_when_the_shown_digit_does ... ok
+test shell::widgetkit::tests::state_round_trips_and_survives_garbage ... ok
+test shell::widgetkit::tests::timer_and_stopwatch_count_dt ... ok
+test shell::widgetkit::tests::toggle_and_shift ... ok
+test theme::tests::each_surface_slider_moves_only_its_own_glass ... ok
+test theme::tests::transparency_slider_is_stock_in_the_middle_and_monotonic ... ok
+test ui::dock_tests::dock_geometry_follows_the_settings ... ok
+test users::tests::cannot_delete_self_or_last_admin_but_can_delete_others ... ok
+test users::tests::creates_users_and_queues_kernel_events ... ok
+test ui::dock_tests::dock_sig_sees_every_dock_setting_and_reset_restores_stock ... ok
+test users::tests::deleting_a_user_above_the_current_one_keeps_the_current_user ... ok
+test users::tests::disabled_accounts_leave_the_lock_screen ... ok
+test ui::dock_tests::dock_metrics_are_whole_pixels_and_corners_are_concentric ... ok
+test users::tests::login_suggestions_are_valid_and_unique ... ok
+test users::tests::rejects_bad_account_names ... ok
+test users::tests::rejects_short_passphrase_blank_name_and_overflow ... ok
+test users::tests::strength_meter_orders_sensibly ... ok
+test users::tests::switching_records_login_time_and_emits_one_event ... ok
+test vfs::tests::five_failures_lock_out_with_growing_delay ... ok
+test vfs::tests::gate_grants_expires_and_locks_with_events ... ok
+test vfs::tests::home_view_hides_gated_folders ... ok
+test vfs::tests::idle_options_are_minutes ... ok
+test vfs::tests::paths_resolve_and_missing_ones_do_not ... ok
+test vfs::tests::set_root_bumps_rev ... ok
+test web::html::tests::basic_blocks_and_title ... ok
+test web::html::tests::charsets ... ok
+test web::html::tests::entities ... ok
+test web::html::tests::forms ... ok
+test web::html::tests::hidden_and_noscript_and_garbage ... ok
+test web::html::tests::links_resolve_and_nest ... ok
+test web::html::tests::lists_and_quotes ... ok
+test web::html::tests::pre_keeps_whitespace ... ok
+test web::html::tests::refresh_and_base ... ok
+test web::html::tests::tables ... ok
+test web::html::tests::trackers_and_images ... ok
+test web::layout::tests::code_block_and_quote_have_backgrounds ... ok
+test web::layout::tests::controls_and_images_get_boxes ... ok
+test web::layout::tests::finds_text_case_insensitively ... ok
+test web::layout::tests::links_keep_their_index_and_merge ... ok
+test web::layout::tests::long_word_is_broken ... ok
+test web::layout::tests::lists_have_markers_and_indent ... ok
+test web::layout::tests::table_columns_fit_the_width ... ok
+test web::layout::tests::wraps_and_stays_inside ... ok
+test web::pages::tests::actions_parse ... ok
+test web::layout::tests::zoom_scales_and_narrow_widths_do_not_panic ... ok
+test web::pages::tests::pages_render_and_escape ... ok
+test web::pages::tests::private_start_page_says_so ... ok
+test web::pages::tests::sensor_page_reflects_kill_switches ... ok
+test web::privacy::tests::matches_subdomains_only ... ok
+test web::pages::tests::settings_links_cover_every_toggle ... ok
+test web::store::tests::history_rules ... ok
+test web::store::tests::roundtrip ... ok
+test web::store::tests::search_and_suggest ... ok
+test web::tab::tests::content_sniffing ... ok
+test web::tab::tests::bookmark_and_history_pages_work_through_the_tab ... ok
+test web::tab::tests::back_forward_and_scroll_restore ... ok
+test web::tab::tests::downloads_are_saved_not_rendered ... ok
+test web::tab::tests::form_get_builds_the_query ... ok
+test web::tab::tests::http_errors_without_a_body_get_an_error_page ... ok
+test web::tab::tests::https_exemptions ... ok
+test web::tab::tests::http_is_upgraded_and_tracking_params_removed ... ok
+test web::tab::tests::https_only_never_silently_downgrades ... ok
+test web::tab::tests::https_page_loads_and_is_recorded ... ok
+test web::tab::tests::internal_start_page_loads_synchronously ... ok
+test web::tab::tests::offline_backend_explains_itself ... ok
+test web::tab::tests::plain_text_and_json_show_as_code_pages ... ok
+test web::tab::tests::post_forms_send_a_body ... ok
+test web::tab::tests::private_tabs_leave_no_history ... ok
+test web::tab::tests::radio_groups_and_checkboxes ... ok
+test web::tab::tests::referrer_only_when_enabled_and_never_the_path ... ok
+test web::tab::tests::redirects_are_followed_with_rules_reapplied ... ok
+test web::tab::tests::requests_carry_the_privacy_settings ... ok
+test web::tab::tests::script_only_pages_say_so_and_meta_refresh_follows ... ok
+test web::tab::tests::search_words_use_the_engine ... ok
+test web::tab::tests::tracker_hosts_are_blocked_until_allowed ... ok
+test web::tab::tests::unknown_host_shows_an_error_page_and_unsupported_schemes_are_refused ... ok
+test web::url::tests::coding ... ok
+test web::url::tests::domains ... ok
+test web::tab::tests::settings_links_change_state_and_refresh_the_page ... ok
+test web::url::tests::joins ... ok
+test web::url::tests::omnibox ... ok
+test web::url::tests::parses_and_prints ... ok
+test web::url::tests::strips_trackers ... ok
+test wm::tests::caption_buttons_fit_the_reserved_corner ... ok
+test wm::tests::edge_zone_picks_halves_corners_and_max ... ok
+test wm::tests::every_tile_mode_stays_inside_without_overlap ... ok
+test wm::tests::flyout_stays_on_screen ... ok
+test wm::tests::gaps_are_respected ... ok
+test wm::tests::master_stack_shape ... ok
+test wm::tests::snap_layouts_tile_the_area ... ok
+test wm::tests::tiles_without_gap_cover_the_whole_area ... ok
+test wm::tests::workspace_stepping_and_counts ... ok
+test wm::tests::zones_fit_and_do_not_overlap ... ok
+test web::html::tests::bounded_on_hostile_input ... ok
+test raster::tests::matches_fontdue ... ok
+test media::tests::corrupted_and_truncated_files_never_panic ... ok
+
+test result: ok. 140 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test crates\kash-ui\src\pointer.rs - pointer (line 4) ... ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

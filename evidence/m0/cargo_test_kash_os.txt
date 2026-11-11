@@ -1,0 +1,325 @@
+﻿
+running 7 tests
+test tests::every_enum_value_round_trips_and_nothing_else_decodes ... ok
+test tests::requests_round_trip ... ok
+test tests::responses_round_trip ... ok
+test tests::strictness_out_of_range_values_are_rejected ... ok
+test tests::strictness_unused_words_must_be_zero ... ok
+test tests::strictness_wrong_length_is_rejected ... ok
+test tests::decode_never_panics_and_encoding_is_canonical ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 36 tests
+test reference::tests::dma_windows_are_inside_the_pool_and_not_inside_any_cell_ram_map ... ok
+test reference::tests::the_dev_system_would_not_pass_as_a_release ... ok
+test reference::tests::the_reference_systems_are_valid_with_the_reference_cell_policy ... ok
+test reference::tests::without_an_iommu_the_driver_vms_are_refused_even_with_accepted_risk ... ok
+test supervisor::tests::a_clock_that_goes_backwards_counts_old_faults_as_recent ... ok
+test supervisor::tests::a_crash_loop_ends_in_quarantine ... ok
+test supervisor::tests::calls_in_the_wrong_state_are_refused ... ok
+test supervisor::tests::clearing_quarantine_before_the_wipe_is_refused ... ok
+test supervisor::tests::drivers_are_independent ... ok
+test supervisor::tests::faults_spread_far_apart_never_cause_quarantine ... ok
+test supervisor::tests::normal_start ... ok
+test supervisor::tests::restart_needs_the_backoff_to_pass_and_the_wipe_to_finish ... ok
+test supervisor::tests::the_delay_doubles_with_each_recent_fault ... ok
+test supervisor::tests::too_many_drivers_are_refused ... ok
+test usb::tests::always_mode_on_a_locked_screen_only_takes_known_devices ... ok
+test usb::tests::approval_is_per_device ... ok
+test usb::tests::before_first_unlock_only_keyboards_and_hubs ... ok
+test usb::tests::mode_can_be_changed ... ok
+test usb::tests::off_and_charge_only_never_allow_data ... ok
+test usb::tests::the_approval_table_is_bounded_and_forgets_the_oldest ... ok
+test usb::tests::unlocked_unknown_devices_need_the_user ... ok
+test usb::tests::when_unlocked_blocks_new_devices_on_a_locked_screen ... ok
+test validate::tests::d10_cpu_is_never_overcommitted ... ok
+test validate::tests::d1_identity ... ok
+test validate::tests::d2_mmio_must_be_page_aligned_and_exclusive ... ok
+test validate::tests::d2_two_drivers_never_share_registers ... ok
+test validate::tests::d3_interrupts_are_exclusive ... ok
+test validate::tests::d4_dma_windows ... ok
+test validate::tests::d5_no_iommu_means_no_dma_for_vms_and_explicit_consent_for_native_drivers ... ok
+test validate::tests::d6_drivers_only_talk_to_their_own_service ... ok
+test validate::tests::d7_every_raw_hardware_grant_needs_a_driver ... ok
+test validate::tests::d7_linux_driver_vms ... ok
+test validate::tests::d8_no_debug_interface_in_release ... ok
+test validate::tests::d9_resource_and_restart_settings ... ok
+test validate::tests::well_formed_drivers_are_accepted ... ok
+test validate::tests::accepted_driver_sets_always_satisfy_the_rules ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 10 tests
+test block::tests::range_checks ... ok
+test memfs::tests::many_handles_do_not_confuse_each_other ... ok
+test memfs::tests::memfs_passes_the_conformance_suite ... ok
+test memfs::tests::size_limits_are_enforced ... ok
+test name::tests::accepts_ordinary_names ... ok
+test name::tests::rejects_dangerous_names ... ok
+test name::tests::rejects_invalid_utf8 ... ok
+test rights::tests::contains_and_subset ... ok
+test rights::tests::attenuation_never_grows ... ok
+test rights::tests::union_cannot_set_unknown_bits ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 25 tests
+test tests::a_clock_that_goes_backwards_locks_and_reboots ... ok
+test tests::a_correct_guess_resets_the_counter_and_the_delay ... ok
+test tests::a_fresh_machine_is_before_first_unlock_and_the_right_passphrase_gets_in ... ok
+test tests::a_freshly_booted_machine_never_reboots_itself ... ok
+test tests::an_interrupted_last_attempt_counts_as_failed ... ok
+test tests::an_unlock_from_the_locked_state_needs_the_passphrase_and_obeys_the_throttle ... ok
+test tests::auto_reboot_fires_once_and_not_before_its_time ... ok
+test tests::config_validation ... ok
+test tests::cutting_the_power_does_not_buy_a_free_guess ... ok
+test tests::duress_while_an_attempt_is_running_cancels_it ... ok
+test tests::duress_wipes_in_every_state_even_while_throttled ... ok
+test tests::guessing_is_refused_while_unlocked ... ok
+test tests::idle_lock_and_touch ... ok
+test tests::only_one_guess_at_a_time_and_tickets_are_checked ... ok
+test tests::order_list_is_bounded ... ok
+test tests::panic_wipe_works_like_duress ... ok
+test tests::rebooting_does_not_shorten_a_lockout ... ok
+test tests::the_counter_goes_up_before_the_passphrase_is_checked ... ok
+test tests::the_delay_schedule ... ok
+test tests::the_last_permitted_attempt_can_still_succeed ... ok
+test tests::too_many_failures_wipe_the_keys ... ok
+test tests::touching_a_locked_machine_does_not_unlock_it ... ok
+test tests::unlocking_again_cancels_a_pending_reboot_and_restarts_the_clock ... ok
+test tests::wipe_after_zero_means_never_wipe ... ok
+test tests::wrong_guesses_are_throttled_with_growing_delays ... ok
+
+test result: ok. 25 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 24 tests
+test broker::tests::a_broker_refuses_invalid_manifests ... ok
+test broker::tests::a_native_app_uses_the_same_model ... ok
+test broker::tests::a_cut_off_queue_that_overflows_fails_closed ... ok
+test broker::tests::everything_starts_denied ... ok
+test broker::tests::indicators_list_every_sensor_in_use_and_only_sensors ... ok
+test broker::tests::locking_ends_session_grants_but_keeps_always_grants ... ok
+test broker::tests::lowering_to_ask_also_cuts_off_but_raising_does_not ... ok
+test broker::tests::one_apps_grants_never_leak_to_another_app ... ok
+test broker::tests::only_the_trusted_ui_can_change_grants ... ok
+test broker::tests::revocation_cuts_an_active_sensor_off_at_once ... ok
+test broker::tests::revoke_all_takes_back_everything ... ok
+test broker::tests::storage_scopes_are_separate_permissions ... ok
+test broker::tests::the_grant_levels ... ok
+test broker::tests::the_log_has_no_content_and_wraps ... ok
+test broker::tests::undeclared_permissions_are_refused_without_even_a_prompt ... ok
+test model::tests::a_manifest_cannot_ask_for_more_than_its_cell_allows ... ok
+test model::tests::identity_and_cell_rules ... ok
+test model::tests::manifests_with_bad_paths_or_env_are_rejected ... ok
+test model::tests::request_list_rules ... ok
+test model::tests::scope_paths_are_checked ... ok
+test model::tests::slots_round_trip ... ok
+test model::tests::the_reference_apps_are_valid ... ok
+test model::tests::the_web_app_can_use_sensors_in_its_own_cell ... ok
+test model::tests::too_many_apps_and_scopes ... ok
+
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 45 tests
+test engine::tests::a_cell_may_stop_itself_but_not_a_stranger ... ok
+test engine::tests::a_clock_that_goes_backwards_fails_closed ... ok
+test engine::tests::a_gesture_expires ... ok
+test engine::tests::a_gesture_is_single_use ... ok
+test engine::tests::a_gesture_is_bound_to_source_destination_and_kind ... ok
+test engine::tests::a_nonce_cannot_be_registered_twice ... ok
+test engine::tests::audit_records_decisions_oldest_first_and_wraps ... ok
+test engine::tests::both_cells_must_be_running ... ok
+test engine::tests::bucket_arithmetic ... ok
+test engine::tests::cells_need_a_spawn_grant_to_start_others ... ok
+test engine::tests::completion_calls_are_only_accepted_in_the_right_state ... ok
+test engine::tests::double_start_and_stop_of_stopped_cell_are_rejected ... ok
+test engine::tests::engine_refuses_an_invalid_policy ... ok
+test engine::tests::fault_halts_and_forces_a_wipe ... ok
+test engine::tests::gestures_for_unknown_or_identical_cells_are_refused ... ok
+test engine::tests::no_peer_grant_means_no_transfer_and_no_gesture ... ok
+test engine::tests::rate_limit_blunts_probing_and_refills_over_time ... ok
+test engine::tests::reset_boots_again_only_after_wipe ... ok
+test engine::tests::size_limit_is_the_smaller_of_the_two_cells ... ok
+test engine::tests::start_stop_wipe_start ... ok
+test engine::tests::the_expiry_boundary_is_inclusive ... ok
+test engine::tests::the_gesture_table_is_bounded_and_recovers ... ok
+test engine::tests::the_newest_matching_gesture_wins ... ok
+test engine::tests::transfer_without_a_user_gesture_is_refused ... ok
+test engine::tests::ui_cannot_touch_system_cells ... ok
+test engine::tests::unknown_cells_are_rejected ... ok
+test reference::tests::every_cell_id_constant_matches_its_table_entry ... ok
+test reference::tests::hostile_cells_never_have_a_direct_route_and_secrets_never_see_a_network ... ok
+test reference::tests::the_reference_policy_is_valid ... ok
+test validate::tests::cpu_ppm_adds_up ... ok
+test validate::tests::empty_policy_is_valid ... ok
+test validate::tests::r10_unknown_volume ... ok
+test validate::tests::r11_hostile_cells_get_no_sensors ... ok
+test validate::tests::r1_too_many_cells_and_volumes ... ok
+test validate::tests::r2_identity ... ok
+test validate::tests::r3_cpu_is_never_overcommitted ... ok
+test validate::tests::r3_limits ... ok
+test validate::tests::r4_peers_must_be_symmetric_real_and_not_self ... ok
+test validate::tests::r4_rpc_only_within_trust_or_with_system ... ok
+test validate::tests::r5_network_rules ... ok
+test validate::tests::r6_secret_holders_are_isolated_from_the_network_and_from_hostile_cells ... ok
+test validate::tests::r7_raw_hardware_only_in_driver_vms_and_they_are_boxed_in ... ok
+test validate::tests::r8_disposable_cells_have_no_writable_storage ... ok
+test validate::tests::r9_spawn_rules ... ok
+test validate::tests::accepted_policies_always_satisfy_the_rules ... ok
+
+test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+
+running 9 tests
+test tests::bad_inputs_are_refused ... ok
+test tests::display_modes ... ok
+test tests::nested_user_namespaces_only_for_browsers ... ok
+test tests::network_only_when_granted ... ok
+test tests::seccomp_descriptor_is_passed_on ... ok
+test tests::storage_scopes_appear_only_when_granted_and_keep_their_mode ... ok
+test tests::the_isolation_is_always_there ... ok
+test tests::the_renderer_does_not_trust_an_unvalidated_manifest ... ok
+test tests::invariants_hold_for_every_permission_combination ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+
+running 21 tests
+test bind::tests::b1_every_volume_is_bound_exactly_once ... ok
+test bind::tests::b2_paths_must_be_clean_and_inside_a_zone ... ok
+test bind::tests::b3_bindings_never_overlap ... ok
+test bind::tests::b4_writable_data_needs_a_writable_zone ... ok
+test bind::tests::b5_secrets_stay_in_the_user_unlocked_zone_as_a_tree ... ok
+test bind::tests::b6_holder_kinds_fit_the_backing ... ok
+test bind::tests::b8_disk_sizes ... ok
+test bind::tests::b9_templates ... ok
+test bind::tests::the_reference_layout_is_valid ... ok
+test service::tests::only_the_holder_of_a_tree_volume_gets_a_vfs ... ok
+test service::tests::provisioning_creates_the_layout_and_can_be_repeated ... ok
+test service::tests::resetting_a_cell_erases_only_that_cell_and_only_for_the_trusted_ui ... ok
+test service::tests::handles_persist_between_requests_and_stay_inside_their_directory ... ok
+test service::tests::an_older_copy_of_the_disk_is_refused ... ok
+test service::tests::blocks_past_the_end_are_refused ... ok
+test service::tests::a_cell_reaches_only_its_own_disk ... ok
+test service::tests::unlock_counts_before_checking_throttles_and_resets ... ok
+test service::tests::templates_are_read_only_and_come_from_the_read_only_zone ... ok
+test service::tests::too_many_wrong_guesses_wipe_the_keys_for_good ... ok
+test service::tests::hard_lock_evicts_keys_and_apply_orders_wipes_open_zones ... ok
+test service::tests::scoped_handles_pass_the_filesystem_conformance_suite ... ok
+
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+
+running 57 tests
+test fs::tests::bitmap_next_fit_wraps_and_fills ... ok
+test fs::tests::group_commit_batches_changes ... ok
+test fs::tests::passphrase_plus_keyfile ... ok
+test fs::tests::panic_wipe_makes_the_volume_unreadable ... ok
+test fs::tests::old_metadata_is_erased_at_every_commit ... ok
+test fs::tests::bad_paths_and_errors ... ok
+test fs::tests::physical_tampering_triggers_lockdown ... ok
+test fs::tests::crash_between_root_switch_and_erase_is_finished_at_mount ... ok
+test fs::tests::double_encryption_files ... ok
+test fs::tests::files_and_dirs_roundtrip_and_reopen ... ok
+test fs::tests::replacing_a_file_erases_the_old_chunks ... ok
+test fs::tests::removing_a_file_destroys_its_chunk_keys ... ok
+test fs::tests::listing_is_sorted_even_though_names_are_looked_up_by_hash ... ok
+test fs::tests::an_older_copy_of_the_disk_is_refused_with_an_anchor ... ok
+test fs::tests::volume_acts_as_a_block_device ... ok
+test fs::tests::scrub_destroys_the_keys_of_orphan_chunks ... ok
+test fs::tests::ranged_io_and_sparse_volume ... ok
+test store::tests::bounds_are_checked ... ok
+test store::tests::a_torn_key_table_write_leaves_every_unit_old_or_new ... ok
+test store::tests::broken_random_generators_are_refused ... ok
+test store::tests::batches_with_gaps_and_odd_order_roundtrip ... ok
+test store::tests::changing_a_passphrase_needs_the_current_one ... ok
+test fs::tests::verify_checks_every_chunk_and_catches_tampering ... ok
+test store::tests::double_encryption_roundtrip ... ok
+test store::tests::duress_passphrase_wipes_the_header_and_looks_like_a_wrong_passphrase ... ok
+test store::tests::layout_adds_up ... ok
+test store::tests::hedged_keys_survive_a_weak_random_generator ... ok
+test store::tests::erase_without_overwrite_still_kills_the_key ... ok
+test store::tests::normal_passphrases_cannot_use_the_duress_slot ... ok
+test store::tests::disk_never_holds_plaintext ... ok
+test store::tests::name_hash_is_keyed_and_stable ... ok
+test store::tests::rekey_makes_a_stale_chunk_unreadable ... ok
+test store::tests::panic_wipe_kills_the_volume ... ok
+test store::tests::root_records_alternate_and_survive_a_torn_write ... ok
+test store::tests::roundtrip ... ok
+test store::tests::second_passphrase_and_slot_wipe ... ok
+test store::tests::shredded_chunk_is_gone_even_with_the_passphrase ... ok
+test store::tests::tampering_is_detected ... ok
+test store::tests::wrong_passphrase_fails ... ok
+test store::tests::survives_reopen ... ok
+test store::tests::small_cache_still_correct ... ok
+test store::tests::parallel_batches_roundtrip ... ok
+test zone::tests::personal_uses_double_encryption_and_others_do_not ... ok
+test zone::tests::panic_wipe_destroys_one_zone_only ... ok
+test zone::tests::routing ... ok
+test zone::tests::personal_locks_itself_when_idle ... ok
+test zone::tests::locking_personal_wipes_access ... ok
+test zone::tests::tampering_shuts_the_zone_down_and_sets_its_device_aside ... ok
+test zone::tests::anchors_come_from_the_zone ... ok
+test zone::tests::volumes_are_block_devices_inside_personal ... ok
+test sim::tests::mounting_twice_after_a_cut_gives_the_same_result ... ok
+test fs::tests::parallel_and_serial_agree ... ok
+test zone::tests::layout_policy_and_update_mode ... ok
+test sim::tests::power_cut_at_any_point_of_a_creation ... ok
+test sim::tests::power_cut_at_any_point_of_a_volume_write ... ok
+test sim::tests::power_cut_at_any_point_of_a_removal ... ok
+test sim::tests::power_cut_at_any_point_of_a_replacement ... ok
+
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 1 test
+test crates\kash-fs-api\src\lib.rs - (line 26) ... ignored
+
+test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
