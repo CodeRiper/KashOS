@@ -8,10 +8,26 @@ pub const INVOCATION_TCB_READ_REGISTERS: usize = 2;
 pub const INVOCATION_TCB_WRITE_REGISTERS: usize = 3;
 pub const INVOCATION_TCB_CONFIGURE: usize = 5;
 pub const INVOCATION_TCB_SET_PRIORITY: usize = 6;
+pub const INVOCATION_TCB_SET_SPACE: usize = 10;
 pub const INVOCATION_TCB_SUSPEND: usize = 11;
 pub const INVOCATION_TCB_RESUME: usize = 12;
+pub const INVOCATION_CNODE_REVOKE: usize = 17;
+pub const INVOCATION_CNODE_DELETE: usize = 18;
 pub const INVOCATION_CNODE_COPY: usize = 20;
 pub const INVOCATION_CNODE_MINT: usize = 21;
+pub const INVOCATION_X86_PDPT_MAP: usize = 33;
+pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
+pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
+pub const INVOCATION_X86_PAGE_MAP: usize = 39;
+pub const INVOCATION_X86_PAGE_UNMAP: usize = 40;
+pub const INVOCATION_X86_ASID_POOL_ASSIGN: usize = 43;
+
+/// Fault tags from seL4 types_gen.h.
+pub const FAULT_NULL_FAULT: usize = 0;
+pub const FAULT_CAP_FAULT: usize = 1;
+pub const FAULT_UNKNOWN_SYSCALL: usize = 2;
+pub const FAULT_USER_EXCEPTION: usize = 3;
+pub const FAULT_VM_FAULT: usize = 5;
 
 /// Object types from seL4 objecttype.h (x86_64).
 pub const OBJ_UNTYPED: usize = 0;
@@ -26,10 +42,18 @@ pub const OBJ_X86_LARGE_PAGE: usize = 8;
 pub const OBJ_X86_PAGE_TABLE: usize = 9;
 pub const OBJ_X86_PAGE_DIR: usize = 10;
 
-/// Root CNode capability slot indices.
+/// Root CNode capability slot indices from seL4 bootinfo_types.h.
 pub const CAP_INIT_THREAD_TCB: usize = 1;
 pub const CAP_INIT_THREAD_CNODE: usize = 2;
 pub const CAP_INIT_THREAD_VSPACE: usize = 3;
+pub const CAP_IRQ_CONTROL: usize = 4;
+pub const CAP_ASID_CONTROL: usize = 5;
+pub const CAP_INIT_THREAD_ASID_POOL: usize = 6;
+pub const CAP_IO_PORT_CONTROL: usize = 7;
+pub const CAP_IO_SPACE: usize = 8;
+pub const CAP_BOOT_INFO_FRAME: usize = 9;
+pub const CAP_INIT_THREAD_IPC_BUFFER: usize = 10;
+pub const CAP_DOMAIN: usize = 11;
 
 /// Construct a raw 64-bit seL4 MessageInfo word.
 #[inline(always)]
@@ -46,12 +70,16 @@ pub const fn message_info_label(info: usize) -> usize {
     (info >> 12) & 0xFFFFFFFFFFFFF
 }
 
+/// Extract length from a raw seL4 MessageInfo word.
+#[inline(always)]
+pub const fn message_info_length(info: usize) -> usize {
+    info & 0x7F
+}
+
 #[no_mangle]
 static mut SYSCALL_SAVED_RSP: usize = 0;
 
 /// Invoke a capability via seL4_SysCall (-1) per x86_64 seL4 ABI.
-///
-/// RSP is preserved in SYSCALL_SAVED_RSP across the syscall invocation.
 #[inline(always)]
 pub unsafe fn sel4_syscall(
     dest: usize,
@@ -90,6 +118,98 @@ pub unsafe fn sel4_syscall(
     (out_dest, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
 }
 
+/// Send an IPC message via seL4_SysSend (-3).
+#[inline(always)]
+pub unsafe fn sel4_send(
+    dest: usize,
+    info: usize,
+    mr0: usize,
+    mr1: usize,
+    mr2: usize,
+    mr3: usize,
+) {
+    core::arch::asm!(
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov [r11], rsp",
+        "syscall",
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov rsp, [r11]",
+        in("rdx") -3isize,
+        in("rdi") dest,
+        in("rsi") info,
+        in("r10") mr0,
+        in("r8")  mr1,
+        in("r9")  mr2,
+        in("r15") mr3,
+        out("rcx") _,
+        out("r11") _,
+        out("rax") _,
+        options(nostack),
+    );
+}
+
+/// Reply to a waiting IPC client via seL4_SysReply (-6).
+#[inline(always)]
+pub unsafe fn sel4_reply(
+    info: usize,
+    mr0: usize,
+    mr1: usize,
+    mr2: usize,
+    mr3: usize,
+) {
+    core::arch::asm!(
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov [r11], rsp",
+        "syscall",
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov rsp, [r11]",
+        in("rdx") -6isize,
+        in("rsi") info,
+        in("r10") mr0,
+        in("r8")  mr1,
+        in("r9")  mr2,
+        in("r15") mr3,
+        out("rcx") _,
+        out("r11") _,
+        out("rax") _,
+        options(nostack),
+    );
+}
+
+/// Receive an IPC message or fault notification via seL4_SysRecv (-5).
+#[inline(always)]
+pub unsafe fn sel4_recv(
+    src: usize,
+) -> (usize, usize, usize, usize, usize, usize) {
+    let mut out_badge: usize = src;
+    let mut out_info: usize = 0;
+    let mut out_mr0: usize = 0;
+    let mut out_mr1: usize = 0;
+    let mut out_mr2: usize = 0;
+    let mut out_mr3: usize = 0;
+
+    core::arch::asm!(
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov [r11], rsp",
+        "syscall",
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov rsp, [r11]",
+        inout("rdx") -5isize => _,
+        inout("rdi") out_badge,
+        inout("rsi") out_info,
+        inout("r10") out_mr0,
+        inout("r8")  out_mr1,
+        inout("r9")  out_mr2,
+        inout("r15") out_mr3,
+        out("rcx") _,
+        out("r11") _,
+        out("rax") _,
+        options(nostack),
+    );
+
+    (out_badge, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
+}
+
 /// Perform `seL4_Untyped_Retype` on an untyped memory capability.
 pub unsafe fn sel4_untyped_retype(
     untyped_cap: usize,
@@ -100,21 +220,18 @@ pub unsafe fn sel4_untyped_retype(
     num_objects: usize,
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
-    // Extra capability 0 in IPC buffer is the destination CNode.
     ipc.caps_or_badges[0] = root_cnode;
-    // Syscall arguments 4 and 5 are placed in the IPC buffer message registers.
-    ipc.msg[4] = dest_offset; // node_offset
-    ipc.msg[5] = num_objects; // node_window / num_objects
+    ipc.msg[4] = dest_offset;
+    ipc.msg[5] = num_objects;
 
-    // seL4_MessageInfo: label=1, caps_unwrapped=0, extra_caps=1, length=6
     let info = message_info_new(INVOCATION_UNTYPED_RETYPE, 0, 1, 6);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         untyped_cap,
         info,
-        obj_type,   // MR0: newType
-        size_bits,  // MR1: userObjSize
-        0,          // MR2: nodeIndex
-        0,          // MR3: nodeDepth
+        obj_type,
+        size_bits,
+        0,
+        0,
     );
 
     let err_label = message_info_label(ret_info);
@@ -173,6 +290,259 @@ pub unsafe fn sel4_cnode_copy(
         src_depth,
     );
 
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Mint a badged capability from `src_root[src_index]` into `dest_cnode[dest_index]`.
+pub unsafe fn sel4_cnode_mint(
+    dest_cnode: usize,
+    dest_index: usize,
+    dest_depth: usize,
+    src_root: usize,
+    src_index: usize,
+    src_depth: usize,
+    rights: usize,
+    badge: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = src_root;
+    ipc.msg[4] = rights;
+    ipc.msg[5] = badge;
+
+    let info = message_info_new(INVOCATION_CNODE_MINT, 0, 1, 6);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        dest_cnode,
+        info,
+        dest_index,
+        dest_depth,
+        src_index,
+        src_depth,
+    );
+
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Revoke all child capabilities derived from `cnode[index]`.
+pub unsafe fn sel4_cnode_revoke(
+    cnode: usize,
+    index: usize,
+    depth: usize,
+) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_CNODE_REVOKE, 0, 0, 2);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(cnode, info, index, depth, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Delete capability at `cnode[index]`.
+pub unsafe fn sel4_cnode_delete(
+    cnode: usize,
+    index: usize,
+    depth: usize,
+) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_CNODE_DELETE, 0, 0, 2);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(cnode, info, index, depth, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Assign a PML4 capability to an ASID pool.
+pub unsafe fn sel4_asid_pool_assign(
+    asid_pool: usize,
+    vspace: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = vspace;
+    let info = message_info_new(INVOCATION_X86_ASID_POOL_ASSIGN, 0, 1, 0);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(asid_pool, info, 0, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Configure TCB space: fault endpoint, CSpace root with guard data, VSpace root.
+pub unsafe fn sel4_tcb_set_space(
+    tcb: usize,
+    fault_ep: usize,
+    cspace_root: usize,
+    cspace_root_data: usize,
+    vspace_root: usize,
+    vspace_root_data: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = cspace_root;
+    ipc.caps_or_badges[1] = vspace_root;
+    let info = message_info_new(INVOCATION_TCB_SET_SPACE, 0, 2, 3);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(
+        tcb,
+        info,
+        fault_ep,
+        cspace_root_data,
+        vspace_root_data,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// User context register file for x86_64 architecture (20 registers = 160 bytes).
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct UserContext {
+    pub rip: usize,
+    pub rsp: usize,
+    pub rflags: usize,
+    pub rax: usize,
+    pub rbx: usize,
+    pub rcx: usize,
+    pub rdx: usize,
+    pub rsi: usize,
+    pub rdi: usize,
+    pub rbp: usize,
+    pub r8: usize,
+    pub r9: usize,
+    pub r10: usize,
+    pub r11: usize,
+    pub r12: usize,
+    pub r13: usize,
+    pub r14: usize,
+    pub r15: usize,
+    pub fs_base: usize,
+    pub gs_base: usize,
+}
+
+/// Write user registers to a target thread's TCB.
+pub unsafe fn sel4_tcb_write_registers(
+    tcb: usize,
+    resume_target: bool,
+    arch_flags: u8,
+    regs: &UserContext,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let count = 20usize;
+    let mr0 = (if resume_target { 1usize } else { 0usize }) | ((arch_flags as usize) << 8);
+    let mr1 = count;
+    let mr2 = regs.rip;
+    let mr3 = regs.rsp;
+
+    // Registers starting at rflags are copied into IPC buffer message registers.
+    let reg_slice = core::slice::from_raw_parts(&regs.rflags as *const usize, 18);
+    for (i, &val) in reg_slice.iter().enumerate() {
+        ipc.msg[4 + i] = val;
+    }
+
+    let info = message_info_new(INVOCATION_TCB_WRITE_REGISTERS, 0, 0, 22);
+    let (_dest, ret_info, ret_mr0, _, _, _) = sel4_syscall(
+        tcb,
+        info,
+        mr0,
+        mr1,
+        mr2,
+        mr3,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(ret_mr0)
+    }
+}
+
+/// Map a Page Directory Pointer Table (PDPT) into a PML4.
+pub unsafe fn sel4_x86_pdpt_map(
+    pdpt: usize,
+    pml4: usize,
+    vaddr: usize,
+    attr: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = pml4;
+    let info = message_info_new(INVOCATION_X86_PDPT_MAP, 0, 1, 2);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(pdpt, info, vaddr, attr, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Map a Page Directory (PD) into a PML4 / PDPT.
+pub unsafe fn sel4_x86_page_directory_map(
+    pd: usize,
+    pml4: usize,
+    vaddr: usize,
+    attr: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = pml4;
+    let info = message_info_new(INVOCATION_X86_PAGE_DIRECTORY_MAP, 0, 1, 2);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(pd, info, vaddr, attr, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Map a Page Table (PT) into a PML4 / PD.
+pub unsafe fn sel4_x86_page_table_map(
+    pt: usize,
+    pml4: usize,
+    vaddr: usize,
+    attr: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = pml4;
+    let info = message_info_new(INVOCATION_X86_PAGE_TABLE_MAP, 0, 1, 2);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(pt, info, vaddr, attr, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Map a 4 KiB physical page into a VSpace.
+pub unsafe fn sel4_x86_page_map(
+    frame: usize,
+    vspace: usize,
+    vaddr: usize,
+    rights: usize,
+    attr: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = vspace;
+    let info = message_info_new(INVOCATION_X86_PAGE_MAP, 0, 1, 3);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, vaddr, rights, attr, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Unmap a page frame from its VSpace.
+pub unsafe fn sel4_x86_page_unmap(frame: usize) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_X86_PAGE_UNMAP, 0, 0, 0);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {

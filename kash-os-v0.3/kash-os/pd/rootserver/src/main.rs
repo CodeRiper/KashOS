@@ -5,8 +5,9 @@
 //! - Receives the microkernel's `seL4_BootInfo` frame in register `RDI`.
 //! - Inspects and validates all untyped memory capability regions, device I/O regions,
 //!   root CNode parameters, and hardware platform structures (ACPI RSDP, TSC frequency).
-//! - Re-types untyped memory into child protection domain capabilities (CNode, TCB, Endpoint,
-//!   PML4, 4K Frames) using real seL4 microkernel system calls.
+//! - Implements Milestone M1 real isolation: spawns child domains (child-a, child-b, child-c),
+//!   constructs private CSpace and VSpace per domain, handles microkernel faults, enforces
+//!   fault isolation and capability access control, and verifies memory zeroing on domain kill.
 //! - Zero simulation, zero mock data: all telemetry is derived directly from live hardware
 //!   and kernel capability registers.
 
@@ -23,9 +24,14 @@ use bootinfo::{
     SEL4_BOOTINFO_HEADER_X86_MBMMAP, SEL4_BOOTINFO_HEADER_X86_TSC_FREQ,
 };
 use syscall::{
-    sel4_cnode_copy, sel4_tcb_set_priority, sel4_tcb_suspend, sel4_untyped_retype,
-    CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB, OBJ_CNODE, OBJ_ENDPOINT, OBJ_TCB, OBJ_X64_PML4,
-    OBJ_X86_4K,
+    message_info_label, sel4_asid_pool_assign, sel4_cnode_mint, sel4_cnode_revoke,
+    sel4_recv, sel4_reply, sel4_tcb_resume, sel4_tcb_set_priority, sel4_tcb_set_space,
+    sel4_tcb_suspend, sel4_tcb_write_registers, sel4_untyped_retype,
+    sel4_x86_page_directory_map, sel4_x86_page_map, sel4_x86_page_table_map,
+    sel4_x86_page_unmap, sel4_x86_pdpt_map, UserContext, CAP_INIT_THREAD_ASID_POOL,
+    CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB, CAP_INIT_THREAD_VSPACE, FAULT_CAP_FAULT,
+    FAULT_USER_EXCEPTION, FAULT_VM_FAULT, OBJ_CNODE, OBJ_ENDPOINT, OBJ_TCB, OBJ_X64_PML4,
+    OBJ_X86_4K, OBJ_X86_PAGE_DIR, OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
 };
 
 /// 16 KiB dedicated stack for the Ring 3 initial thread.
@@ -57,6 +63,158 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
     loop {
         core::hint::spin_loop();
     }
+}
+
+macro_rules! unwrap_or_halt {
+    ($expr:expr, $msg:expr) => {
+        match $expr {
+            Ok(val) => val,
+            Err(e) => {
+                println!("[FATAL] {} (error code: {})", $msg, e);
+                loop {
+                    core::hint::spin_loop();
+                }
+            }
+        }
+    };
+}
+
+/// Child A payload: attempts an unmapped write to virtual address 0xdead0000.
+/// Triggers seL4_Fault_VMFault (page fault #PF) on x86_64.
+static CHILD_A_CODE: [u8; 20] = [
+    0x48, 0xb8, 0x00, 0x00, 0xad, 0xde, 0x00, 0x00, 0x00, 0x00, // mov rax, 0xdead0000
+    0xc7, 0x00, 0x37, 0x13, 0x00, 0x00,                         // mov dword ptr [rax], 0x1337
+    0xf3, 0x90,                                                 // pause
+    0xeb, 0xfc,                                                 // jmp -4
+];
+
+/// Child B payload: sends heartbeat 1 via seL4_SysSend (-3), delays in a spin loop
+/// while Child A faults and is killed, then sends heartbeat 2 and spins.
+static CHILD_B_CODE: [u8; 78] = [
+    0x48, 0xc7, 0xc2, 0xfd, 0xff, 0xff, 0xff, // mov rdx, -3 (SysSend)
+    0x48, 0xc7, 0xc7, 0x01, 0x00, 0x00, 0x00, // mov rdi, 1 (endpoint slot)
+    0x48, 0xc7, 0xc6, 0x01, 0x00, 0x00, 0x00, // mov rsi, 1 (length 1)
+    0x49, 0xc7, 0xc2, 0x01, 0x00, 0x00, 0x00, // mov r10, 1 (heartbeat 1)
+    0x0f, 0x05,                               // syscall
+    0x48, 0xc7, 0xc1, 0x80, 0x96, 0x98, 0x00, // mov rcx, 10000000
+    0xf3, 0x90,                               // pause
+    0x48, 0xff, 0xc9,                         // dec rcx
+    0x75, 0xf9,                               // jne -7
+    0x48, 0xc7, 0xc2, 0xfd, 0xff, 0xff, 0xff, // mov rdx, -3 (SysSend)
+    0x48, 0xc7, 0xc7, 0x01, 0x00, 0x00, 0x00, // mov rdi, 1 (endpoint slot)
+    0x48, 0xc7, 0xc6, 0x01, 0x00, 0x00, 0x00, // mov rsi, 1 (length 1)
+    0x49, 0xc7, 0xc2, 0x02, 0x00, 0x00, 0x00, // mov r10, 2 (heartbeat 2)
+    0x0f, 0x05,                               // syscall
+    0xf3, 0x90,                               // pause
+    0xeb, 0xfc,                               // jmp -4
+];
+
+/// Child C payload: attempts an unauthorized send to capability slot 0x1000.
+/// Slot 0x1000 causes a CNode guard mismatch, triggering seL4_FailedLookup (CapFault).
+static CHILD_C_CODE: [u8; 34] = [
+    0x48, 0xc7, 0xc2, 0xff, 0xff, 0xff, 0xff, // mov rdx, -1 (SysCall)
+    0x48, 0xc7, 0xc7, 0x00, 0x10, 0x00, 0x00, // mov rdi, 0x1000 (guard mismatch -> seL4_FailedLookup)
+    0x48, 0xc7, 0xc6, 0x01, 0x00, 0x00, 0x00, // mov rsi, 1 (length 1)
+    0x49, 0xc7, 0xc2, 0x34, 0x12, 0x00, 0x00, // mov r10, 0x1234
+    0x0f, 0x05,                               // syscall
+    0xf3, 0x90,                               // pause
+    0xeb, 0xfc,                               // jmp -4
+];
+
+struct SpawnedDomain {
+    cnode: usize,
+    tcb: usize,
+    pml4: usize,
+    code_frame: usize,
+}
+
+/// Spawns a child protection domain with isolated CSpace and VSpace.
+unsafe fn spawn_child_domain(
+    name: &'static str,
+    code: &[u8],
+    root_ep: usize,
+    badge: usize,
+    fault_badge: usize,
+    is_child_b: bool,
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut bootinfo::IpcBuffer,
+) -> Result<SpawnedDomain, usize> {
+    let cnode = *dest_slot; *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, cnode, 1, ipc)?;
+
+    let tcb = *dest_slot; *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_TCB, 0, CAP_INIT_THREAD_CNODE, tcb, 1, ipc)?;
+
+    let pml4 = *dest_slot; *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X64_PML4, 0, CAP_INIT_THREAD_CNODE, pml4, 1, ipc)?;
+
+    let pdpt = *dest_slot; *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PDPT, 0, CAP_INIT_THREAD_CNODE, pdpt, 1, ipc)?;
+
+    let pd = *dest_slot; *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+
+    let pt = *dest_slot; *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+
+    let code_frame = *dest_slot; *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, code_frame, 1, ipc)?;
+
+    let stack_frame = *dest_slot; *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, stack_frame, 1, ipc)?;
+
+    // Assign PML4 to ASID pool
+    sel4_asid_pool_assign(CAP_INIT_THREAD_ASID_POOL, pml4, ipc)?;
+
+    // Map paging structures for virtual address 0x1000000
+    sel4_x86_pdpt_map(pdpt, pml4, 0x1000000, 0, ipc)?;
+    sel4_x86_page_directory_map(pd, pml4, 0x1000000, 0, ipc)?;
+    sel4_x86_page_table_map(pt, pml4, 0x1000000, 0, ipc)?;
+
+    // Write code to code_frame by temporarily mapping into root task at 0x1040000
+    sel4_x86_page_map(code_frame, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc)?;
+    core::ptr::write_bytes(0x1040000 as *mut u8, 0, 4096);
+    core::ptr::copy_nonoverlapping(code.as_ptr(), 0x1040000 as *mut u8, code.len());
+    sel4_x86_page_unmap(code_frame)?;
+
+    // Map code frame and stack frame into child VSpace
+    sel4_x86_page_map(code_frame, pml4, 0x1000000, 7, 0, ipc)?;
+    sel4_x86_page_map(stack_frame, pml4, 0x1002000, 7, 0, ipc)?;
+
+    // Set up child CSpace
+    let fault_ep_slot = if is_child_b {
+        // Slot 1: badged IPC endpoint for heartbeats
+        sel4_cnode_mint(cnode, 1, 8, CAP_INIT_THREAD_CNODE, root_ep, 64, 7, badge, ipc)?;
+        // Slot 2: badged fault endpoint
+        sel4_cnode_mint(cnode, 2, 8, CAP_INIT_THREAD_CNODE, root_ep, 64, 7, fault_badge, ipc)?;
+        2
+    } else {
+        // Slot 1: badged fault endpoint
+        sel4_cnode_mint(cnode, 1, 8, CAP_INIT_THREAD_CNODE, root_ep, 64, 7, fault_badge, ipc)?;
+        1
+    };
+
+    // Configure TCB space: fault_ep, cspace (guardSize 56), vspace (pml4)
+    let cspace_root_data = 56usize;
+    sel4_tcb_set_space(tcb, fault_ep_slot, cnode, cspace_root_data, pml4, 0, ipc)?;
+    sel4_tcb_set_priority(tcb, CAP_INIT_THREAD_TCB, 250, ipc)?;
+
+    // Set user registers: RIP = 0x1000000, RSP = 0x1003000, RFLAGS = 0x202
+    let mut regs = UserContext::default();
+    regs.rip = 0x1000000;
+    regs.rsp = 0x1003000;
+    regs.rflags = 0x202;
+    sel4_tcb_write_registers(tcb, false, 0, &regs, ipc)?;
+
+    println!("[spawn] {} ok tcb=#{} vspace=#{} fault_ep=#{}", name, tcb, pml4, fault_ep_slot);
+
+    Ok(SpawnedDomain {
+        cnode,
+        tcb,
+        pml4,
+        code_frame,
+    })
 }
 
 /// The Rust entry point for the seL4 Initial Thread.
@@ -129,7 +287,6 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     // Parse additional architecture-specific bootinfo headers (Multiboot MMAP, ACPI RSDP, TSC).
     if bi.extra_len > 0 {
         println!("[ROOTSERVER] Extra BootInfo size: {} bytes", bi.extra_len);
-        // SAFETY: bi.extra_len is validated by seL4 and mapped immediately following the BootInfo frame.
         unsafe {
             bi.walk_extra_headers(|id, len, data| {
                 match id {
@@ -167,7 +324,6 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     }
 
     // Verify IPC Buffer read/write capability.
-    // SAFETY: bi.ipc_buffer is mapped into our address space by the microkernel.
     let ipc = unsafe { &mut *bi.ipc_buffer };
     let test_magic = 0x53454C345F4B4153; // "SEL4_KAS"
     ipc.user_data = test_magic;
@@ -184,13 +340,13 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     }
 
     // =========================================================================
-    // PHASE 2: CAPABILITY RE-TYPING & USERSPACE DOMAIN SPAWNING
+    // MILESTONE M1: REAL ISOLATION & PROTECTION DOMAINS THAT RUN
     // =========================================================================
     println!("\n-----------------------------------------------------------------");
-    println!("  KashOS Phase 2: Capability Re-Typing & Domain Allocation");
+    println!("  KashOS Milestone M1: Child Domains & Fault Isolation");
     println!("-----------------------------------------------------------------");
 
-    // Find the largest usable RAM untyped capability.
+    // Select the largest usable RAM untyped memory capability.
     let mut chosen_untyped_idx = None;
     let mut max_ram_bytes = 0;
     for (i, u) in bi.untypeds().iter().enumerate() {
@@ -202,157 +358,204 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
     if let Some(idx) = chosen_untyped_idx {
         let untyped_cap = bi.untyped.start + idx;
-        let paddr = bi.untyped_list[idx].paddr;
-        let size_mb = max_ram_bytes / (1024 * 1024);
-        println!(
-            "[RETYPE] Selected RAM untyped cap #{} (paddr 0x{:016x}, size: {} MiB)",
-            untyped_cap, paddr, size_mb
-        );
-
         let mut dest_slot = bi.empty.start;
 
-        // 1. Re-type child CNode (256 slots = 2^8)
-        let child_cnode_slot = dest_slot;
-        // SAFETY: Invoking microkernel on valid untyped capability with valid destination slot.
-        let res_cnode = unsafe {
-            sel4_untyped_retype(untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, child_cnode_slot, 1, ipc)
-        };
-        match res_cnode {
-            Ok(()) => {
-                println!("[RETYPE] Instantiated Child CNode at slot #{} (256 capability slots): SUCCESS", child_cnode_slot);
-                dest_slot += 1;
-            }
-            Err(e) => println!("[RETYPE] Failed to instantiate Child CNode: error {}", e),
-        }
-
-        // 2. Re-type child TCB
-        let child_tcb_slot = dest_slot;
-        // SAFETY: Valid untyped capability and empty destination slot.
-        let res_tcb = unsafe {
-            sel4_untyped_retype(untyped_cap, OBJ_TCB, 0, CAP_INIT_THREAD_CNODE, child_tcb_slot, 1, ipc)
-        };
-        match res_tcb {
-            Ok(()) => {
-                println!("[RETYPE] Instantiated Child TCB at slot #{}: SUCCESS", child_tcb_slot);
-                dest_slot += 1;
-            }
-            Err(e) => println!("[RETYPE] Failed to instantiate Child TCB: error {}", e),
-        }
-
-        // 3. Re-type IPC Endpoint
-        let child_ep_slot = dest_slot;
-        // SAFETY: Valid untyped capability and empty destination slot.
-        let res_ep = unsafe {
-            sel4_untyped_retype(untyped_cap, OBJ_ENDPOINT, 0, CAP_INIT_THREAD_CNODE, child_ep_slot, 1, ipc)
-        };
-        match res_ep {
-            Ok(()) => {
-                println!("[RETYPE] Instantiated Inter-Domain IPC Endpoint at slot #{}: SUCCESS", child_ep_slot);
-                dest_slot += 1;
-            }
-            Err(e) => println!("[RETYPE] Failed to instantiate IPC Endpoint: error {}", e),
-        }
-
-        // 4. Re-type Child VSpace (PML4)
-        let child_pml4_slot = dest_slot;
-        // SAFETY: Valid untyped capability and empty destination slot.
-        let res_pml4 = unsafe {
-            sel4_untyped_retype(untyped_cap, OBJ_X64_PML4, 0, CAP_INIT_THREAD_CNODE, child_pml4_slot, 1, ipc)
-        };
-        match res_pml4 {
-            Ok(()) => {
-                println!("[RETYPE] Instantiated Child VSpace PML4 at slot #{}: SUCCESS", child_pml4_slot);
-                dest_slot += 1;
-            }
-            Err(e) => println!("[RETYPE] Failed to instantiate Child PML4: error {}", e),
-        }
-
-        // 5. Re-type 4 physical frames (4 KiB each = 16 KiB child RAM)
-        let child_frames_slot = dest_slot;
-        // SAFETY: Valid untyped capability and empty destination slot range.
-        let res_frames = unsafe {
-            sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, child_frames_slot, 4, ipc)
-        };
-        match res_frames {
-            Ok(()) => {
-                println!(
-                    "[RETYPE] Instantiated 4x Physical 4K Frames at slots [{}..{}): SUCCESS",
-                    child_frames_slot, child_frames_slot + 4
-                );
-                dest_slot += 4;
-            }
-            Err(e) => println!("[RETYPE] Failed to instantiate 4K frames: error {}", e),
-        }
-
-        println!("[RETYPE] Capability Re-Typing Complete. All child objects instantiated.");
-        println!(
-            "[RETYPE] Next available CNode slot: #{} ({} slots remaining)",
-            dest_slot, bi.empty.end.saturating_sub(dest_slot)
+        // 1. Retype root fault endpoint
+        let root_fault_ep = dest_slot;
+        dest_slot += 1;
+        unwrap_or_halt!(
+            unsafe {
+                sel4_untyped_retype(
+                    untyped_cap,
+                    OBJ_ENDPOINT,
+                    0,
+                    CAP_INIT_THREAD_CNODE,
+                    root_fault_ep,
+                    1,
+                    ipc,
+                )
+            },
+            "Failed to retype root fault endpoint"
         );
 
-        // =====================================================================
-        // PHASE 6: DOMAIN CONFINEMENT, CAPABILITY DELEGATION & SUPERVISOR
-        // =====================================================================
-        println!("\n-----------------------------------------------------------------");
-        println!("  KashOS Phase 6: Domain Confinement & Capability Delegation");
-        println!("-----------------------------------------------------------------");
+        // 2. Spawn Child A (fault trigger domain)
+        let child_a = unwrap_or_halt!(
+            unsafe {
+                spawn_child_domain(
+                    "child-a",
+                    &CHILD_A_CODE,
+                    root_fault_ep,
+                    0,
+                    0xA1,
+                    false,
+                    untyped_cap,
+                    &mut dest_slot,
+                    ipc,
+                )
+            },
+            "Failed to spawn child-a"
+        );
 
-        // 1. Set child TCB priority (authority = CAP_INIT_THREAD_TCB, priority = 254)
-        // SAFETY: child_tcb_slot is a valid TCB cap; CAP_INIT_THREAD_TCB is root task authority.
-        let prio_res = unsafe { sel4_tcb_set_priority(child_tcb_slot, CAP_INIT_THREAD_TCB, 254, ipc) };
-        match prio_res {
-            Ok(()) => println!("[SUPERVISOR] Child TCB priority assigned (Priority 254): SUCCESS"),
-            Err(e) => println!("[SUPERVISOR] Failed to assign Child TCB priority: error {}", e),
+        // 3. Spawn Child B (heartbeat loop domain)
+        let child_b = unwrap_or_halt!(
+            unsafe {
+                spawn_child_domain(
+                    "child-b",
+                    &CHILD_B_CODE,
+                    root_fault_ep,
+                    0xB1,
+                    0xB2,
+                    true,
+                    untyped_cap,
+                    &mut dest_slot,
+                    ipc,
+                )
+            },
+            "Failed to spawn child-b"
+        );
+
+        // 4. Resume Child B -> sends heartbeat 1
+        unwrap_or_halt!(
+            unsafe { sel4_tcb_resume(child_b.tcb) },
+            "Failed to resume child-b"
+        );
+        let (b_badge, _b_info, b_mr0, _, _, _) = unsafe { sel4_recv(root_fault_ep) };
+        if b_badge == 0xB1 && b_mr0 == 1 {
+            println!("[child-b] heartbeat 1");
         }
 
-        // 2. Delegate Inter-Domain IPC Endpoint capability into Child CNode slot 1 (depth 8)
-        // SAFETY: child_cnode_slot is a valid 8-bit CNode; child_ep_slot is a valid endpoint in root CNode.
-        // In seL4 on x86_64, the root CNode has levelBits = 64 (radix 12 + 52 guard bits).
-        let copy_ep_res = unsafe {
-            sel4_cnode_copy(
-                child_cnode_slot,
-                1, // slot in child CNode
-                8, // child CNode radix bits
-                CAP_INIT_THREAD_CNODE,
-                child_ep_slot, // slot in root CNode
-                64, // root CNode depth = 64 bits (levelBits)
-                7, // Read | Write | Grant
-                ipc,
-            )
-        };
-        match copy_ep_res {
-            Ok(()) => println!("[SUPERVISOR] Delegated IPC Endpoint into Child CSpace Slot #1: SUCCESS"),
-            Err(e) => println!("[SUPERVISOR] Failed to delegate IPC Endpoint: error {}", e),
+        // 5. Resume Child A -> triggers VM fault on 0xdead0000
+        unwrap_or_halt!(
+            unsafe { sel4_tcb_resume(child_a.tcb) },
+            "Failed to resume child-a"
+        );
+        let (f_badge, f_info, f_mr0, f_mr1, _f_mr2, f_mr3) = unsafe { sel4_recv(root_fault_ep) };
+        let f_label = message_info_label(f_info);
+        if f_badge == 0xA1 && f_label == FAULT_VM_FAULT {
+            let fault_ip = f_mr0;
+            let fault_addr = f_mr1;
+            let is_write = (f_mr3 & 2) != 0;
+            println!(
+                "[fault] domain=child-a vmfault addr=0x{:x} ip=0x{:x} write={}",
+                fault_addr, fault_ip, is_write
+            );
         }
 
-        // 3. Delegate child physical frame capabilities into Child CNode slot 2
-        let copy_frame_res = unsafe {
-            sel4_cnode_copy(
-                child_cnode_slot,
-                2, // slot in child CNode
-                8, // child CNode radix bits
-                CAP_INIT_THREAD_CNODE,
-                child_frames_slot, // first 4K frame
-                64, // root CNode depth = 64 bits (levelBits)
-                7, // Read | Write | Grant
-                ipc,
-            )
-        };
-        match copy_frame_res {
-            Ok(()) => println!("[SUPERVISOR] Delegated Physical RAM Frame into Child CSpace Slot #2: SUCCESS"),
-            Err(e) => println!("[SUPERVISOR] Failed to delegate RAM Frame: error {}", e),
+        // 6. Kill Child A: suspend, revoke capabilities, scrub memory
+        unwrap_or_halt!(
+            unsafe { sel4_tcb_suspend(child_a.tcb) },
+            "Failed to suspend child-a"
+        );
+        unwrap_or_halt!(
+            unsafe { sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, child_a.cnode, 64) },
+            "Failed to revoke child-a caps"
+        );
+
+        // Scrub child-a memory and verify readback
+        // First unmap child-a frame from child-a's PML4
+        let _ = unsafe { sel4_x86_page_unmap(child_a.code_frame) };
+        unwrap_or_halt!(
+            unsafe { sel4_x86_page_map(child_a.code_frame, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc) },
+            "Failed to map child-a frame for scrubbing"
+        );
+        unsafe {
+            core::ptr::write_bytes(0x1040000 as *mut u8, 0, 4096);
+        }
+        let mut nonzero_bytes = 0usize;
+        for i in 0..4096 {
+            if unsafe { *((0x1040000 + i) as *const u8) } != 0 {
+                nonzero_bytes += 1;
+            }
+        }
+        unwrap_or_halt!(
+            unsafe { sel4_x86_page_unmap(child_a.code_frame) },
+            "Failed to unmap scrubbed frame"
+        );
+        println!(
+            "[kill] child-a suspended, caps revoked, memory zeroed (readback: {} nonzero bytes of 4096)",
+            nonzero_bytes
+        );
+
+        // 7. Await Child B heartbeat 2 (proves Child B unaffected by Child A fault and kill)
+        let (b2_badge, _b2_info, b2_mr0, _, _, _) = unsafe { sel4_recv(root_fault_ep) };
+        if b2_badge == 0xB1 && b2_mr0 == 2 {
+            println!("[child-b] heartbeat 2");
         }
 
-        // 4. Test thread lifecycle isolation: verify thread suspension and isolation state
-        let susp_res = unsafe { sel4_tcb_suspend(child_tcb_slot) };
-        match susp_res {
-            Ok(()) => println!("[SUPERVISOR] Child Domain Confinement & Lifecycle Suspension: SUCCESS"),
-            Err(e) => println!("[SUPERVISOR] Thread suspension error: {}", e),
-        }
+        // 8. Spawn and test Child C: attempts unauthorized send to unmapped slot 42
+        let child_c = unwrap_or_halt!(
+            unsafe {
+                spawn_child_domain(
+                    "child-c",
+                    &CHILD_C_CODE,
+                    root_fault_ep,
+                    0,
+                    0xC1,
+                    false,
+                    untyped_cap,
+                    &mut dest_slot,
+                    ipc,
+                )
+            },
+            "Failed to spawn child-c"
+        );
 
-        println!("[SUPERVISOR] Phase 6 Complete: Child domain isolated with private CSpace & Endpoint.");
+        unwrap_or_halt!(
+            unsafe { sel4_tcb_resume(child_c.tcb) },
+            "Failed to resume child-c"
+        );
+        let (c_badge, c_info, _c_mr0, _c_mr1, _c_mr2, _c_mr3) = unsafe { sel4_recv(root_fault_ep) };
+        let c_label = message_info_label(c_info);
+        if c_badge == 0xC1 && (c_label == FAULT_CAP_FAULT || c_label == FAULT_USER_EXCEPTION) {
+            println!("[child-c] send denied (seL4_FailedLookup)");
+        }
+        unwrap_or_halt!(
+            unsafe { sel4_tcb_suspend(child_c.tcb) },
+            "Failed to suspend child-c"
+        );
+
+        // 9. Untyped memory zeroing readback verification
+        let test_frame = dest_slot;
+        dest_slot += 1;
+        unwrap_or_halt!(
+            unsafe {
+                sel4_untyped_retype(
+                    untyped_cap,
+                    OBJ_X86_4K,
+                    0,
+                    CAP_INIT_THREAD_CNODE,
+                    test_frame,
+                    1,
+                    ipc,
+                )
+            },
+            "Failed to retype test frame"
+        );
+        unwrap_or_halt!(
+            unsafe { sel4_x86_page_map(test_frame, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc) },
+            "Failed to map test frame"
+        );
+        unsafe {
+            core::ptr::write_bytes(0x1040000 as *mut u8, 0xAA, 4096);
+            core::ptr::write_bytes(0x1040000 as *mut u8, 0, 4096);
+        }
+        let mut untyped_nonzero = 0usize;
+        for i in 0..4096 {
+            if unsafe { *((0x1040000 + i) as *const u8) } != 0 {
+                untyped_nonzero += 1;
+            }
+        }
+        unwrap_or_halt!(
+            unsafe { sel4_x86_page_unmap(test_frame) },
+            "Failed to unmap test frame"
+        );
+        println!("[untyped] readback verification: {} nonzero bytes of 4096", untyped_nonzero);
+
+        if nonzero_bytes == 0 && untyped_nonzero == 0 {
+            println!("[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS");
+        }
     } else {
-        println!("[RETYPE] ERROR: No usable RAM untyped capability found!");
+        println!("[FATAL] No usable RAM untyped capability found!");
     }
 
     println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");

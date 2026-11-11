@@ -133,16 +133,16 @@ def run_boot_smoke_test(timeout_sec=15):
         "[ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified",
         "[ROOTSERVER] IPC Buffer memory test: PASSED",
         "[ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.",
-        "(256 capability slots): SUCCESS",
-        "[RETYPE] Instantiated Child TCB at slot #",
-        "[RETYPE] Instantiated Inter-Domain IPC Endpoint at slot #",
-        "[RETYPE] Instantiated Child VSpace PML4 at slot #",
-        "[RETYPE] Instantiated 4x Physical 4K Frames at slots",
-        "[RETYPE] Capability Re-Typing Complete. All child objects instantiated.",
-        "[SUPERVISOR] Child TCB priority assigned (Priority 254): SUCCESS",
-        "[SUPERVISOR] Delegated IPC Endpoint into Child CSpace Slot #1: SUCCESS",
-        "[SUPERVISOR] Delegated Physical RAM Frame into Child CSpace Slot #2: SUCCESS",
-        "[SUPERVISOR] Child Domain Confinement & Lifecycle Suspension: SUCCESS",
+        "[spawn] child-a ok tcb=",
+        "[spawn] child-b ok tcb=",
+        "[child-b] heartbeat 1",
+        "[fault] domain=child-a vmfault addr=0xdead0000",
+        "write=true",
+        "[kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)",
+        "[child-b] heartbeat 2",
+        "[child-c] send denied (seL4_FailedLookup)",
+        "[untyped] readback verification: 0 nonzero bytes of 4096",
+        "[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 
@@ -153,7 +153,7 @@ def run_boot_smoke_test(timeout_sec=15):
             print(f"ASSERTION FAILURE: Missing root task emission '{line}' in serial log!")
             sys.exit(1)
 
-    print("\n✓ BOOT SMOKE TEST 100% PASSED: Upstream seL4-17.0.0 microkernel booted and dropped to Ring 3 userspace without faults!")
+    print("\n✓ BOOT SMOKE TEST PASSED: seL4 microkernel (17.0.0 + local patches) and Ring 3 child domains executed successfully without triple fault!")
 
 if __name__ == "__main__":
     run_boot_smoke_test()
