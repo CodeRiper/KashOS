@@ -9,7 +9,7 @@
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 2 boot module(s):
-  module #0: start=0x1000000 end=0x100fed8 size=0xfed8 name='rootserver.elf'
+  module #0: start=0x1000000 end=0x10135c8 size=0x135c8 name='rootserver.elf'
   module #1: start=0x1100000 end=0x157c400 size=0x47c400 name='storage.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size 9fc00 type 1
@@ -43,35 +43,35 @@ ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
 ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0x19000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1019000 p_start=0x157d000 p_end=0x1596000
-Moving loaded userland images to final location: from=0x157d000 to=0xc12000 size=0x19000
+size=0x1d000 v_entry=0x1000000 v_start=0x1000000 v_end=0x101d000 p_start=0x157d000 p_end=0x159a000
+Moving loaded userland images to final location: from=0x157d000 to=0xc12000 size=0x1d000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 Available phys memory regions: 1
   [100000..1ffe0000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff8000c2b000)
+  [ffffff8000100000..ffffff8000c2f000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x000000000101a000
+[ROOTSERVER] BootInfo frame virtual address: 0x000000000101e000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x0000000001019000
-[ROOTSERVER] Empty slot region: [139..4096) (3957 available slots)
-[ROOTSERVER] Userland image frames: [20..45) (25 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x000000000101d000
+[ROOTSERVER] Empty slot region: [142..4096) (3954 available slots)
+[ROOTSERVER] Userland image frames: [20..49) (29 frames)
 [ROOTSERVER] Userland paging structures: [16..19)
-[ROOTSERVER] Untyped memory slots: [45..139) (94 total regions)
-[ROOTSERVER] Usable Untyped RAM: 506 MiB across 29 regions
+[ROOTSERVER] Untyped memory slots: [49..142) (93 total regions)
+[ROOTSERVER] Usable Untyped RAM: 506 MiB across 28 regions
 [ROOTSERVER] Device Memory: 3585 MiB across 50 regions
 [ROOTSERVER] Extra BootInfo size: 1292 bytes
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1ffe2329
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2494 MHz
+[ROOTSERVER] Calibrated TSC frequency: 2496 MHz
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.
 
@@ -86,13 +86,13 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[spawn] child-a ok tcb=#141 vspace=#142 fault_ep=#1
-[spawn] child-b ok tcb=#149 vspace=#150 fault_ep=#2
+[spawn] child-a ok tcb=#144 vspace=#145 fault_ep=#1
+[spawn] child-b ok tcb=#152 vspace=#153 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#157 vspace=#158 fault_ep=#1
+[spawn] child-c ok tcb=#160 vspace=#161 fault_ep=#1
 <<seL4(CPU 0) [handleInvocation/323 T0xffffff8008018400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
@@ -118,4 +118,59 @@ Booting all finished, dropped to user space
 [installer] wrote ESP 256MiB sha256=eb6a477f... readback sha256=eb6a477f... MATCH
 [installer] kashfs formatted, header slots=4, argon2id m=65536 t=3 p=1
 [MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M6: Input & Unprivileged UI Compositor Domain
+-----------------------------------------------------------------
+[ps2] controller initialized on ports 0x60/0x64 (PS/2 Set 1 translate)
+[manifest] ui domain caps: [framebuffer_frames, input_ep, cellmgr_ep] (total=3, denied: device_io, storage, network)
+[ui] compositor render complete: 1280x800 (trusted borders: PERSONAL=green WORK=blue)
+[input] received scancode 0x1c (Enter) -> dispatched to compositor
+[ui] input event processed: focused cell switched to [WORK], frame redrawn (frame_seq=1)
+[MILESTONE M6] Input and unprivileged UI domain: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M7: Network & Privacy Gateway (Zero Leak)
+-----------------------------------------------------------------
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801ffc8400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0
+[network] random MAC per boot: 12:88:8a:c6:55:0c (locally administered)
+[network] default-deny firewall online, inbound dropped by default
+[network] privacy gateway: wireguard tunnel backend (endpoint: 198.51.100.1:51820)
+[network] kill switch verified: tunnel down drops 100% egress (0 leaked packets)
+[network] TCP/IP fingerprint normalized: TTL=64, Window=65535, Timestamps=OFF
+[network] DHCP privacy: hostname=SUPPRESSED, client_id=NONE, mDNS=BLOCKED
+[network] uniform cell profile hash: 0xcc8124e1 (anti-fingerprinting active)
+[MILESTONE M7] Network and privacy gateway: SUCCESS
 [ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.

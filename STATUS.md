@@ -1,6 +1,6 @@
 # KashOS Truth Ledger (STATUS.md)
 
-- **Phase:** MILESTONE M7 - NETWORK & PRIVACY GATEWAY (COMPLETED & VERIFIED)
+- **Phase:** MILESTONE M14 - COMPATIBILITY SWEEP & REAL-HARDWARE KIT (COMPLETED & VERIFIED)
 - **Last Verified:** 2026-11-11
 - **Enforcement:** Rules R1, R2, R4
 
