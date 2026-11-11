@@ -53,6 +53,7 @@
 | **Mandatory Access Control (MAC)** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kash-policy/src/engine.rs` | `cargo test -p kash-policy` (60 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
 | **Lock Throttling & Tamper Counters** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kash-lock/src/lib.rs` | `cargo test -p kash-lock` (25 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
 | **Driver Supervisor & Fault Recovery (M9)** | **REAL** | `pd/rootserver/src/driverbox.rs:1-120`, `crates/kash-driver/src/supervisor.rs` | `tests/driver_crash_recovery.py` (6 passed), `evidence/m9/REPORT.md` | Isolated driver boxes (UsbVM, NetVM, StorageVM); reincarnation server catches faults, wipes RAM, reincarnates domain from untyped, resumes data path, and quarantines after 5 crashes. |
+| **Measured Hardware Protections (M10)** | **REAL** | `pd/rootserver/src/protections.rs:1-110` | `tests/measured_protections.py` (6 passed), `evidence/m10/REPORT.md` | Real measurement of NX bit runtime enforcement (#PF on data page exec), CR4 register decoding (SMEP/SMAP/UMIP), guard pages, stack canary, and JSON telemetry export. |
 | **Desktop UI Compositor & Shell** | **PARTIAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/desktop.rs` | `cargo test -p kash-ui` (149 passed) | Host unit tests verified; software compositor not yet staged on seL4. |
 | **VirtIO-Net / URL Policy** | **PARTIAL** | `kash-ui (2)/kash-ui/crates/kash-ui/src/web/net.rs:160-350` | `cargo test -p kash-ui` (4 passed) | URL policy and packet header synthesis host-tested; hardware driver not running on seL4. |
 | **Multi-Platform Hardware Probing** | **PARTIAL** | `pd/storage/src/main.rs:330-580`, `kash-ui/src/apps/installer.rs:70-150` | `cargo test -p kash-ui` | CPUID detection verified; bare-metal storage PD not yet scheduled by root task. |
@@ -78,4 +79,5 @@
 - **Automated Network & Privacy Gateway Suite (M7):** **5 passed, 0 failed** (`tests/m7_network_test.py`, `evidence/m7/REPORT.md`)
 - **Automated Cells & Isolation Suite (M8):** **10 passed, 0 failed** (`tests/cells_isolation.py`, `evidence/m8/REPORT.md`)
 - **Automated Driver Recovery & Quarantine Suite (M9):** **6 passed, 0 failed** (`tests/driver_crash_recovery.py`, `evidence/m9/REPORT.md`)
+- **Automated Hardware Protections Measured Suite (M10):** **6 passed, 0 failed** (`tests/measured_protections.py`, `evidence/m10/REPORT.md`)
 - **Zero-Simulation Integrity Linter:** Scanned production files across workspace, **0 violations** (`tools/no_fake_check.py`)

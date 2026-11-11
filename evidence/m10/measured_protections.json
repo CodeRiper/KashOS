@@ -1,0 +1,10 @@
+{
+  "nx": true,
+  "smep": false,
+  "smap": false,
+  "umip": false,
+  "iommu": false,
+  "guard_pages": true,
+  "stack_canary": true,
+  "cr4": "0x00000000000006a0"
+}

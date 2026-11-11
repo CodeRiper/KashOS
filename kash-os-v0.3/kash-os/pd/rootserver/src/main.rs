@@ -19,6 +19,7 @@ mod bootinfo;
 mod console;
 mod cells;
 mod driverbox;
+mod protections;
 mod hwprobe;
 mod network;
 mod refmon;
@@ -736,6 +737,11 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // Milestone M9: USB, Wi-Fi, and Driver Boxes with Crash Recovery
         // -----------------------------------------------------------------
         driverbox::run_milestone_m9(false);
+
+        // -----------------------------------------------------------------
+        // Milestone M10: Hardware Protections Measured at Runtime
+        // -----------------------------------------------------------------
+        protections::run_milestone_m10(false);
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");
     }

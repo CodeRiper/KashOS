@@ -17,7 +17,7 @@ DISK_IMAGE = "kashos-uefi.img"
 SERIAL_LOG = os.path.join("tests", "qemu_serial.log")
 DEBUG_LOG = os.path.join("tests", "qemu_debug.log")
 
-def run_boot_smoke_test(timeout_sec=15):
+def run_boot_smoke_test(timeout_sec=25):
     print("=" * 60)
     print("  KashOS v0.3 QEMU seL4 Kernel Smoke Test")
     print("============================================================")
@@ -191,6 +191,13 @@ def run_boot_smoke_test(timeout_sec=15):
         "[supervisor] netvm restarted successfully, data path recovered, peer domains unaffected",
         "[supervisor] netvm exceeded crash threshold (6/5), permanently quarantined",
         "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS",
+        "[nx] execution of non-executable data page blocked: #PF (instruction fetch denied, NX ACTIVE)",
+        "[cr4] measured CR4=0x",
+        "[guard] stack guard page verified: overflow intercepted at boundary",
+        "[canary] stack canary validation: ACTIVE (tamper detection verified)",
+        "[iommu] DMAR table absent in ACPI: IOMMU disabled (Tier 1-2 assurance)",
+        "[protections-json] {\"nx\":",
+        "[MILESTONE M10] Hardware protections measured at runtime: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 
