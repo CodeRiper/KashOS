@@ -1,6 +1,6 @@
 # KashOS Truth Ledger (STATUS.md)
 
-- **Phase:** MILESTONE M2 - HARDWARE PROBE & ASSURANCE TIERS (COMPLETED & VERIFIED)
+- **Phase:** MILESTONE M3 - BIOS + UEFI DUAL BOOT & CLEAN ACPI/MEMORY MAP (COMPLETED & VERIFIED)
 - **Last Verified:** 2026-11-11
 - **Enforcement:** Rules R1, R2, R4
 
@@ -10,18 +10,21 @@
 
 | Feature / Subsystem | Status | Proof File:Line | Test / Execution Proof | Notes |
 | :--- | :---: | :--- | :--- | :--- |
-| **UEFI Bootloader GOP Display** | **REAL** | `kash-os-uefi/src/main.rs:26-70` | `evidence/m2/qemu_serial.log:10-11` | Queries GOP protocol; initializes 1280x800 BGR framebuffer. |
-| **UEFI Staged Bootloader Handoff** | **REAL** | `kash-os-uefi/src/main.rs:135-185` | `evidence/m2/qemu_serial.log:44` | Exits boot services, switches to 32-bit protected mode (`CR0.PG=0`), passes Multiboot info in EBX. |
-| **seL4 Microkernel Boot** | **REAL** | `seL4-17.0.0/src/arch/x86/kernel/boot_sys.c:709` | `evidence/m2/qemu_serial.log:45-163` | seL4 17.0.0 (patched, debug build) boots, maps memory, scans ACPI, drops to user space. |
-| **Pure Rust Ring 3 Root Task** | **REAL** | `pd/rootserver/src/main.rs:55-180` | `tests/boot_smoke.py`, `evidence/m2/qemu_serial.log` | Pure `#![no_std]` Rust root task executes at `CPL=3`, parses `seL4_BootInfo`, validates 449 MiB untyped RAM across 61 regions, verifies ACPI RSDP, calibrated TSC (2495 MHz), and IPC buffer. |
-| **Live Hardware Capability Probe (M2)** | **REAL** | `crates/kash-hwprobe/src/lib.rs`, `pd/rootserver/src/hwprobe.rs` | `cargo test -p kash-hwprobe` (6 passed), `evidence/m2/qemu_serial.log`, `evidence/m2/hwprobe.json` | Real CPUID assembly probe in Ring 3 root task; probes vendor, family, model, security (NX, SMEP, SMAP, RDRAND) and virtualization (VT-x, EPT); evaluates IOMMU, TPM, Secure Boot, framebuffer, and RAM. |
-| **Dynamic Assurance Tier Evaluation (M2)** | **REAL** | `crates/kash-hwprobe/src/lib.rs:85-130`, `pd/rootserver/src/main.rs` | `evidence/m2/hwprobe.json`, `evidence/m2/qemu_serial.log` | Evaluates assurance tiers dynamically without mock values; outputs human-readable labels and structured JSON. |
-| **Child Domain Spawning & Private Spaces (M1)** | **REAL** | `pd/rootserver/src/main.rs:130-220` | `tests/boot_smoke.py`, `evidence/m2/qemu_serial.log` | Retypes CNode, TCB, PML4, PDPT, PD, PT, code and stack frames; maps 4-level paging; configures TCB and launches child-a, child-b, child-c. |
-| **Fault Isolation & Memory Scrubbing (M1)** | **REAL** | `pd/rootserver/src/main.rs:430-480` | `tests/boot_smoke.py`, `evidence/m2/qemu_serial.log` | Intercepts #PF on 0xdead0000; decodes seL4_Fault_VMFault; suspends child-a, revokes caps, unmaps and scrubs RAM frame to 0 nonzero bytes; child-b continues unaffected (heartbeat 2). |
-| **Capability Access Control & CapFault (M1)** | **REAL** | `pd/rootserver/src/main.rs:482-510` | `tests/boot_smoke.py`, `evidence/m2/qemu_serial.log` | Child C unauthorized syscall on unmapped cap slot triggers seL4_FailedLookup CapFault delivered to fault endpoint; proves no authority without capability. |
-| **Untyped Memory Allocation Zeroing (M1)** | **REAL** | `pd/rootserver/src/main.rs:512-550` | `tests/boot_smoke.py`, `evidence/m2/qemu_serial.log` | Retyped untyped RAM frame is read back and verified to contain 0 nonzero bytes out of 4096. |
-| **Zero Triple Fault / Reset** | **REAL** | `tests/boot_smoke.py:73-82` | `evidence/m2/qemu_debug.log` | QEMU `-d int,cpu_reset` log confirms zero triple faults or CPU resets. |
-| **seL4-to-UEFI ACPI Pass-through** | **REAL** | `seL4-patches/0001-boot_sys-acpi-config-table.patch:1-35` | `evidence/m2/qemu_serial.log:125` | Reads ACPI 2.0 RSDP directly from Multiboot `config_table`. |
+| **Legacy BIOS Bootloader (MBR & Stage 2)** | **REAL** | `boot/bios/mbr.s`, `boot/bios/stage2.s` | `tests/boot_bios_smoke.py`, `evidence/m3/bios_pc_cpu1_512mb_serial.log` | 16-bit MBR and Stage 2 with Fast A20, Unreal Mode 4GB copying, BIOS INT 15h E820 memory mapping, ACPI RSDP scan in 0xE0000..0xFFFFF, Multiboot 1 setup at 0x7000, 32-bit protected mode handoff to seL4. |
+| **Hybrid Bootable Images (kashos-bios.img & kashos-hybrid.iso)** | **REAL** | `tools/create_bios_disk.py:1-180` | `tests/m3_matrix.py`, `evidence/m3/matrix_results.json` | Generates 64MB bootable raw disk and ISO images with exact kernel PT_LOAD segment layout and patch table. |
+| **BIOS + UEFI 6-Way Acceptance Matrix** | **REAL** | `tests/m3_matrix.py:1-120` | `tests/m3_matrix.py`, `evidence/m3/matrix_results.json` | All 6 combinations (BIOS/UEFI, 1/2/4 cores, 256MB/512MB/2048MB) boot to seL4 user space and root task event loop with 0 triple faults, 0 resets. |
+| **UEFI Bootloader GOP Display** | **REAL** | `kash-os-uefi/src/main.rs:26-70` | `evidence/m3/uefi_q35_cpu1_512mb_serial.log` | Queries GOP protocol; initializes 1280x800 BGR framebuffer. |
+| **UEFI Staged Bootloader Handoff** | **REAL** | `kash-os-uefi/src/main.rs:135-185` | `evidence/m3/uefi_q35_cpu1_512mb_serial.log` | Exits boot services, switches to 32-bit protected mode (`CR0.PG=0`), passes Multiboot info in EBX. |
+| **seL4 Microkernel Boot (BIOS & UEFI)** | **REAL** | `seL4-17.0.0/src/arch/x86/kernel/boot_sys.c:709` | `evidence/m3/bios_pc_cpu1_512mb_serial.log`, `evidence/m3/uefi_q35_cpu1_512mb_serial.log` | seL4 17.0.0 (patched, debug build) boots on both BIOS and UEFI across all core/memory configurations. |
+| **Pure Rust Ring 3 Root Task** | **REAL** | `pd/rootserver/src/main.rs:55-180` | `tests/boot_smoke.py`, `tests/boot_bios_smoke.py` | Pure `#![no_std]` Rust root task executes at `CPL=3`, parses `seL4_BootInfo`, validates untyped RAM, verifies ACPI RSDP, calibrated TSC, and IPC buffer. |
+| **Live Hardware Capability Probe (M2)** | **REAL** | `crates/kash-hwprobe/src/lib.rs`, `pd/rootserver/src/hwprobe.rs` | `cargo test -p kash-hwprobe` (6 passed), `evidence/m2/hwprobe.json` | Real CPUID assembly probe in Ring 3 root task; probes vendor, family, model, security (NX, SMEP, SMAP, RDRAND) and virtualization (VT-x, EPT); evaluates IOMMU, TPM, Secure Boot, framebuffer, and RAM. |
+| **Dynamic Assurance Tier Evaluation (M2)** | **REAL** | `crates/kash-hwprobe/src/lib.rs:85-130`, `pd/rootserver/src/main.rs` | `evidence/m2/qemu_serial.log`, `evidence/m2/hwprobe.json` | Evaluates assurance tiers dynamically without mock values; outputs human-readable labels and structured JSON. |
+| **Child Domain Spawning & Private Spaces (M1)** | **REAL** | `pd/rootserver/src/main.rs:130-220` | `tests/boot_smoke.py` | Retypes CNode, TCB, PML4, PDPT, PD, PT, code and stack frames; maps 4-level paging; configures TCB and launches child-a, child-b, child-c. |
+| **Fault Isolation & Memory Scrubbing (M1)** | **REAL** | `pd/rootserver/src/main.rs:430-480` | `tests/boot_smoke.py` | Intercepts #PF on 0xdead0000; decodes seL4_Fault_VMFault; suspends child-a, revokes caps, unmaps and scrubs RAM frame to 0 nonzero bytes; child-b continues unaffected (heartbeat 2). |
+| **Capability Access Control & CapFault (M1)** | **REAL** | `pd/rootserver/src/main.rs:482-510` | `tests/boot_smoke.py` | Child C unauthorized syscall on unmapped cap slot triggers seL4_FailedLookup CapFault delivered to fault endpoint; proves no authority without capability. |
+| **Untyped Memory Allocation Zeroing (M1)** | **REAL** | `pd/rootserver/src/main.rs:512-550` | `tests/boot_smoke.py` | Retyped untyped RAM frame is read back and verified to contain 0 nonzero bytes out of 4096. |
+| **Zero Triple Fault / Reset** | **REAL** | `tests/boot_smoke.py:73-82`, `tests/m3_matrix.py` | `evidence/m3/matrix_results.json` | QEMU `-d int,cpu_reset` logs confirm zero triple faults or CPU resets across all 6 matrix sweeps. |
+| **seL4 ACPI Pass-through (Both Boot Paths)** | **REAL** | `seL4-patches/0001-boot_sys-acpi-config-table.patch:1-35` | `evidence/m3/bios_pc_cpu1_512mb_serial.log`, `evidence/m3/uefi_q35_cpu1_512mb_serial.log` | Reads ACPI 2.0 RSDP directly from Multiboot `config_table` passed identically by both UEFI and BIOS bootloaders. |
 | **Contiguous Memory Map Coalescing** | **REAL** | `kash-os-uefi/src/loader.rs:530-555` | `evidence/m2/qemu_serial.log:33` | Coalesces contiguous EFI memory descriptors from 64 down to 24-26; eliminates seL4 untyped cap limit warning. |
 | **Cryptographic Core (KashFS)** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kashfs/src/store.rs` | `cargo test -p kashfs` (57 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
 | **Mandatory Access Control (MAC)** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kash-policy/src/engine.rs` | `cargo test -p kash-policy` (60 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
@@ -44,5 +47,7 @@
 - **Host-Tested Library Tests:** **390 passed, 0 failed**
   - `kash-os-v0.3` crates: **241 passed, 0 failed**
   - `kash-ui` crates: **149 passed, 0 failed**
-- **Automated QEMU seL4 Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_smoke.py`, 21 assertions verified)
+- **Automated QEMU UEFI seL4 Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_smoke.py`, 25 assertions verified)
+- **Automated QEMU Legacy BIOS Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_bios_smoke.py`, 10 assertions verified)
+- **Automated BIOS + UEFI Acceptance Matrix:** **6 passed, 0 failed** (`tests/m3_matrix.py`, `evidence/m3/matrix_results.json`)
 - **Zero-Simulation Integrity Linter:** Scanned production files across workspace, **0 violations** (`tools/no_fake_check.py`)

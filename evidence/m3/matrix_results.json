@@ -1,0 +1,62 @@
+[
+  {
+    "status": "PASS",
+    "config": {
+      "mode": "BIOS",
+      "machine": "pc",
+      "cpu": "Nehalem",
+      "smp": 1,
+      "ram": 512
+    }
+  },
+  {
+    "status": "PASS",
+    "config": {
+      "mode": "BIOS",
+      "machine": "pc",
+      "cpu": "Nehalem",
+      "smp": 2,
+      "ram": 256
+    }
+  },
+  {
+    "status": "PASS",
+    "config": {
+      "mode": "BIOS",
+      "machine": "pc",
+      "cpu": "Nehalem",
+      "smp": 4,
+      "ram": 2048
+    }
+  },
+  {
+    "status": "PASS",
+    "config": {
+      "mode": "UEFI",
+      "machine": "q35",
+      "cpu": "qemu64",
+      "smp": 1,
+      "ram": 512
+    }
+  },
+  {
+    "status": "PASS",
+    "config": {
+      "mode": "UEFI",
+      "machine": "q35",
+      "cpu": "Nehalem",
+      "smp": 2,
+      "ram": 256
+    }
+  },
+  {
+    "status": "PASS",
+    "config": {
+      "mode": "UEFI",
+      "machine": "q35",
+      "cpu": "Nehalem",
+      "smp": 4,
+      "ram": 2048
+    }
+  }
+]

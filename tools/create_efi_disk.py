@@ -25,6 +25,7 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
     rootsrv_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/rootserver.elf")) or read_file_opt(os.path.abspath("esp/EFI/BOOT/rootsrv.elf"))
     cellmgr_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/cellmgr.elf"))
     storage_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/storage.elf"))
+    startup_data = b"\\EFI\\BOOT\\BOOTX64.EFI\r\n"
 
     SECTOR_SIZE = 512
     total_sectors = (total_size_mb * 1024 * 1024) // SECTOR_SIZE
@@ -82,6 +83,8 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
     storage_start_cluster, storage_end_cluster = alloc_clusters(len(storage_data) if storage_data else 0)
     if storage_data:
         print(f"STORAGE.ELF takes {storage_end_cluster - storage_start_cluster + 1} clusters ({storage_start_cluster} to {storage_end_cluster})")
+
+    startup_start_cluster, startup_end_cluster = alloc_clusters(len(startup_data))
 
     # Build Disk Image Buffer
     disk = bytearray(total_sectors * SECTOR_SIZE)
@@ -168,6 +171,7 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
     chain_file(rootsrv_start_cluster, rootsrv_end_cluster)
     chain_file(cellmgr_start_cluster, cellmgr_end_cluster)
     chain_file(storage_start_cluster, storage_end_cluster)
+    chain_file(startup_start_cluster, startup_end_cluster)
 
     # 4. Directory Entries & Data
     def cluster_offset(cluster_num):
@@ -182,9 +186,10 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
         struct.pack_into("<I", entry, 28, file_size)
         return entry
 
-    # Cluster 2: Root Directory contains "EFI"
+    # Cluster 2: Root Directory contains "EFI" and "STARTUP.NSH"
     root_off = cluster_offset(2)
     disk[root_off:root_off+32] = make_dir_entry("EFI        ", 0x10, 3)
+    disk[root_off+32:root_off+64] = make_dir_entry("STARTUP NSH", 0x20, startup_start_cluster, len(startup_data))
 
     # Cluster 3: "EFI" Directory contains "." (3), ".." (0), and "BOOT" (4)
     efi_off = cluster_offset(3)
@@ -228,6 +233,9 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
     if storage_data:
         s_off = cluster_offset(storage_start_cluster)
         disk[s_off:s_off+len(storage_data)] = storage_data
+
+    startup_off = cluster_offset(startup_start_cluster)
+    disk[startup_off:startup_off+len(startup_data)] = startup_data
 
     # Write to image file
     with open(output_img_path, "wb") as f:
