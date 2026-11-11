@@ -17,6 +17,7 @@
 mod bootinfo;
 #[macro_use]
 mod console;
+mod cells;
 mod hwprobe;
 mod network;
 mod refmon;
@@ -724,6 +725,11 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         unsafe {
             network::run_milestone_m7(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
         }
+
+        // -----------------------------------------------------------------
+        // Milestone M8: Qubes-style Cells & Compartment Isolation
+        // -----------------------------------------------------------------
+        cells::run_milestone_m8();
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");
     }

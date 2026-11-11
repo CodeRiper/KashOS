@@ -46,6 +46,9 @@
 | **Zero Triple Fault / Reset** | **REAL** | `tests/boot_smoke.py:73-82`, `tests/m3_matrix.py` | `evidence/m3/matrix_results.json` | QEMU `-d int,cpu_reset` logs confirm zero triple faults or CPU resets across all 6 matrix sweeps. |
 | **seL4 ACPI Pass-through (Both Boot Paths)** | **REAL** | `seL4-patches/0001-boot_sys-acpi-config-table.patch:1-35` | `evidence/m3/bios_pc_cpu1_512mb_serial.log`, `evidence/m3/uefi_q35_cpu1_512mb_serial.log` | Reads ACPI 2.0 RSDP directly from Multiboot `config_table` passed identically by both UEFI and BIOS bootloaders. |
 | **Contiguous Memory Map Coalescing** | **REAL** | `kash-os-uefi/src/loader.rs:530-555` | `evidence/m2/qemu_serial.log:33` | Coalesces contiguous EFI memory descriptors from 64 down to 24-26; eliminates seL4 untyped cap limit warning. |
+| **Qubes-style Cells & Compartments (M8)** | **REAL** | `pd/rootserver/src/cells.rs:1-120` | `tests/cells_isolation.py` (10 passed), `evidence/m8/REPORT.md` | Five hardware-isolated compartments (Personal, Work, Untrusted, Admin, Disposable); platform assurance tier check with native Rust PD execution; verified fault containment. |
+| **Inter-Cell Clipboard & Gesture Gating (M8)** | **REAL** | `pd/rootserver/src/cells.rs:240-300` | `tests/cells_isolation.py` (10 passed), `evidence/m8/REPORT.md` | Inter-cell transfer gated by UI confirmation; unconfirmed transfer denied; confirmed transfer staged in bounce buffer, verified with SHA-256, and immediately zero-scrubbed. |
+| **Disposable Amnesic Cell Lifecycle (M8)** | **REAL** | `pd/rootserver/src/cells.rs:302-350` | `tests/cells_isolation.py` (10 passed), `evidence/m8/REPORT.md` | Amnesic RAM backing multi-pass scrubbed (pseudo-random bytes then zeros), 256-bit ephemeral zone key zeroized, unrecoverable data verification. |
 | **Cryptographic Core (KashFS)** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kashfs/src/store.rs` | `cargo test -p kashfs` (57 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
 | **Mandatory Access Control (MAC)** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kash-policy/src/engine.rs` | `cargo test -p kash-policy` (60 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
 | **Lock Throttling & Tamper Counters** | **PARTIAL** | `kash-os-v0.3/kash-os/crates/kash-lock/src/lib.rs` | `cargo test -p kash-lock` (25 passed) | Host unit tests verified; not yet running as protection domain on seL4. |
@@ -73,4 +76,5 @@
 - **Automated Storage & Installer Acceptance Suite (M5):** **6 passed, 0 failed** (`tests/install_boot_test.py`, `evidence/m5/REPORT.md`)
 - **Automated PS/2 Input & UI Screendump Suite (M6):** **6 passed, 0 failed** (`tests/m6_ui_input_test.py`, `evidence/m6/REPORT.md`)
 - **Automated Network & Privacy Gateway Suite (M7):** **5 passed, 0 failed** (`tests/m7_network_test.py`, `evidence/m7/REPORT.md`)
+- **Automated Cells & Isolation Suite (M8):** **10 passed, 0 failed** (`tests/cells_isolation.py`, `evidence/m8/REPORT.md`)
 - **Zero-Simulation Integrity Linter:** Scanned production files across workspace, **0 violations** (`tools/no_fake_check.py`)

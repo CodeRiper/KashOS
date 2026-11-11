@@ -9,11 +9,8 @@
 //! - Anti-fingerprinting: normalized TCP/IP stack (TTL=64, Window=65535, Timestamps=OFF),
 //!   no DHCP hostname, no client-id, disabled mDNS/LLMNR/NetBIOS, uniform virtual cell profile.
 
-#![no_std]
-
 use crate::bootinfo::IpcBuffer;
 use crate::refmon::Sha256;
-use crate::storage::crc32;
 use crate::syscall::{
     sel4_x86_ioport_control_issue, sel4_x86_ioport_in32, sel4_x86_ioport_out32,
     CAP_INIT_THREAD_CNODE,

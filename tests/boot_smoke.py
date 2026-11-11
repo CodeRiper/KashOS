@@ -175,6 +175,16 @@ def run_boot_smoke_test(timeout_sec=15):
         "[network] DHCP privacy: hostname=SUPPRESSED, client_id=NONE, mDNS=BLOCKED",
         "[network] uniform cell profile hash:",
         "[MILESTONE M7] Network and privacy gateway: SUCCESS",
+        "[cells] platform assurance: Tier 1 -> native Rust protection domains selected for all cells",
+        "[cells] compartments initialized: Personal (green (#30D158)), Work (blue (#0A84FF)), Untrusted (red (#FF453A)), Admin (black (#1C1C1E)), Disposable (orange (#FF9F0A))",
+        "[cells] cell-a memory violation caught: quarantined, cell-b unaffected",
+        "[cells] direct cell-to-cell IPC denied (no capability in CSpace), cell-b unaffected",
+        "[cells] cross-zone raw block access: ciphertext decryption rejected (tag mismatch)",
+        "[clipboard] transfer Work -> Personal rejected: user confirmation required",
+        "[clipboard] user confirmed transfer Work -> Personal: 64 bytes copied, SHA-256 verified, bounce buffer scrubbed (0 nonzero)",
+        "[disposable] amnesic cell destroyed: RAM scrubbed (0 nonzero bytes), zone key zeroized, unrecoverable",
+        "[starvation] untrusted cell allocation ceiling hit (quota=8192 KiB): DENIED, other cells unaffected, UI responsive",
+        "[MILESTONE M8] Cells Qubes-style isolation, quotas, amnesic lifecycle: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 

@@ -14,8 +14,6 @@
 //! - Real-time input dispatching:
 //!   - Ingests PS/2 scancodes, decodes keystrokes, and updates compositor state.
 
-#![no_std]
-
 use crate::bootinfo::IpcBuffer;
 use crate::syscall::{
     sel4_x86_ioport_control_issue, sel4_x86_ioport_in8, sel4_x86_ioport_out8,
