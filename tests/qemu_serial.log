@@ -22,15 +22,15 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 [ INFO]: src\loader.rs@455: [seL4] Segment: Phys 0x001082EF..0x007141B0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
 [ INFO]: src\loader.rs@455: [seL4] Segment: Phys 0x00801050..0x00C11800 (Virt 0xFFFFFFFF80801050, Filesz: 2043 KB, Memsz: 4161 KB)
 [BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
-[ INFO]: src\loader.rs@379: [BOOTLOADER] Read 73112 bytes from EFI volume
+[ INFO]: src\loader.rs@379: [BOOTLOADER] Read 79304 bytes from EFI volume
 [ INFO]: src\loader.rs@307: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
 [ INFO]: src\loader.rs@379: [BOOTLOADER] Read 4703232 bytes from EFI volume
 [ INFO]: src\loader.rs@307: [ELF64] Validated 'kash-storage-pd (Block I/O Driver PD)': entry=0x0000000000007058, 4 PT_LOAD segments
-[ INFO]: src\loader.rs@431: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001DE3F000
-[ INFO]: src\loader.rs@614: [seL4] Multiboot 1 struct active at physical 0x000000001DE3E000
-[ INFO]: src\loader.rs@615: [seL4] Module 0 (rootserver.elf): 0x1DE2E000..0x1DE3FD98 (71 KB)
-[ INFO]: src\loader.rs@617: [seL4] Module 1 (storage.elf): 0x1C81E018..0x1CC9A418 (4593 KB)
-[ INFO]: src\loader.rs@619: [seL4] Total Usable RAM: 450 MiB in 28 descriptors
+[ INFO]: src\loader.rs@431: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001DE40000
+[ INFO]: src\loader.rs@613: [seL4] Multiboot 1 struct active at physical 0x000000001DE3F000
+[ INFO]: src\loader.rs@614: [seL4] Module 0 (rootserver.elf): 0x1DDF9018..0x1DE0C5E0 (77 KB)
+[ INFO]: src\loader.rs@616: [seL4] Module 1 (storage.elf): 0x1C831018..0x1CCAD418 (4593 KB)
+[ INFO]: src\loader.rs@618: [seL4] Total Usable RAM: 450 MiB in 28 descriptors
 [BOOTLOADER] Multiboot 1 struct configured at physical pointer
 [BOOTLOADER] Staging complete. Ready for seL4 entry.
 [ INFO]:  src\main.rs@078: [BOOTLOADER] seL4 17.0.0 microkernel and Protection Domains staged into memory!
@@ -43,8 +43,8 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 2 boot module(s):
-  module #0: start=0x1de2e000 end=0x1de3fd98 size=0x11d98 name='rootserver.elf'
-  module #1: start=0x1c81e018 end=0x1cc9a418 size=0x47c400 name='storage.elf'
+  module #0: start=0x1ddf9018 end=0x1de0c5e0 size=0x135c8 name='rootserver.elf'
+  module #1: start=0x1c831018 end=0x1ccad418 size=0x47c400 name='storage.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size a0000 type 1
 	Physical Memory Region from 100000 size 700000 type 1
@@ -59,20 +59,20 @@ Adding physical memory region 0x80c000-0x811000
 	Physical Memory Region from 1780000 size 1a3ec000 type 1
 Adding physical memory region 0x1780000-0x1bb6c000
 	Physical Memory Region from 1bb6c000 size 20000 type 2
-	Physical Memory Region from 1bb8c000 size c92000 type 1
-Adding physical memory region 0x1bb8c000-0x1c81e000
-	Physical Memory Region from 1c81e000 size 801000 type 2
-	Physical Memory Region from 1d01f000 size 602000 type 1
-Adding physical memory region 0x1d01f000-0x1d621000
-	Physical Memory Region from 1d621000 size 401000 type 2
-	Physical Memory Region from 1da22000 size 3c4000 type 1
-Adding physical memory region 0x1da22000-0x1dde6000
-	Physical Memory Region from 1dde6000 size 21000 type 2
-	Physical Memory Region from 1de07000 size 11000 type 1
-Adding physical memory region 0x1de07000-0x1de18000
-	Physical Memory Region from 1de18000 size 2b000 type 2
-	Physical Memory Region from 1de43000 size f000 type 1
-Adding physical memory region 0x1de43000-0x1de52000
+	Physical Memory Region from 1bb8c000 size ca5000 type 1
+Adding physical memory region 0x1bb8c000-0x1c831000
+	Physical Memory Region from 1c831000 size 801000 type 2
+	Physical Memory Region from 1d032000 size 602000 type 1
+Adding physical memory region 0x1d032000-0x1d634000
+	Physical Memory Region from 1d634000 size 401000 type 2
+	Physical Memory Region from 1da35000 size 3c4000 type 1
+Adding physical memory region 0x1da35000-0x1ddf9000
+	Physical Memory Region from 1ddf9000 size 21000 type 2
+	Physical Memory Region from 1de1a000 size 11000 type 1
+Adding physical memory region 0x1de1a000-0x1de2b000
+	Physical Memory Region from 1de2b000 size 19000 type 2
+	Physical Memory Region from 1de44000 size e000 type 1
+Adding physical memory region 0x1de44000-0x1de52000
 	Physical Memory Region from 1de52000 size f5000 type 2
 	Physical Memory Region from 1df47000 size 2000 type 1
 Adding physical memory region 0x1df47000-0x1df49000
@@ -86,7 +86,7 @@ Adding physical memory region 0x1e4c3000-0x1e4cf000
 Adding physical memory region 0x1fe00000-0x1fe46000
 	Physical Memory Region from 1fe46000 size 1ba000 type 2
 	Physical Memory Region from fd00000000 size 300000000 type 2
-Got VBE info in multiboot. Current video mode is 23130
+Got VBE info in multiboot. Current video mode is 0
 ACPI: Using RSDP passed in config_table: paddr=0x1f77e000
 Warning: Your kernel was not compiled for the current microarchitecture.
 SKIM window for mitigating Meltdown (https://www.meltdownattack.com) not necessary for AMD and performance is being needlessly affected, consider disabling
@@ -109,8 +109,8 @@ ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
 ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0x1c000 v_entry=0x1000000 v_start=0x1000000 v_end=0x101c000 p_start=0x1de40000 p_end=0x1de5c000
-Moving loaded userland images to final location: from=0x1de40000 to=0xc12000 size=0x1c000
+size=0x1d000 v_entry=0x1000000 v_start=0x1000000 v_end=0x101d000 p_start=0x1de0d000 p_end=0x1de2a000
+Moving loaded userland images to final location: from=0x1de0d000 to=0xc12000 size=0x1d000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 Available phys memory regions: 12
@@ -118,38 +118,38 @@ Available phys memory regions: 12
   [808000..80b000)
   [80c000..811000)
   [1780000..1bb6c000)
-  [1bb8c000..1c81e000)
-  [1d01f000..1d621000)
-  [1da22000..1dde6000)
-  [1de07000..1de18000)
-  [1de43000..1de52000)
+  [1bb8c000..1c831000)
+  [1d032000..1d634000)
+  [1da35000..1ddf9000)
+  [1de1a000..1de2b000)
+  [1de44000..1de52000)
   [1df47000..1df49000)
   [1e4c3000..1e4cf000)
   [1fe00000..1fe46000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff8000c2e000)
+  [ffffff8000100000..ffffff8000c2f000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x000000000101d000
+[ROOTSERVER] BootInfo frame virtual address: 0x000000000101e000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x000000000101c000
-[ROOTSERVER] Empty slot region: [265..4096) (3831 available slots)
-[ROOTSERVER] Userland image frames: [20..48) (28 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x000000000101d000
+[ROOTSERVER] Empty slot region: [267..4096) (3829 available slots)
+[ROOTSERVER] Userland image frames: [20..49) (29 frames)
 [ROOTSERVER] Userland paging structures: [16..19)
-[ROOTSERVER] Untyped memory slots: [48..265) (217 total regions)
-[ROOTSERVER] Usable Untyped RAM: 449 MiB across 71 regions
-[ROOTSERVER] Device Memory: 3642 MiB across 131 regions
+[ROOTSERVER] Untyped memory slots: [49..267) (218 total regions)
+[ROOTSERVER] Usable Untyped RAM: 449 MiB across 73 regions
+[ROOTSERVER] Device Memory: 3642 MiB across 130 regions
 [ROOTSERVER] Extra BootInfo size: 2092 bytes
 [ROOTSERVER] Additional BootInfo chunk ID: 1 (784 bytes)
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1f77d000
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2496 MHz
+[ROOTSERVER] Calibrated TSC frequency: 2495 MHz
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.
 
@@ -164,13 +164,13 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[spawn] child-a ok tcb=#267 vspace=#268 fault_ep=#1
-[spawn] child-b ok tcb=#275 vspace=#276 fault_ep=#2
+[spawn] child-a ok tcb=#269 vspace=#270 fault_ep=#1
+[spawn] child-b ok tcb=#277 vspace=#278 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#283 vspace=#284 fault_ep=#1
+[spawn] child-c ok tcb=#285 vspace=#286 fault_ep=#1
 <<seL4(CPU 0) [handleInvocation/323 T0xffffff8008018400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
@@ -206,4 +206,49 @@ Booting all finished, dropped to user space
 [input] received scancode 0x1c (Enter) -> dispatched to compositor
 [ui] input event processed: focused cell switched to [WORK], frame redrawn (frame_seq=1)
 [MILESTONE M6] Input and unprivileged UI domain: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M7: Network & Privacy Gateway (Zero Leak)
+-----------------------------------------------------------------
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff801fe28400 "rootserver" @1003280]: IOPort: Ports 3324--3327 fall outside permitted range 3320--3324.>>
+[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0
+[network] random MAC per boot: 12:88:8a:c6:55:0c (locally administered)
+[network] default-deny firewall online, inbound dropped by default
+[network] privacy gateway: wireguard tunnel backend (endpoint: 198.51.100.1:51820)
+[network] kill switch verified: tunnel down drops 100% egress (0 leaked packets)
+[network] TCP/IP fingerprint normalized: TTL=64, Window=65535, Timestamps=OFF
+[network] DHCP privacy: hostname=SUPPRESSED, client_id=NONE, mDNS=BLOCKED
+[network] uniform cell profile hash: 0xcc8124e1 (anti-fingerprinting active)
+[MILESTONE M7] Network and privacy gateway: SUCCESS
 [ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.

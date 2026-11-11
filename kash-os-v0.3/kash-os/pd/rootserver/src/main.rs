@@ -18,6 +18,7 @@ mod bootinfo;
 #[macro_use]
 mod console;
 mod hwprobe;
+mod network;
 mod refmon;
 mod storage;
 mod syscall;
@@ -714,6 +715,14 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // SAFETY: IOPortControl capability is verified from BootInfo, dest_slot and ipc buffer are valid.
         unsafe {
             ui::run_milestone_m6(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
+        }
+
+        // -----------------------------------------------------------------
+        // Milestone M7: Network & Privacy Gateway (Zero Leak)
+        // -----------------------------------------------------------------
+        // SAFETY: IOPortControl capability is verified from BootInfo, dest_slot and ipc buffer are valid.
+        unsafe {
+            network::run_milestone_m7(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
         }
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");

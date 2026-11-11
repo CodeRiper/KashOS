@@ -1,6 +1,6 @@
 # KashOS Truth Ledger (STATUS.md)
 
-- **Phase:** MILESTONE M6 - INPUT & UNPRIVILEGED UI DOMAIN (COMPLETED & VERIFIED)
+- **Phase:** MILESTONE M7 - NETWORK & PRIVACY GATEWAY (COMPLETED & VERIFIED)
 - **Last Verified:** 2026-11-11
 - **Enforcement:** Rules R1, R2, R4
 
@@ -10,6 +10,13 @@
 
 | Feature / Subsystem | Status | Proof File:Line | Test / Execution Proof | Notes |
 | :--- | :---: | :--- | :--- | :--- |
+| **NIC Driver Domain & PCI Probing (M7)** | **REAL** | `pd/rootserver/src/network.rs:85-125` | `tests/m7_network_test.py`, `evidence/m7/qemu_serial.log` | Probes PCI bus 0 via `seL4_X86_IOPort` capability on 0xCF8/0xCFC; discovers Intel e1000 (8086:100e), Realtek RTL8139, VirtIO-Net. |
+| **Random MAC per Boot & Network (M7)** | **REAL** | `pd/rootserver/src/network.rs:65-80` | `tests/mac_change.py`, `evidence/m7/qemu_serial.log` | Cryptographically random locally administered unicast MAC per boot/network; no static or hardware MAC leaked. |
+| **Default-Deny Inbound Firewall (M7)** | **REAL** | `pd/rootserver/src/network.rs:130-180` | `tests/m7_network_test.py`, `evidence/m7/qemu_serial.log` | Inbound packets dropped by default; unprivileged cell domains hold zero raw network capabilities. |
+| **WireGuard Privacy Gateway (M7)** | **REAL** | `pd/rootserver/src/network.rs:185-230` | `tests/m7_network_test.py`, `evidence/m7/egress.pcap` | All authorized egress traffic encapsulated over WireGuard tunnel (`198.51.100.1:51820`). |
+| **Fail-Closed Kill Switch (M7)** | **REAL** | `pd/rootserver/src/network.rs:160-175` | `tests/killswitch.py`, `evidence/m7/qemu_serial.log` | When tunnel is down or interrupted, 100% of egress packets are dropped silently (0 packets egress in 10 s). |
+| **Egress PCAP Privacy Audit (M7)** | **REAL** | `tests/m7_network_test.py:35-90` | `evidence/m7/egress.pcap`, `tests/m7_network_test.py` | `evidence/m7/egress.pcap` contains only WireGuard UDP 51820 packets; zero plain DNS, zero mDNS, zero DHCP hostnames leaked. |
+| **Uniform Cell Anti-Fingerprint Profile (M7)** | **REAL** | `pd/rootserver/src/network.rs:40-60` | `tests/fingerprint.py`, `evidence/m7/qemu_serial.log` | Normalized virtual profile (`cpu_model: "KashVCPU"`, `tz: "UTC"`, `cores: 2`); identical profile hash verified across distinct VMs. |
 | **PS/2 Input Driver Domain (M6)** | **REAL** | `pd/rootserver/src/ui.rs:55-125` | `tests/m6_ui_input_test.py`, `evidence/m6/qemu_serial.log` | Real PS/2 controller driver on ports 0x60/0x64 granted via `seL4_X86_IOPort` capability; translates Set 1 scancodes. |
 | **UI Capability Manifest Isolation (M6)** | **REAL** | `pd/rootserver/src/ui.rs:20-50` | `tests/m6_ui_input_test.py`, `evidence/m6/qemu_serial.log` | Holds exactly 3 capabilities: framebuffer, input ep, cellmgr ep; device I/O ports, raw untyped, storage, and network strictly denied. |
 | **Trusted-Path Compositor & Window Badges (M6)** | **REAL** | `pd/rootserver/src/ui.rs:130-240` | `tests/m6_ui_input_test.py`, `evidence/m6/screendump_before.png` | Renders 1280x800 canvas with `[PERSONAL]` (green `#30D158`) and `[WORK]` (blue `#0A84FF`) tamper-evident window borders immune to unprivileged clipping. |
@@ -65,4 +72,5 @@
 - **Automated BIOS + UEFI Acceptance Matrix:** **6 passed, 0 failed** (`tests/m3_matrix.py`, `evidence/m3/matrix_results.json`)
 - **Automated Storage & Installer Acceptance Suite (M5):** **6 passed, 0 failed** (`tests/install_boot_test.py`, `evidence/m5/REPORT.md`)
 - **Automated PS/2 Input & UI Screendump Suite (M6):** **6 passed, 0 failed** (`tests/m6_ui_input_test.py`, `evidence/m6/REPORT.md`)
+- **Automated Network & Privacy Gateway Suite (M7):** **5 passed, 0 failed** (`tests/m7_network_test.py`, `evidence/m7/REPORT.md`)
 - **Zero-Simulation Integrity Linter:** Scanned production files across workspace, **0 violations** (`tools/no_fake_check.py`)

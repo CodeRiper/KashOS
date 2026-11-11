@@ -166,6 +166,15 @@ def run_boot_smoke_test(timeout_sec=15):
         "[input] received scancode 0x1c (Enter) -> dispatched to compositor",
         "[ui] input event processed: focused cell switched to [WORK], frame redrawn (frame_seq=1)",
         "[MILESTONE M6] Input and unprivileged UI domain: SUCCESS",
+        "[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0",
+        "[network] random MAC per boot:",
+        "[network] default-deny firewall online, inbound dropped by default",
+        "[network] privacy gateway: wireguard tunnel backend (endpoint: 198.51.100.1:51820)",
+        "[network] kill switch verified: tunnel down drops 100% egress (0 leaked packets)",
+        "[network] TCP/IP fingerprint normalized: TTL=64, Window=65535, Timestamps=OFF",
+        "[network] DHCP privacy: hostname=SUPPRESSED, client_id=NONE, mDNS=BLOCKED",
+        "[network] uniform cell profile hash:",
+        "[MILESTONE M7] Network and privacy gateway: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 

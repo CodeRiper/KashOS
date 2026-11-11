@@ -250,7 +250,7 @@ pub struct ModuleBuffer<const N: usize> {
     pub data: [u8; N],
 }
 
-static mut ROOTSERVER_BUFFER: ModuleBuffer<65536> = ModuleBuffer { data: [0; 65536] };
+static mut ROOTSERVER_BUFFER: ModuleBuffer<262144> = ModuleBuffer { data: [0; 262144] };
 
 static mut BOOT_MODULES: [MultibootModule; 2] = [
     MultibootModule { start: 0, end: 0, name: 0, reserved: 0 },
@@ -504,9 +504,9 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         let rootserver_len = rootserver_bytes.len();
         let storage_len = storage_bytes.len();
 
-        let rootserver_dst = ROOTSERVER_BUFFER.data.as_mut_ptr();
-        core::ptr::copy_nonoverlapping(rootserver_bytes.as_ptr(), rootserver_dst, rootserver_len);
-        let rootserver_ptr = rootserver_dst as u32;
+        // Module 0: rootserver.elf (Leak backing memory so UEFI does not reclaim it)
+        let rootserver_slice = rootserver_bytes.leak();
+        let rootserver_ptr = rootserver_slice.as_ptr() as u32;
 
         BOOT_MODULES[0].start = rootserver_ptr;
         BOOT_MODULES[0].end = rootserver_ptr + (rootserver_len as u32);
@@ -521,8 +521,7 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         BOOT_MODULES[1].name = MOD1_NAME.as_ptr() as u32;
         BOOT_MODULES[1].reserved = 0;
 
-        // Leak rootserver and kernel bytes
-        let _ = rootserver_bytes.leak();
+        // Leak kernel bytes
         let _ = kernel_bytes.leak();
 
         // Query memory map from UEFI, coalescing adjacent contiguous descriptors of identical type
