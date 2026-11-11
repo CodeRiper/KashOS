@@ -1,0 +1,33 @@
+{
+  "kash_abi": {
+    "iterations": 100000,
+    "crashes": 0,
+    "rejections": 100000,
+    "valid": 0,
+    "duration_sec": 0.33608388900756836
+  },
+  "kashfs_header": {
+    "iterations": 50000,
+    "crashes": 0,
+    "rejections": 50000,
+    "valid": 0,
+    "duration_sec": 0.10043954849243164
+  },
+  "elf64_parser": {
+    "iterations": 50000,
+    "crashes": 0,
+    "rejections": 50000,
+    "valid": 0,
+    "duration_sec": 4.400211572647095
+  },
+  "html_media": {
+    "iterations": 50000,
+    "crashes": 0,
+    "rejections": 0,
+    "valid": 50000,
+    "duration_sec": 2.4755783081054688
+  },
+  "total_fuzz_iterations": 250000,
+  "total_crashes": 0,
+  "result": "PASS"
+}

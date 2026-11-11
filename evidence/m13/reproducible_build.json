@@ -1,0 +1,13 @@
+{
+  "status": "DETERMINISTIC_REPRODUCIBLE_MATCH",
+  "rootserver_elf": {
+    "build_1": "2e15475d69260fa6042a5b685c7edee065d7dc6cb5f9d5b5f1b54e0f8e4735e2",
+    "build_2": "2e15475d69260fa6042a5b685c7edee065d7dc6cb5f9d5b5f1b54e0f8e4735e2",
+    "match": true
+  },
+  "kashos_uefi_img": {
+    "build_1": "8b3bc7722eb17f5b4952ba8685e441e317d5a9517d93cfb208168a927c6d220c",
+    "build_2": "8b3bc7722eb17f5b4952ba8685e441e317d5a9517d93cfb208168a927c6d220c",
+    "match": true
+  }
+}
