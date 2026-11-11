@@ -122,6 +122,14 @@ def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=15):
     # Check root task emissions
     root_assertions = [
         "[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).",
+        "[refmon] client-a (PERSONAL badge=1) ping: ALLOWED",
+        "[refmon] untrusted (badge=3) lifecycle stop: DENIED (NotPermitted)",
+        "[refmon] forged sender ignored: caller identity from badge=2 (WORK), request DENIED",
+        "[refmon] malformed frame (label=0xFFFF): REJECTED (Malformed)",
+        "[wipe] personal ram scrub: readback 0 nonzero bytes of 4096",
+        "[transfer] pattern 0x42 A->B verified, bounce buffer cleared (readback: 0 nonzero bytes)",
+        "[audit] hash chain verified (events=4, head=",
+        "[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 

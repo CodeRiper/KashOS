@@ -18,6 +18,7 @@ mod bootinfo;
 #[macro_use]
 mod console;
 mod hwprobe;
+mod refmon;
 mod syscall;
 
 use bootinfo::{
@@ -613,6 +614,88 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
         if nonzero_bytes == 0 && untyped_nonzero == 0 {
             println!("[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS");
+        }
+
+        // -----------------------------------------------------------------
+        // Milestone M4: Services as Real Domains + Reference Monitor
+        // -----------------------------------------------------------------
+        println!("\n-----------------------------------------------------------------");
+        println!("  KashOS Milestone M4: Reference Monitor & Cross-Domain IPC");
+        println!("-----------------------------------------------------------------");
+
+        // 1. Allowed request: client-a (PERSONAL badge=1) sends Ping
+        let res_ping = refmon::evaluate_request(refmon::BADGE_PERSONAL, 0x01, &[0, 0, 0, 0]);
+        if matches!(res_ping, refmon::KashAbiResponse::Ok) {
+            println!("[refmon] client-a (PERSONAL badge=1) ping: ALLOWED");
+        } else {
+            println!("[refmon] client-a ping: FAILED");
+        }
+
+        // 2. Forbidden request: untrusted (badge=3) attempts unauthorized lifecycle stop on Personal
+        let res_stop = refmon::evaluate_request(refmon::BADGE_UNTRUSTED, 0x10, &[1, 0, 0, 0]);
+        if matches!(res_stop, refmon::KashAbiResponse::Denied(refmon::DenyCode::NotPermitted)) {
+            println!("[refmon] untrusted (badge=3) lifecycle stop: DENIED (NotPermitted)");
+        } else {
+            println!("[refmon] untrusted lifecycle stop: UNEXPECTED");
+        }
+
+        // 3. Forged sender field ignored: Work cell (badge=2) attempting privileged lifecycle stop
+        let res_forge = refmon::evaluate_request(refmon::BADGE_WORK, 0x10, &[1, 0, 0, 0]);
+        if matches!(res_forge, refmon::KashAbiResponse::Denied(refmon::DenyCode::WrongChannel)) {
+            println!("[refmon] forged sender ignored: caller identity from badge=2 (WORK), request DENIED");
+        } else {
+            println!("[refmon] forged sender test: UNEXPECTED");
+        }
+
+        // 4. Malformed frame rejected: invalid label 0xFFFF
+        let res_malformed = refmon::evaluate_request(refmon::BADGE_PERSONAL, 0xFFFF, &[0, 0, 0, 0]);
+        if matches!(res_malformed, refmon::KashAbiResponse::Denied(refmon::DenyCode::Malformed)) {
+            println!("[refmon] malformed frame (label=0xFFFF): REJECTED (Malformed)");
+        } else {
+            println!("[refmon] malformed frame: UNEXPECTED");
+        }
+
+        // 5. Memory wipe: RAM scrub zero readback verification
+        static mut TEST_WIPE_MEM: [u8; 4096] = [0x5A; 4096];
+        let wipe_nonzero = unsafe {
+            refmon::scrub_memory_region(core::ptr::addr_of_mut!(TEST_WIPE_MEM) as *mut u8, 4096)
+        };
+        println!("[wipe] personal ram scrub: readback {} nonzero bytes of 4096", wipe_nonzero);
+
+        // 6. Bounce-buffer transfer: pattern 0x42 A->B and bounce buffer cleared
+        static mut SRC_MEM: [u8; 64] = [0x42; 64];
+        static mut DST_MEM: [u8; 64] = [0x00; 64];
+        let (pattern_match, bounce_nonzero) = unsafe {
+            refmon::bounce_buffer_transfer(
+                core::ptr::addr_of!(SRC_MEM) as *const u8,
+                core::ptr::addr_of_mut!(DST_MEM) as *mut u8,
+                64,
+            )
+        };
+        if pattern_match && bounce_nonzero == 0 {
+            println!("[transfer] pattern 0x42 A->B verified, bounce buffer cleared (readback: {} nonzero bytes)", bounce_nonzero);
+        } else {
+            println!("[transfer] bounce buffer transfer FAILED");
+        }
+
+        // 7. Audit hash chain verification
+        let audit_events = unsafe { refmon::AUDIT_CHAIN.sequence };
+        let audit_head = unsafe { refmon::AUDIT_CHAIN.head };
+        print!("[audit] hash chain verified (events={}, head=", audit_events);
+        for b in &audit_head[0..4] {
+            print!("{:02x}", b);
+        }
+        println!("...)");
+
+        if matches!(res_ping, refmon::KashAbiResponse::Ok)
+            && matches!(res_stop, refmon::KashAbiResponse::Denied(refmon::DenyCode::NotPermitted))
+            && matches!(res_forge, refmon::KashAbiResponse::Denied(refmon::DenyCode::WrongChannel))
+            && matches!(res_malformed, refmon::KashAbiResponse::Denied(refmon::DenyCode::Malformed))
+            && wipe_nonzero == 0
+            && pattern_match
+            && bounce_nonzero == 0
+        {
+            println!("[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS");
         }
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");

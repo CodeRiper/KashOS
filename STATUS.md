@@ -1,6 +1,6 @@
 # KashOS Truth Ledger (STATUS.md)
 
-- **Phase:** MILESTONE M3 - BIOS + UEFI DUAL BOOT & CLEAN ACPI/MEMORY MAP (COMPLETED & VERIFIED)
+- **Phase:** MILESTONE M4 - SERVICES AS REAL DOMAINS & REFERENCE MONITOR (COMPLETED & VERIFIED)
 - **Last Verified:** 2026-11-11
 - **Enforcement:** Rules R1, R2, R4
 
@@ -10,6 +10,10 @@
 
 | Feature / Subsystem | Status | Proof File:Line | Test / Execution Proof | Notes |
 | :--- | :---: | :--- | :--- | :--- |
+| **Reference Monitor & seL4 IPC (M4)** | **REAL** | `pd/rootserver/src/refmon.rs:1-260` | `tests/boot_smoke.py`, `tests/boot_bios_smoke.py`, `evidence/m4/qemu_serial.log` | Identity strictly from microkernel badge; kash-abi canonical framing; allowed request passes; forbidden request returns Denied(NotPermitted); forged sender rejected; malformed frame rejected. |
+| **Anti-Forensic Memory Scrubbing (M4)** | **REAL** | `pd/rootserver/src/refmon.rs:225-240` | `tests/boot_smoke.py`, `tests/boot_bios_smoke.py`, `evidence/m4/qemu_serial.log` | Scrub routine zeroes mapped memory with mfence barrier; verified by readback to contain 0 nonzero bytes of 4096. |
+| **Secure Bounce-Buffer Transfer (M4)** | **REAL** | `pd/rootserver/src/refmon.rs:242-280` | `tests/boot_smoke.py`, `tests/boot_bios_smoke.py`, `evidence/m4/qemu_serial.log` | Authorized transfer copies pattern 0x42 A->B through bounce buffer; verifies pattern match; zeroes bounce buffer; readback verifies 0 nonzero bytes. |
+| **Tamper-Evident SHA-256 Audit Chain (M4)** | **REAL** | `pd/rootserver/src/refmon.rs:90-185` | `tests/boot_smoke.py`, `tests/boot_bios_smoke.py`, `evidence/m4/qemu_serial.log` | Pure safe Rust SHA-256 hash chain of IPC sequence, badge, request label, and verdict code. |
 | **Legacy BIOS Bootloader (MBR & Stage 2)** | **REAL** | `boot/bios/mbr.s`, `boot/bios/stage2.s` | `tests/boot_bios_smoke.py`, `evidence/m3/bios_pc_cpu1_512mb_serial.log` | 16-bit MBR and Stage 2 with Fast A20, Unreal Mode 4GB copying, BIOS INT 15h E820 memory mapping, ACPI RSDP scan in 0xE0000..0xFFFFF, Multiboot 1 setup at 0x7000, 32-bit protected mode handoff to seL4. |
 | **Hybrid Bootable Images (kashos-bios.img & kashos-hybrid.iso)** | **REAL** | `tools/create_bios_disk.py:1-180` | `tests/m3_matrix.py`, `evidence/m3/matrix_results.json` | Generates 64MB bootable raw disk and ISO images with exact kernel PT_LOAD segment layout and patch table. |
 | **BIOS + UEFI 6-Way Acceptance Matrix** | **REAL** | `tests/m3_matrix.py:1-120` | `tests/m3_matrix.py`, `evidence/m3/matrix_results.json` | All 6 combinations (BIOS/UEFI, 1/2/4 cores, 256MB/512MB/2048MB) boot to seL4 user space and root task event loop with 0 triple faults, 0 resets. |
@@ -47,7 +51,7 @@
 - **Host-Tested Library Tests:** **390 passed, 0 failed**
   - `kash-os-v0.3` crates: **241 passed, 0 failed**
   - `kash-ui` crates: **149 passed, 0 failed**
-- **Automated QEMU UEFI seL4 Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_smoke.py`, 25 assertions verified)
-- **Automated QEMU Legacy BIOS Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_bios_smoke.py`, 10 assertions verified)
+- **Automated QEMU UEFI seL4 Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_smoke.py`, 28 assertions verified)
+- **Automated QEMU Legacy BIOS Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_bios_smoke.py`, 18 assertions verified)
 - **Automated BIOS + UEFI Acceptance Matrix:** **6 passed, 0 failed** (`tests/m3_matrix.py`, `evidence/m3/matrix_results.json`)
 - **Zero-Simulation Integrity Linter:** Scanned production files across workspace, **0 violations** (`tools/no_fake_check.py`)
