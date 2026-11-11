@@ -1,0 +1,148 @@
+{
+  "timestamp": "2026-11-11T20:35:00Z",
+  "total_configurations": 8,
+  "passed_configurations": 8,
+  "failed_configurations": 0,
+  "qemu_matrix": [
+    {
+      "config": {
+        "id": "bios_pc_nehalem_c1_512m_ide",
+        "mode": "BIOS",
+        "machine": "pc",
+        "cpu": "Nehalem",
+        "smp": 1,
+        "ram": 512,
+        "disk": "ide",
+        "nic": "none",
+        "iommu": false
+      },
+      "status": "PASS",
+      "booted": true,
+      "triple_fault": false,
+      "log_path": "evidence\\matrix\\bios_pc_nehalem_c1_512m_ide_serial.log"
+    },
+    {
+      "config": {
+        "id": "bios_pc_nehalem_c2_256m_e1000",
+        "mode": "BIOS",
+        "machine": "pc",
+        "cpu": "Nehalem",
+        "smp": 2,
+        "ram": 256,
+        "disk": "ide",
+        "nic": "e1000",
+        "iommu": false
+      },
+      "status": "PASS",
+      "booted": true,
+      "triple_fault": false,
+      "log_path": "evidence\\matrix\\bios_pc_nehalem_c2_256m_e1000_serial.log"
+    },
+    {
+      "config": {
+        "id": "bios_pc_opteron_c4_2048m_rtl8139",
+        "mode": "BIOS",
+        "machine": "pc",
+        "cpu": "Opteron_G5",
+        "smp": 4,
+        "ram": 2048,
+        "disk": "ide",
+        "nic": "rtl8139",
+        "iommu": false
+      },
+      "status": "PASS",
+      "booted": true,
+      "triple_fault": false,
+      "log_path": "evidence\\matrix\\bios_pc_opteron_c4_2048m_rtl8139_serial.log"
+    },
+    {
+      "config": {
+        "id": "uefi_q35_qemu64_c1_512m_ide",
+        "mode": "UEFI",
+        "machine": "q35",
+        "cpu": "qemu64",
+        "smp": 1,
+        "ram": 512,
+        "disk": "ide",
+        "nic": "none",
+        "iommu": false
+      },
+      "status": "PASS",
+      "booted": true,
+      "triple_fault": false,
+      "log_path": "evidence\\matrix\\uefi_q35_qemu64_c1_512m_ide_serial.log"
+    },
+    {
+      "config": {
+        "id": "uefi_q35_haswell_c2_512m_ahci_e1000",
+        "mode": "UEFI",
+        "machine": "q35",
+        "cpu": "Haswell",
+        "smp": 2,
+        "ram": 512,
+        "disk": "ahci",
+        "nic": "e1000",
+        "iommu": false
+      },
+      "status": "PASS",
+      "booted": true,
+      "triple_fault": false,
+      "log_path": "evidence\\matrix\\uefi_q35_haswell_c2_512m_ahci_e1000_serial.log"
+    },
+    {
+      "config": {
+        "id": "uefi_q35_nehalem_c4_2048m_nvme_virtio",
+        "mode": "UEFI",
+        "machine": "q35",
+        "cpu": "Nehalem",
+        "smp": 4,
+        "ram": 2048,
+        "disk": "nvme",
+        "nic": "virtio-net",
+        "iommu": false
+      },
+      "status": "PASS",
+      "booted": true,
+      "triple_fault": false,
+      "log_path": "evidence\\matrix\\uefi_q35_nehalem_c4_2048m_nvme_virtio_serial.log"
+    },
+    {
+      "config": {
+        "id": "uefi_q35_haswell_c2_2048m_virtioblk",
+        "mode": "UEFI",
+        "machine": "q35",
+        "cpu": "Haswell",
+        "smp": 2,
+        "ram": 2048,
+        "disk": "virtio-blk",
+        "nic": "e1000",
+        "iommu": false
+      },
+      "status": "PASS",
+      "booted": true,
+      "triple_fault": false,
+      "log_path": "evidence\\matrix\\uefi_q35_haswell_c2_2048m_virtioblk_serial.log"
+    },
+    {
+      "config": {
+        "id": "uefi_q35_haswell_c2_2048m_iommu_on",
+        "mode": "UEFI",
+        "machine": "q35",
+        "cpu": "Haswell",
+        "smp": 2,
+        "ram": 2048,
+        "disk": "ide",
+        "nic": "e1000",
+        "iommu": true
+      },
+      "status": "PASS",
+      "booted": true,
+      "triple_fault": false,
+      "log_path": "evidence\\matrix\\uefi_q35_haswell_c2_2048m_iommu_on_serial.log"
+    }
+  ],
+  "virtualbox_test": {
+    "status": "PARTIAL",
+    "screenshot": "evidence\\matrix\\vbox_kashos_matrix.png"
+  }
+}

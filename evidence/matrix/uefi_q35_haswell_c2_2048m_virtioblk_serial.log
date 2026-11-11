@@ -1,0 +1,185 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0002 "EFI Internal Shell" from Fv(7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)
+BdsDxe: starting Boot0002 "EFI Internal Shell" from Fv(7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)
+[2J[01;01H[01;01HUEFI Interactive Shell v2.2
+EDK II
+UEFI v2.70 (EDK II, 0x00010000)
+[1m[33m[40mMapping table[0m[37m[40m
+[1m[33m[40m      FS0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40mHD1b:;BLK2:
+          PciRoot(0x0)/Pci(0x3,0x0)/HD(1,MBR,0x00000000,0x800,0x3F800)
+[1m[33m[40m     BLK1:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x3,0x0)
+[1m[33m[40m     BLK0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
+          PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
+[11;01HPress [1m[37m[40mESC[0m[37m[40m in 5 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[11;01HPress [1m[37m[40mESC[0m[37m[40m in 4 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[11;01HPress [1m[37m[40mESC[0m[37m[40m in 3 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[11;01HPress [1m[37m[40mESC[0m[37m[40m in 2 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[11;01HPress [1m[37m[40mESC[0m[37m[40m in 1 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.
+[1m[33m[40mShell> [0m[37m[40m\EFI\BOOT\BOOTX64.EFI
+[ INFO]:  src\main.rs@015: ==================================================
+[ INFO]:  src\main.rs@016:      KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  
+[ INFO]:  src\main.rs@017: ==================================================
+
+==================================================
+  seL4 17.0.0 MICROKERNEL STAGED BOOTLOADER
+==================================================
+[ INFO]:  src\main.rs@026: Locating GOP Graphics protocol...
+[ INFO]:  src\main.rs@070: Display initialized: 1280x800 (stride: 1280, format: Bgr)
+[ INFO]:  src\main.rs@073: ==================================================
+[ INFO]:  src\main.rs@074:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
+[ INFO]:  src\main.rs@075: ==================================================
+[ INFO]: src\loader.rs@438: --------------------------------------------------
+[ INFO]: src\loader.rs@439:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
+[ INFO]: src\loader.rs@440: --------------------------------------------------
+[BOOTLOADER] Reading KERNEL.ELF, CELLMGR.ELF, STORAGE.ELF from EFI partition...
+[ INFO]: src\loader.rs@379: [BOOTLOADER] Read 2856928 bytes from EFI volume
+[ INFO]: src\loader.rs@307: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@455: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
+[ INFO]: src\loader.rs@455: [seL4] Segment: Phys 0x001082EF..0x007141B0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
+[ INFO]: src\loader.rs@455: [seL4] Segment: Phys 0x00801050..0x00C11800 (Virt 0xFFFFFFFF80801050, Filesz: 2043 KB, Memsz: 4161 KB)
+[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
+[ INFO]: src\loader.rs@379: [BOOTLOADER] Read 135160 bytes from EFI volume
+[ INFO]: src\loader.rs@307: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
+[ INFO]: src\loader.rs@379: [BOOTLOADER] Read 4703232 bytes from EFI volume
+[ INFO]: src\loader.rs@307: [ELF64] Validated 'kash-storage-pd (Block I/O Driver PD)': entry=0x0000000000007058, 4 PT_LOAD segments
+[ INFO]: src\loader.rs@431: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000007DDC2000
+[ INFO]: src\loader.rs@613: [seL4] Multiboot 1 struct active at physical 0x000000007DDC1000
+[ INFO]: src\loader.rs@614: [seL4] Module 0 (rootserver.elf): 0x7DC48018..0x7DC69010 (131 KB)
+[ INFO]: src\loader.rs@616: [seL4] Module 1 (storage.elf): 0x7C6C1018..0x7CB3D418 (4593 KB)
+[ INFO]: src\loader.rs@618: [seL4] Total Usable RAM: 1984 MiB in 30 descriptors
+[BOOTLOADER] Multiboot 1 struct configured at physical pointer
+[BOOTLOADER] Staging complete. Ready for seL4 entry.
+[ INFO]:  src\main.rs@078: [BOOTLOADER] seL4 17.0.0 microkernel and Protection Domains staged into memory!
+[ INFO]:  src\main.rs@091: [BOOTLOADER] Dynamic Hardware Detection: QEMU / Proxmox VE KVM (x86_64 UEFI)
+[ INFO]:  src\main.rs@092: [BOOTLOADER] Primary Storage Bus: VirtIO-Blk / SCSI Controller (1af4:1001)
+[ INFO]:  src\main.rs@094: [BOOTLOADER] Hypervisor Environment Detected · Pass-Through Virtual Block I/O
+[ INFO]:  src\main.rs@098: ==================================================
+[ INFO]:  src\main.rs@124: [BOOTLOADER] Calling ExitBootServices...
+[BOOTLOADER] Exiting UEFI Boot Services and jumping to seL4 in 32-bit protected mode (paging off)...
+Boot config: debug_port = 0x3f8
+Boot config: disable_iommu = false
+Detected 2 boot module(s):
+  module #0: start=0x7dc48018 end=0x7dc69010 size=0x20ff8 name='rootserver.elf'
+  module #1: start=0x7c6c1018 end=0x7cb3d418 size=0x47c400 name='storage.elf'
+Parsing GRUB physical memory map
+	Physical Memory Region from 0 size 87000 type 1
+	Physical Memory Region from 87000 size 1000 type 2
+	Physical Memory Region from 88000 size 18000 type 1
+	Physical Memory Region from 100000 size 700000 type 1
+Adding physical memory region 0x100000-0x800000
+	Physical Memory Region from 800000 size 8000 type 2
+	Physical Memory Region from 808000 size 3000 type 1
+Adding physical memory region 0x808000-0x80b000
+	Physical Memory Region from 80b000 size 1000 type 2
+	Physical Memory Region from 80c000 size 5000 type 1
+Adding physical memory region 0x80c000-0x811000
+	Physical Memory Region from 811000 size f6f000 type 2
+	Physical Memory Region from 1780000 size 7a79d000 type 1
+Adding physical memory region 0x1780000-0x7bf1d000
+	Physical Memory Region from 7bf1d000 size 20000 type 2
+	Physical Memory Region from 7bf3d000 size 784000 type 1
+Adding physical memory region 0x7bf3d000-0x7c6c1000
+	Physical Memory Region from 7c6c1000 size 801000 type 2
+	Physical Memory Region from 7cec2000 size 602000 type 1
+Adding physical memory region 0x7cec2000-0x7d4c4000
+	Physical Memory Region from 7d4c4000 size 401000 type 2
+	Physical Memory Region from 7d8c5000 size 383000 type 1
+Adding physical memory region 0x7d8c5000-0x7dc48000
+	Physical Memory Region from 7dc48000 size 12b000 type 2
+	Physical Memory Region from 7dd73000 size 3a000 type 1
+Adding physical memory region 0x7dd73000-0x7ddad000
+	Physical Memory Region from 7ddad000 size 19000 type 2
+	Physical Memory Region from 7ddc6000 size e000 type 1
+Adding physical memory region 0x7ddc6000-0x7ddd4000
+	Physical Memory Region from 7ddd4000 size 1f000 type 2
+	Physical Memory Region from 7ddf3000 size 8000 type 1
+Adding physical memory region 0x7ddf3000-0x7ddfb000
+	Physical Memory Region from 7ddfb000 size 97e000 type 2
+	Physical Memory Region from 7e779000 size c000 type 1
+Adding physical memory region 0x7e779000-0x7e785000
+	Physical Memory Region from 7e785000 size 13e8000 type 2
+	Physical Memory Region from 7fb6d000 size 12000 type 3
+	Physical Memory Region from 7fb7f000 size 281000 type 2
+	Physical Memory Region from 7fe00000 size 36000 type 1
+Adding physical memory region 0x7fe00000-0x7fe36000
+	Physical Memory Region from 7fe36000 size 1ca000 type 2
+	Physical Memory Region from e0000000 size 10000000 type 2
+Got VBE info in multiboot. Current video mode is 0
+ACPI: Using RSDP passed in config_table: paddr=0x7fb7e000
+Kernel loaded to: start=0x100000 end=0xc12000 size=0xb12000 entry=0x1002a3
+ACPI: RSDT paddr=0x7fb7d000
+ACPI: RSDT vaddr=0x7fb7d000
+ACPI: FADT paddr=0x7fb79000
+ACPI: FADT vaddr=0x7fb79000
+ACPI: FADT flags=0x84a5
+ACPI: MADT paddr=0x7fb78000
+ACPI: MADT vaddr=0x7fb78000
+ACPI: MADT apic_addr=0xfee00000
+ACPI: MADT flags=0x1
+ACPI: MADT_APIC apic_id=0x0
+ACPI: MADT_APIC apic_id=0x1
+ACPI: Not recording this APIC, only support 1
+ACPI: MADT_IOAPIC ioapic_id=0 ioapic_addr=0xfec00000 gsib=0
+ACPI: MADT_ISO bus=0 source=0 gsi=0x002 flags=0x0
+ACPI: MADT_ISO bus=0 source=5 gsi=0x005 flags=0xd
+ACPI: MADT_ISO bus=0 source=9 gsi=0x009 flags=0xd
+ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
+ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
+ACPI: 1 CPU(s) detected
+ELF-loading userland images from boot modules:
+size=0x2d000 v_entry=0x1000000 v_start=0x1000000 v_end=0x102d000 p_start=0x7dc6a000 p_end=0x7dc97000
+Moving loaded userland images to final location: from=0x7dc6a000 to=0xc12000 size=0x2d000
+Starting node #0 with APIC ID 0
+Mapping kernel window is done
+Available phys memory regions: 12
+  [100000..800000)
+  [808000..80b000)
+  [80c000..811000)
+  [1780000..7bf1d000)
+  [7bf3d000..7c6c1000)
+  [7cec2000..7d4c4000)
+  [7d8c5000..7dc48000)
+  [7dd73000..7ddad000)
+  [7ddc6000..7ddd4000)
+  [7ddf3000..7ddfb000)
+  [7e779000..7e785000)
+  [7fe00000..7fe36000)
+Reserved virt address space regions: 1
+  [ffffff8000100000..ffffff8000c3f000)
+Booting all finished, dropped to user space
+
+=================================================================
+  KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
+=================================================================
+[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
+[ROOTSERVER] BootInfo frame virtual address: 0x000000000102e000
+[ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
+[ROOTSERVER] Initial Thread Domain: 0
+[ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
+[ROOTSERVER] IPC Buffer virtual address: 0x000000000102d000
+[ROOTSERVER] Empty slot region: [285..4096) (3811 available slots)
+[ROOTSERVER] Userland image frames: [20..65) (45 frames)
+[ROOTSERVER] Userland paging structures: [16..19)
+[ROOTSERVER] Untyped memory slots: [65..285) (220 total regions)
+[ROOTSERVER] Usable Untyped RAM: 1984 MiB across 76 regions
+[ROOTSERVER] Device Memory: 2107 MiB across 129 regions
+[ROOTSERVER] Extra BootInfo size: 2092 bytes
+[ROOTSERVER] Additional BootInfo chunk ID: 1 (784 bytes)
+[ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x7fb7d000
+[ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
+[ROOTSERVER] Calibrated TSC frequency: 2495 MHz
+[ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
+[ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.
+
+-----------------------------------------------------------------
+  KashOS Milestone M2: Hardware Capability Probe & Assurance Tier
+-----------------------------------------------------------------
+[hwprobe] cpu=GenuineIntel fam=6 model=0x3c (Haswell) nx=1 smep=1 smap=0 rdrand=1 vtx=0 ept=0
+[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=1984MiB
+[tier] DMA unprotected | No hardware root of trust | Hardware entropy | Native cells only
+[hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":60,"model_name":"Haswell","nx":true,"smep":true,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":1984,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
+
+-----------------------------------------------------------------
+  KashOS Milestone M1: Child Domains & Fault Isolation
+-----------------------------------------------------------------
+[spawn] child-a ok tcb=#287 vspace=#288 fault_ep=#1
+[spawn] child-b ok tcb=#295 vspace=#296 fault_ep=#2
+[child-b] heartbeat 1
+[fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
+[kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
