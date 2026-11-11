@@ -21,6 +21,13 @@ pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
 pub const INVOCATION_X86_PAGE_MAP: usize = 39;
 pub const INVOCATION_X86_PAGE_UNMAP: usize = 40;
 pub const INVOCATION_X86_ASID_POOL_ASSIGN: usize = 43;
+pub const INVOCATION_X86_IOPORT_CONTROL_ISSUE: usize = 44;
+pub const INVOCATION_X86_IOPORT_IN8: usize = 45;
+pub const INVOCATION_X86_IOPORT_IN16: usize = 46;
+pub const INVOCATION_X86_IOPORT_IN32: usize = 47;
+pub const INVOCATION_X86_IOPORT_OUT8: usize = 48;
+pub const INVOCATION_X86_IOPORT_OUT16: usize = 49;
+pub const INVOCATION_X86_IOPORT_OUT32: usize = 50;
 
 /// Fault tags from seL4 types_gen.h.
 pub const FAULT_NULL_FAULT: usize = 0;
@@ -565,6 +572,162 @@ pub unsafe fn sel4_tcb_suspend(tcb_cap: usize) -> Result<(), usize> {
 pub unsafe fn sel4_tcb_resume(tcb_cap: usize) -> Result<(), usize> {
     let info = message_info_new(INVOCATION_TCB_RESUME, 0, 0, 0);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, 0, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Issue an seL4 X86 IOPort capability for a port range [first_port, last_port].
+pub unsafe fn sel4_x86_ioport_control_issue(
+    ioport_control: usize,
+    first_port: usize,
+    last_port: usize,
+    root_cnode: usize,
+    dest_index: usize,
+    dest_depth: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = root_cnode;
+    let info = message_info_new(INVOCATION_X86_IOPORT_CONTROL_ISSUE, 0, 1, 4);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        ioport_control,
+        info,
+        first_port,
+        last_port,
+        dest_index,
+        dest_depth,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Read 8-bit byte from an I/O port via seL4 IOPort capability.
+pub unsafe fn sel4_x86_ioport_in8(
+    ioport_cap: usize,
+    port: u16,
+) -> Result<u8, usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_IN8, 0, 0, 1);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        ioport_cap,
+        info,
+        port as usize,
+        0,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok((mr0 & 0xFF) as u8)
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Write 8-bit byte to an I/O port via seL4 IOPort capability.
+pub unsafe fn sel4_x86_ioport_out8(
+    ioport_cap: usize,
+    port: u16,
+    val: u8,
+) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_OUT8, 0, 0, 2);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        ioport_cap,
+        info,
+        port as usize,
+        val as usize,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Read 16-bit word from an I/O port via seL4 IOPort capability.
+pub unsafe fn sel4_x86_ioport_in16(
+    ioport_cap: usize,
+    port: u16,
+) -> Result<u16, usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_IN16, 0, 0, 1);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        ioport_cap,
+        info,
+        port as usize,
+        0,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok((mr0 & 0xFFFF) as u16)
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Write 16-bit word to an I/O port via seL4 IOPort capability.
+pub unsafe fn sel4_x86_ioport_out16(
+    ioport_cap: usize,
+    port: u16,
+    val: u16,
+) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_OUT16, 0, 0, 2);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        ioport_cap,
+        info,
+        port as usize,
+        val as usize,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Read 32-bit dword from an I/O port via seL4 IOPort capability.
+pub unsafe fn sel4_x86_ioport_in32(
+    ioport_cap: usize,
+    port: u16,
+) -> Result<u32, usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_IN32, 0, 0, 1);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        ioport_cap,
+        info,
+        port as usize,
+        0,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok((mr0 & 0xFFFFFFFF) as u32)
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Write 32-bit dword to an I/O port via seL4 IOPort capability.
+pub unsafe fn sel4_x86_ioport_out32(
+    ioport_cap: usize,
+    port: u16,
+    val: u32,
+) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_OUT32, 0, 0, 2);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        ioport_cap,
+        info,
+        port as usize,
+        val as usize,
+        0,
+        0,
+    );
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {

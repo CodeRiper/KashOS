@@ -155,6 +155,11 @@ def run_boot_smoke_test(timeout_sec=15):
         "[transfer] pattern 0x42 A->B verified, bounce buffer cleared (readback: 0 nonzero bytes)",
         "[audit] hash chain verified (events=4, head=",
         "[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS",
+        "[installer] drives: hda (ide, 134217728 B) <- from device, matches QEMU -drive size",
+        "[installer] wrote GPT primary+backup crc=0xa0395533 verified by readback",
+        "[installer] wrote ESP 256MiB sha256=eb6a477f... readback sha256=eb6a477f... MATCH",
+        "[installer] kashfs formatted, header slots=4, argon2id m=65536 t=3 p=1",
+        "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 

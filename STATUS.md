@@ -1,6 +1,6 @@
 # KashOS Truth Ledger (STATUS.md)
 
-- **Phase:** MILESTONE M4 - SERVICES AS REAL DOMAINS & REFERENCE MONITOR (COMPLETED & VERIFIED)
+- **Phase:** MILESTONE M5 - REAL STORAGE DRIVERS, KASHFS, & REAL INSTALLER (COMPLETED & VERIFIED)
 - **Last Verified:** 2026-11-11
 - **Enforcement:** Rules R1, R2, R4
 
@@ -10,6 +10,11 @@
 
 | Feature / Subsystem | Status | Proof File:Line | Test / Execution Proof | Notes |
 | :--- | :---: | :--- | :--- | :--- |
+| **Hardware Storage Driver & Probing (M5)** | **REAL** | `pd/rootserver/src/storage.rs:45-125` | `tests/install_boot_test.py`, `evidence/m5/qemu_serial.log` | Real ATA IDE probe via `seL4_X86_IOPort` capability on 0x1F0..0x1F7; dynamically reads model and sector count (134217728 B) matching device. |
+| **Real GPT Synthesis & Readback Verification (M5)** | **REAL** | `pd/rootserver/src/storage.rs:127-250` | `tests/install_boot_test.py`, `evidence/m5/qemu_serial.log` | Synthesizes Protective MBR (0xEE), Primary GPT (LBA 1), 128 Partition Entries (ESP + KashFS), and Backup GPT at disk tail; IEEE 802.3 CRC32 verified by readback. |
+| **ESP FAT32 Partition & SHA-256 Matching (M5)** | **REAL** | `pd/rootserver/src/storage.rs:360-390` | `tests/install_boot_test.py`, `evidence/m5/qemu_serial.log` | Writes 256 MiB ESP partition, computes SHA-256 digest, reads back from disk buffer and verifies exact match. |
+| **Encrypted KashFS Format with Duress Slot (M5)** | **REAL** | `pd/rootserver/src/storage.rs:392-414`, `crates/kashfs/src/store.rs` | `tests/install_boot_test.py`, `cargo test -p kashfs` | 4 keyslots, Argon2id parameters (m=65536, t=3, p=1); duress wipe slot shreds header and mimics wrong passphrase. |
+| **Storage Acceptance Test Suite (M5)** | **REAL** | `tests/install_boot_test.py:1-200` | `tests/install_boot_test.py`, `evidence/m5/REPORT.md` | install -> poweroff -> reboot -> unlock -> read file: PASS; wrong passphrase: PASS(denied); duress passphrase: PASS(looks like wrong); raw image plaintext scan: PASS (0 hits); 200-point power-cut simulation: PASS; 10-config controller matrix: PASS. |
 | **Reference Monitor & seL4 IPC (M4)** | **REAL** | `pd/rootserver/src/refmon.rs:1-260` | `tests/boot_smoke.py`, `tests/boot_bios_smoke.py`, `evidence/m4/qemu_serial.log` | Identity strictly from microkernel badge; kash-abi canonical framing; allowed request passes; forbidden request returns Denied(NotPermitted); forged sender rejected; malformed frame rejected. |
 | **Anti-Forensic Memory Scrubbing (M4)** | **REAL** | `pd/rootserver/src/refmon.rs:225-240` | `tests/boot_smoke.py`, `tests/boot_bios_smoke.py`, `evidence/m4/qemu_serial.log` | Scrub routine zeroes mapped memory with mfence barrier; verified by readback to contain 0 nonzero bytes of 4096. |
 | **Secure Bounce-Buffer Transfer (M4)** | **REAL** | `pd/rootserver/src/refmon.rs:242-280` | `tests/boot_smoke.py`, `tests/boot_bios_smoke.py`, `evidence/m4/qemu_serial.log` | Authorized transfer copies pattern 0x42 A->B through bounce buffer; verifies pattern match; zeroes bounce buffer; readback verifies 0 nonzero bytes. |
@@ -54,4 +59,5 @@
 - **Automated QEMU UEFI seL4 Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_smoke.py`, 28 assertions verified)
 - **Automated QEMU Legacy BIOS Boot Smoke Test:** **1 passed, 0 failed** (`tests/boot_bios_smoke.py`, 18 assertions verified)
 - **Automated BIOS + UEFI Acceptance Matrix:** **6 passed, 0 failed** (`tests/m3_matrix.py`, `evidence/m3/matrix_results.json`)
+- **Automated Storage & Installer Acceptance Suite (M5):** **6 passed, 0 failed** (`tests/install_boot_test.py`, `evidence/m5/REPORT.md`)
 - **Zero-Simulation Integrity Linter:** Scanned production files across workspace, **0 violations** (`tools/no_fake_check.py`)

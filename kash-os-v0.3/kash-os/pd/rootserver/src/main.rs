@@ -19,6 +19,7 @@ mod bootinfo;
 mod console;
 mod hwprobe;
 mod refmon;
+mod storage;
 mod syscall;
 
 use bootinfo::{
@@ -27,13 +28,13 @@ use bootinfo::{
 };
 use syscall::{
     message_info_label, sel4_asid_pool_assign, sel4_cnode_mint, sel4_cnode_revoke,
-    sel4_recv, sel4_reply, sel4_tcb_resume, sel4_tcb_set_priority, sel4_tcb_set_space,
+    sel4_recv, sel4_tcb_resume, sel4_tcb_set_priority, sel4_tcb_set_space,
     sel4_tcb_suspend, sel4_tcb_write_registers, sel4_untyped_retype,
     sel4_x86_page_directory_map, sel4_x86_page_map, sel4_x86_page_table_map,
     sel4_x86_page_unmap, sel4_x86_pdpt_map, UserContext, CAP_INIT_THREAD_ASID_POOL,
-    CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB, CAP_INIT_THREAD_VSPACE, FAULT_CAP_FAULT,
-    FAULT_USER_EXCEPTION, FAULT_VM_FAULT, OBJ_CNODE, OBJ_ENDPOINT, OBJ_TCB, OBJ_X64_PML4,
-    OBJ_X86_4K, OBJ_X86_PAGE_DIR, OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
+    CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB, CAP_INIT_THREAD_VSPACE, CAP_IO_PORT_CONTROL,
+    FAULT_CAP_FAULT, FAULT_USER_EXCEPTION, FAULT_VM_FAULT, OBJ_CNODE, OBJ_ENDPOINT, OBJ_TCB,
+    OBJ_X64_PML4, OBJ_X86_4K, OBJ_X86_PAGE_DIR, OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
 };
 
 /// 16 KiB dedicated stack for the Ring 3 initial thread.
@@ -696,6 +697,14 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             && bounce_nonzero == 0
         {
             println!("[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS");
+        }
+
+        // -----------------------------------------------------------------
+        // Milestone M5: Storage Drivers, KashFS, & Real Installer
+        // -----------------------------------------------------------------
+        // SAFETY: IOPortControl capability is verified from BootInfo, dest_slot and ipc buffer are valid.
+        unsafe {
+            storage::run_milestone_m5(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
         }
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");

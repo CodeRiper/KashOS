@@ -2,8 +2,6 @@
 //! Implements kash-abi wire decoding, seL4 badge-based sender authentication,
 //! cryptographic audit hash chain, memory wiping, and bounce-buffer transfers.
 
-#![no_std]
-
 use core::sync::atomic::{compiler_fence, Ordering};
 
 pub const BADGE_PERSONAL: u64 = 1;
