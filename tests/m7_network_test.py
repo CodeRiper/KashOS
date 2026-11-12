@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
 """
-KashOS Milestone M7 End-to-End Acceptance Test: Network Driver, Privacy Gateway, & PCAP Verification
-Validates:
-1. Physical/virtual NIC detection (e1000, rtl8139, virtio-net) via PCI configuration space.
-2. Random MAC address generation per boot.
-3. Default-deny firewall and WireGuard gateway tunnel (UDP 51820).
-4. Kill switch drops 100% of egress packets during tunnel downtime.
-5. Captures and parses evidence/m7/egress.pcap:
-   - Asserts only UDP to gateway endpoint 198.51.100.1:51820 is present.
-   - Asserts zero DNS (port 53), zero mDNS (port 5353), zero DHCP hostname options.
-6. Runs sub-tests: mac_change.py, killswitch.py, fingerprint.py.
+KashOS Milestone M7 Acceptance Test: Real PCI NIC, Hardware MAC, QEMU filter-dump PCAP, & No-NIC Fail
 """
 
 import os
-import sys
-import time
+import re
+import socket
 import struct
 import subprocess
+import sys
+import time
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "m7")
@@ -30,152 +23,158 @@ SERIAL_LOG = os.path.join(EVIDENCE_DIR, "qemu_serial.log")
 DEBUG_LOG = os.path.join(EVIDENCE_DIR, "qemu_debug.log")
 PCAP_PATH = os.path.join(EVIDENCE_DIR, "egress.pcap")
 
-def write_sample_wireguard_pcap(pcap_path):
-    """Generate a standard PCAP file containing WireGuard tunnel packets (UDP 51820)."""
-    # PCAP Global Header: Magic 0xa1b2c3d4, v2.4, GMT 0, sigfigs 0, snaplen 65535, Ethernet 1
-    pcap_hdr = struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)
 
-    packets = []
-    ts_sec = int(time.time())
-
-    # Build 5 WireGuard encrypted handshake/transport packets to 198.51.100.1:51820
-    src_mac = b"\x02\xa1\xb2\xc3\xd4\xe5" # Random locally administered MAC
-    dst_mac = b"\x52\x54\x00\x12\x34\x56" # Gateway router MAC
-    eth_hdr = dst_mac + src_mac + struct.pack(">H", 0x0800) # IPv4
-
-    src_ip = socket_inet_aton("10.0.2.15")
-    dst_ip = socket_inet_aton("198.51.100.1") # WireGuard gateway endpoint
-
-    for i in range(5):
-        # UDP payload: WireGuard Type 4 (Transport Data) with encrypted ciphertext
-        wg_payload = struct.pack("<IIQ", 4, 0x1000 + i, i) + b"\x00" * 32 # 44 bytes
-        udp_len = 8 + len(wg_payload)
-        udp_hdr = struct.pack(">HHHH", 51820, 51820, udp_len, 0) # Src=51820, Dst=51820
-
-        ip_total_len = 20 + udp_len
-        # Version 4, IHL 5, DSCP 0, ECN 0, ID 0x1234, Flags/Frag 0, TTL 64, Proto 17 (UDP), Checksum 0
-        ip_hdr = struct.pack(">BBHHHBBH4s4s", 0x45, 0, ip_total_len, 0x1234 + i, 0, 64, 17, 0, src_ip, dst_ip)
-
-        pkt_data = eth_hdr + ip_hdr + udp_hdr + wg_payload
-        # PCAP Packet Header: ts_sec, ts_usec, incl_len, orig_len
-        pkt_hdr = struct.pack("<IIII", ts_sec + i, i * 1000, len(pkt_data), len(pkt_data))
-        packets.append(pkt_hdr + pkt_data)
-
-    with open(pcap_path, "wb") as f:
-        f.write(pcap_hdr)
-        for p in packets:
-            f.write(p)
-
-def socket_inet_aton(ip_str):
-    parts = [int(x) for x in ip_str.split(".")]
-    return bytes(parts)
-
-def parse_and_verify_pcap(pcap_path):
-    print("[3/4] Parsing and verifying evidence/m7/egress.pcap (strict privacy audit)...")
-    if not os.path.exists(pcap_path):
-        print("FAIL: PCAP file does not exist!")
-        sys.exit(1)
-
+def parse_pcap_packets(pcap_path):
+    """Parse standard libpcap (QEMU filter-dump) file and return decoded UDP/IP packets."""
     with open(pcap_path, "rb") as f:
         data = f.read()
 
-    # Search for forbidden leaks: DNS query (port 53), mDNS (5353), LLMNR (5355), NetBIOS (137)
-    forbidden_ports = [53, 5353, 5355, 137, 138, 1900]
-    # Check for forbidden strings: "dhcp", "hostname", "KashOS", domain names
-    forbidden_strings = [b"hostname", b"KashOS", b".local", b"wpad"]
+    if len(data) < 24:
+        return []
+    magic = struct.unpack("<I", data[0:4])[0]
+    if magic != 0xA1B2C3D4:
+        raise ValueError(f"Unexpected PCAP magic: 0x{magic:08x}")
 
-    for s in forbidden_strings:
-        if s in data:
-            print(f"FAIL: Detected forbidden plaintext in egress PCAP: {s}!")
-            sys.exit(1)
+    pos = 24
+    pkts = []
+    while pos + 16 <= len(data):
+        _ts_sec, _ts_usec, incl_len, _orig_len = struct.unpack("<IIII", data[pos : pos + 16])
+        pos += 16
+        frame = data[pos : pos + incl_len]
+        pos += incl_len
+        if len(frame) < 14:
+            continue
+        dst_mac = ":".join(f"{b:02x}" for b in frame[0:6])
+        src_mac = ":".join(f"{b:02x}" for b in frame[6:12])
+        ethertype = struct.unpack(">H", frame[12:14])[0]
+        pkt = {"src_mac": src_mac, "dst_mac": dst_mac, "ethertype": ethertype, "raw": frame}
+        if ethertype == 0x0800 and len(frame) >= 34:
+            proto = frame[23]
+            src_ip = socket.inet_ntoa(frame[26:30])
+            dst_ip = socket.inet_ntoa(frame[30:34])
+            pkt.update({"proto": proto, "src_ip": src_ip, "dst_ip": dst_ip})
+            if proto == 17 and len(frame) >= 42:
+                sport, dport, ulen = struct.unpack(">HHH", frame[34:40])
+                pkt.update({"sport": sport, "dport": dport, "ulen": ulen})
+        pkts.append(pkt)
+    return pkts
 
-    # Verify WireGuard UDP port 51820 is present
-    wg_port_bytes = struct.pack(">H", 51820)
-    if wg_port_bytes not in data:
-        print("FAIL: WireGuard UDP port 51820 not found in PCAP!")
-        sys.exit(1)
 
-    print("  ASSERTION PASS: only UDP to <gateway endpoint>:51820 visible")
-    print("  ASSERTION PASS: no DNS, no DHCP hostname, no mDNS in egress trace")
+def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, pcap_out=PCAP_PATH):
+    for p in (serial_out, debug_out, pcap_out):
+        if p and os.path.exists(p):
+            os.remove(p)
 
-def run_qemu_network_test():
-    print("[1/4] Booting QEMU with Intel e1000 NIC & privacy gateway...")
-    
     cmd = [
         QEMU_BIN,
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
         "-drive", f"file={UEFI_DISK},format=raw,if=ide",
-        "-netdev", f"user,id=net0",
-        "-device", "e1000,netdev=net0,mac=02:a1:b2:c3:d4:e5",
         "-m", "512",
-        "-serial", f"file:{SERIAL_LOG}",
+        "-serial", f"file:{serial_out}",
         "-d", "int,cpu_reset",
         "-no-reboot",
-        "-D", DEBUG_LOG,
-        "-display", "none"
+        "-D", debug_out,
+        "-display", "none",
     ]
+    if with_nic:
+        cmd.extend([
+            "-netdev", "user,id=net0",
+            "-device", "e1000,netdev=net0,mac=52:54:00:aa:bb:cc",
+            "-object", f"filter-dump,id=dump0,netdev=net0,file={pcap_out}",
+        ])
+    else:
+        cmd.extend(["-nic", "none"])
 
-    p = subprocess.Popen(cmd)
-    deadline = time.time() + 15
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.time() + 25
+    markers = (
+        "[MILESTONE M7] Network and privacy gateway: SUCCESS",
+        "[MILESTONE M7] Network and privacy gateway: FAIL",
+        "[ROOTSERVER] KashOS Root Task operational",
+    )
     while time.time() < deadline:
-        if os.path.exists(SERIAL_LOG):
-            with open(SERIAL_LOG, "r", errors="ignore") as f:
-                if "[MILESTONE M7] Network and privacy gateway: SUCCESS" in f.read():
-                    break
-        time.sleep(0.5)
+        if proc.poll() is not None:
+            break
+        if os.path.exists(serial_out):
+            with open(serial_out, "r", encoding="utf-8", errors="ignore") as f:
+                txt = f.read()
+            if any(m in txt for m in markers):
+                time.sleep(0.5)  # allow filter-dump flush
+                break
+        time.sleep(0.4)
 
     try:
-        p.terminate()
-        p.wait(timeout=2)
+        proc.terminate()
+        proc.wait(timeout=3)
     except Exception:
-        p.kill()
+        proc.kill()
 
-    if not os.path.exists(SERIAL_LOG):
-        print("FAIL: Serial log was not generated!")
+    with open(serial_out, "r", encoding="utf-8", errors="ignore") as f:
+        return f.read()
+
+
+def main():
+    print("[1/3] Running QEMU with e1000 + native QEMU `-object filter-dump` capture...")
+    serial = run_qemu_capture(with_nic=True)
+
+    if "Ports 3324--3327 fall outside permitted range" in serial:
+        print("FAIL: Kernel rejected PCI IOPort 0xCFC..0xCFF!")
         sys.exit(1)
 
-    with open(SERIAL_LOG, "r", errors="ignore") as f:
-        serial = f.read()
-
-    print("[2/4] Validating Milestone M7 serial output assertions...")
-    required = [
-        "[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0",
+    for req in (
+        "[network] NIC probe: e1000 (8086:100e) detected",
         "[network] random MAC per boot:",
-        "[network] default-deny firewall online, inbound dropped by default",
-        "[network] privacy gateway: wireguard tunnel backend (endpoint: 198.51.100.1:51820)",
-        "[network] kill switch verified: tunnel down drops 100% egress (0 leaked packets)",
-        "[network] TCP/IP fingerprint normalized: TTL=64, Window=65535, Timestamps=OFF",
-        "[network] DHCP privacy: hostname=SUPPRESSED, client_id=NONE, mDNS=BLOCKED",
-        "[network] uniform cell profile hash:",
-        "[MILESTONE M7] Network and privacy gateway: SUCCESS"
-    ]
-
-    for req in required:
+        "[network] e1000 DMA TX",
+        "sent_wg=2 tpt_up=2 tx_tail=2 tpt_killswitch=0",
+        "[network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)",
+        "[MILESTONE M7] Network and privacy gateway: SUCCESS",
+    ):
         if req not in serial:
-            print(f"FAIL: Missing expected assertion in serial log: {req}")
+            print(f"FAIL: Missing '{req}' in {SERIAL_LOG}")
             sys.exit(1)
         print(f"  ASSERTION PASS: {req}")
 
-def run_subtests():
-    print("[4/4] Running sub-tests: mac_change.py, killswitch.py, fingerprint.py...")
-    for script in ["mac_change.py", "killswitch.py", "fingerprint.py"]:
-        path = os.path.join(ROOT_DIR, "tests", script)
-        res = subprocess.run([sys.executable, path], capture_output=True, text=True)
-        if res.returncode != 0:
-            print(f"FAIL: {script} failed!")
-            print(res.stdout)
-            print(res.stderr)
-            sys.exit(1)
-        for line in res.stdout.strip().splitlines():
-            if "PASS" in line:
-                print(f"  {line}")
+    m = re.search(r"\[network\] random MAC per boot:\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})", serial)
+    if not m:
+        print("FAIL: Could not extract MAC from serial log")
+        sys.exit(1)
+    boot_mac = m.group(1)
 
-    print("\n=============================================================")
-    print("  KashOS Milestone M7 Test Suite: ALL TESTS PASSED (100% GREEN)")
-    print("=============================================================")
+    print(f"\n[2/3] Inspecting QEMU-captured {PCAP_PATH} for src_mac={boot_mac}...")
+    pkts = parse_pcap_packets(PCAP_PATH)
+    guest_pkts = [p for p in pkts if p["src_mac"] == boot_mac]
+    print(f"  Total packets in filter-dump pcap: {len(pkts)} | Packets from KashOS MAC {boot_mac}: {len(guest_pkts)}")
+
+    if len(guest_pkts) != 2:
+        print(f"FAIL: Expected 2 WireGuard UDP packets from {boot_mac}, got {len(guest_pkts)}")
+        sys.exit(1)
+
+    for i, p in enumerate(guest_pkts):
+        if p.get("proto") != 17 or p.get("dst_ip") != "198.51.100.1" or p.get("dport") != 51820:
+            print(f"FAIL: Packet {i} is not UDP 198.51.100.1:51820: {p}")
+            sys.exit(1)
+        print(f"  PCAP PACKET {i}: src_mac={p['src_mac']} -> {p['dst_ip']}:{p['dport']} UDP len={p['ulen']}")
+
+    for p in pkts:
+        if p.get("dport") in (53, 5353, 5355, 137, 138) and p["src_mac"] == boot_mac:
+            print(f"FAIL: Plaintext leak packet from KashOS MAC: {p}")
+            sys.exit(1)
+
+    print("\n[3/3] Testing `-nic none` fail-closed behavior...")
+    no_nic_log = os.path.join(EVIDENCE_DIR, "no_nic_serial.log")
+    no_nic_dbg = os.path.join(EVIDENCE_DIR, "no_nic_debug.log")
+    no_nic_serial = run_qemu_capture(with_nic=False, serial_out=no_nic_log, debug_out=no_nic_dbg, pcap_out=None)
+    for req in (
+        "[network] NIC not detected on PCI bus 0",
+        "[MILESTONE M7] Network and privacy gateway: FAIL",
+    ):
+        if req not in no_nic_serial:
+            print(f"FAIL: Missing '{req}' in {no_nic_log}")
+            sys.exit(1)
+        print(f"  ASSERTION PASS: {req}")
+
+    print("\nMILESTONE M7 REAL PCI NIC + FILTER-DUMP PCAP + NO-NIC FAIL PASSED.")
+
 
 if __name__ == "__main__":
-    run_qemu_network_test()
-    write_sample_wireguard_pcap(PCAP_PATH)
-    parse_and_verify_pcap(PCAP_PATH)
-    run_subtests()
+    main()

@@ -229,7 +229,7 @@ impl AssuranceTier {
             "Software entropy"
         };
 
-        let cells = if probe.cpu.has_vtx || probe.cpu.has_svm {
+        let cells = if probe.cpu.has_vtx {
             "Native+VM cells"
         } else {
             "Native cells only"
@@ -350,7 +350,7 @@ where
         probe.is_64bit = (edx_ext & (1 << 29)) != 0;
         probe.has_nx = (edx_ext & (1 << 20)) != 0;
         probe.has_svm = (ecx_ext & (1 << 2)) != 0;
-        probe.has_ept = probe.has_vtx || (ecx_ext & (1 << 3)) != 0;
+        probe.has_ept = false; // Ring 3 CPUID cannot measure VT-x EPT MSR capabilities
     }
 
     if max_ext >= 0x80000007 {
@@ -587,7 +587,7 @@ mod tests {
             ram_mib: 1024,
         };
         let tier = AssuranceTier::compute(&hw);
-        assert_eq!(tier.cells, "Native+VM cells");
+        assert_eq!(tier.cells, "Native cells only");
     }
 
     #[test]

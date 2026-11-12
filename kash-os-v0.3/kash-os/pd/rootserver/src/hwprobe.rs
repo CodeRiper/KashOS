@@ -193,7 +193,7 @@ pub fn probe_live_cpu() -> CpuProbe {
         probe.is_64bit = (edx_ext & (1 << 29)) != 0;
         probe.has_nx = (edx_ext & (1 << 20)) != 0;
         probe.has_svm = (ecx_ext & (1 << 2)) != 0;
-        probe.has_ept = probe.has_vtx || (ecx_ext & (1 << 3)) != 0;
+        probe.has_ept = false;
     }
 
     if max_ext >= 0x80000007 {
@@ -202,4 +202,80 @@ pub fn probe_live_cpu() -> CpuProbe {
     }
 
     probe
+}
+
+#[inline(always)]
+pub fn live_rdtsc() -> u64 {
+    let lo: u32;
+    let hi: u32;
+    unsafe {
+        core::arch::asm!(
+            "rdtsc",
+            out("eax") lo,
+            out("edx") hi,
+            options(nomem, nostack)
+        );
+    }
+    ((hi as u64) << 32) | (lo as u64)
+}
+
+#[inline(always)]
+fn try_rdrand64() -> Option<u64> {
+    let mut val: u64 = 0;
+    let mut ok: u8 = 0;
+    for _ in 0..16 {
+        unsafe {
+            core::arch::asm!(
+                "rdrand {val}",
+                "setc {ok}",
+                val = out(reg) val,
+                ok = out(reg_byte) ok,
+                options(nomem, nostack)
+            );
+        }
+        if ok != 0 {
+            return Some(val);
+        }
+    }
+    None
+}
+
+/// Harvest 256 bits of per-boot entropy from RDTSC + RDRAND (if supported) + serialized jitter.
+pub fn collect_hw_entropy(domain_tag: &[u8], mix_val: u64) -> ([u8; 32], &'static str) {
+    let cpu = probe_live_cpu();
+    let mut h = crate::refmon::Sha256::new();
+    h.update(domain_tag);
+    h.update(&mix_val.to_le_bytes());
+    h.update(&live_rdtsc().to_le_bytes());
+
+    let mut used_rdrand = false;
+    for round in 0u32..64 {
+        let t0 = live_rdtsc();
+        // Serialize and force instruction + memory timing jitter
+        let (_, b, c, d) = live_cpuid(0, 0);
+        let mut stack_var = round.wrapping_mul(0x9E37_79B9);
+        unsafe {
+            core::ptr::write_volatile(&mut stack_var, stack_var ^ b ^ c ^ d);
+            core::arch::asm!("mfence", options(nostack));
+        }
+        let t1 = live_rdtsc();
+        let delta = t1.wrapping_sub(t0);
+        h.update(&t0.to_le_bytes());
+        h.update(&t1.to_le_bytes());
+        h.update(&delta.to_le_bytes());
+
+        if cpu.has_rdrand {
+            if let Some(r) = try_rdrand64() {
+                h.update(&r.to_le_bytes());
+                used_rdrand = true;
+            }
+        }
+    }
+
+    let source = if used_rdrand {
+        "rdrand+rdtsc+jitter"
+    } else {
+        "rdtsc+jitter"
+    };
+    (h.finalize(), source)
 }

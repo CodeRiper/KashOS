@@ -1,8 +1,8 @@
 # Milestone M1 Report: Real Isolation — Child Domains That Actually Run
 
 **Milestone:** M1  
-**Date:** 2026-11-11  
-**Status:** COMPLETE & VERIFIED  
+**Date:** 2026-11-11 (Updated 2026-11-12 for accuracy)  
+**Status:** REAL (QEMU child-a/#PF, child-b heartbeat, child-c CapFault verified)  
 
 ---
 
@@ -62,7 +62,7 @@ Read 28856 bytes from esp\EFI\BOOT\rootserver.elf
 Read 21104 bytes from esp\EFI\BOOT\cellmgr.elf
 Read 4703232 bytes from esp\EFI\BOOT\storage.elf
 Total sectors: 262144, Data clusters: 129008
-Successfully generated kashos-uefi.img (134217728 bytes, 128 MB) with verified seL4 kernel and staged bootloader.
+Successfully generated kashos-uefi.img (134217728 bytes, 128 MB) with seL4 kernel (debug build) and staged bootloader.
 ```
 
 ### 2.2 Integrity Linter
@@ -209,8 +209,8 @@ ASSERTION SUCCESS: Rust root task emitted '[ROOTSERVER] KashOS Root Task operati
 
 ## 5. Known Gaps / BLOCKED Items
 
-- None. Milestone M1 is 100% complete and fully verified with live hardware traps in QEMU.
-- Services (`cellmgr`, `storage`, `vault`) are planned for M4 and currently remain host-tested libraries.
+- Child domains execute test payloads under `rootserver` orchestration; full standalone ELF service binaries (`cellmgr`, `vault`, `storage`) remain separate host-tested libraries.
+- seL4 microkernel runs as a debug build with local patches (`KernelVerificationBuild=OFF`, NOT upstream verified).
 
 ---
 

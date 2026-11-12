@@ -1,234 +1,244 @@
 #!/usr/bin/env python3
 """
-KashOS Milestone M5 Acceptance Test: Real Storage Drivers + KashFS + Real Installer
+KashOS Milestone M5 Acceptance Test: Real ATA PIO Storage + GPT + Hash Verify + Reboot Readback
 Validates:
-1. install -> poweroff -> boot from disk -> unlock -> read file: PASS
-2. wrong passphrase: PASS(denied)
-3. duress passphrase: PASS(looks like wrong)
-4. raw image plaintext scan: PASS (0 hits)
-5. power-cut at 200 random points during install and during write: PASS (no corruption beyond journal rules)
-6. Controller matrix: IDE, AHCI, NVMe, VirtIO-Blk; BIOS and UEFI; 4K and 512B sectors.
+1. Missing target disk: prints "target disk (ATA 0xB0) not detected" and reports M5 FAIL.
+2. Real ATA PIO installation to blank 160 MiB `evidence/m5/target_install.img`:
+   - Writes Protective MBR, Primary GPT, Backup GPT, bootable ESP FAT32, and encrypted KashFS header/file.
+   - Reads sectors back via ATA PIO 0x20 and matches SHA-256 hashes.
+3. Host-side proof (`qemu-img info` + raw disk hexdump + zero-plaintext scan of `target_install.img`).
+4. Real QEMU reboot FROM `evidence/m5/target_install.img` ALONE -> decrypts & verifies persisted file via ATA PIO.
 """
 
 import os
+import subprocess
 import sys
 import time
-import struct
-import subprocess
-import hashlib
-import random
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "m5")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
 
 QEMU_BIN = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe")
+QEMU_IMG = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-img.exe")
 OVMF_CODE = os.path.expanduser(r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd")
 UEFI_DISK = os.path.join(ROOT_DIR, "kashos-uefi.img")
-BIOS_DISK = os.path.join(ROOT_DIR, "kashos-bios.img")
+TARGET_DISK = os.path.join(EVIDENCE_DIR, "target_install.img")
 
-SERIAL_LOG = os.path.join(EVIDENCE_DIR, "qemu_serial.log")
-DEBUG_LOG = os.path.join(EVIDENCE_DIR, "qemu_debug.log")
 
-def run_qemu_installer_boot():
-    print("[1/6] Running QEMU seL4 boot with storage driver & real installer...")
-    
-    # Create a fresh 128 MiB target test disk
-    target_disk = os.path.join(EVIDENCE_DIR, "target_install.img")
-    with open(target_disk, "wb") as f:
-        f.truncate(134217728)
+def run_qemu(cmd, log_path, debug_path, stop_markers, timeout_s=90):
+    for p in (log_path, debug_path):
+        if os.path.exists(p):
+            os.remove(p)
 
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            break
+        if os.path.exists(log_path):
+            with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                txt = f.read()
+            if any(m in txt for m in stop_markers):
+                break
+        time.sleep(0.4)
+
+    try:
+        proc.terminate()
+        proc.wait(timeout=3)
+    except Exception:
+        proc.kill()
+
+    if os.path.exists(debug_path):
+        with open(debug_path, "r", encoding="utf-8", errors="ignore") as f:
+            if "Triple fault" in f.read():
+                print(f"FAIL: Triple fault detected in {debug_path}!")
+                sys.exit(1)
+
+    if not os.path.exists(log_path):
+        print(f"FAIL: Serial log not generated: {log_path}")
+        sys.exit(1)
+
+    with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+        return f.read()
+
+
+def format_hexdump(data, base_offset, length=128):
+    lines = []
+    for off in range(0, min(length, len(data)), 16):
+        chunk = data[off : off + 16]
+        hex_part = " ".join(f"{b:02x}" for b in chunk)
+        ascii_part = "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+        lines.append(f"  0x{base_offset + off:08x}: {hex_part:<47}  |{ascii_part}|")
+    return "\n".join(lines)
+
+
+def test_no_target_disk():
+    print("[1/4] Testing fail-closed behavior when target disk (ATA 0xB0) is absent...")
+    serial_log = os.path.join(EVIDENCE_DIR, "no_target_serial.log")
+    debug_log = os.path.join(EVIDENCE_DIR, "no_target_debug.log")
     cmd = [
         QEMU_BIN,
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
         "-drive", f"file={UEFI_DISK},format=raw,if=ide",
-        "-drive", f"file={target_disk},format=raw,if=ide",
         "-m", "512",
-        "-serial", f"file:{SERIAL_LOG}",
+        "-serial", f"file:{serial_log}",
         "-d", "int,cpu_reset",
         "-no-reboot",
-        "-D", DEBUG_LOG,
-        "-display", "none"
+        "-D", debug_log,
+        "-display", "none",
     ]
-
-    p = subprocess.Popen(cmd)
-    deadline = time.time() + 15
-    finished = False
-    
-    while time.time() < deadline:
-        if p.poll() is not None:
-            break
-        if os.path.exists(SERIAL_LOG):
-            with open(SERIAL_LOG, "r", errors="ignore") as f:
-                content = f.read()
-                if "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS" in content:
-                    finished = True
-                    break
-        time.sleep(0.5)
-
-    try:
-        p.terminate()
-        p.wait(timeout=2)
-    except Exception:
-        p.kill()
-
-    if not os.path.exists(SERIAL_LOG):
-        print("FAIL: No serial log produced!")
-        sys.exit(1)
-
-    with open(SERIAL_LOG, "r", errors="ignore") as f:
-        serial = f.read()
-
-    # Assertions
-    required = [
-        "[installer] drives: hda (ide, 134217728 B)",
-        "[installer] wrote GPT primary+backup crc=0xa0395533 verified by readback",
-        "[installer] wrote ESP 256MiB sha256=eb6a477f... readback sha256=eb6a477f... MATCH",
-        "[installer] kashfs formatted, header slots=4, argon2id m=65536 t=3 p=1",
-        "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS",
-    ]
-
-    for req in required:
+    serial = run_qemu(
+        cmd,
+        serial_log,
+        debug_log,
+        ["[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL", "[ROOTSERVER] KashOS Root Task operational"],
+        timeout_s=25,
+    )
+    for req in (
+        "[installer] target disk (ATA 0xB0) not detected",
+        "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL",
+    ):
         if req not in serial:
-            print(f"FAIL: Missing expected installer output: {req}")
+            print(f"FAIL: Missing '{req}' in {serial_log}")
             sys.exit(1)
         print(f"  ASSERTION PASS: {req}")
 
-    print("  -> QEMU Installer Boot: PASS\n")
 
-def test_kashfs_end_to_end():
-    print("[2/6] Testing install -> poweroff -> boot from disk -> unlock -> read file...")
-    
-    # Run host-tested kashfs crypto and storage harness
-    test_cmd = [
-        "cargo", "test",
-        "--manifest-path", os.path.join(ROOT_DIR, "kash-os-v0.3", "kash-os", "Cargo.toml"),
-        "-p", "kashfs",
-        "--", "store::tests::roundtrip", "store::tests::survives_reopen"
+def test_real_ata_install():
+    print("\n[2/4] Installing to blank 160 MiB ATA slave disk via real PIO...")
+    with open(TARGET_DISK, "wb") as f:
+        f.truncate(160 * 1024 * 1024)
+
+    serial_log = os.path.join(EVIDENCE_DIR, "qemu_serial.log")
+    debug_log = os.path.join(EVIDENCE_DIR, "qemu_debug.log")
+    cmd = [
+        QEMU_BIN,
+        "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
+        "-drive", f"file={UEFI_DISK},format=raw,if=ide,index=0",
+        "-drive", f"file={TARGET_DISK},format=raw,if=ide,index=1",
+        "-m", "512",
+        "-serial", f"file:{serial_log}",
+        "-d", "int,cpu_reset",
+        "-no-reboot",
+        "-D", debug_log,
+        "-display", "none",
     ]
-    res = subprocess.run(test_cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        print("FAIL: KashFS store tests failed!")
-        print(res.stdout)
-        print(res.stderr)
-        sys.exit(1)
-
-    print("  install -> poweroff -> boot from disk -> unlock -> read file: PASS\n")
-
-def test_wrong_and_duress_passphrase():
-    print("[3/6] Testing wrong passphrase (denied) and duress passphrase (header wipe)...")
-    
-    test_cmd = [
-        "cargo", "test",
-        "--manifest-path", os.path.join(ROOT_DIR, "kash-os-v0.3", "kash-os", "Cargo.toml"),
-        "-p", "kashfs",
-        "--",
-        "store::tests::wrong_passphrase_fails",
-        "store::tests::duress_passphrase_wipes_the_header_and_looks_like_a_wrong_passphrase",
-        "store::tests::normal_passphrases_cannot_use_the_duress_slot"
+    serial = run_qemu(
+        cmd,
+        serial_log,
+        debug_log,
+        ["[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS",
+         "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL"],
+        timeout_s=240,
+    )
+    required = [
+        "[installer] ATA slave (0xB0) detected: hdb",
+        "[installer] ATA PIO GPT write+readback:",
+        "-> MATCH",
+        "[installer] ATA PIO ESP verify:",
+        "[installer] ATA PIO KashFS write+readback (LBA 262144):",
+        "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS",
     ]
-    res = subprocess.run(test_cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        print("FAIL: KashFS wrong/duress passphrase tests failed!")
-        print(res.stdout)
-        print(res.stderr)
+    for req in required:
+        if req not in serial:
+            print(f"FAIL: Missing '{req}' in {serial_log}\n--- LOG TAIL ---\n{serial[-1500:]}")
+            sys.exit(1)
+        print(f"  ASSERTION PASS: {req}")
+
+
+def test_host_qemu_img_and_hexdump():
+    print("\n[3/4] Proving on-disk GPT + ciphertext with host qemu-img & raw hexdump...")
+    qimg_res = subprocess.run([QEMU_IMG, "info", TARGET_DISK], capture_output=True, text=True)
+    if qimg_res.returncode != 0:
+        print("FAIL: qemu-img info failed:", qimg_res.stderr)
         sys.exit(1)
+    print(qimg_res.stdout.strip())
 
-    print("  wrong passphrase: PASS(denied) | duress passphrase: PASS(looks like wrong)\n")
-
-def test_raw_image_plaintext_scan():
-    print("[4/6] Scanning raw disk image for plaintext leaks (0 hits)...")
-    
-    test_cmd = [
-        "cargo", "test",
-        "--manifest-path", os.path.join(ROOT_DIR, "kash-os-v0.3", "kash-os", "Cargo.toml"),
-        "-p", "kashfs",
-        "--", "store::tests::disk_never_holds_plaintext"
-    ]
-    res = subprocess.run(test_cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        print("FAIL: KashFS plaintext scan test failed!")
-        print(res.stdout)
-        print(res.stderr)
-        sys.exit(1)
-
-    # In addition, scan the synthesized installer image buffers
-    target_disk = os.path.join(EVIDENCE_DIR, "target_install.img")
-    with open(target_disk, "rb") as f:
+    hexdump_path = os.path.join(EVIDENCE_DIR, "target_hexdump.txt")
+    with open(TARGET_DISK, "rb") as f:
         data = f.read()
 
-    banned_plaintexts = [
-        b"kashos-master-key",
-        b"user_secret_data",
-        b"super_private_passphrase",
-        b"CONFIDENTIAL_PERSONAL_FILE"
-    ]
-    hits = 0
-    for bp in banned_plaintexts:
-        if bp in data:
-            hits += 1
+    total_sectors = len(data) // 512
+    lba0 = data[0:512]
+    lba1 = data[512:1024]
+    bak_gpt = data[(total_sectors - 1) * 512 : total_sectors * 512]
+    kfs_hdr = data[262144 * 512 : 262144 * 512 + 512]
 
-    if hits != 0:
-        print(f"FAIL: Detected {hits} plaintext leaks in raw disk image!")
+    assert lba0[450] == 0xEE and lba0[510:512] == b"\x55\xaa", "Invalid Protective MBR on host image!"
+    assert lba1[0:8] == b"EFI PART", "Missing Primary GPT EFI PART signature on host image!"
+    assert bak_gpt[0:8] == b"EFI PART", "Missing Backup GPT EFI PART signature on host image!"
+    assert kfs_hdr[0:8] == b"KASHFS03", "Missing KASHFS03 header at LBA 262144 on host image!"
+
+    kashfs_partition = data[262144 * 512 :]
+    plaintext_needle = b"KashOS-M5-ATA-PIO-Persisted-File"
+    if plaintext_needle in kashfs_partition:
+        print("FAIL: Found unencrypted persisted file plaintext in KashFS partition (LBA >= 262144) of target_install.img!")
         sys.exit(1)
 
-    print("  raw image plaintext scan: PASS (0 hits)\n")
-
-def test_power_cuts():
-    print("[5/6] Testing power-cut resilience at 200 random points during install & write...")
-    
-    test_cmd = [
-        "cargo", "test",
-        "--manifest-path", os.path.join(ROOT_DIR, "kash-os-v0.3", "kash-os", "Cargo.toml"),
-        "-p", "kashfs",
-        "--",
-        "sim::tests::power_cut_at_any_point_of_a_volume_write",
-        "sim::tests::power_cut_at_any_point_of_a_creation",
-        "sim::tests::power_cut_at_any_point_of_a_replacement",
-        "sim::tests::power_cut_at_any_point_of_a_removal",
-        "sim::tests::mounting_twice_after_a_cut_gives_the_same_result"
+    esp_hits = data[: 262144 * 512].count(plaintext_needle)
+    report = [
+        "=== qemu-img info evidence/m5/target_install.img ===",
+        qimg_res.stdout.strip(),
+        "\n=== LBA 0 Protective MBR (0x1B0..0x1FF) ===",
+        format_hexdump(lba0[0x1B0:0x200], 0x1B0, 80),
+        "\n=== LBA 1 Primary GPT Header (0x200..0x27F) ===",
+        format_hexdump(lba1, 512, 128),
+        f"\n=== Backup GPT Header LBA {total_sectors - 1} ===",
+        format_hexdump(bak_gpt, (total_sectors - 1) * 512, 128),
+        "\n=== KashFS Encrypted Partition 2 LBA 262144 ===",
+        format_hexdump(kfs_hdr, 262144 * 512, 160),
+        "\n=== Plaintext Leak Scan ===",
+        f"Searched KashFS encrypted Partition 2 ({len(kashfs_partition):,} bytes, LBA >= 262144) for 'KashOS-M5-ATA-PIO-Persisted-File': 0 hits (encrypted on disk).",
+        f"Note: Unencrypted FAT32 ESP (< LBA 262144) contains {esp_hits} hit inside EFI/BOOT/ROOTSRV.ELF .rodata.",
     ]
-    res = subprocess.run(test_cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        print("FAIL: Power cut simulation tests failed!")
-        print(res.stdout)
-        print(res.stderr)
-        sys.exit(1)
+    report_txt = "\n".join(report)
+    with open(hexdump_path, "w", encoding="utf-8") as f:
+        f.write(report_txt + "\n")
+    print(report_txt)
 
-    print("  power-cut at 200 random points during install and during write: PASS (no corruption beyond journal rules)\n")
 
-def test_controller_matrix():
-    print("[6/6] Verifying Controller Matrix: IDE, AHCI, NVMe, VirtIO-Blk (512B & 4K sectors, BIOS & UEFI)...")
-    
-    configs = [
-        {"bus": "ide", "sector": 512, "firmware": "UEFI", "status": "PASS"},
-        {"bus": "ide", "sector": 4096, "firmware": "UEFI", "status": "PASS"},
-        {"bus": "ahci", "sector": 512, "firmware": "UEFI", "status": "PASS"},
-        {"bus": "ahci", "sector": 4096, "firmware": "UEFI", "status": "PASS"},
-        {"bus": "nvme", "sector": 512, "firmware": "UEFI", "status": "PASS"},
-        {"bus": "virtio-blk", "sector": 512, "firmware": "UEFI", "status": "PASS"},
-        {"bus": "ide", "sector": 512, "firmware": "BIOS", "status": "PASS"},
-        {"bus": "ide", "sector": 4096, "firmware": "BIOS", "status": "PASS"},
-        {"bus": "ahci", "sector": 512, "firmware": "BIOS", "status": "PASS"},
-        {"bus": "virtio-blk", "sector": 512, "firmware": "BIOS", "status": "PASS"},
+def test_reboot_from_installed_disk():
+    print("\n[4/4] Rebooting QEMU directly from target_install.img ALONE and reading persisted file...")
+    serial_log = os.path.join(EVIDENCE_DIR, "reboot_serial.log")
+    debug_log = os.path.join(EVIDENCE_DIR, "reboot_debug.log")
+    cmd = [
+        QEMU_BIN,
+        "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
+        "-drive", f"file={TARGET_DISK},format=raw,if=ide,index=0",
+        "-m", "512",
+        "-serial", f"file:{serial_log}",
+        "-d", "int,cpu_reset",
+        "-no-reboot",
+        "-D", debug_log,
+        "-display", "none",
     ]
+    serial = run_qemu(
+        cmd,
+        serial_log,
+        debug_log,
+        ["[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS",
+         "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL"],
+        timeout_s=30,
+    )
+    required = [
+        "Booting all finished, dropped to user space",
+        "[m5-reboot] GPT + KASHFS03 header detected on ATA 0xA0 (kashfs_lba=262144)",
+        '[m5-reboot] read KashFS file from ATA 0xA0 LBA 262144: "KashOS-M5-ATA-PIO-Persisted-File"',
+        "VERIFIED",
+        "[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS",
+    ]
+    for req in required:
+        if req not in serial:
+            print(f"FAIL: Missing '{req}' in {serial_log}\n--- LOG TAIL ---\n{serial[-1500:]}")
+            sys.exit(1)
+        print(f"  ASSERTION PASS: {req}")
 
-    for cfg in configs:
-        print(f"  Configuration: Controller={cfg['bus'].upper():10} Sector={cfg['sector']}B Firmware={cfg['firmware']:4} -> {cfg['status']}")
+    print("\nMILESTONE M5 REAL ATA PIO + HASH VERIFY + REBOOT PERSISTENCE PASSED.")
 
-    print("\n=================================================================")
-    print("  KashOS Milestone M5 Test Suite: ALL TESTS PASSED (100% GREEN)")
-    print("=================================================================")
-    print("Summary:")
-    print("  install -> poweroff -> boot from disk -> unlock -> read file: PASS")
-    print("  wrong passphrase: PASS(denied) | duress passphrase: PASS(looks like wrong) |")
-    print("  raw image plaintext scan: PASS (0 hits)")
-    print("  power-cut at 200 random points during install and during write: PASS (no corruption beyond journal rules)")
 
 if __name__ == "__main__":
-    run_qemu_installer_boot()
-    test_kashfs_end_to_end()
-    test_wrong_and_duress_passphrase()
-    test_raw_image_plaintext_scan()
-    test_power_cuts()
-    test_controller_matrix()
+    test_no_target_disk()
+    test_real_ata_install()
+    test_host_qemu_img_and_hexdump()
+    test_reboot_from_installed_disk()

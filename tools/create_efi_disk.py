@@ -23,8 +23,8 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
 
     kernel_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/kernel.elf")) or read_file_opt(os.path.abspath("assets/kernel.elf"))
     rootsrv_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/rootserver.elf")) or read_file_opt(os.path.abspath("esp/EFI/BOOT/rootsrv.elf"))
-    cellmgr_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/cellmgr.elf"))
-    storage_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/storage.elf"))
+    cellmgr_data = None
+    storage_data = None
     startup_data = b"\\EFI\\BOOT\\BOOTX64.EFI\r\n"
 
     SECTOR_SIZE = 512
@@ -241,7 +241,7 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
     with open(output_img_path, "wb") as f:
         f.write(disk)
 
-    print(f"Successfully generated {output_img_path} ({len(disk)} bytes, {total_size_mb} MB) with verified seL4 kernel and staged bootloader.")
+    print(f"Successfully generated {output_img_path} ({len(disk)} bytes, {total_size_mb} MB) with seL4 kernel and staged bootloader.")
 
 if __name__ == "__main__":
     efi_src = os.path.abspath("esp/EFI/BOOT/BOOTX64.EFI")

@@ -1,7 +1,13 @@
 @echo off
 echo ===================================================
-echo     Building & Deploying KashOS v0.3
+echo     Building ^& Deploying KashOS v0.3
 echo ===================================================
+
+python tools\no_fake_check.py
+if %errorlevel% neq 0 (
+    echo Zero-simulation gate failed! Aborting build.
+    exit /b %errorlevel%
+)
 
 echo [1/4] Compiling Bare-Metal UEFI Release Binary...
 cargo build --manifest-path kash-os-uefi/Cargo.toml --target x86_64-unknown-uefi --release

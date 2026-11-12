@@ -1,8 +1,8 @@
 # Milestone M3 Report: Dual Boot (Legacy BIOS + UEFI) & Clean ACPI/Memory Map
 
 **Milestone:** M3  
-**Date:** 2026-11-11  
-**Status:** COMPLETE & VERIFIED  
+**Date:** 2026-11-11 (Updated 2026-11-12 for accuracy)  
+**Status:** REAL (Dual SeaBIOS + UEFI OVMF boot path verified in QEMU; re-verified 2026-11-12 via `tests/boot_bios_smoke.py`)  
 
 ---
 

@@ -4,28 +4,28 @@
     "crashes": 0,
     "rejections": 100000,
     "valid": 0,
-    "duration_sec": 0.33608388900756836
+    "duration_sec": 0.2377016544342041
   },
   "kashfs_header": {
     "iterations": 50000,
     "crashes": 0,
     "rejections": 50000,
     "valid": 0,
-    "duration_sec": 0.10043954849243164
+    "duration_sec": 0.07042288780212402
   },
   "elf64_parser": {
     "iterations": 50000,
     "crashes": 0,
     "rejections": 50000,
     "valid": 0,
-    "duration_sec": 4.400211572647095
+    "duration_sec": 2.8521711826324463
   },
   "html_media": {
     "iterations": 50000,
     "crashes": 0,
     "rejections": 0,
     "valid": 50000,
-    "duration_sec": 2.4755783081054688
+    "duration_sec": 4.302596569061279
   },
   "total_fuzz_iterations": 250000,
   "total_crashes": 0,

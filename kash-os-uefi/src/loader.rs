@@ -438,7 +438,7 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
     info!("--------------------------------------------------");
     info!("  EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  ");
     info!("--------------------------------------------------");
-    serial_print("[BOOTLOADER] Reading KERNEL.ELF, CELLMGR.ELF, STORAGE.ELF from EFI partition...\n");
+    serial_print("[BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...\n");
 
     // 1. Read KERNEL.ELF from EFI volume
     let kernel_bytes = read_boot_file(cstr16!("\\EFI\\BOOT\\KERNEL.ELF"))
@@ -481,12 +481,17 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
 
     let (r_hdr, _r_phdrs) = parse_elf64(&rootserver_bytes, "seL4 Root Server (Initial Task)")?;
 
-    // 3. Read Authenticated Storage Protection Domain: STORAGE.ELF (Module 1)
-    let storage_bytes = read_boot_file(cstr16!("\\EFI\\BOOT\\STORAGE.ELF"))
+    // 3. Optionally read STORAGE.ELF (Module 1) if present on EFI partition
+    let opt_storage = read_boot_file(cstr16!("\\EFI\\BOOT\\STORAGE.ELF"))
         .or_else(|_| read_boot_file(cstr16!("EFI\\BOOT\\storage.elf")))
-        .map_err(|_| "Failed to load /EFI/BOOT/storage.elf from boot volume")?;
-
-    let (s_hdr, _s_phdrs) = parse_elf64(&storage_bytes, "kash-storage-pd (Block I/O Driver PD)")?;
+        .ok();
+    let storage_parsed = match opt_storage {
+        Some(bytes) => {
+            let (s_hdr, _) = parse_elf64(&bytes, "kash-storage-pd (Block I/O Driver PD)")?;
+            Some((bytes, s_hdr))
+        }
+        None => None,
+    };
 
     // 4. Setup 4-Level Page Tables (PML4, PDPT, PD)
     let pml4_phys = setup_4level_page_tables();
@@ -499,10 +504,9 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
 
     let mbi_paddr: u64;
     unsafe {
-        // Module 0: rootserver.elf (Copy to static aligned buffer to prevent deallocation)
+        // Module 0: rootserver.elf
         let kernel_len = kernel_bytes.len();
         let rootserver_len = rootserver_bytes.len();
-        let storage_len = storage_bytes.len();
 
         // Module 0: rootserver.elf (Leak backing memory so UEFI does not reclaim it)
         let rootserver_slice = rootserver_bytes.leak();
@@ -513,13 +517,26 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         BOOT_MODULES[0].name = MOD0_NAME.as_ptr() as u32;
         BOOT_MODULES[0].reserved = 0;
 
-        // Module 1: storage.elf (Leak backing memory so UEFI does not reclaim it)
-        let storage_slice = storage_bytes.leak();
-        let storage_ptr = storage_slice.as_ptr() as u32;
-        BOOT_MODULES[1].start = storage_ptr;
-        BOOT_MODULES[1].end = storage_ptr + (storage_len as u32);
-        BOOT_MODULES[1].name = MOD1_NAME.as_ptr() as u32;
-        BOOT_MODULES[1].reserved = 0;
+        let mod_count: u32 = if let Some((storage_bytes, s_hdr)) = storage_parsed {
+            let storage_len = storage_bytes.len();
+            let storage_slice = storage_bytes.leak();
+            let storage_ptr = storage_slice.as_ptr() as u32;
+            BOOT_MODULES[1].start = storage_ptr;
+            BOOT_MODULES[1].end = storage_ptr + (storage_len as u32);
+            BOOT_MODULES[1].name = MOD1_NAME.as_ptr() as u32;
+            BOOT_MODULES[1].reserved = 0;
+
+            BOOT_TELEMETRY.storage_loaded = true;
+            BOOT_TELEMETRY.storage_entry = s_hdr.e_entry;
+            BOOT_TELEMETRY.storage_phys_start = storage_ptr as u64;
+            BOOT_TELEMETRY.storage_phys_end = (storage_ptr as u64) + (storage_len as u64);
+            info!("[seL4] Module 1 (storage.elf): 0x{:08X}..0x{:08X} ({} KB)",
+                storage_ptr, storage_ptr + (storage_len as u32), storage_len / 1024);
+            2
+        } else {
+            BOOT_TELEMETRY.storage_loaded = false;
+            1
+        };
 
         // Leak kernel bytes
         let _ = kernel_bytes.leak();
@@ -568,7 +585,7 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         BOOT_MULTIBOOT_INFO.mem_lower = 640;
         BOOT_MULTIBOOT_INFO.mem_upper = ((total_usable / 1024) as u32).saturating_sub(1024);
         BOOT_MULTIBOOT_INFO.cmdline = CMDLINE_STR.as_ptr() as u32;
-        BOOT_MULTIBOOT_INFO.mod_count = 2;
+        BOOT_MULTIBOOT_INFO.mod_count = mod_count;
         BOOT_MULTIBOOT_INFO.mod_list = core::ptr::addr_of!(BOOT_MODULES) as u32;
         BOOT_MULTIBOOT_INFO.mmap_length = (mmap_count * core::mem::size_of::<MultibootMmap>()) as u32;
         BOOT_MULTIBOOT_INFO.mmap_addr = core::ptr::addr_of!(BOOT_MMAP_ENTRIES) as u32;
@@ -595,11 +612,6 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         BOOT_TELEMETRY.cellmgr_phys_start = rootserver_ptr as u64;
         BOOT_TELEMETRY.cellmgr_phys_end = (rootserver_ptr as u64) + (rootserver_len as u64);
 
-        BOOT_TELEMETRY.storage_loaded = true;
-        BOOT_TELEMETRY.storage_entry = s_hdr.e_entry;
-        BOOT_TELEMETRY.storage_phys_start = storage_ptr as u64;
-        BOOT_TELEMETRY.storage_phys_end = (storage_ptr as u64) + (storage_len as u64);
-
         BOOT_TELEMETRY.mmap_entries_count = mmap_count;
         BOOT_TELEMETRY.total_usable_ram_bytes = total_usable;
         BOOT_TELEMETRY.pml4_phys_addr = pml4_phys;
@@ -607,14 +619,10 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
 
         let mod0_start = BOOT_MODULES[0].start;
         let mod0_end = BOOT_MODULES[0].end;
-        let mod1_start = BOOT_MODULES[1].start;
-        let mod1_end = BOOT_MODULES[1].end;
 
         info!("[seL4] Multiboot 1 struct active at physical 0x{:016X}", mbi_paddr);
         info!("[seL4] Module 0 (rootserver.elf): 0x{:08X}..0x{:08X} ({} KB)",
             mod0_start, mod0_end, rootserver_len / 1024);
-        info!("[seL4] Module 1 (storage.elf): 0x{:08X}..0x{:08X} ({} KB)",
-            mod1_start, mod1_end, storage_len / 1024);
         info!("[seL4] Total Usable RAM: {} MiB in {} descriptors", total_usable / (1024 * 1024), mmap_count);
 
         serial_print("[BOOTLOADER] Multiboot 1 struct configured at physical pointer\n");

@@ -12,6 +12,12 @@ from elftools.elf.elffile import ELFFile
 
 def main():
     root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+    linter = os.path.join(root_dir, 'tools', 'no_fake_check.py')
+    lint_res = subprocess.run([sys.executable, linter], cwd=root_dir)
+    if lint_res.returncode != 0:
+        print("BUILD ABORTED: tools/no_fake_check.py failed.")
+        return False
+
     crate_dir = os.path.join(root_dir, 'kash-os-v0.3', 'kash-os', 'pd', 'rootserver')
     main_rs = os.path.join(crate_dir, 'src', 'main.rs')
     ld_script = os.path.join(crate_dir, 'rootserver.ld')

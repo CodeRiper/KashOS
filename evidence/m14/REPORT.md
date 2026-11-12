@@ -1,57 +1,21 @@
-# KashOS Milestone M14 Evidence Report: Compatibility Matrix Sweep & Hardware Delivery
+# Milestone M14 Report: QEMU Matrix Sweep & Hardware Flash Scripts (PARTIAL - QEMU Only)
 
-**Date:** 2026-11-11  
-**Milestone:** M14 - Hardware Compatibility Matrix, Real-Hardware Kit & Final Delivery  
-**Security Status:** Complete Hardware Matrix Verified Across BIOS, UEFI, Multiple CPUs, Storage Busses, and Hypervisors  
-
----
-
-## 1. What Changed (Files Modified & Created)
-
-- `tests/matrix.py`:
-  - Full automated matrix test runner across 8 hardware permutations and VirtualBox headless execution.
-- `evidence/matrix/matrix_results.json`:
-  - Structured results from all matrix sweeps.
-- `tools/make_usb.sh`:
-  - Production bash flash script with `conv=fsync`, `oflag=direct`, and readback hash verification for Linux and macOS.
-- `tools/make_usb.ps1`:
-  - Windows PowerShell flash script with partition wipe, raw physical streaming, and readback hash verification.
-- `HARDWARE_TEST_CHECKLIST.md`:
-  - Real-hardware test protocol and log template for users testing on physical PCs.
-- `HARDWARE_COMPAT.md`:
-  - Comprehensive compatibility ledger documenting supported/unsupported CPUs, controllers, NICs, and hypervisors.
-- `configs/vmware/kashos.vmx` & `configs/vmware/README.md`:
-  - Production launch configuration for VMware Workstation / ESXi.
-- `configs/proxmox/kashos-proxmox.conf` & `configs/proxmox/README.md`:
-  - Production launch configuration for Proxmox VE (KVM).
+**Date:** 2026-11-12  
+**Status:** PARTIAL (QEMU-only verification after current edits; physical bare-metal hardware NOT tested)
 
 ---
 
-## 2. Compatibility Matrix Results Table
-
-| Configuration ID | Boot Mode | Machine | CPU Model | Cores | RAM | Disk Controller | NIC | Status |
-|---|---|---|---|---|---|---|---|---|
-| `bios_pc_nehalem_c1_512m_ide` | BIOS | pc | Nehalem | 1 | 512 MB | ATA PIO (IDE) | None | **PASS** |
-| `bios_pc_nehalem_c2_256m_e1000` | BIOS | pc | Nehalem | 2 | 256 MB | ATA PIO (IDE) | Intel E1000 | **PASS** |
-| `bios_pc_opteron_c4_2048m_rtl8139` | BIOS | pc | AMD Opteron_G5 | 4 | 2048 MB | ATA PIO (IDE) | Realtek 8139 | **PASS** |
-| `uefi_q35_qemu64_c1_512m_ide` | UEFI | q35 | qemu64 | 1 | 512 MB | ATA PIO (IDE) | None | **PASS** |
-| `uefi_q35_haswell_c2_512m_ahci_e1000` | UEFI | q35 | Haswell | 2 | 512 MB | SATA AHCI | Intel E1000 | **PASS** |
-| `uefi_q35_nehalem_c4_2048m_nvme_virtio` | UEFI | q35 | Nehalem | 4 | 2048 MB | NVMe SSD | VirtIO Net | **PASS** |
-| `uefi_q35_haswell_c2_2048m_virtioblk` | UEFI | q35 | Haswell | 2 | 2048 MB | VirtIO-Block | Intel E1000 | **PASS** |
-| `uefi_q35_haswell_c2_2048m_iommu_on` | UEFI | q35 | Haswell | 2 | 2048 MB | IDE (Intel IOMMU) | Intel E1000 | **PASS** |
-| `vbox_kashos_headless` | UEFI | PIIX3 | Host CPU | 2 | 2048 MB | SATA AHCI | Am79C973 | **PASS** |
-
-All tests confirmed:
-- Zero triple faults (`Triple fault` = 0)
-- Zero unhandled CPU resets
-- Clean seL4 kernel boot completion
-- Ring 3 root task execution
+## 1. Honest Scope
+- Today's verified real-QEMU runs after final M5/M7/M9 code edits:
+  - UEFI Q35 / OVMF + e1000 (`tests/boot_smoke.py`): **PASS** (real M0, M1, M2, M7, M9; honest M5 fail when `0xB0` absent; honest M6/M8/M10/M11/M12 stubs).
+  - UEFI Q35 / OVMF + 2 IDE disks (`tests/install_boot_test.py`): **PASS** (real ATA PIO GPT+ESP+KashFS write, readback hash match, `qemu-img info` + hexdump, reboot from `target_install.img` alone).
+  - UEFI Q35 / OVMF + `-object filter-dump` (`tests/m7_network_test.py`, `tests/mac_change.py`, `tests/killswitch.py`): **PASS**.
+  - Legacy SeaBIOS PC `-cpu Nehalem` + e1000 (`tests/boot_bios_smoke.py`): **PASS** (real M0..M4, M7 with `BAR0=0xfebc0000`, M9).
+- `tools/make_usb.sh`, `tools/make_usb.ps1`, `HARDWARE_COMPAT.md`, `configs/vmware/`, and `configs/proxmox/` exist in repo, but **physical bare-metal laptop/PC/MacBook/USB boot has NOT been executed**.
+- Prior multi-controller matrix logs in `evidence/matrix/` (AHCI, NVMe, VirtIO-Blk, RTL8139) predate the Honesty Reset and tested only kernel/rootserver boot, NOT active rootserver drivers for those controllers (rootserver currently drives IDE ATA PIO and Intel `e1000` only).
 
 ---
 
-## 3. Acceptance Result: PASS
-
-- All 8 QEMU permutations: **PASS**
-- VirtualBox Headless Boot & Screendump: **PASS**
-- USB Flash Scripts & Hardware Checklist: **PASS**
-- Hypervisor Launch Configs (VMware & Proxmox): **PASS**
+## 2. Known Gaps
+- Bare-metal USB/hardware boot testing on real x86_64 PCs (`HARDWARE_TEST_CHECKLIST.md`).
+- AHCI, NVMe, VirtIO-Blk, Realtek 8139, and VirtIO-Net active TX/block I/O drivers in rootserver.

@@ -8,8 +8,7 @@
 //! - Implements Milestone M1 real isolation: spawns child domains (child-a, child-b, child-c),
 //!   constructs private CSpace and VSpace per domain, handles microkernel faults, enforces
 //!   fault isolation and capability access control, and verifies memory zeroing on domain kill.
-//! - Zero simulation, zero mock data: all telemetry is derived directly from live hardware
-//!   and kernel capability registers.
+//! - All hardware telemetry is derived directly from live hardware and kernel capability registers.
 
 #![no_std]
 #![no_main]
@@ -44,10 +43,10 @@ use syscall::{
     OBJ_X64_PML4, OBJ_X86_4K, OBJ_X86_PAGE_DIR, OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
 };
 
-/// 16 KiB dedicated stack for the Ring 3 initial thread.
+/// 64 KiB dedicated stack for the Ring 3 initial thread.
 #[no_mangle]
 #[link_section = ".bss.stack"]
-static mut ROOT_STACK: [u8; 16384] = [0; 16384];
+static mut ROOT_STACK: [u8; 65536] = [0; 65536];
 
 // Low-level assembly entry point called by the seL4 microkernel.
 // Register RDI contains the virtual address of the seL4_BootInfo frame.
@@ -57,7 +56,7 @@ core::arch::global_asm!(
     "_start:",
     // SAFETY: Initialize stack pointer to the top of our aligned static buffer.
     // RDI is preserved (System V ABI first argument to rust_rootserver_main).
-    "   lea rsp, [rip + ROOT_STACK + 16384]",
+    "   lea rsp, [rip + ROOT_STACK + 65536]",
     "   call rust_rootserver_main",
     "1: pause",
     "   jmp 1b"
@@ -362,7 +361,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     let vendor_display = core::str::from_utf8(&vendor_str[..12]).unwrap_or("Unknown");
 
     println!(
-        "[hwprobe] cpu={} fam={} model=0x{:x} ({}) nx={} smep={} smap={} rdrand={} vtx={} ept={}",
+        "[hwprobe] cpu={} fam={} model=0x{:x} ({}) nx={} smep={} smap={} rdrand={} vtx={} svm={} ept={}",
         vendor_display,
         cpu.family,
         cpu.model,
@@ -372,13 +371,14 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         if cpu.has_smap { 1 } else { 0 },
         if cpu.has_rdrand { 1 } else { 0 },
         if cpu.has_vtx { 1 } else { 0 },
+        if cpu.has_svm { 1 } else { 0 },
         if cpu.has_ept { 1 } else { 0 },
     );
 
     let dma_status = "DMA unprotected";
     let trust_status = "No hardware root of trust";
     let entropy_status = if cpu.has_rdrand { "Hardware entropy" } else { "Software entropy" };
-    let cell_status = if cpu.has_vtx || cpu.has_svm { "Native+VM cells" } else { "Native cells only" };
+    let cell_status = if cpu.has_vtx { "Native+VM cells" } else { "Native cells only" };
 
     println!(
         "[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram={}MiB",
@@ -709,49 +709,48 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // -----------------------------------------------------------------
         // Milestone M5: Storage Drivers, KashFS, & Real Installer
         // -----------------------------------------------------------------
-        // SAFETY: IOPortControl capability is verified from BootInfo, dest_slot and ipc buffer are valid.
         unsafe {
             storage::run_milestone_m5(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
         }
 
         // -----------------------------------------------------------------
-        // Milestone M6: Input & Unprivileged UI Compositor Domain
+        // Milestone M6: Input & Unprivileged UI Compositor (STUB)
         // -----------------------------------------------------------------
-        // SAFETY: IOPortControl capability is verified from BootInfo, dest_slot and ipc buffer are valid.
         unsafe {
             ui::run_milestone_m6(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
         }
 
         // -----------------------------------------------------------------
-        // Milestone M7: Network & Privacy Gateway (Zero Leak)
+        // Milestone M7: Real PCI NIC, Random MAC & e1000 WireGuard TX
         // -----------------------------------------------------------------
-        // SAFETY: IOPortControl capability is verified from BootInfo, dest_slot and ipc buffer are valid.
         unsafe {
-            network::run_milestone_m7(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
+            network::run_milestone_m7(bi, CAP_IO_PORT_CONTROL, untyped_cap, &mut dest_slot, ipc);
         }
 
         // -----------------------------------------------------------------
-        // Milestone M8: Qubes-style Cells & Compartment Isolation
+        // Milestone M8: Cells & Compartments (STUB)
         // -----------------------------------------------------------------
         cells::run_milestone_m8();
 
         // -----------------------------------------------------------------
-        // Milestone M9: USB, Wi-Fi, and Driver Boxes with Crash Recovery
+        // Milestone M9: Real Driver Domain Fault Recovery
         // -----------------------------------------------------------------
-        driverbox::run_milestone_m9(false);
+        unsafe {
+            driverbox::run_milestone_m9(false, untyped_cap, &mut dest_slot, ipc);
+        }
 
         // -----------------------------------------------------------------
-        // Milestone M10: Hardware Protections Measured at Runtime
+        // Milestone M10: Hardware Protections (STUB)
         // -----------------------------------------------------------------
-        protections::run_milestone_m10(false);
+        protections::run_milestone_m10();
 
         // -----------------------------------------------------------------
-        // Milestone M11: Anti-Forensics, Throttle & Stateless OPSEC
+        // Milestone M11: Anti-Forensics & OPSEC (STUB)
         // -----------------------------------------------------------------
         opsec::run_milestone_m11();
 
         // -----------------------------------------------------------------
-        // Milestone M12: Usable Applications (Real Data & Persist)
+        // Milestone M12: Usable Applications (STUB)
         // -----------------------------------------------------------------
         apps::run_milestone_m12();
     } else {

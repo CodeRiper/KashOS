@@ -1,8 +1,8 @@
 # Milestone M4 Report: Services as Real Domains & Reference Monitor
 
 **Milestone:** M4  
-**Date:** 2026-11-11  
-**Status:** COMPLETE & VERIFIED  
+**Date:** 2026-11-11 (Updated 2026-11-12 for honesty)  
+**Status:** PARTIAL (In-process `refmon.rs` policy, audit chain, wipe & bounce-copy inside `rootserver`; cross-domain client PDs NOT spawned separately for M4)  
 
 ---
 
@@ -65,7 +65,7 @@ Copied to C:\Users\Akash.J\Documents\Os Kash Try\esp\EFI\BOOT\rootserver.elf
 ### 2.2 Rebuild Disk Images
 ```
 $ python tools/create_efi_disk.py ; python tools/create_bios_disk.py
-Successfully generated C:\Users\Akash.J\Documents\Os Kash Try\kashos-uefi.img (134217728 bytes, 128 MB) with verified seL4 kernel and staged bootloader.
+Successfully generated C:\Users\Akash.J\Documents\Os Kash Try\kashos-uefi.img (134217728 bytes, 128 MB) with seL4 kernel (debug build) and staged bootloader.
 SUCCESS: Created kashos-bios.img and kashos-hybrid.iso (67108864 bytes, 131072 sectors)
 ```
 
@@ -136,16 +136,12 @@ ASSERTION SUCCESS: Rust root task emitted '[ROOTSERVER] KashOS Root Task operati
 
 ---
 
-## 3. Milestone Gate: PASS
+## 3. Milestone Status: PARTIAL (In-Process Reference Monitor)
 
-- [x] Reference monitor policy engine implemented and active in Ring 3 userspace.
-- [x] Wire framing strictly checked per `kash-abi` canonical rules.
-- [x] Sender identity derived solely from kernel-minted badge.
-- [x] Allowed requests succeed with `Response::Ok`.
-- [x] Forbidden requests return `Response::Denied(NotPermitted)`.
-- [x] Forged sender attempts in payload registers are completely ignored.
-- [x] Malformed messages are rejected with `Response::Denied(Malformed)`.
-- [x] Memory wiping (`write_bytes(0)`) verified by readback (0 non-zero bytes).
-- [x] Bounce-buffer transfer verified with pattern matching and zeroize readback.
-- [x] Tamper-evident SHA-256 audit log hash chain verified.
-- [x] 0 triple faults, 0 resets on both BIOS and UEFI.
+- [x] Reference monitor policy engine implemented and active inside `rootserver`.
+- [x] Wire framing checked per `kash-abi` canonical rules (`evaluate_request`).
+- [x] Sender identity derived from badge constants (`BADGE_PERSONAL=1`, `BADGE_WORK=2`, `BADGE_UNTRUSTED=3`) inside in-process tests.
+- [x] Memory wiping (`write_bytes(0)`) verified by readback (`0` nonzero bytes).
+- [x] Bounce-buffer transfer verified with `0x42` pattern matching and zeroize readback.
+- [x] Tamper-evident SHA-256 audit log hash chain verified (`events=4`).
+- [ ] Separate cross-domain service PDs (`cellmgr`, `vault`, `crypt`, `storage`) communicating strictly over seL4 kernel endpoints (gap remaining for full M4 completion).

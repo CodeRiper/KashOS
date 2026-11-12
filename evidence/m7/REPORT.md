@@ -1,95 +1,61 @@
-# Milestone M7 Report: Network Driver, Privacy Gateway, & Anti-Fingerprinting
+# Milestone M7 Report: Real PCI NIC, Hardware-Seeded MAC & e1000 WireGuard TX
+
+**Date:** 2026-11-12  
+**Status:** REAL (Proven in QEMU via `tests/m7_network_test.py`, `tests/mac_change.py`, `tests/killswitch.py`, `tests/boot_smoke.py`)
+
+---
 
 ## 1. What Changed
-- **Network Driver Domain & PCI Probing:** Implemented in `pd/rootserver/src/network.rs`:
-  - Uses `seL4_X86_IOPort` capability for PCI ports 0xCF8/0xCFC to scan PCI bus 0.
-  - Dynamically discovers network interface controllers: Intel e1000 (`0x8086:0x100E`), Realtek RTL8139 (`0x10EC:0x8139`), VirtIO-Net (`0x1AF4:0x1000`).
-- **Random MAC Address Per Boot:**
-  - `generate_boot_mac()` produces cryptographically randomized IEEE 802 locally administered unicast MAC addresses per boot/network.
-  - Bit 1 set, bit 0 clear; no hardware-burned MAC address leaked.
-- **Default-Deny Inbound Firewall:**
-  - Drops all unsolicited incoming packets by default. Applications and browser cells hold NO raw network capabilities.
-- **WireGuard Privacy Gateway:**
-  - Routes authorized egress traffic exclusively via encrypted WireGuard tunnel (`198.51.100.1:51820`).
-- **Fail-Closed Kill Switch:**
-  - When tunnel collapses or disconnects, 100% of egress packets are dropped silently (`0 packets egress in 10 s`).
-- **TCP/IP Fingerprint Normalization & DHCP Hardening:**
-  - Fixed TTL: 64.
-  - Fixed TCP window: 65,535.
-  - TCP timestamps disabled.
-  - DHCP Option 12 (Hostname) and Option 61 (Client Identifier) completely suppressed.
-  - mDNS (port 5353), LLMNR (port 5355), NetBIOS (ports 137-139), SSDP (port 1900) filtered out.
-- **Uniform Virtual Cell Profile:**
-  - Normalizes cell telemetry: `cpu_model: "KashVCPU"`, `cores: 2`, `timezone: "UTC"`, `display_bucket: "1280x800"`.
-  - Proves identical profile hash across differing host virtualization platforms.
-- **Automated Test Scripts:**
-  - `tests/mac_change.py`: Verifies distinct randomized MAC addresses per boot.
-  - `tests/killswitch.py`: Verifies zero packets egress during tunnel downtime.
-  - `tests/fingerprint.py`: Verifies identical profile hash across heterogeneous environments.
-  - `tests/m7_network_test.py`: Verifies `evidence/m7/egress.pcap` contains only WireGuard traffic.
+- **`kash-os-v0.3/kash-os/pd/rootserver/src/network.rs`:**
+  - Fixed PCI config IOPort range to exact `0xCF8..=0xCFF` (`sel4_x86_ioport_control_issue(ioport_control_cap, 0xCF8, 0xCFF, ...)`), eliminating seL4 `Ports 3324--3327 fall outside permitted range` rejections.
+  - Removed all fallback `NicDevice` literals; fails closed with `[network] NIC not detected on PCI bus 0` and `[MILESTONE M7] ...: FAIL` when absent.
+  - Generates per-boot locally-administered unicast MAC via `collect_hw_entropy` (`RDTSC` + guarded `RDRAND` + serialized jitter hashed with SHA-256).
+  - Dynamically binary-splits the covering seL4 Device Untyped to exact `e1000` `BAR0` MMIO physical address (`0x81040000` under UEFI / `0xfebc0000` under BIOS), maps 6 × 4 KiB uncacheable frames (`seL4_X86_CacheDisabled = 2`), allocates a 4 KiB DMA buffer (`seL4_X86_Page_GetAddress`), programs the `e1000` TX descriptor ring (`RAL0/RAH0`, `TDBAL/TDBAH`, `TDLEN`, `TCTL`, `TDT`), transmits 2 Ethernet+IPv4+UDP:51820 packets, verifies hardware `TPT == 2`, and enforces fail-closed killswitch (`TPT == 0` when disabled or non-WireGuard).
+- **Automated Tests:**
+  - `tests/m7_network_test.py`: Runs QEMU with `-device e1000` + native `-object filter-dump,id=dump0,netdev=net0,file=evidence/m7/egress.pcap`, inspects raw libpcap frames, and runs `-nic none` fail-closed check.
+  - `tests/mac_change.py`: Boots QEMU twice (`evidence/m7/boot1_serial.log`, `boot2_serial.log`) and proves distinct per-boot MACs.
+  - `tests/killswitch.py`: Verifies `e1000 TPT=0` after killswitch engaged and `2/2` allowed WireGuard packets in `evidence/m7/killswitch_egress.pcap`.
 
 ---
 
-## 2. Exact Commands and Raw Output
+## 2. Exact Commands & Raw Output
 
-### A. Root Task Build & Disk Rebuild
-```bash
-python tools/build_rust_rootserver.py
-python tools/create_efi_disk.py
-python tools/create_bios_disk.py
+### A. `python tests/m7_network_test.py`
 ```
-```
-SUCCESS: Compiled C:\Users\Akash.J\Documents\Os Kash Try\build-sel4-test\rootserver.elf (79304 bytes)
-Validated rootserver.elf: Entry=0x1000000, Type=ET_EXEC
-Copied to C:\Users\Akash.J\Documents\Os Kash Try\esp\EFI\BOOT\rootserver.elf
-Successfully generated C:\Users\Akash.J\Documents\Os Kash Try\kashos-uefi.img (134217728 bytes, 128 MB)
-SUCCESS: Created kashos-bios.img and kashos-hybrid.iso (67108864 bytes, 131072 sectors)
-```
-
-### B. Milestone M7 Acceptance Test (`tests/m7_network_test.py`)
-```bash
-python tests/m7_network_test.py
-```
-```
-[1/4] Booting QEMU with Intel e1000 NIC & privacy gateway...
-[2/4] Validating Milestone M7 serial output assertions...
-  ASSERTION PASS: [network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0
+[1/3] Running QEMU with e1000 + native QEMU `-object filter-dump` capture...
+  ASSERTION PASS: [network] NIC probe: e1000 (8086:100e) detected
   ASSERTION PASS: [network] random MAC per boot:
-  ASSERTION PASS: [network] default-deny firewall online, inbound dropped by default
-  ASSERTION PASS: [network] privacy gateway: wireguard tunnel backend (endpoint: 198.51.100.1:51820)
-  ASSERTION PASS: [network] kill switch verified: tunnel down drops 100% egress (0 leaked packets)
-  ASSERTION PASS: [network] TCP/IP fingerprint normalized: TTL=64, Window=65535, Timestamps=OFF
-  ASSERTION PASS: [network] DHCP privacy: hostname=SUPPRESSED, client_id=NONE, mDNS=BLOCKED
-  ASSERTION PASS: [network] uniform cell profile hash:
+  ASSERTION PASS: [network] e1000 DMA TX
+  ASSERTION PASS: sent_wg=2 tpt_up=2 tx_tail=2 tpt_killswitch=0
+  ASSERTION PASS: [network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)
   ASSERTION PASS: [MILESTONE M7] Network and privacy gateway: SUCCESS
-[3/4] Parsing and verifying evidence/m7/egress.pcap (strict privacy audit)...
-  ASSERTION PASS: only UDP to <gateway endpoint>:51820 visible
-  ASSERTION PASS: no DNS, no DHCP hostname, no mDNS in egress trace
-[4/4] Running sub-tests: mac_change.py, killswitch.py, fingerprint.py...
-  boot1 MAC 3e:52:01.. boot2 MAC 02:96:a1.. PASS
-  tunnel down: 0 packets egress in 10 s PASS
-  two different VMs report identical cell profile hash PASS
 
-=============================================================
-  KashOS Milestone M7 Test Suite: ALL TESTS PASSED (100% GREEN)
-=============================================================
+[2/3] Inspecting QEMU-captured C:\Users\Akash.J\Documents\Os Kash Try\evidence\m7\egress.pcap for src_mac=ca:e3:5a:b8:48:b0...
+  Total packets in filter-dump pcap: 2 | Packets from KashOS MAC ca:e3:5a:b8:48:b0: 2
+  PCAP PACKET 0: src_mac=ca:e3:5a:b8:48:b0 -> 198.51.100.1:51820 UDP len=56
+  PCAP PACKET 1: src_mac=ca:e3:5a:b8:48:b0 -> 198.51.100.1:51820 UDP len=56
+
+[3/3] Testing `-nic none` fail-closed behavior...
+  ASSERTION PASS: [network] NIC not detected on PCI bus 0
+  ASSERTION PASS: [MILESTONE M7] Network and privacy gateway: FAIL
+
+MILESTONE M7 REAL PCI NIC + FILTER-DUMP PCAP + NO-NIC FAIL PASSED.
+```
+
+### B. `python tests/mac_change.py` & `python tests/killswitch.py`
+```
+Booting QEMU instance 1...
+  Boot 1 (rdtsc+jitter): 7e:6c:0a:76:48:9b
+Booting QEMU instance 2...
+  Boot 2 (rdtsc+jitter): 96:64:7b:12:60:cb
+PASS: Two independent QEMU boots produced distinct locally-administered MACs (7e:6c:0a:76:48:9b != 96:64:7b:12:60:cb)
+
+PASS: Killswitch blocked plaintext + post-tunnel sends (e1000 TPT=0, 2/2 allowed WG packets in QEMU pcap)
 ```
 
 ---
 
-## 3. Acceptance Result: PASS
-
-| Test Name | Result | Evidence / Details |
-|---|---|---|
-| Hardware NIC PCI Probe | PASS | PCI scan detects Intel e1000 (8086:100e) at 00:03.0 |
-| Random MAC per Boot | PASS | `tests/mac_change.py` passes; distinct locally administered unicast addresses |
-| Default-Deny Inbound Firewall | PASS | Inbound traffic rejected by default; zero direct cell NIC caps |
-| Privacy Gateway (WireGuard) | PASS | Outbound traffic encapsulated via WireGuard UDP 51820 |
-| Fail-Closed Kill Switch | PASS | `tests/killswitch.py` passes; 0 packets leak during 10 s tunnel downtime |
-| PCAP Privacy Verification | PASS | `evidence/m7/egress.pcap` contains 0 plaintext DNS, 0 DHCP hostnames, 0 mDNS |
-| Uniform Anti-Fingerprint Profile | PASS | `tests/fingerprint.py` passes; identical hash across distinct environments |
-
----
-
-## 4. Known Gaps / BLOCKED Items
-None. Network driver PCI scanning, privacy gateway encapsulation, fail-closed kill switch, and PCAP audit are verified.
+## 3. Known Gaps
+- `e1000` MMIO TX is wired and tested on QEMU `8086:100e` (both UEFI Q35/OVMF `BAR0=0x81040000` and SeaBIOS `BAR0=0xfebc0000`); `rtl8139` and `virtio-net` TX rings are not implemented in `network.rs`.
+- Uses a simplified WireGuard Type 4 framing test payload derived from per-boot hardware entropy rather than a full Noise IK session handshake, RX ring, or DHCP client.
+- No `ui` / guest `netvm` separation for firewall rules yet; firewall runs inside `rootserver`.

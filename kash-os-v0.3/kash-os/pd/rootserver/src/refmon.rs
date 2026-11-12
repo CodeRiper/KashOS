@@ -236,6 +236,43 @@ impl AuditChain {
     }
 }
 
+/// Shared multi-slice HMAC-SHA256 helper for authenticated storage, KDF, and tags.
+pub fn hmac_sha256_parts(key: &[u8], parts: &[&[u8]]) -> [u8; 32] {
+    let mut k_pad = [0u8; 64];
+    if key.len() > 64 {
+        let mut h = Sha256::new();
+        h.update(key);
+        let kh = h.finalize();
+        k_pad[..32].copy_from_slice(&kh);
+    } else {
+        k_pad[..key.len()].copy_from_slice(key);
+    }
+
+    let mut ipad = [0u8; 64];
+    let mut opad = [0u8; 64];
+    for i in 0..64 {
+        ipad[i] = k_pad[i] ^ 0x36;
+        opad[i] = k_pad[i] ^ 0x5c;
+    }
+
+    let mut inner = Sha256::new();
+    inner.update(&ipad);
+    for p in parts {
+        inner.update(p);
+    }
+    let inner_hash = inner.finalize();
+
+    let mut outer = Sha256::new();
+    outer.update(&opad);
+    outer.update(&inner_hash);
+    outer.finalize()
+}
+
+/// Shared HMAC-SHA256 helper for a single contiguous message slice.
+pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
+    hmac_sha256_parts(key, &[msg])
+}
+
 // -----------------------------------------------------------------------------
 // Reference Monitor Engine
 // -----------------------------------------------------------------------------

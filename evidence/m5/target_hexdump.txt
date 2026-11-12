@@ -1,0 +1,53 @@
+=== qemu-img info evidence/m5/target_install.img ===
+image: C:\Users\Akash.J\Documents\Os Kash Try\evidence\m5\target_install.img
+file format: raw
+virtual size: 160 MiB (167772160 bytes)
+disk size: 160 MiB
+Child node '/file':
+    filename: C:\Users\Akash.J\Documents\Os Kash Try\evidence\m5\target_install.img
+    protocol type: file
+    file length: 160 MiB (167772160 bytes)
+    disk size: 160 MiB
+
+=== LBA 0 Protective MBR (0x1B0..0x1FF) ===
+  0x000001b0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+  0x000001c0: 02 00 ee ff ff ff 01 00 00 00 ff ff 04 00 00 00  |................|
+  0x000001d0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+  0x000001e0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+  0x000001f0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 55 aa  |..............U.|
+
+=== LBA 1 Primary GPT Header (0x200..0x27F) ===
+  0x00000200: 45 46 49 20 50 41 52 54 00 00 01 00 5c 00 00 00  |EFI PART....\...|
+  0x00000210: d9 73 2e 7d 00 00 00 00 01 00 00 00 00 00 00 00  |.s.}............|
+  0x00000220: ff ff 04 00 00 00 00 00 22 00 00 00 00 00 00 00  |........".......|
+  0x00000230: de ff 04 00 00 00 00 00 4b 41 53 48 4f 53 5f 44  |........KASHOS_D|
+  0x00000240: 49 53 4b 5f 47 55 49 44 02 00 00 00 00 00 00 00  |ISK_GUID........|
+  0x00000250: 80 00 00 00 80 00 00 00 2c 29 86 a1 00 00 00 00  |........,)......|
+  0x00000260: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+  0x00000270: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+
+=== Backup GPT Header LBA 327679 ===
+  0x09fffe00: 45 46 49 20 50 41 52 54 00 00 01 00 5c 00 00 00  |EFI PART....\...|
+  0x09fffe10: 47 f6 4c 18 00 00 00 00 ff ff 04 00 00 00 00 00  |G.L.............|
+  0x09fffe20: 01 00 00 00 00 00 00 00 22 00 00 00 00 00 00 00  |........".......|
+  0x09fffe30: de ff 04 00 00 00 00 00 4b 41 53 48 4f 53 5f 44  |........KASHOS_D|
+  0x09fffe40: 49 53 4b 5f 47 55 49 44 df ff 04 00 00 00 00 00  |ISK_GUID........|
+  0x09fffe50: 80 00 00 00 80 00 00 00 2c 29 86 a1 00 00 00 00  |........,)......|
+  0x09fffe60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+  0x09fffe70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
+
+=== KashFS Encrypted Partition 2 LBA 262144 ===
+  0x08000000: 4b 41 53 48 46 53 30 33 01 00 00 00 20 00 00 00  |KASHFS03.... ...|
+  0x08000010: d6 4c 84 30 b6 af af 6c 5a 34 0f 24 46 dc 14 97  |.L.0...lZ4.$F...|
+  0x08000020: e1 d1 2c 98 aa 3b be ec 38 62 48 fa 70 07 b2 e6  |..,..;..8bH.p...|
+  0x08000030: 0c 31 d3 a6 c5 c1 3b 37 3b 52 a0 2f c1 0c 25 45  |.1....;7;R./..%E|
+  0x08000040: 8d 9b 9e 46 bd b2 c0 cc 47 0b 8c dc 9a b3 85 06  |...F....G.......|
+  0x08000050: 7c 5b e0 97 2c 62 1a 55 a9 7a 25 ef bc f4 ee 09  ||[..,b.U.z%.....|
+  0x08000060: 3a 24 dc 3a 8a 86 77 31 74 d2 73 fa ab 40 25 9b  |:$.:..w1t.s..@%.|
+  0x08000070: ac ab b4 de 6e 6d 27 5c 92 b8 da e1 af 54 52 ad  |....nm'\.....TR.|
+  0x08000080: 12 ee df 57 34 d2 52 31 00 37 40 6f c3 70 54 d4  |...W4.R1.7@o.pT.|
+  0x08000090: 36 2b 02 eb bb 7c f1 c2 a4 b6 07 59 48 f0 b2 34  |6+...|.....YH..4|
+
+=== Plaintext Leak Scan ===
+Searched KashFS encrypted Partition 2 (33,554,432 bytes, LBA >= 262144) for 'KashOS-M5-ATA-PIO-Persisted-File': 0 hits (encrypted on disk).
+Note: Unencrypted FAT32 ESP (< LBA 262144) contains 1 hit inside EFI/BOOT/ROOTSRV.ELF .rodata.

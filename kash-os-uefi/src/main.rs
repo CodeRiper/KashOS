@@ -75,7 +75,7 @@ fn main() -> Status {
     info!("==================================================");
     let stage = match loader::stage_sel4_system(&mut gop) {
         Ok(s) => {
-            info!("[BOOTLOADER] seL4 17.0.0 microkernel and Protection Domains staged into memory!");
+            info!("[BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!");
             s
         }
         Err(e) => {
@@ -86,15 +86,6 @@ fn main() -> Status {
             }
         }
     };
-
-    let hw_env = kash_ui::apps::installer::probe_hardware_environment();
-    info!("[BOOTLOADER] Dynamic Hardware Detection: {}", hw_env.profile_name);
-    info!("[BOOTLOADER] Primary Storage Bus: {}", hw_env.storage_bus);
-    if hw_env.is_vm {
-        info!("[BOOTLOADER] Hypervisor Environment Detected · Pass-Through Virtual Block I/O");
-    } else {
-        info!("[BOOTLOADER] Physical Bare-Metal Profile · Direct Hardware Sensor Control");
-    }
     info!("==================================================");
 
 #[repr(C, align(16))]

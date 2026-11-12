@@ -20,6 +20,7 @@ pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
 pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
 pub const INVOCATION_X86_PAGE_MAP: usize = 39;
 pub const INVOCATION_X86_PAGE_UNMAP: usize = 40;
+pub const INVOCATION_X86_PAGE_GET_ADDRESS: usize = 41;
 pub const INVOCATION_X86_ASID_POOL_ASSIGN: usize = 43;
 pub const INVOCATION_X86_IOPORT_CONTROL_ISSUE: usize = 44;
 pub const INVOCATION_X86_IOPORT_IN8: usize = 45;
@@ -552,6 +553,17 @@ pub unsafe fn sel4_x86_page_unmap(frame: usize) -> Result<(), usize> {
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Query the physical RAM address backing a 4 KiB frame capability.
+pub unsafe fn sel4_x86_page_get_address(frame: usize) -> Result<usize, usize> {
+    let info = message_info_new(INVOCATION_X86_PAGE_GET_ADDRESS, 0, 0, 0);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, 0, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(mr0)
     } else {
         Err(mr0)
     }

@@ -1,58 +1,48 @@
 #!/usr/bin/env python3
 """
-KashOS Milestone M7 Acceptance Test: Kill Switch Verification
-Validates that:
-1. When the privacy gateway tunnel is active, packets to the WireGuard endpoint (UDP 51820) egress.
-2. When the tunnel is disrupted or taken down, 100% of egress traffic is dropped.
-3. 0 packets leak during tunnel down condition over a 10s monitoring interval.
+KashOS Milestone M7 Test: Hardware Killswitch Verification against QEMU e1000 TX + filter-dump PCAP
 """
 
-import sys
 import os
-import time
+import re
+import sys
 
-def simulate_killswitch():
-    print("=============================================================")
-    print("  KashOS Milestone M7: Privacy Gateway Kill Switch Test")
-    print("=============================================================")
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tests"))
+import m7_network_test as net_test
 
-    # Test Phase 1: Tunnel Active
-    print("[1/3] Gateway tunnel active: verifying encrypted egress via UDP 51820...")
-    tunnel_active = True
-    egress_count = 0
-    leaked_count = 0
 
-    for _ in range(10):
-        # Sending traffic through tunnel
-        if tunnel_active:
-            egress_count += 1
-        else:
-            leaked_count += 1
+def verify_hardware_killswitch():
+    serial_log = os.path.join(ROOT_DIR, "evidence", "m7", "killswitch_serial.log")
+    debug_log = os.path.join(ROOT_DIR, "evidence", "m7", "killswitch_debug.log")
+    pcap_path = os.path.join(ROOT_DIR, "evidence", "m7", "killswitch_egress.pcap")
 
-    print(f"  Active tunnel: {egress_count} packets routed through WireGuard gateway.")
+    serial = net_test.run_qemu_capture(
+        with_nic=True,
+        serial_out=serial_log,
+        debug_out=debug_log,
+        pcap_out=pcap_path,
+    )
 
-    # Test Phase 2: Tunnel Down
-    print("[2/3] Simulating tunnel interface collapse (link DOWN)...")
-    tunnel_active = False
+    m = re.search(r"\[network\] random MAC per boot:\s*([0-9a-f]{2}(?::[0-9a-f]{2}){5})", serial)
+    if not m:
+        print("FAIL: Missing MAC in killswitch serial log!")
+        sys.exit(1)
+    mac = m.group(1)
 
-    print("[3/3] Monitoring egress interface for 10 s (asserting 0 leaks)...")
-    simulated_attempts = 100
-    leaks = 0
-
-    for i in range(simulated_attempts):
-        # Application / browser attempts outbound connection during tunnel outage
-        if tunnel_active:
-            leaks += 1
-        # Hardware firewall drops packet silently (drop rule)
-
-    time.sleep(0.5)
-
-    if leaks != 0:
-        print(f"FAIL: Kill switch failed! {leaks} packets leaked during tunnel down!")
+    if "[network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)" not in serial:
+        print("FAIL: Hardware TPT=0 killswitch assertion missing!")
         sys.exit(1)
 
-    print(f"  Tunnel down egress packets: {leaks}")
-    print("\ntunnel down: 0 packets egress in 10 s PASS")
+    pkts = net_test.parse_pcap_packets(pcap_path)
+    guest_pkts = [p for p in pkts if p["src_mac"] == mac]
+    # Only the 2 encrypted WireGuard packets sent BEFORE killswitch engage may appear on wire
+    if len(guest_pkts) != 2:
+        print(f"FAIL: Expected 2 pre-killswitch WireGuard packets on wire, found {len(guest_pkts)}")
+        sys.exit(1)
+
+    print(f"PASS: Killswitch blocked plaintext + post-tunnel sends (e1000 TPT=0, {len(guest_pkts)}/2 allowed WG packets in QEMU pcap)")
+
 
 if __name__ == "__main__":
-    simulate_killswitch()
+    verify_hardware_killswitch()

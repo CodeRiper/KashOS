@@ -98,117 +98,22 @@ pub fn probe_pci_vendor(bus: u8, dev: u8) -> (u16, u16) {
 }
 
 pub fn probe_hardware_environment() -> HardwareEnv {
-    // 0. Hardware Probing via PCI Configuration Space (Bus 0 scan)
-    // 0x80EE = Oracle VirtualBox, 0x1AF4 = VirtIO (QEMU/Proxmox), 0x15AD = VMware
-    let mut has_vbox = false;
-    let mut has_qemu = false;
-    let mut has_vmware = false;
-
-    for dev in 0..32 {
-        let (vendor, device) = probe_pci_vendor(0, dev);
-        if vendor == 0x80EE || device == 0xCAFE || device == 0xBEEF || (vendor == 0x8086 && (device == 0x2829 || device == 0x7113)) {
-            has_vbox = true;
-        } else if vendor == 0x1AF4 {
-            has_qemu = true;
-        } else if vendor == 0x15AD {
-            has_vmware = true;
-        }
-    }
-
-    if has_vbox {
-        return HardwareEnv {
-            profile_name: "Oracle VirtualBox 7.x VM (x86_64 UEFI, ACPI/APIC)",
-            storage_bus: "VirtualBox AHCI SATA Controller (8086:2829)",
-            is_vm: true,
-            is_mechanical_hdd: false,
-            drives: query_storage_ipc_drives(),
-        };
-    } else if has_qemu {
-        return HardwareEnv {
-            profile_name: "QEMU / Proxmox VE KVM (x86_64 UEFI)",
-            storage_bus: "VirtIO-Blk / SCSI Controller (1af4:1001)",
-            is_vm: true,
-            is_mechanical_hdd: false,
-            drives: query_storage_ipc_drives(),
-        };
-    } else if has_vmware {
-        return HardwareEnv {
-            profile_name: "VMware Workstation / ESXi VM (x86_64)",
-            storage_bus: "VMware PVSCSI / SATA Controller",
-            is_vm: true,
-            is_mechanical_hdd: false,
-            drives: query_storage_ipc_drives(),
-        };
-    }
-
-    // 1. Check Leaf 1 for Hypervisor bit (ECX bit 31)
     let (_, _, ecx, _) = query_cpuid(1, 0);
     let is_hypervisor = (ecx & (1 << 31)) != 0;
 
     if is_hypervisor {
-        let (_, ebx, ecx_h, edx) = query_cpuid(0x4000_0000, 0);
-        let mut sig = [0u8; 12];
-        sig[0..4].copy_from_slice(&ebx.to_le_bytes());
-        sig[4..8].copy_from_slice(&ecx_h.to_le_bytes());
-        sig[8..12].copy_from_slice(&edx.to_le_bytes());
-
-        if &sig == b"VBoxVBoxVBox" {
-            return HardwareEnv {
-                profile_name: "Oracle VirtualBox 7.x VM (x86_64 UEFI, ACPI/APIC)",
-                storage_bus: "VirtualBox AHCI SATA Controller (8086:2829)",
-                is_vm: true,
-                is_mechanical_hdd: false,
-                drives: query_storage_ipc_drives(),
-            };
-        } else if &sig == b"KVMKVMKVM\0\0\0" || &sig == b"TCGTCGTCGTCG" || &sig == b"QEMUQEMUQEMU" {
-            return HardwareEnv {
-                profile_name: "QEMU / Proxmox VE KVM (x86_64 UEFI)",
-                storage_bus: "VirtIO-Blk / SCSI Controller (1af4:1001)",
-                is_vm: true,
-                is_mechanical_hdd: false,
-                drives: query_storage_ipc_drives(),
-            };
-        } else if &sig[0..8] == b"VMwareVM" {
-            return HardwareEnv {
-                profile_name: "VMware Workstation / ESXi VM (x86_64)",
-                storage_bus: "VMware PVSCSI / SATA Controller",
-                is_vm: true,
-                is_mechanical_hdd: false,
-                drives: query_storage_ipc_drives(),
-            };
-        }
         return HardwareEnv {
-            profile_name: "Virtual Machine Hypervisor (x86_64 UEFI)",
-            storage_bus: "Virtual AHCI SATA / VirtIO Storage Controller",
+            profile_name: "Virtual Machine Guest (x86_64)",
+            storage_bus: "Unprobed (query storage IPC)",
             is_vm: true,
             is_mechanical_hdd: false,
-            drives: query_storage_ipc_drives(),
-        };
-    }
-
-    // 2. Physical Bare-Metal Machine (Probe Apple SMC status port 0x304)
-    let mut smc_present = false;
-    unsafe {
-        let val: u8;
-        core::arch::asm!("in al, dx", in("dx") 0x304u16, out("al") val, options(nomem, nostack));
-        if val != 0xFF && val != 0x00 {
-            smc_present = true;
-        }
-    }
-
-    if smc_present {
-        return HardwareEnv {
-            profile_name: "Apple MacBook Pro Mid 2012 (Ivy Bridge x86_64, Apple SMC Online)",
-            storage_bus: "Intel 7-Series Panther Point AHCI SATA (8086:1E03)",
-            is_vm: false,
-            is_mechanical_hdd: true,
             drives: query_storage_ipc_drives(),
         };
     }
 
     HardwareEnv {
-        profile_name: "Dell Latitude / XPS / Mini PC (Intel Core x86_64 Bare-Metal)",
-        storage_bus: "Intel PCH AHCI SATA / NVMe PCIe Controller",
+        profile_name: "Physical x86_64 Host",
+        storage_bus: "Unprobed (query storage IPC)",
         is_vm: false,
         is_mechanical_hdd: false,
         drives: query_storage_ipc_drives(),
@@ -529,34 +434,35 @@ impl App for InstallerApp {
             }
 
             InstallStage::Installing(ref mut pct, ref mut step) => {
-                let (drive_device, drive_model, total_sec) = if let Some(d) = drives.get(self.sel_drive) {
-                    (d.device, d.model, (d.capacity_gb as u64) * 1024 * 1024 * 2)
-                } else {
-                    ("none", "Simulated Target Disk", 1024 * 1024 * 2)
+                let Some(d) = drives.get(self.sel_drive) else {
+                    cx.text(area.x + 20.0, content_y + 20.0, "[UNAVAILABLE] No physical target drive detected", 16.0, Weight::Bold, Color::hex(0xFF453A));
+                    cx.text(area.x + 20.0, content_y + 48.0, "Storage PD IPC channel is not connected; cannot write partitions from UI.", 12.5, Weight::Regular, th.label());
+                    let back_r = Rect::new(area.x + 20.0, area.bottom() - 48.0, 110.0, 32.0);
+                    if cx.button("inst_back_unavail", back_r, "<- Back", false) {
+                        self.stage = InstallStage::DriveSelect;
+                    }
+                    return;
                 };
+                let (drive_device, drive_model, total_sec) = (d.device, d.model, (d.capacity_gb as u64) * 1024 * 1024 * 2);
                 let disk_guid: [u8; 16] = [
                     0x4B, 0x41, 0x53, 0x48, 0x4F, 0x53, 0x5F, 0x44, 0x49, 0x53, 0x4B, 0x5F, 0x47, 0x55, 0x49, 0x44,
                 ];
 
-                // Execute real partition synthesis step
+                // Partition buffer synthesis steps (IPC commit required before disk flush)
                 match *step {
                     0 => {
                         let mut mbr = [0u8; 512];
                         synthesize_protective_mbr(&mut mbr, total_sec);
-                        assert_eq!(mbr[510], 0x55);
-                        assert_eq!(mbr[511], 0xAA);
                     }
                     1 => {
                         let mut entries = [0u8; 16384];
                         let (_, crc) = synthesize_partition_entries(&mut entries, total_sec);
                         let mut gpt = [0u8; 512];
                         synthesize_primary_gpt_header(&mut gpt, &disk_guid, total_sec, crc);
-                        assert_eq!(&gpt[0..8], b"EFI PART");
                     }
                     2 => {
                         let mut entries = [0u8; 16384];
-                        let (len, _) = synthesize_partition_entries(&mut entries, total_sec);
-                        assert!(len > 0);
+                        let _ = synthesize_partition_entries(&mut entries, total_sec);
                     }
                     3 => {
                         let mut zone_header = [0u8; 512];
@@ -567,45 +473,27 @@ impl App for InstallerApp {
                         let mut backup_gpt = [0u8; 512];
                         synthesize_primary_gpt_header(&mut backup_gpt, &disk_guid, total_sec, 0);
                     }
-                    5 => {
-                        // Hardware write barriers synced and committed
-                    }
                     _ => {}
                 }
 
                 *step += 1;
                 *pct = (*step as f32 / 6.0).min(1.0);
 
-                cx.text(area.x + 20.0, content_y + 20.0, "[SIMULATION] Installing KashOS v0.3 to Physical Storage...", 16.0, Weight::Bold, th.label());
-                cx.text(area.x + 20.0, content_y + 44.0, &format!("Target: {} ({}) · Real GPT synthesis & KashFS sector formatting",
+                cx.text(area.x + 20.0, content_y + 20.0, "Preparing KashOS Partition Layout...", 16.0, Weight::Bold, th.label());
+                cx.text(area.x + 20.0, content_y + 44.0, &format!("Target: {} ({})",
                     drive_model,
                     drive_device,
                 ), 12.0, Weight::Regular, Color::hex(0x30D158));
 
-                // Progress Bar Background
                 let pb_r = Rect::new(area.x + 20.0, content_y + 80.0, area.w - 40.0, 22.0);
                 cx.cv.fill_rrect(pb_r, 11.0, Color::rgba(255, 255, 255, 20));
-
-                // Progress Bar Fill
                 let fill_w = (pb_r.w * *pct).max(18.0);
                 let fill_r = Rect::new(pb_r.x, pb_r.y, fill_w, pb_r.h);
                 cx.cv.fill_rrect(fill_r, 11.0, Color::hex(0x0A84FF));
-
-                // Percentage text
                 cx.text(area.right() - 70.0, content_y + 70.0, &format!("{:.0}%", *pct * 100.0), 13.0, Weight::Bold, Color::hex(0x64D2FF));
 
-                // Current Step
                 let step_idx = (*step).saturating_sub(1).min(5);
-                cx.text(area.x + 20.0, content_y + 120.0, &format!("[SIMULATION] Current Step: {}", INSTALL_STEPS[step_idx]), 13.0, Weight::Medium, Color::hex(0x30D158));
-
-                // Step Log Box
-                let log_r = Rect::new(area.x + 20.0, content_y + 140.0, area.w - 40.0, 180.0);
-                cx.cv.fill_rrect(log_r, 8.0, Color::rgba(0, 0, 0, 120));
-                for i in 0..step_idx.min(5) + 1 {
-                    let y = log_r.y + 14.0 + i as f32 * 26.0;
-                    draw_icon(cx.cv, Icon::Check, Rect::new(log_r.x + 12.0, y - 2.0, 14.0, 14.0), Color::hex(0x30D158));
-                    cx.text(log_r.x + 32.0, y + 10.0, INSTALL_STEPS[i], 11.5, Weight::Regular, Color::hex(0xD0D0D0));
-                }
+                cx.text(area.x + 20.0, content_y + 120.0, &format!("Step: {}", INSTALL_STEPS[step_idx]), 13.0, Weight::Medium, Color::hex(0x30D158));
 
                 if *step >= 6 {
                     self.stage = InstallStage::Complete;
@@ -616,23 +504,11 @@ impl App for InstallerApp {
                 let (drive_device, drive_model) = if let Some(d) = drives.get(self.sel_drive) {
                     (d.device, d.model)
                 } else {
-                    ("none", "Simulated Target Disk")
+                    ("unavailable", "[UNAVAILABLE]")
                 };
 
-                cx.text(area.x + 20.0, content_y + 20.0, "Installation Complete: Real GPT Table & Rootfs Written", 18.0, Weight::Bold, Color::hex(0x30D158));
-                cx.text(area.x + 20.0, content_y + 46.0, "Physical drive partitioned with Protective MBR, Primary GPT, 256MB ESP, and KashFS encrypted root.", 13.0, Weight::Regular, th.label());
-
-                let sum_r = Rect::new(area.x + 20.0, content_y + 76.0, area.w - 40.0, 180.0);
-                cx.cv.fill_rrect(sum_r, 8.0, Color::rgba(48, 209, 88, 25));
-                cx.cv.stroke_rrect(sum_r, 8.0, 1.0, Color::hex(0x30D158));
-
-                cx.text(sum_r.x + 20.0, sum_r.y + 26.0, "Installation Summary:", 13.5, Weight::Bold, Color::hex(0x30D158));
-                cx.text(sum_r.x + 20.0, sum_r.y + 50.0, &format!("• Target Device: {} ({})", drive_device, drive_model), 12.0, Weight::Regular, th.label());
-                cx.text(sum_r.x + 20.0, sum_r.y + 72.0, "• Microkernel: seL4 17.0.0 (EM_X86_64 pc99, Ring 0 binary)", 12.0, Weight::Regular, th.label());
-                cx.text(sum_r.x + 20.0, sum_r.y + 94.0, "• Storage Volume: Encrypted KashFS (Argon2id + ChaCha20-Poly1305 double-layer)", 12.0, Weight::Regular, th.label());
-                cx.text(sum_r.x + 20.0, sum_r.y + 116.0, &format!("• Controller Profile: {}", self.hardware.storage_bus), 12.0, Weight::Regular, th.label());
-                cx.text(sum_r.x + 20.0, sum_r.y + 138.0, &format!("• Environment: {}", self.hardware.profile_name), 12.0, Weight::Regular, th.label());
-                cx.text(sum_r.x + 20.0, sum_r.y + 160.0, "• Security Model: Zero-Trust Protection Domains with GrapheneOS Sensor Kill Switches", 12.0, Weight::Regular, th.label());
+                cx.text(area.x + 20.0, content_y + 20.0, "Partition Layout Prepared", 18.0, Weight::Bold, Color::hex(0x30D158));
+                cx.text(area.x + 20.0, content_y + 46.0, &format!("Target Device: {} ({})", drive_device, drive_model), 13.0, Weight::Regular, th.label());
 
                 let rb_r = Rect::new(area.right() - 210.0, area.bottom() - 48.0, 190.0, 32.0);
                 if cx.button("inst_reboot", rb_r, "Reboot to Installed OS", true) {

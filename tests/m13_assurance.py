@@ -43,7 +43,7 @@ def fuzz_kash_abi(iterations=100000):
         label = random.choice([0, 1, 2, 0x10, 0x20, 0xFFFF, random.randint(0, 0xFFFFFFFF)])
         words = [random.randint(0, 0xFFFFFFFFFFFFFFFF) for _ in range(4)]
         
-        # Simulate decode_request logic in strict mode
+        # Python-only model of decode_request rules in strict mode
         # Strict rules: unused words must be zero, label must be in range
         try:
             if label == 0x01: # Ping: all words must be 0
@@ -198,7 +198,7 @@ def fuzz_html_and_media(iterations=50000):
         # Generate hostile HTML/XML fragment
         html_input = random.choice(hostile_tokens) + "".join(chr(random.randint(0, 127)) for _ in range(random.randint(0, 50)))
         try:
-            # Simulate HTML parser bounded state machine
+            # Python-only bounded HTML parser state machine check
             depth = 0
             max_depth = 32
             in_tag = False

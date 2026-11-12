@@ -1,36 +1,35 @@
 #!/usr/bin/env python3
 """
 no_fake_check.py - Automated Zero-Simulation and Honest-Codebase Linter for KashOS
-Enforces Rule R1, R2, and R4:
-- No todo! or unimplemented! in shipped paths
-- No hardcoded 'STUB' markings in shipped code
-- No 'Lorem ipsum' or mock canned data in shipped UI
-- No default insecure passwords (e.g. 'kashos-secure-pass')
-- No warning-suppression hacks (e.g. 'let _pass_len =')
-- No fake hardware model names (e.g. 'VBOX HARDDISK', 'Apple HDD', 'Samsung 870')
-- No hardcoded unconditional "verified"/"SUCCESS" prints without a result check
-- No "REAL" claim in documentation without an accompanying test/log evidence path
+Enforces Rules R1, R2, R4 and strict zero-simulation build gating:
+- Ban Simulat / simulate in shipped code, bootloaders, PDs, and QEMU tests
+- Ban `peers_unaffected = true`
+- Ban trivial `fn test_... -> bool { println!(...); true }` stubs
+- Ban constant seeds for MAC / keys (`let [mut] tsc/seed = 0x...`)
+- Ban `unwrap_or(<hardware device literal>)` fallbacks
+- Ban hashing the same buffer twice in separate hashers (`h1.update(X)` + `h2.update(X)`)
+- Ban todo!, unimplemented!, hardcoded passwords, fake model strings, unconditional SUCCESS
+- Ban `"COMPLETED & VERIFIED"` and unproven REAL claims in STATUS.md
 """
 
 import os
-import sys
 import re
+import sys
 
-# Directories containing production shipped code
 SCAN_DIRS = [
     os.path.join("kash-os-uefi", "src"),
     os.path.join("kash-ui (2)", "kash-ui", "crates", "kash-ui", "src"),
     os.path.join("kash-os-v0.3", "kash-os", "crates"),
     os.path.join("kash-os-v0.3", "kash-os", "pd"),
+    "tests",
 ]
 
 DOC_FILES = [
     "STATUS.md",
 ]
 
-SCAN_EXTS = {".rs", ".c", ".h"}
+SCAN_EXTS = {".rs", ".c", ".h", ".py"}
 
-# Fake hardware model names that simulate hardware enumeration
 FAKE_MODEL_PATTERNS = [
     (re.compile(r'"VBOX HARDDISK"', re.IGNORECASE), "Fake hardcoded drive model ('VBOX HARDDISK')"),
     (re.compile(r'"Apple HDD"', re.IGNORECASE), "Fake hardcoded drive model ('Apple HDD')"),
@@ -41,7 +40,6 @@ FAKE_MODEL_PATTERNS = [
     (re.compile(r'"WDC WD"', re.IGNORECASE), "Fake hardcoded drive model ('WDC WD')"),
 ]
 
-# Standard banned patterns in production code
 BANNED_PATTERNS = [
     (re.compile(r"\btodo!\s*\("), "Unimplemented logic (todo!)"),
     (re.compile(r"\bunimplemented!\s*\("), "Unimplemented logic (unimplemented!)"),
@@ -49,8 +47,73 @@ BANNED_PATTERNS = [
     (re.compile(r"lorem\s+ipsum", re.IGNORECASE), "Mock / canned placeholder text (lorem ipsum)"),
     (re.compile(r"let\s+_pass_len\s*="), "Warning hack suppressing unused password length"),
     (re.compile(r"//\s*TODO\b"), "Unresolved TODO in shipped code"),
-    (re.compile(r'microkernel\s+verified', re.IGNORECASE), "Unverified claim: microkernel is unverified debug build"),
+    (re.compile(r"microkernel\s+verified", re.IGNORECASE), "Unverified claim: microkernel is unverified debug build"),
+    (re.compile(r"Simulat|simulate"), "Banned simulation identifier/comment ('Simulat'/'simulate')"),
+    (re.compile(r"\bpeers_unaffected\s*=\s*true\b"), "Hardcoded fake isolation flag ('peers_unaffected = true')"),
+    (
+        re.compile(r"\blet\s+(?:mut\s+)?(?:tsc|seed|entropy)\s*(?::\s*u\d+)?\s*=\s*0x[0-9a-fA-F_]+"),
+        "Constant seed used for MAC/keys",
+    ),
+    (
+        re.compile(r"\.unwrap_or(?:_else)?\s*\(\s*(?:\|\|[^)]*)?(?:BlockDevice|NicDevice|DeviceKind|NicType|HardwareEnv)\b"),
+        "Hardcoded hardware fallback literal via unwrap_or",
+    ),
 ]
+
+MULTILINE_FN_PRINT_TRUE = re.compile(
+    r"fn\s+test_[A-Za-z0-9_]*\s*\([^)]*\)\s*->\s*bool\s*\{(?:[^{}]*//[^\n]*\n|[^{}]*\s)*[^{}]*println!\s*\([^)]*\)\s*;\s*(?:[^{}]*//[^\n]*\n|\s)*true\s*\}",
+    re.DOTALL,
+)
+
+HASHER_UPDATE_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\.update\s*\(\s*([^)]+)\s*\)")
+
+
+def strip_cfg_test_tail(text):
+    """For unit-tested library crates under crates/, strip trailing `#[cfg(test)] mod tests` blocks."""
+    m = re.search(r"#\[cfg\(test\)\]\s*mod\s+", text)
+    if m:
+        return text[: m.start()]
+    return text
+
+
+def check_double_hash_same_buffer(text, rel_path):
+    """Detect separate cryptographic hashers updating over the exact same buffer expression nearby."""
+    violations = []
+    lines = text.splitlines()
+    recent_updates = []  # (line_no, hasher_var, arg_norm)
+
+    for idx, line in enumerate(lines, 1):
+        m = HASHER_UPDATE_RE.search(line)
+        if not m:
+            continue
+        hasher_var = m.group(1)
+        arg_norm = re.sub(r"\s+", "", m.group(2))
+        if arg_norm in ("dt", "delta"):
+            continue
+        ctx = "\n".join(lines[max(0, idx - 15) : idx]).lower()
+        is_hash_ctx = any(k in hasher_var.lower() for k in ("hash", "sha", "hmac", "digest", "h1", "h2")) or any(
+            k in ctx for k in ("sha256", "blake3", "hmac", "digest", "hasher")
+        )
+        if not is_hash_ctx:
+            continue
+        for prev_line, prev_hasher, prev_arg in recent_updates:
+            if (
+                idx - prev_line <= 25
+                and hasher_var != prev_hasher
+                and arg_norm == prev_arg
+                and len(arg_norm) > 1
+            ):
+                violations.append(
+                    {
+                        "file": rel_path,
+                        "line": idx,
+                        "content": line.strip(),
+                        "reason": f"Hashing the same buffer twice ({prev_hasher}.update and {hasher_var}.update on {arg_norm})",
+                    }
+                )
+        recent_updates.append((idx, hasher_var, arg_norm))
+    return violations
+
 
 def check_code_files(root):
     violations = []
@@ -62,14 +125,22 @@ def check_code_files(root):
         if not os.path.exists(abs_scan_dir):
             continue
 
-        for dirpath, dirnames, filenames in os.walk(abs_scan_dir):
-            # Skip test directories inside source trees
-            if "tests" in dirpath.lower() or "testdata" in dirpath.lower():
+        is_host_crates = scan_dir.endswith(os.path.join("kash-os", "crates")) or scan_dir.endswith(
+            os.path.join("kash-ui", "src")
+        )
+
+        for dirpath, _dirnames, filenames in os.walk(abs_scan_dir):
+            if "testdata" in dirpath.lower() or "__pycache__" in dirpath.lower():
+                continue
+            if scan_dir != "tests" and (os.sep + "tests") in dirpath.lower():
                 continue
 
-            for fname in filenames:
+            for fname in sorted(filenames):
                 ext = os.path.splitext(fname)[1].lower()
                 if ext not in SCAN_EXTS:
+                    continue
+                if fname == "sim.rs" and "kashfs" in dirpath.lower():
+                    # Host-only kashfs crash-recovery simulator test module
                     continue
 
                 filepath = os.path.join(dirpath, fname)
@@ -78,49 +149,74 @@ def check_code_files(root):
 
                 try:
                     with open(filepath, "r", encoding="utf-8", errors="ignore") as f:
-                        lines = f.readlines()
+                        full_text = f.read()
                 except Exception as e:
                     print(f"Error reading {rel_path}: {e}")
                     continue
 
+                scan_text = strip_cfg_test_tail(full_text) if is_host_crates else full_text
+                lines = scan_text.splitlines(keepends=True)
+
                 for lineno, line in enumerate(lines, 1):
                     total_lines += 1
 
-                    # Check banned patterns
+                    # Allow kashfs::sim::tests import line if referencing host kashfs module
+                    if "sim::tests::" in line:
+                        continue
+
                     for pattern, reason in BANNED_PATTERNS:
                         if pattern.search(line):
-                            violations.append({
-                                "file": rel_path,
-                                "line": lineno,
-                                "content": line.strip(),
-                                "reason": reason
-                            })
+                            violations.append(
+                                {
+                                    "file": rel_path,
+                                    "line": lineno,
+                                    "content": line.strip(),
+                                    "reason": reason,
+                                }
+                            )
 
-                    # Check fake model names
                     for pattern, reason in FAKE_MODEL_PATTERNS:
                         if pattern.search(line):
-                            violations.append({
-                                "file": rel_path,
-                                "line": lineno,
-                                "content": line.strip(),
-                                "reason": reason
-                            })
+                            violations.append(
+                                {
+                                    "file": rel_path,
+                                    "line": lineno,
+                                    "content": line.strip(),
+                                    "reason": reason,
+                                }
+                            )
 
-                    # Check hardcoded SUCCESS prints without a result check
-                    if 'SUCCESS' in line and ('println!' in line or 'print!' in line):
-                        # Look at previous 5 lines for a result check (match, if, Ok, err, assert)
+                    if "SUCCESS" in line and ("println!" in line or "print!" in line):
                         start_idx = max(0, lineno - 6)
                         context = "".join(lines[start_idx:lineno])
                         has_check = any(k in context for k in ["match ", "if ", "Ok(", "assert", "=="])
                         if not has_check:
-                            violations.append({
-                                "file": rel_path,
-                                "line": lineno,
-                                "content": line.strip(),
-                                "reason": "Hardcoded 'SUCCESS' print without condition/result check"
-                            })
+                            violations.append(
+                                {
+                                    "file": rel_path,
+                                    "line": lineno,
+                                    "content": line.strip(),
+                                    "reason": "Hardcoded 'SUCCESS' print without condition/result check",
+                                }
+                            )
+
+                for m in MULTILINE_FN_PRINT_TRUE.finditer(scan_text):
+                    lineno = scan_text[: m.start()].count("\n") + 1
+                    first_line = m.group(0).splitlines()[0].strip()
+                    violations.append(
+                        {
+                            "file": rel_path,
+                            "line": lineno,
+                            "content": first_line,
+                            "reason": "Fake test function unconditionally returns true after println!",
+                        }
+                    )
+
+                if ext == ".rs":
+                    violations.extend(check_double_hash_same_buffer(scan_text, rel_path))
 
     return violations, total_files, total_lines
+
 
 def check_docs(root):
     violations = []
@@ -133,26 +229,36 @@ def check_docs(root):
             lines = f.readlines()
 
         for lineno, line in enumerate(lines, 1):
+            if "COMPLETED & VERIFIED" in line:
+                violations.append(
+                    {
+                        "file": doc_name,
+                        "line": lineno,
+                        "content": line.strip(),
+                        "reason": "Blanket 'COMPLETED & VERIFIED' claim is banned in truth ledger",
+                    }
+                )
             if "|" in line:
                 cells = [c.strip() for c in line.split("|")]
-                # Table row typically: empty, Feature, Status, Proof File, Test Proof, Notes, empty
-                # Check if Status column is REAL
-                for idx, cell in enumerate(cells):
+                for cell in cells:
                     if cell in ["**REAL**", "REAL"]:
-                        # Ensure there is a test/log proof path in the row
                         row_text = line.lower()
-                        has_proof = any(kw in row_text for kw in [
-                            "tests/", "qemu", "cargo test", ".log", "passed", "proof file"
-                        ])
+                        has_proof = any(
+                            kw in row_text
+                            for kw in ["tests/", "qemu", "cargo test", ".log", "passed", "proof file"]
+                        )
                         if not has_proof:
-                            violations.append({
-                                "file": doc_name,
-                                "line": lineno,
-                                "content": line.strip(),
-                                "reason": "'REAL' claim in ledger without test/log evidence path"
-                            })
+                            violations.append(
+                                {
+                                    "file": doc_name,
+                                    "line": lineno,
+                                    "content": line.strip(),
+                                    "reason": "'REAL' claim in ledger without test/log evidence path",
+                                }
+                            )
                         break
     return violations
+
 
 def main():
     root = os.path.abspath(".")
@@ -166,7 +272,7 @@ def main():
 
     violations = code_violations + doc_violations
 
-    print(f"Scanned {total_files} source files ({total_lines} lines) and documentation ledgers.\n")
+    print(f"Scanned {total_files} source/test files ({total_lines} lines) and documentation ledgers.\n")
 
     if violations:
         print(f"FAILED: Found {len(violations)} honesty / simulation violation(s):")
@@ -176,9 +282,10 @@ def main():
         print("\nCI Gate: FAIL")
         sys.exit(1)
     else:
-        print("✓ All scanned production source files and ledgers PASS honesty and zero-simulation checks.")
+        print("OK: All scanned source files and ledgers pass zero-simulation checks.")
         print("CI Gate: PASS")
         sys.exit(0)
+
 
 if __name__ == "__main__":
     main()
