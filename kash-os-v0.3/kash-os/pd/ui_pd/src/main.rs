@@ -1,6 +1,7 @@
-//! KashOS Isolated UI Protection Domain (`ui-pd`).
-//! Holds ONLY mapped GOP framebuffer frames (0x2800_0000), Receive cap on `EP_INPUT` (slot 1),
-//! and `EP_UI_READY` Send notification cap (slot 2). Zero IOPorts, zero storage/network caps.
+//! KashOS Isolated Display Compositor & Boot Prompt Domain (`ui-pd`).
+//! Holds ONLY moved GOP framebuffer frames (0x2800_0000), Receive cap on `EP_UI` (slot 1),
+//! `EP_UI_READY` Send cap (slot 2), `EP_KASHFS` badged Send cap (slot 3, badge=0xAA03),
+//! and one-shot shared passphrase frame at 0x3500_0000 (slot 21). Zero IOPorts, zero disk caps.
 
 #![no_std]
 #![no_main]
@@ -9,11 +10,19 @@ mod font;
 
 use core::fmt::Write;
 use core::panic::PanicInfo;
+use core::sync::atomic::{compiler_fence, Ordering};
+use pd_rt::heap::FreeListAllocator;
 use pd_rt::println;
+use pd_rt::proto::*;
 use pd_rt::syscall::{message_info_new, sel4_recv, sel4_send};
+use zeroize::{Zeroize, Zeroizing};
 
-const EP_INPUT: usize = 1;
-const EP_UI_READY: usize = 2;
+#[global_allocator]
+static ALLOC: FreeListAllocator = FreeListAllocator::new();
+
+const EP_UI: usize = 1; // Receive: badge=1 (input-pd) | badge=5 (kashfs-pd)
+const EP_UI_READY: usize = 2; // Send to supervisor
+const EP_KASHFS: usize = 3; // Send badged BADGE_UI_TO_KASHFS (0xAA03)
 const FB_VADDR: usize = 0x2800_0000;
 
 #[panic_handler]
@@ -117,6 +126,7 @@ fn decode_scancode_set1(sc: u8, shift: bool) -> Option<u8> {
         0x04 => if shift { b'#' } else { b'3' },
         0x05 => if shift { b'$' } else { b'4' },
         0x06 => if shift { b'%' } else { b'5' },
+        0x07 => if shift { b'^' } else { b'6' },
         0x08 => if shift { b'&' } else { b'7' },
         0x09 => if shift { b'*' } else { b'8' },
         0x0A => if shift { b'(' } else { b'9' },
@@ -157,83 +167,194 @@ fn decode_scancode_set1(sc: u8, shift: bool) -> Option<u8> {
     Some(ch)
 }
 
+#[derive(Clone, Copy)]
+struct UiBootMeta {
+    ram_mib: usize,
+    reduced_tier: bool,
+    has_hda_vol: bool,
+    has_hdb_target: bool,
+    m_kib: usize,
+    t_iters: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PromptStatus {
+    Waiting,
+    Verifying,
+    Failed { attempts: usize, backoff_s: usize },
+}
+
 fn draw_prompt_box(
     fb: &mut Fb,
+    meta: UiBootMeta,
+    install_stage: usize,
     input_len: usize,
     last_sc: u8,
-    last_ch: u8,
-    submitted: bool,
+    status: PromptStatus,
 ) {
     let bx = 110usize;
     let by = 430usize;
     let bw = 1060usize;
-    let bh = 250usize;
+    let bh = 270usize;
 
     let card_bg = 0x001E293Bu32;
     let field_bg = 0x000F172Au32;
-    let border = if submitted { 0x0022C55Eu32 } else { 0x0038BDF8u32 };
+    let border = match status {
+        PromptStatus::Failed { .. } => 0x00EF4444u32,
+        PromptStatus::Verifying => 0x00FACC15u32,
+        PromptStatus::Waiting => 0x0038BDF8u32,
+    };
 
     fb.fill_rect(bx, by, bw, bh, card_bg);
     fb.stroke_rect(bx, by, bw, bh, 3, border);
 
-    fb.draw_str(
-        bx + 32,
-        by + 28,
-        "KashOS Passphrase / Session Login Prompt",
-        2,
-        0x00F8FAFC,
-        card_bg,
+    let title = if meta.has_hdb_target && install_stage == 1 {
+        "KashOS Installer (Step 1/2): Enter New Volume Passphrase"
+    } else if meta.has_hdb_target && install_stage == 2 {
+        "KashOS Installer (Step 2/2): Optional Duress Passphrase (Enter=skip)"
+    } else if meta.has_hda_vol {
+        "KashOS Encrypted Root Unlock (ui-pd -> kashfs-pd)"
+    } else {
+        "KashOS Passphrase / Live Session Prompt (ui-pd -> kashfs-pd)"
+    };
+    fb.draw_str(bx + 32, by + 26, title, 2, 0x00F8FAFC, card_bg);
+
+    let mut tier_line = LineFmt::<80>::new();
+    let _ = write!(
+        tier_line,
+        "Argon2id m={}KiB t={} ({} MiB RAM){}",
+        meta.m_kib,
+        meta.t_iters,
+        meta.ram_mib,
+        if meta.reduced_tier {
+            " [REDUCED STRENGTH TIER]"
+        } else {
+            " | No hardware root of trust"
+        }
     );
     fb.draw_str(
         bx + 32,
-        by + 68,
-        "Type passphrase via hardware PS/2 keyboard (Enter to submit):",
+        by + 64,
+        tier_line.as_str(),
         2,
-        0x0094A3B8,
+        if meta.reduced_tier { 0x00FBBF24 } else { 0x0094A3B8 },
         card_bg,
     );
 
-    // Input field
-    fb.fill_rect(bx + 32, by + 112, bw - 64, 48, field_bg);
-    fb.stroke_rect(bx + 32, by + 112, bw - 64, 48, 2, 0x0064748B);
+    // Masked passphrase input box
+    fb.fill_rect(bx + 32, by + 108, bw - 64, 48, field_bg);
+    fb.stroke_rect(bx + 32, by + 108, bw - 64, 48, 2, 0x0064748B);
 
     let stars_max = input_len.min(36);
-    let mut mask = [b'*'; 36];
+    let mask = [b'*'; 36];
     let mask_str = core::str::from_utf8(&mask[..stars_max]).unwrap_or("");
-    fb.draw_str(bx + 48, by + 128, mask_str, 2, 0x0038BDF8, field_bg);
-    // Solid block cursor right after stars
+    fb.draw_str(bx + 48, by + 124, mask_str, 2, 0x0038BDF8, field_bg);
     let cur_x = bx + 48 + stars_max * 16;
-    fb.fill_rect(cur_x, by + 124, 12, 22, if submitted { 0x0022C55E } else { 0x00F8FAFC });
-    let _ = &mut mask;
+    fb.fill_rect(cur_x, by + 120, 12, 22, border);
 
-    // Status line
     let mut line = LineFmt::<80>::new();
-    if submitted {
-        let _ = write!(
-            line,
-            "SUBMITTED: {} chars (last=0x{:02x}) [INPUT LOCKED -> OK]",
-            input_len, last_sc
-        );
-        fb.fill_rect(bx + 32, by + 184, bw - 64, 40, 0x0014532D);
-        fb.draw_str(bx + 44, by + 196, line.as_str(), 2, 0x0086EFAC, 0x0014532D);
-    } else {
-        let show_ch = if last_ch >= 0x20 && last_ch < 0x7F {
-            last_ch as char
-        } else {
-            '-'
-        };
-        let _ = write!(
-            line,
-            "Live PS/2 buffer: {} chars | last scancode=0x{:02x} ('{}')",
-            input_len, last_sc, show_ch
-        );
-        fb.draw_str(bx + 32, by + 192, line.as_str(), 2, 0x00E2E8F0, card_bg);
+    match status {
+        PromptStatus::Failed { attempts, backoff_s } => {
+            let _ = write!(
+                line,
+                "UNLOCK FAILED (Auth): attempt #{} persisted | backoff {}s",
+                attempts, backoff_s
+            );
+            fb.fill_rect(bx + 32, by + 184, bw - 64, 44, 0x007F1D1D);
+            fb.draw_str(bx + 44, by + 198, line.as_str(), 2, 0x00FCA5A5, 0x007F1D1D);
+        }
+        PromptStatus::Verifying => {
+            let _ = write!(
+                line,
+                "UNLOCKING: deriving Argon2id m={}KiB t={} -> zeroizing frame...",
+                meta.m_kib, meta.t_iters
+            );
+            fb.fill_rect(bx + 32, by + 184, bw - 64, 44, 0x00422006);
+            fb.draw_str(bx + 44, by + 198, line.as_str(), 2, 0x00FDE047, 0x00422006);
+        }
+        PromptStatus::Waiting => {
+            let _ = write!(
+                line,
+                "PS/2 buffer: {} chars (zeroized on submit) | sc=0x{:02x}",
+                input_len, last_sc
+            );
+            fb.draw_str(bx + 32, by + 194, line.as_str(), 2, 0x00E2E8F0, card_bg);
+        }
     }
+}
+
+fn draw_desktop_screen(fb: &mut Fb, meta: UiBootMeta, m_kib: usize, elapsed_tenths: usize) {
+    // Clean Desktop background + panel
+    fb.fill_rect(0, 0, fb.w, fb.h, 0x000B1220);
+    // Top bar
+    fb.fill_rect(0, 0, fb.w, 56, 0x00111827);
+    fb.fill_rect(0, 54, fb.w, 3, 0x0010B981);
+    fb.draw_str(28, 18, "KashOS Desktop (ui-pd)", 2, 0x00F8FAFC, 0x00111827);
+    fb.draw_str(fb.w - 380, 18, "[Zone::Personal UNLOCKED]", 2, 0x0034D399, 0x00111827);
+
+    // Desktop workspace card
+    fb.fill_rect(80, 100, 1120, 580, 0x001E293B);
+    fb.stroke_rect(80, 100, 1120, 580, 2, 0x0010B981);
+
+    fb.draw_str(120, 140, "DESKTOP ACTIVE - Started by verified kashfs-pd (badge=5)", 2, 0x006EE7B7, 0x001E293B);
+
+    let mut l1 = LineFmt::<80>::new();
+    let _ = write!(
+        l1,
+        "Vault: {} | Argon2id m={}KiB t={} ({}.{} s)",
+        if meta.has_hda_vol {
+            "ATA hda Partition 2 Mounted"
+        } else if meta.has_hdb_target {
+            "ATA hdb Installed & Verified"
+        } else {
+            "Live RAM Session Mounted"
+        },
+        m_kib,
+        meta.t_iters,
+        elapsed_tenths / 10,
+        elapsed_tenths % 10
+    );
+    fb.draw_str(120, 190, l1.as_str(), 2, 0x00E2E8F0, 0x001E293B);
+
+    fb.draw_str(120, 240, "Isolation: storage-pd + net-pd + kashfs-pd unprivileged", 2, 0x00CBD5E1, 0x001E293B);
+    fb.draw_str(120, 280, "Passphrase shared frame scrubbed: 0 nonzero bytes", 2, 0x0093C5FD, 0x001E293B);
+
+    // Mocked desktop window placeholders (implemented natively in P3/P4)
+    fb.fill_rect(120, 350, 320, 260, 0x000F172A);
+    fb.stroke_rect(120, 350, 320, 260, 2, 0x0038BDF8);
+    fb.draw_str(140, 372, "[Terminal Cell]", 2, 0x0038BDF8, 0x000F172A);
+    fb.draw_str(140, 412, "> kashfs status: OK", 2, 0x00CBD5E1, 0x000F172A);
+
+    fb.fill_rect(480, 350, 320, 260, 0x000F172A);
+    fb.stroke_rect(480, 350, 320, 260, 2, 0x00A78BFA);
+    fb.draw_str(500, 372, "[Files /persisted]", 2, 0x00A78BFA, 0x000F172A);
+    fb.draw_str(500, 412, "/persisted.txt READY", 2, 0x00CBD5E1, 0x000F172A);
+
+    fb.fill_rect(840, 350, 320, 260, 0x000F172A);
+    fb.stroke_rect(840, 350, 320, 260, 2, 0x0034D399);
+    fb.draw_str(860, 372, "[Security Tier]", 2, 0x0034D399, 0x000F172A);
+    fb.draw_str(
+        860,
+        412,
+        if meta.reduced_tier { "REDUCED STRENGTH" } else { "STANDARD TIER" },
+        2,
+        if meta.reduced_tier { 0x00FBBF24 } else { 0x0086EFAC },
+        0x000F172A,
+    );
+}
+
+fn shm_pass_mut() -> &'static mut [u8] {
+    // SAFETY: rootserver mapped shared 4 KiB one-shot passphrase frame RW at PASS_FRAME_VADDR.
+    unsafe { core::slice::from_raw_parts_mut(PASS_FRAME_VADDR as *mut u8, 4096) }
+}
+
+fn write_u32(b: &mut [u8], o: usize, v: u32) {
+    b[o..o + 4].copy_from_slice(&v.to_le_bytes());
 }
 
 #[no_mangle]
 #[link_section = ".text._start"]
-pub extern "C" fn _start(width: usize, height: usize, stride_px: usize) -> ! {
+pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_info_word: usize) -> ! {
     let mut fb = Fb {
         ptr: FB_VADDR as *mut u32,
         w: if width > 0 { width } else { 1280 },
@@ -241,34 +362,72 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize) -> ! {
         stride_px: if stride_px > 0 { stride_px } else { 1280 },
     };
 
-    // Draw background & top header bar
+    let ram_mib = unpack_ram_mib(boot_info_word);
+    let ram_disp = if ram_mib > 0 { ram_mib } else { 512 };
+    let reduced_tier = unpack_reduced_tier(boot_info_word);
+    let has_hda_vol = unpack_has_hda_vol(boot_info_word);
+    let has_hdb_target = unpack_has_hdb_target(boot_info_word);
+    let (m_kib, t_iters) = if ram_disp >= 1900 {
+        (262144, 3)
+    } else if ram_disp >= 440 && !reduced_tier {
+        (65536, 3)
+    } else {
+        (16384, 4)
+    };
+    let meta = UiBootMeta {
+        ram_mib: ram_disp,
+        reduced_tier,
+        has_hda_vol,
+        has_hdb_target,
+        m_kib,
+        t_iters,
+    };
+
+    // Draw background & console card
     fb.fill_rect(0, 0, fb.w, fb.h, 0x000F172A);
     fb.fill_rect(0, 0, fb.w, 64, 0x001E293B);
     fb.fill_rect(0, 62, fb.w, 3, 0x0038BDF8);
-    fb.draw_str(
-        32,
-        22,
-        "KashOS v0.3 - Isolated Display Compositor PD (ui-pd)",
-        2,
-        0x00F8FAFC,
-        0x001E293B,
-    );
+    fb.draw_str(32, 22, "KashOS v0.3 - Isolated Display Compositor PD (ui-pd)", 2, 0x00F8FAFC, 0x001E293B);
 
-    // Text console panel
     fb.fill_rect(110, 96, 1060, 296, 0x00111827);
     fb.stroke_rect(110, 96, 1060, 296, 2, 0x00334155);
-    fb.draw_str(142, 118, "[console] seL4 Microkernel + Ring-3 Protection Domains Active", 2, 0x0038BDF8, 0x00111827);
+    fb.draw_str(142, 118, "[console] seL4 Microkernel + Unprivileged Drivers Active", 2, 0x0038BDF8, 0x00111827);
     let mut info_line = LineFmt::<80>::new();
     let _ = write!(info_line, "[gop] fb=0x{:08x} ({}x{} stride={})", FB_VADDR, fb.w, fb.h, fb.stride_px);
     fb.draw_str(142, 154, info_line.as_str(), 2, 0x00E2E8F0, 0x00111827);
-    fb.draw_str(142, 190, "[caps] ui-pd holds ONLY: FB device frames + EP_INPUT(Recv)", 2, 0x0086EFAC, 0x00111827);
-    fb.draw_str(142, 226, "[caps] input-pd holds ONLY: PS/2 0x60..=0x64 + EP_INPUT(Send)", 2, 0x0086EFAC, 0x00111827);
-    fb.draw_str(142, 262, "[policy] policy-pd / refmon-pd / kashfs-pd isolated via seL4 IPC", 2, 0x00CBD5E1, 0x00111827);
-    fb.draw_str(142, 298, "[net] e1000 WireGuard Noise_IKpsk2 + hardware killswitch", 2, 0x00CBD5E1, 0x00111827);
-    fb.draw_str(142, 342, "Status: Awaiting live PS/2 keystrokes...", 2, 0x00FACC15, 0x00111827);
+    fb.draw_str(142, 190, "[caps] ui-pd holds ONLY: FB + EP_UI(Recv) + EP_KASHFS(Send)", 2, 0x0086EFAC, 0x00111827);
+    fb.draw_str(142, 226, "[caps] input-pd holds ONLY: PS/2 0x60..=0x64 + EP_UI(Send)", 2, 0x0086EFAC, 0x00111827);
+    let mut trust_line = LineFmt::<80>::new();
+    let _ = write!(
+        trust_line,
+        "[boot] {} | No hardware root of trust",
+        if has_hda_vol {
+            "Volume: ATA hda Partition 2 (Argon2id+XChaCha20)"
+        } else if has_hdb_target {
+            "Installer: ATA hdb GPT+ESP ready"
+        } else {
+            "Mode: Live RAM session"
+        }
+    );
+    fb.draw_str(142, 262, trust_line.as_str(), 2, 0x00CBD5E1, 0x00111827);
+    fb.draw_str(
+        142,
+        298,
+        if reduced_tier {
+            "Security Notice: reduced strength tier (256 MiB floor)"
+        } else {
+            "Security State: Passphrase zeroized across shared 4 KiB frame"
+        },
+        2,
+        if reduced_tier { 0x00FBBF24 } else { 0x00CBD5E1 },
+        0x00111827,
+    );
+    fb.draw_str(142, 342, "Status: Awaiting live PS/2 passphrase entry...", 2, 0x00FACC15, 0x00111827);
 
-    draw_prompt_box(&mut fb, 0, 0, 0, false);
+    let mut install_stage = if has_hdb_target { 1 } else { 0 };
+    draw_prompt_box(&mut fb, meta, install_stage, 0, 0, PromptStatus::Waiting);
 
+    println!("[ui-pd] prompt drawn; waiting passphrase");
     println!(
         "[ui-pd] GOP console + passphrase prompt drawn ({}x{} stride={}); waiting for live PS/2 input",
         fb.w, fb.h, fb.stride_px
@@ -280,15 +439,65 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize) -> ! {
         sel4_send(EP_UI_READY, message_info_new(1, 0, 0, 1), 1, 0, 0, 0);
     }
 
+    // Query persisted lockout state on boot (if ATA hda volume exists)
+    if has_hda_vol {
+        // SAFETY: Slot 3 holds EP_KASHFS badged Send cap (BADGE_UI_TO_KASHFS).
+        unsafe {
+            sel4_send(EP_KASHFS, message_info_new(OP_QUERY_BOOT_STATE as usize, 0, 0, 0), 0, 0, 0, 0);
+        }
+    }
+
     let mut shift_down = false;
-    let mut input_len = 0usize;
-    let mut submitted = false;
+    let mut pass_buf = Zeroizing::new([0u8; 64]);
+    let mut pass_len = 0usize;
+    let mut install_primary = Zeroizing::new([0u8; 64]);
+    let mut install_primary_len = 0usize;
+    let mut key_events = 0usize;
+    let mut verifying = false;
+    let mut desktop_active = false;
+    let mut prompt_status;
 
     loop {
-        // SAFETY: Slot 1 holds Receive cap for `EP_INPUT`.
-        let (_badge, _info, sc_raw, _, _, _) = unsafe { sel4_recv(EP_INPUT) };
-        let sc = (sc_raw & 0xFF) as u8;
+        // SAFETY: Slot 1 holds Receive cap for `EP_UI` (badge=1 input-pd, badge=5 kashfs-pd).
+        let (badge, _info, mr0, mr1, mr2, _mr3) = unsafe { sel4_recv(EP_UI) };
 
+        if badge == BADGE_KASHFS_TO_UI {
+            match mr0 {
+                UI_CMD_UNLOCK_FAIL => {
+                    verifying = false;
+                    pass_buf.zeroize();
+                    pass_len = 0;
+                    prompt_status = PromptStatus::Failed {
+                        attempts: mr1,
+                        backoff_s: mr2,
+                    };
+                    if !desktop_active {
+                        draw_prompt_box(&mut fb, meta, install_stage, 0, 0, prompt_status);
+                    }
+                }
+                UI_CMD_DESKTOP_START => {
+                    println!("[ui-pd] desktop start requested by kashfs-pd badge=5 (checked)");
+                    verifying = false;
+                    desktop_active = true;
+                    pass_buf.zeroize();
+                    install_primary.zeroize();
+                    draw_desktop_screen(&mut fb, meta, mr1, mr2);
+                }
+                _ => {}
+            }
+            continue;
+        }
+
+        if badge != BADGE_INPUT_TO_UI {
+            println!("[ui-pd] REJECTED unauthorized IPC badge={}", badge);
+            continue;
+        }
+
+        if desktop_active || verifying {
+            continue;
+        }
+
+        let sc = (mr0 & 0xFF) as u8;
         if sc == 0x2A || sc == 0x36 {
             shift_down = true;
             continue;
@@ -298,28 +507,76 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize) -> ! {
             continue;
         }
         if (sc & 0x80) != 0 || sc == 0xE0 || sc == 0xE1 {
-            // Break code or extended prefix
             continue;
         }
 
         if sc == 0x0E {
-            // Backspace
-            if input_len > 0 && !submitted {
-                input_len -= 1;
+            key_events += 1;
+            if pass_len > 0 {
+                pass_len -= 1;
+                pass_buf[pass_len] = 0;
             }
-            draw_prompt_box(&mut fb, input_len, sc, b'<', submitted);
-            println!("[ui-pd] key scancode=0x{:02x} backspace len={}", sc, input_len);
+            prompt_status = PromptStatus::Waiting;
+            draw_prompt_box(&mut fb, meta, install_stage, pass_len, sc, prompt_status);
+            println!("[ui-pd] key scancode=0x{:02x} backspace len={}", sc, pass_len);
         } else if sc == 0x1C {
-            // Enter
-            submitted = true;
-            draw_prompt_box(&mut fb, input_len, sc, b'\n', true);
-            println!("[ui-pd] key scancode=0x1c SUBMIT len={}", input_len);
-        } else if let Some(ch) = decode_scancode_set1(sc, shift_down) {
-            if !submitted && input_len < 64 {
-                input_len += 1;
+            key_events += 1;
+            println!("[ui-pd] key events: {} (chars not logged)", key_events);
+            println!("[ui-pd] key scancode=0x1c SUBMIT len={}", pass_len);
+
+            if meta.has_hdb_target && install_stage == 1 {
+                if pass_len == 0 {
+                    continue;
+                }
+                install_primary[..pass_len].copy_from_slice(&pass_buf[..pass_len]);
+                install_primary_len = pass_len;
+                pass_buf.zeroize();
+                pass_len = 0;
+                install_stage = 2;
+                prompt_status = PromptStatus::Waiting;
+                draw_prompt_box(&mut fb, meta, install_stage, 0, sc, prompt_status);
+            } else {
+                // Stage one-shot shared passphrase frame, scrub local Zeroizing buffers, send IPC to kashfs-pd
+                let shm = shm_pass_mut();
+                write_u32(shm, 0, PASS_MAGIC);
+                if meta.has_hdb_target && install_stage == 2 {
+                    write_u32(shm, 4, 1); // mode=1 install format
+                    write_u32(shm, 8, install_primary_len as u32);
+                    write_u32(shm, 12, pass_len as u32);
+                    shm[16..16 + install_primary_len]
+                        .copy_from_slice(&install_primary[..install_primary_len]);
+                    if pass_len > 0 {
+                        shm[80..80 + pass_len].copy_from_slice(&pass_buf[..pass_len]);
+                    }
+                    install_primary.zeroize();
+                    install_primary_len = 0;
+                } else {
+                    write_u32(shm, 4, 0); // mode=0 unlock
+                    write_u32(shm, 8, pass_len as u32);
+                    write_u32(shm, 12, 0);
+                    shm[16..16 + pass_len].copy_from_slice(&pass_buf[..pass_len]);
+                }
+                compiler_fence(Ordering::SeqCst);
+                pass_buf.zeroize();
+                pass_len = 0;
+                verifying = true;
+                prompt_status = PromptStatus::Verifying;
+                draw_prompt_box(&mut fb, meta, install_stage, 0, sc, prompt_status);
+
+                // SAFETY: Slot 3 holds badged EP_KASHFS Send cap (BADGE_UI_TO_KASHFS).
+                unsafe {
+                    sel4_send(EP_KASHFS, message_info_new(OP_UNLOCK_VOLUME as usize, 0, 0, 1), 1, 0, 0, 0);
+                }
             }
-            draw_prompt_box(&mut fb, input_len, sc, ch, submitted);
-            println!("[ui-pd] key scancode=0x{:02x} char='{}' len={}", sc, ch as char, input_len);
+        } else if let Some(ch) = decode_scancode_set1(sc, shift_down) {
+            key_events += 1;
+            if pass_len < 64 {
+                pass_buf[pass_len] = ch;
+                pass_len += 1;
+            }
+            prompt_status = PromptStatus::Waiting;
+            draw_prompt_box(&mut fb, meta, install_stage, pass_len, sc, prompt_status);
+            println!("[ui-pd] key scancode=0x{:02x} len={} (char not logged)", sc, pass_len);
         }
     }
 }

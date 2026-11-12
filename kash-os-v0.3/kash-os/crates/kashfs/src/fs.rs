@@ -404,7 +404,21 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         opts: Options,
         autocommit: bool,
     ) -> Result<Self> {
-        let mut store = Store::format(dev, rng, pass, kdf, fill_random)?;
+        Self::format_with_duress(dev, rng, pass, None, kdf, fill_random, opts, autocommit)
+    }
+
+    /// Create a new empty filesystem on `dev`, optionally enrolling reserved duress Slot 7.
+    pub fn format_with_duress(
+        dev: D,
+        rng: R,
+        pass: &[u8],
+        duress: Option<&[u8]>,
+        kdf: KdfParams,
+        fill_random: bool,
+        opts: Options,
+        autocommit: bool,
+    ) -> Result<Self> {
+        let mut store = Store::format_with_duress(dev, rng, pass, duress, kdf, fill_random)?;
         store.set_options(opts);
         let n = store.layout().chunks;
         let mut inodes: BTreeMap<u64, Inode> = BTreeMap::new();
@@ -519,6 +533,16 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             fs.store.sync()?;
         }
         Ok(fs)
+    }
+
+    /// Enroll or replace the reserved duress passphrase (Slot 7) on this formatted volume.
+    pub fn set_duress_passphrase(
+        &mut self,
+        current: &[u8],
+        duress: &[u8],
+        kdf: KdfParams,
+    ) -> Result<()> {
+        self.store.set_duress_passphrase(current, duress, kdf)
     }
 
     /// Commit and hand the device back. Keys in RAM are wiped when the Fs is dropped.

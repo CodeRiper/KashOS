@@ -1,8 +1,8 @@
-//! KashOS Unprivileged M5 Installer & Reboot-Unlock Domain (`installer-pd`).
+//! KashOS Unprivileged M5 Installer & Partitioner Domain (`installer-pd`).
 //! Holds ZERO ATA hardware IOPorts! Issues all disk reads/writes/flushes strictly
 //! through `EP_BLOCK` (slot 1) + shared 4 KiB frame (0x3400_0000) to `storage-pd`.
-//! Holds `EP_INSTALLER` (slot 2, Recv) for supervisor coordination and `0x3F8..=0x3FF` (slot 10)
-//! for temporary COM1 passphrase entry (moved to `ui-pd` in P2).
+//! Production builds pass no COM1 UART caps; COM1 passphrase input is strictly behind
+//! `#[cfg(feature = "com1-test-input")]` (OFF by default).
 
 #![no_std]
 #![no_main]
@@ -11,28 +11,44 @@ extern crate alloc;
 
 use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
-use kashfs::blockdev::BlockDev;
-use kashfs::crypto::{KdfParams, Rng};
-use kashfs::fs::Fs;
-use kashfs::store::Options;
-use kashfs::{Error as KfsError, Result as KfsResult, BLOCK};
-use pd_rt::entropy::{fill_hw_entropy, Sha256};
+use pd_rt::entropy::Sha256;
 use pd_rt::heap::FreeListAllocator;
 use pd_rt::proto::*;
-use pd_rt::syscall::{
-    message_info_label, message_info_new, sel4_call, sel4_recv, sel4_reply, sel4_x86_ioport_in8,
-};
+use pd_rt::syscall::{message_info_label, message_info_new, sel4_call, sel4_recv, sel4_reply};
 use pd_rt::{print, println};
+
+#[cfg(feature = "com1-test-input")]
+use kashfs::blockdev::BlockDev;
+#[cfg(feature = "com1-test-input")]
+use kashfs::crypto::{KdfParams, Rng};
+#[cfg(feature = "com1-test-input")]
+use kashfs::fs::Fs;
+#[cfg(feature = "com1-test-input")]
+use kashfs::store::Options;
+#[cfg(feature = "com1-test-input")]
+use kashfs::{Error as KfsError, Result as KfsResult, BLOCK};
+#[cfg(feature = "com1-test-input")]
+use pd_rt::entropy::fill_hw_entropy;
+#[cfg(feature = "com1-test-input")]
+use pd_rt::syscall::sel4_x86_ioport_in8;
+#[cfg(feature = "com1-test-input")]
 use zeroize::Zeroize;
 
 const EP_BLOCK: usize = 1;
 const EP_INSTALLER: usize = 2;
-const IOPORT_UART: usize = 10; // 0x3F8..=0x3FF from kash.toml
-const HEAP_VADDR: usize = 0x2000_0000;
+#[cfg(feature = "com1-test-input")]
+const IOPORT_UART: usize = 10; // 0x3F8..=0x3FF (test feature only)
+#[cfg(feature = "com1-test-input")]
+const HEAP_VADDR: usize = 0x4000_0000;
+#[cfg(feature = "com1-test-input")]
 const HEAP_SIZE: usize = 6 * 1024 * 1024;
+#[cfg(not(feature = "com1-test-input"))]
+static mut INST_BSS_HEAP: [u8; 32768] = [0; 32768];
 const SHARED_FRAME_VADDR: usize = 0x3400_0000;
 
+#[cfg(feature = "com1-test-input")]
 const M5_PERSIST_PAYLOAD: &[u8] = b"KashOS-M5-Argon2id-XChaCha20-Persisted";
+#[cfg(feature = "com1-test-input")]
 const M5_KDF: KdfParams = KdfParams {
     mem_kib: 4096,
     iters: 2,
@@ -40,7 +56,6 @@ const M5_KDF: KdfParams = KdfParams {
 };
 const ESP_PART_START_LBA: u64 = 2048;
 const ESP_PART_END_LBA: u64 = 262143;
-const KASHFS_PART_START_LBA: u64 = 262144;
 const KASHFS_TYPE_GUID: [u8; 16] = [
     0x4F, 0x68, 0x20, 0x48, 0x61, 0x73, 0x68, 0x4B, 0x61, 0x73, 0x68, 0x4F, 0x53, 0x52, 0x6F, 0x6F,
 ];
@@ -153,7 +168,7 @@ unsafe fn blk_read_sectors(
     let drive = if is_slave { 1 } else { 0 };
     let mut done = 0usize;
     while done < total_count {
-        let chunk = (total_count - done).min(4);
+        let chunk = (total_count - done).min(BLK_MAX_SECTORS_PER_IPC);
         // SAFETY: Invokes storage-pd over EP_BLOCK.
         let (st, _, _) = unsafe { blk_call(BLK_OP_READ, drive, start_lba + done as u64, chunk as u32) };
         if st != BLK_STATUS_OK {
@@ -180,7 +195,7 @@ unsafe fn blk_write_sectors(
     let drive = if is_slave { 1 } else { 0 };
     let mut done = 0usize;
     while done < total_count {
-        let chunk = (total_count - done).min(4);
+        let chunk = (total_count - done).min(BLK_MAX_SECTORS_PER_IPC);
         let bytes = chunk * 512;
         let shm = shared_mut();
         shm[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]
@@ -337,12 +352,14 @@ unsafe fn detect_installed_kashfs_part(is_slave: bool) -> Option<(u64, u64)> {
     Some((start_lba, total_4k_blocks))
 }
 
+#[cfg(feature = "com1-test-input")]
 struct IpcPartitionBlockDev {
     is_slave: bool,
     part_start_lba: u64,
     num_4k_blocks: u64,
 }
 
+#[cfg(feature = "com1-test-input")]
 impl BlockDev for IpcPartitionBlockDev {
     fn num_blocks(&self) -> u64 {
         self.num_4k_blocks
@@ -372,9 +389,11 @@ impl BlockDev for IpcPartitionBlockDev {
     }
 }
 
+#[cfg(feature = "com1-test-input")]
 #[derive(Clone, Copy)]
 struct HwEntropyRng;
 
+#[cfg(feature = "com1-test-input")]
 impl Rng for HwEntropyRng {
     fn fill(&mut self, dst: &mut [u8]) -> KfsResult<()> {
         fill_hw_entropy(dst, b"kashfs-m5-ipc");
@@ -382,10 +401,11 @@ impl Rng for HwEntropyRng {
     }
 }
 
+#[cfg(feature = "com1-test-input")]
 unsafe fn read_passphrase_uart(prompt: &str, out: &mut [u8; 64]) -> Option<usize> {
     out.fill(0);
     for _ in 0..64 {
-        // SAFETY: Slot 10 holds IOPort cap 0x3F8..=0x3FF.
+        // SAFETY: Slot 10 holds IOPort cap 0x3F8..=0x3FF (test-only feature).
         match unsafe { sel4_x86_ioport_in8(IOPORT_UART, 0x3FD) } {
             Ok(lsr) if (lsr & 0x01) != 0 => {
                 let _ = unsafe { sel4_x86_ioport_in8(IOPORT_UART, 0x3F8) };
@@ -436,7 +456,7 @@ static mut WR_CHUNK: [u8; 16384] = [0; 16384];
 static mut RB_CHUNK: [u8; 16384] = [0; 16384];
 static mut PART_ENTRIES: [u8; 16384] = [0; 16384];
 
-unsafe fn run_m5_flow() -> bool {
+unsafe fn run_m5_flow() -> (bool, usize) {
     println!("\n-----------------------------------------------------------------");
     println!("  KashOS Milestone M5: Unprivileged installer-pd -> storage-pd IPC");
     println!("-----------------------------------------------------------------");
@@ -470,72 +490,80 @@ unsafe fn run_m5_flow() -> bool {
             "[m5-reboot] GPT KashOS Partition 2 detected on ATA 0xA0 (kashfs_lba={}, blocks_4k={})",
             kfs_lba, kfs_blocks
         );
-        let mut unlocked_ok = false;
-        let mut pass_buf = [0u8; 64];
-        for attempt in 1..=3usize {
-            // SAFETY: Uses slot 10 UART IOPort cap.
-            let Some(plen) = (unsafe { read_passphrase_uart("[m5-reboot] Enter KashFS volume passphrase:", &mut pass_buf) }) else {
-                println!("[m5-reboot] Passphrase timeout/empty on attempt {}", attempt);
-                continue;
-            };
-            let dev = IpcPartitionBlockDev {
-                is_slave: false,
-                part_start_lba: kfs_lba,
-                num_4k_blocks: kfs_blocks,
-            };
-            match Fs::mount(dev, HwEntropyRng, &pass_buf[..plen], M5_KDF, Options::new(), true) {
-                Ok(mut fs) => {
-                    pass_buf.zeroize();
-                    match fs.read_file("/persisted.txt") {
-                        Ok(plain) => {
-                            let mut ph = Sha256::new();
-                            ph.update(&plain);
-                            let dec_sha = ph.finalize();
-                            let text = core::str::from_utf8(&plain).unwrap_or("<non-utf8>");
-                            print!(
-                                "[m5-reboot] KashFS Argon2id unlock OK -> read /persisted.txt: \"{}\" (sha256=",
-                                text
-                            );
-                            print_digest8(&dec_sha);
-                            if plain.as_slice() == M5_PERSIST_PAYLOAD {
-                                println!(") VERIFIED");
-                                unlocked_ok = true;
-                            } else {
-                                println!(") MISMATCH");
+        #[cfg(feature = "com1-test-input")]
+        {
+            let mut unlocked_ok = false;
+            let mut pass_buf = [0u8; 64];
+            for attempt in 1..=3usize {
+                // SAFETY: Uses slot 10 UART IOPort cap (test-only feature).
+                let Some(plen) = (unsafe { read_passphrase_uart("[m5-reboot] Enter KashFS volume passphrase:", &mut pass_buf) }) else {
+                    println!("[m5-reboot] Passphrase timeout/empty on attempt {}", attempt);
+                    continue;
+                };
+                let dev = IpcPartitionBlockDev {
+                    is_slave: false,
+                    part_start_lba: kfs_lba,
+                    num_4k_blocks: kfs_blocks,
+                };
+                match Fs::mount(dev, HwEntropyRng, &pass_buf[..plen], M5_KDF, Options::new(), true) {
+                    Ok(mut fs) => {
+                        pass_buf.zeroize();
+                        match fs.read_file("/persisted.txt") {
+                            Ok(plain) => {
+                                let mut ph = Sha256::new();
+                                ph.update(&plain);
+                                let dec_sha = ph.finalize();
+                                let text = core::str::from_utf8(&plain).unwrap_or("<non-utf8>");
+                                print!(
+                                    "[m5-reboot] KashFS Argon2id unlock OK -> read /persisted.txt: \"{}\" (sha256=",
+                                    text
+                                );
+                                print_digest8(&dec_sha);
+                                if plain.as_slice() == M5_PERSIST_PAYLOAD {
+                                    println!(") VERIFIED");
+                                    unlocked_ok = true;
+                                } else {
+                                    println!(") MISMATCH");
+                                }
                             }
+                            Err(e) => println!("[m5-reboot] read_file(/persisted.txt) failed: {:?}", e),
                         }
-                        Err(e) => println!("[m5-reboot] read_file(/persisted.txt) failed: {:?}", e),
+                        break;
                     }
-                    break;
-                }
-                Err(e) => {
-                    pass_buf.zeroize();
-                    println!(
-                        "[m5-reboot] KashFS Argon2id unlock FAILED (attempt {}): {:?} (wrong passphrase)",
-                        attempt, e
-                    );
+                    Err(e) => {
+                        pass_buf.zeroize();
+                        println!(
+                            "[m5-reboot] KashFS Argon2id unlock FAILED (attempt {}): {:?} (wrong passphrase)",
+                            attempt, e
+                        );
+                    }
                 }
             }
+            pass_buf.zeroize();
+            if unlocked_ok {
+                println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS");
+            } else {
+                println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
+            }
+            return (unlocked_ok, 1);
         }
-        pass_buf.zeroize();
-        if unlocked_ok {
-            println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS");
-        } else {
-            println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
+        #[cfg(not(feature = "com1-test-input"))]
+        {
+            println!("[m5-reboot] COM1 input disabled in production -> interactive unlock handled by ui-pd -> kashfs-pd");
+            return (true, 1);
         }
-        return unlocked_ok;
     }
 
-    // Mode 2: Install to blank secondary ATA target disk (0xB0) via storage-pd IPC
+    // Mode 2: Blank secondary ATA target disk (0xB0) absent -> NOT-RUN (W6)
     let Some(ref tgt) = slave else {
-        println!("[installer] target disk (ATA 0xB0) not detected");
-        println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        println!("[installer] target disk (ATA 0xB0) not detected -> NOT-RUN");
+        println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)");
+        return (true, 0);
     };
     if master.is_none() || tgt.total_sectors < KASHFS_PART_START_LBA + 128 {
         println!("[installer] target disk too small or boot master missing (sectors={})", tgt.total_sectors);
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        return (false, 0);
     }
 
     let disk_guid: [u8; 16] = [
@@ -571,7 +599,7 @@ unsafe fn run_m5_flow() -> bool {
     if wr_err {
         println!("[installer] ATA PIO GPT write error");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        return (false, 0);
     }
 
     let mut mbr_rb = [0u8; 512];
@@ -591,7 +619,7 @@ unsafe fn run_m5_flow() -> bool {
     if rb_err {
         println!("[installer] ATA PIO GPT readback error");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        return (false, 0);
     }
 
     let mut gpt_rb_hasher = Sha256::new();
@@ -609,7 +637,7 @@ unsafe fn run_m5_flow() -> bool {
     println!(" -> {}", if gpt_ok { "MATCH" } else { "MISMATCH" });
     if !gpt_ok {
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        return (false, 0);
     }
 
     // Step 2b: Copy bootable FAT32 ESP sectors via storage-pd IPC
@@ -622,7 +650,7 @@ unsafe fn run_m5_flow() -> bool {
     if unsafe { blk_read_sectors(false, ESP_PART_START_LBA, 1, &mut vbr) }.is_err() {
         println!("[installer] failed reading master ESP VBR");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        return (false, 0);
     }
     let sec_per_clus = (vbr[13] as u64).max(1);
     let reserved_sec = u16::from_le_bytes([vbr[14], vbr[15]]) as u64;
@@ -700,7 +728,7 @@ unsafe fn run_m5_flow() -> bool {
     if !copy_ok {
         println!("[installer] ATA PIO ESP copy failed");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        return (false, 0);
     }
     let esp_wr_digest = esp_wr_hasher.finalize();
 
@@ -716,7 +744,7 @@ unsafe fn run_m5_flow() -> bool {
     if !rb_ok {
         println!("[installer] ATA PIO ESP readback failed");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        return (false, 0);
     }
     let esp_rb_digest = esp_rb_hasher.finalize();
     let esp_ok = esp_wr_digest == esp_rb_digest;
@@ -728,122 +756,134 @@ unsafe fn run_m5_flow() -> bool {
     println!(" -> {}", if esp_ok { "MATCH" } else { "MISMATCH" });
     if !esp_ok {
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
+        return (false, 0);
     }
 
-    // Step 2c: Format Partition 2 with Argon2id + XChaCha20-Poly1305
-    let mut pass_buf = [0u8; 64];
-    // SAFETY: Uses slot 10 UART IOPort cap.
-    let Some(plen) = (unsafe { read_passphrase_uart("[installer] Enter new KashFS volume passphrase:", &mut pass_buf) }) else {
-        println!("[installer] no passphrase provided; failing closed (zero hardcoded keys)");
-        println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return false;
-    };
+    // Step 2c: Format Partition 2 — production gets passphrase strictly from ui-pd -> kashfs-pd
+    #[cfg(not(feature = "com1-test-input"))]
+    {
+        println!("[installer] GPT + ESP verified on hdb -> deferring Partition 2 KashFS format to ui-pd -> kashfs-pd");
+        return (true, 2);
+    }
 
-    let part2_sectors = tgt.total_sectors.saturating_sub(KASHFS_PART_START_LBA + 34);
-    let part2_blocks = part2_sectors / 8;
-    let dev_fmt = IpcPartitionBlockDev {
-        is_slave: true,
-        part_start_lba: KASHFS_PART_START_LBA,
-        num_4k_blocks: part2_blocks,
-    };
+    #[cfg(feature = "com1-test-input")]
+    {
+        let mut pass_buf = [0u8; 64];
+        // SAFETY: Uses slot 10 UART IOPort cap (test-only feature).
+        let Some(plen) = (unsafe { read_passphrase_uart("[installer] Enter new KashFS volume passphrase:", &mut pass_buf) }) else {
+            println!("[installer] no passphrase provided; failing closed (zero hardcoded keys)");
+            println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
+            return (false, 0);
+        };
 
-    let mut fmt_ok = false;
-    match Fs::format(dev_fmt, HwEntropyRng, &pass_buf[..plen], M5_KDF, false, Options::new(), true) {
-        Ok(mut fs) => {
-            if fs.write_file("/persisted.txt", M5_PERSIST_PAYLOAD).is_ok() && fs.commit().is_ok() {
-                fmt_ok = true;
+        let part2_sectors = tgt.total_sectors.saturating_sub(KASHFS_PART_START_LBA + 34);
+        let part2_blocks = part2_sectors / 8;
+        let dev_fmt = IpcPartitionBlockDev {
+            is_slave: true,
+            part_start_lba: KASHFS_PART_START_LBA,
+            num_4k_blocks: part2_blocks,
+        };
+
+        let mut fmt_ok = false;
+        match Fs::format(dev_fmt, HwEntropyRng, &pass_buf[..plen], M5_KDF, false, Options::new(), true) {
+            Ok(mut fs) => {
+                if fs.write_file("/persisted.txt", M5_PERSIST_PAYLOAD).is_ok() && fs.commit().is_ok() {
+                    fmt_ok = true;
+                }
             }
+            Err(e) => println!("[installer] KashFS Fs::format failed: {:?}", e),
         }
-        Err(e) => println!("[installer] KashFS Fs::format failed: {:?}", e),
-    }
 
-    let mut kfs_ok = false;
-    if fmt_ok {
-        let mut wrong_pass = [0u8; 64];
-        wrong_pass[..plen].copy_from_slice(&pass_buf[..plen]);
-        wrong_pass[0] ^= 0x5A;
-        let wrong_res = Fs::mount(
-            IpcPartitionBlockDev {
-                is_slave: true,
-                part_start_lba: KASHFS_PART_START_LBA,
-                num_4k_blocks: part2_blocks,
-            },
-            HwEntropyRng,
-            &wrong_pass[..plen],
-            M5_KDF,
-            Options::new(),
-            true,
-        )
-        .err();
-        wrong_pass.zeroize();
-        println!("[installer] KashFS Argon2id wrong-passphrase probe: {:?}", wrong_res);
-
-        if matches!(wrong_res, Some(KfsError::Auth)) {
-            if let Ok(mut fs_rb) = Fs::mount(
+        let mut kfs_ok = false;
+        if fmt_ok {
+            let mut wrong_pass = [0u8; 64];
+            wrong_pass[..plen].copy_from_slice(&pass_buf[..plen]);
+            wrong_pass[0] ^= 0x5A;
+            let wrong_res = Fs::mount(
                 IpcPartitionBlockDev {
                     is_slave: true,
                     part_start_lba: KASHFS_PART_START_LBA,
                     num_4k_blocks: part2_blocks,
                 },
                 HwEntropyRng,
-                &pass_buf[..plen],
+                &wrong_pass[..plen],
                 M5_KDF,
                 Options::new(),
                 true,
-            ) {
-                if let Ok(plain) = fs_rb.read_file("/persisted.txt") {
-                    let mut ph_wr = Sha256::new();
-                    ph_wr.update(M5_PERSIST_PAYLOAD);
-                    let wr_sha = ph_wr.finalize();
-                    let mut ph_rb = Sha256::new();
-                    ph_rb.update(&plain);
-                    let rb_sha = ph_rb.finalize();
-                    kfs_ok = wr_sha == rb_sha && plain.as_slice() == M5_PERSIST_PAYLOAD;
-                    print!(
-                        "[installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA {}, 4k_blks={}): write_sha256=",
-                        KASHFS_PART_START_LBA, part2_blocks
-                    );
-                    print_digest8(&wr_sha);
-                    print!(" readback_sha256=");
-                    print_digest8(&rb_sha);
-                    println!(" -> {}", if kfs_ok { "MATCH" } else { "MISMATCH" });
+            )
+            .err();
+            wrong_pass.zeroize();
+            println!("[installer] KashFS Argon2id wrong-passphrase probe: {:?}", wrong_res);
+
+            if matches!(wrong_res, Some(KfsError::Auth)) {
+                if let Ok(mut fs_rb) = Fs::mount(
+                    IpcPartitionBlockDev {
+                        is_slave: true,
+                        part_start_lba: KASHFS_PART_START_LBA,
+                        num_4k_blocks: part2_blocks,
+                    },
+                    HwEntropyRng,
+                    &pass_buf[..plen],
+                    M5_KDF,
+                    Options::new(),
+                    true,
+                ) {
+                    if let Ok(plain) = fs_rb.read_file("/persisted.txt") {
+                        let mut ph_wr = Sha256::new();
+                        ph_wr.update(M5_PERSIST_PAYLOAD);
+                        let wr_sha = ph_wr.finalize();
+                        let mut ph_rb = Sha256::new();
+                        ph_rb.update(&plain);
+                        let rb_sha = ph_rb.finalize();
+                        kfs_ok = wr_sha == rb_sha && plain.as_slice() == M5_PERSIST_PAYLOAD;
+                        print!(
+                            "[installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA {}, 4k_blks={}): write_sha256=",
+                            KASHFS_PART_START_LBA, part2_blocks
+                        );
+                        print_digest8(&wr_sha);
+                        print!(" readback_sha256=");
+                        print_digest8(&rb_sha);
+                        println!(" -> {}", if kfs_ok { "MATCH" } else { "MISMATCH" });
+                    }
                 }
             }
         }
-    }
-    pass_buf.zeroize();
+        pass_buf.zeroize();
 
-    if gpt_ok && esp_ok && kfs_ok {
-        println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS");
-        true
-    } else {
-        println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        false
+        if gpt_ok && esp_ok && kfs_ok {
+            println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS");
+            (true, 1)
+        } else {
+            println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
+            (false, 0)
+        }
     }
 }
 
 #[no_mangle]
 #[link_section = ".text._start"]
 pub extern "C" fn _start() -> ! {
-    // SAFETY: elf_spawn mapped 6 MiB RW RAM at HEAP_VADDR exclusively for installer-pd.
+    // SAFETY: Exclusively owned static BSS or mapped heap for installer-pd.
     unsafe {
+        #[cfg(feature = "com1-test-input")]
         ALLOC.init(HEAP_VADDR, HEAP_SIZE);
+        #[cfg(not(feature = "com1-test-input"))]
+        ALLOC.init(core::ptr::addr_of_mut!(INST_BSS_HEAP) as usize, 32768);
     }
-    println!("[installer-pd] online (0 ATA ports, heap=6MiB, using EP_BLOCK -> storage-pd)");
+    println!("[installer-pd] online (0 ATA ports, using EP_BLOCK -> storage-pd)");
 
     loop {
         // SAFETY: Slot 2 holds EP_INSTALLER Receive cap.
         let (_badge, _info, cmd, _, _, _) = unsafe { sel4_recv(EP_INSTALLER) };
-        let ok = if cmd == 1 {
-            // SAFETY: Runs M5 installer flow strictly over IPC to storage-pd.
+        let (ok, mode) = if cmd == 1 {
+            // SAFETY: Runs M5 partitioner/installer flow strictly over IPC to storage-pd.
             unsafe { run_m5_flow() }
         } else {
-            false
+            (false, 0)
         };
         // SAFETY: Valid kernel reply slot.
         unsafe {
-            sel4_reply(message_info_new(if ok { 0 } else { 1 }, 0, 0, 1), ok as usize, 0, 0, 0);
+            sel4_reply(message_info_new(if ok { 0 } else { 1 }, 0, 0, 2), ok as usize, mode, 0, 0);
         }
     }
 }

@@ -71,73 +71,101 @@ def run_qemu(cmd, log_path, debug_path, stop_markers, timeout_s=90):
         return f.read()
 
 
-def run_qemu_serial_interactive(cmd_base, log_path, debug_path, prompts_and_replies, stop_markers, timeout_s=180):
-    """Run QEMU with `-serial tcp:127.0.0.1:PORT,server,nowait`, log raw bytes, and answer runtime prompts."""
+def pick_free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def monitor_cmd(sock, cmd_str):
+    try:
+        sock.sendall((cmd_str + "\n").encode("ascii"))
+    except OSError:
+        return ""
+    time.sleep(0.12)
+    try:
+        sock.settimeout(0.25)
+        return sock.recv(4096).decode("utf-8", errors="ignore")
+    except (socket.timeout, ConnectionResetError, BrokenPipeError, OSError):
+        return ""
+
+
+def send_ps2_line(mon, text):
+    key_map = {
+        "-": "minus",
+        "_": "shift-minus",
+        "=": "equal",
+        " ": "spc",
+        ".": "dot",
+    }
+    for ch in text:
+        k = key_map.get(ch, ch)
+        monitor_cmd(mon, f"sendkey {k}")
+        time.sleep(0.15)
+    monitor_cmd(mon, "sendkey ret")
+    time.sleep(0.25)
+
+
+def run_qemu_ps2_interactive(cmd_base, log_path, debug_path, triggers, stop_markers, timeout_s=240):
+    """Run QEMU with `-monitor tcp:...` and `-serial file:...`, injecting hardware PS/2 keys on prompt markers."""
     for p in (log_path, debug_path):
         if os.path.exists(p):
             os.remove(p)
 
-    sock_probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock_probe.bind(("127.0.0.1", 0))
-    port = sock_probe.getsockname()[1]
-    sock_probe.close()
-
-    cmd = list(cmd_base) + ["-serial", f"tcp:127.0.0.1:{port},server,nowait"]
+    mon_port = pick_free_port()
+    cmd = list(cmd_base) + [
+        "-monitor", f"tcp:127.0.0.1:{mon_port},server,nowait",
+        "-serial", f"file:{log_path}",
+    ]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-    buf = bytearray()
+    mon = None
     sent_idx = 0
     cursor = 0
-    sock = None
     deadline = time.time() + timeout_s
+    last_text = ""
 
     try:
-        connect_deadline = time.time() + 15
-        while time.time() < connect_deadline:
+        conn_deadline = time.time() + 15
+        while time.time() < conn_deadline:
             try:
-                s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-                s.settimeout(0.5)
-                s.connect(("127.0.0.1", port))
-                sock = s
+                mon = socket.create_connection(("127.0.0.1", mon_port), timeout=1.0)
+                mon.settimeout(0.25)
+                try:
+                    _ = mon.recv(4096)
+                except socket.timeout:
+                    pass
                 break
             except OSError:
-                s.close()
-                time.sleep(0.1)
-
-        if sock is None:
-            print("FAIL: Could not connect to QEMU TCP serial port!")
+                time.sleep(0.15)
+        if mon is None:
+            print("FAIL: Could not connect to QEMU monitor!")
             sys.exit(1)
 
-        sock.settimeout(0.25)
         while time.time() < deadline:
-            try:
-                chunk = sock.recv(4096)
-                if chunk:
-                    buf.extend(chunk)
-                    text = buf.decode("utf-8", errors="ignore")
-                    while sent_idx < len(prompts_and_replies):
-                        prompt_str, reply_str = prompts_and_replies[sent_idx]
-                        found_at = text.find(prompt_str, cursor)
-                        if found_at != -1:
-                            cursor = found_at + len(prompt_str)
-                            for ch in (reply_str + "\n").encode("utf-8"):
-                                sock.sendall(bytes([ch]))
-                                time.sleep(0.01)
-                            sent_idx += 1
-                        else:
-                            break
-                    if any(m in text for m in stop_markers):
+            if os.path.exists(log_path):
+                with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+                    last_text = f.read()
+                while sent_idx < len(triggers):
+                    prompt_str, reply_text, extra_wait = triggers[sent_idx]
+                    pos = last_text.find(prompt_str, cursor)
+                    if pos != -1:
+                        cursor = pos + len(prompt_str)
+                        if extra_wait > 0:
+                            time.sleep(extra_wait)
+                        send_ps2_line(mon, reply_text)
+                        sent_idx += 1
+                    else:
                         break
-                else:
-                    if proc.poll() is not None:
-                        break
-            except socket.timeout:
-                if proc.poll() is not None:
+                if sent_idx >= len(triggers) and any(m in last_text for m in stop_markers):
+                    time.sleep(0.4)
                     break
+            if proc.poll() is not None:
+                break
+            time.sleep(0.25)
     finally:
-        if sock is not None:
+        if mon is not None:
             try:
-                sock.close()
+                mon.close()
             except Exception:
                 pass
         try:
@@ -146,16 +174,14 @@ def run_qemu_serial_interactive(cmd_base, log_path, debug_path, prompts_and_repl
         except Exception:
             proc.kill()
 
-    with open(log_path, "wb") as f:
-        f.write(buf)
-
     if os.path.exists(debug_path):
         with open(debug_path, "r", encoding="utf-8", errors="ignore") as f:
             if "Triple fault" in f.read():
                 print(f"FAIL: Triple fault detected in {debug_path}!")
                 sys.exit(1)
 
-    return buf.decode("utf-8", errors="ignore")
+    with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+        return f.read()
 
 
 def format_hexdump(data, base_offset, length=128):
@@ -179,7 +205,7 @@ def shannon_entropy(data):
 
 
 def test_no_target_disk():
-    print("[1/4] Testing fail-closed behavior when target disk (ATA 0xB0) is absent...")
+    print("[1/4] Testing clean NOT-RUN state when target disk (ATA 0xB0) is absent (W6)...")
     serial_log = os.path.join(EVIDENCE_DIR, "no_target_serial.log")
     debug_log = os.path.join(EVIDENCE_DIR, "no_target_debug.log")
     cmd = [
@@ -188,7 +214,7 @@ def test_no_target_disk():
         "-drive", f"file={UEFI_DISK},format=raw,if=ide",
         "-m", "512",
         "-serial", f"file:{serial_log}",
-        "-d", "int,cpu_reset",
+        "-d", "guest_errors,cpu_reset",
         "-no-reboot",
         "-D", debug_log,
         "-display", "none",
@@ -197,12 +223,12 @@ def test_no_target_disk():
         cmd,
         serial_log,
         debug_log,
-        ["[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL", "[ROOTSERVER] KashOS Root Task operational"],
+        ["[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN", "[ROOTSERVER] KashOS Root Task operational"],
         timeout_s=25,
     )
     for req in (
-        "[installer] target disk (ATA 0xB0) not detected",
-        "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL",
+        "[installer] target disk (ATA 0xB0) not detected -> NOT-RUN",
+        "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)",
     ):
         if req not in serial:
             print(f"FAIL: Missing '{req}' in {serial_log}")
@@ -211,7 +237,7 @@ def test_no_target_disk():
 
 
 def test_real_ata_install():
-    print(f"\n[2/4] Installing to blank 160 MiB ATA slave disk with runtime Argon2id passphrase...")
+    print(f"\n[2/4] Installing to blank 160 MiB ATA slave disk with PS/2 ui-pd -> kashfs-pd passphrase...")
     with open(TARGET_DISK, "wb") as f:
         f.truncate(160 * 1024 * 1024)
 
@@ -223,16 +249,19 @@ def test_real_ata_install():
         "-drive", f"file={UEFI_DISK},format=raw,if=ide,index=0",
         "-drive", f"file={TARGET_DISK},format=raw,if=ide,index=1",
         "-m", "512",
-        "-d", "int,cpu_reset",
+        "-d", "guest_errors,cpu_reset",
         "-no-reboot",
         "-D", debug_log,
         "-display", "none",
     ]
-    serial = run_qemu_serial_interactive(
+    serial = run_qemu_ps2_interactive(
         cmd_base,
         serial_log,
         debug_log,
-        [("[installer] Enter new KashFS volume passphrase:", RUNTIME_PASSPHRASE)],
+        [
+            ("[ROOTSERVER] KashOS Root Task operational.", RUNTIME_PASSPHRASE, 0.4),
+            ("[ui-pd] key scancode=0x1c SUBMIT", "", 0.4), # empty duress (skip)
+        ],
         ["[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS",
          "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL"],
         timeout_s=240,
@@ -323,22 +352,22 @@ def test_reboot_from_installed_disk():
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
         "-drive", f"file={TARGET_DISK},format=raw,if=ide,index=0",
         "-m", "512",
-        "-d", "int,cpu_reset",
+        "-d", "guest_errors,cpu_reset",
         "-no-reboot",
         "-D", debug_log,
         "-display", "none",
     ]
-    serial = run_qemu_serial_interactive(
+    serial = run_qemu_ps2_interactive(
         cmd_base,
         serial_log,
         debug_log,
         [
-            ("[m5-reboot] Enter KashFS volume passphrase:", wrong_pass),
-            ("[m5-reboot] Enter KashFS volume passphrase:", RUNTIME_PASSPHRASE),
+            ("[ROOTSERVER] KashOS Root Task operational.", wrong_pass, 0.4),
+            ("[kashfs-pd] unlock FAILED", RUNTIME_PASSPHRASE, 2.5),
         ],
         ["[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS",
          "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL"],
-        timeout_s=90,
+        timeout_s=120,
     )
     required = [
         "Booting all finished, dropped to user space",

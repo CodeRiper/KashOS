@@ -15,10 +15,11 @@ use crate::syscall::{
 pub const CHILD_STACK_TOP: usize = 0x1600_000;
 pub const CHILD_STACK_PAGES: usize = 32; // 128 KiB stack (handles Argon2id/KashFS 4K stack frames)
 pub const CHILD_IPC_BUFFER_VADDR: usize = 0x1800_0000;
-pub const CHILD_HEAP_VADDR: usize = 0x2000_0000;
+pub const CHILD_HEAP_VADDR: usize = 0x4000_0000;
 pub const CHILD_FB_VADDR: usize = 0x2800_0000;
 pub const CHILD_MMIO_VADDR: usize = 0x3000_0000;
 pub const CHILD_SHARED_VADDR: usize = 0x3400_0000;
+pub const CHILD_PASS_VADDR: usize = 0x3500_0000;
 pub const CHILD_DMA_VADDR: usize = 0x3800_0000;
 
 pub const ROOT_HIGH_PDPT_VADDR: usize = 0x80_0000_0000;
@@ -1104,14 +1105,62 @@ pub unsafe fn spawn_elf_domain(
     copy_via_scratch(ipc_frame, true, 0, &[], untyped_cap, dest_slot, ipc)?;
     sel4_x86_page_map(ipc_frame, pml4, CHILD_IPC_BUFFER_VADDR, RIGHTS_RW, 0, ipc)?;
 
-    // Optional 2 MiB Heap pages
+    // Optional 2 MiB Heap pages in dedicated [0x4000_0000 .. 0x8000_0000) Page Directory (up to 1 GiB)
     let mut mapped_2m = 0usize;
-    for h in 0..cfg.heap_2m_pages {
-        let f = *dest_slot;
+    if cfg.heap_2m_pages > 0 {
+        let pd_heap = *dest_slot;
         *dest_slot += 1;
-        sel4_untyped_retype(untyped_cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
-        sel4_x86_page_map(f, pml4, CHILD_HEAP_VADDR + h * (2 * 1024 * 1024), RIGHTS_RW, 0, ipc)?;
-        mapped_2m += 1;
+        sel4_untyped_retype(
+            untyped_cap,
+            OBJ_X86_PAGE_DIR,
+            0,
+            CAP_INIT_THREAD_CNODE,
+            pd_heap,
+            1,
+            ipc,
+        )?;
+        sel4_x86_page_directory_map(pd_heap, pml4, CHILD_HEAP_VADDR, 0, ipc)?;
+        for h in 0..cfg.heap_2m_pages {
+            let f = *dest_slot;
+            *dest_slot += 1;
+            let mut allocated = sel4_untyped_retype(
+                untyped_cap,
+                OBJ_X86_LARGE_PAGE,
+                0,
+                CAP_INIT_THREAD_CNODE,
+                f,
+                1,
+                ipc,
+            )
+            .is_ok();
+            if !allocated {
+                for (i, desc) in bi.untypeds().iter().enumerate() {
+                    if desc.is_device_mem() || desc.size_bits < 21 {
+                        continue;
+                    }
+                    let cap = bi.untyped.start + i;
+                    if cap == untyped_cap {
+                        continue;
+                    }
+                    if sel4_untyped_retype(cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc).is_ok() {
+                        allocated = true;
+                        break;
+                    }
+                }
+            }
+            if !allocated {
+                return Err(140);
+            }
+            sel4_x86_page_map(
+                f,
+                pml4,
+                CHILD_HEAP_VADDR + h * (2 * 1024 * 1024),
+                RIGHTS_RW,
+                0,
+                ipc,
+            )?;
+            mapped_2m += 1;
+        }
     }
 
     // Optional Framebuffer Device pages (moved via CNodeMove into child CNode)

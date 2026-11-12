@@ -41,8 +41,7 @@ endpoints = { block_srv = "recv" }
 elf = "installer_pd"
 prio = 230
 cnode_bits = 8
-heap_2m = 3
-ioport = [[0x3F8, 0x3FF]]
+heap_2m = 0
 shared_frame = "storage"
 endpoints = { block_srv = "call", installer = "recv" }
 

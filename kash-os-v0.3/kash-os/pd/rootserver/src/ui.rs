@@ -2,17 +2,20 @@
 
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
-    spawn_elf_domain, ExtraCapGrant, IoPortGrant, SpawnConfig, RIGHTS_READ_RECV, RIGHTS_WRITE_SEND,
+    spawn_elf_domain, ExtraCapGrant, IoPortGrant, SharedFrameGrant, SpawnConfig,
+    CHILD_PASS_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND,
 };
+use crate::supervisor::P2SharedHandles;
 use crate::syscall::{sel4_recv, sel4_untyped_retype, CAP_INIT_THREAD_CNODE, OBJ_ENDPOINT};
+use pd_rt::proto::{BADGE_INPUT_TO_UI, BADGE_UI_TO_KASHFS};
 
 static UI_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/ui_pd.stripped");
 static INPUT_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/input_pd.stripped");
 
-/// Execute Milestone M6: spawn isolated `ui-pd` (only GOP FB + EP_INPUT Recv) and
-/// `input-pd` (only PS/2 0x60..=0x64 IOPort + EP_INPUT Send) over seL4 IPC.
+/// Execute Milestone M6 + P2 UI: spawn isolated `ui-pd` (only GOP FB + EP_UI Recv + EP_KASHFS Send + shm_pass)
+/// and `input-pd` (only PS/2 0x60..=0x64 IOPort + EP_UI Send) over seL4 IPC.
 pub unsafe fn run_milestone_m6(
     bi: &BootInfo,
     untyped_cap: usize,
@@ -21,6 +24,8 @@ pub unsafe fn run_milestone_m6(
     fb_h: usize,
     fb_stride_px: usize,
     fb_bpp: u8,
+    p2h: &P2SharedHandles,
+    boot_info_word: usize,
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
 ) {
@@ -41,22 +46,6 @@ pub unsafe fn run_milestone_m6(
         fb_paddr, fb_w, fb_h, fb_stride_px, fb_bpp, fb_bytes
     );
 
-    let ep_input = *dest_slot;
-    *dest_slot += 1;
-    if let Err(e) = sel4_untyped_retype(
-        untyped_cap,
-        OBJ_ENDPOINT,
-        0,
-        CAP_INIT_THREAD_CNODE,
-        ep_input,
-        1,
-        ipc,
-    ) {
-        println!("[m6-ui] Failed to create EP_INPUT endpoint: {:?}", e);
-        println!("[MILESTONE M6] Unprivileged ui-pd & PS/2 input-pd: FAIL");
-        return;
-    }
-
     let ep_ui_ready = *dest_slot;
     *dest_slot += 1;
     if let Err(e) = sel4_untyped_retype(
@@ -76,7 +65,7 @@ pub unsafe fn run_milestone_m6(
     let ui_caps = [
         ExtraCapGrant {
             child_slot: 1,
-            src_cap: ep_input,
+            src_cap: p2h.ep_ui,
             rights: RIGHTS_READ_RECV,
             badge: 0,
         },
@@ -86,19 +75,33 @@ pub unsafe fn run_milestone_m6(
             rights: RIGHTS_WRITE_SEND,
             badge: 0,
         },
+        ExtraCapGrant {
+            child_slot: 3,
+            src_cap: p2h.ep_kashfs,
+            rights: RIGHTS_ALL,
+            badge: BADGE_UI_TO_KASHFS,
+        },
     ];
+    let ui_shm = [SharedFrameGrant {
+        root_frame_cap: p2h.shm_pass,
+        vaddr: CHILD_PASS_VADDR,
+        rights: RIGHTS_RW,
+        child_slot: 21,
+    }];
 
     let ui_cfg = SpawnConfig {
         name: "ui-pd",
         elf_bytes: UI_PD_ELF,
         cnode_bits: 10,
         caps: &ui_caps,
+        shared_frames: &ui_shm,
         fb_paddr,
         fb_bytes,
         priority: 225,
         arg_rdi: fb_w,
         arg_rsi: fb_h,
         arg_rdx: fb_stride_px,
+        arg_rcx: boot_info_word,
         ..Default::default()
     };
 
@@ -111,7 +114,7 @@ pub unsafe fn run_milestone_m6(
         }
     };
     println!(
-        "[m6-ui] spawned ui-pd tcb=#{} caps={} (FB 0x{:x} 2m={} 4k={} + ep_input Recv ONLY, 0 IOPorts)",
+        "[m6-ui] spawned ui-pd tcb=#{} caps={} (FB 0x{:x} 2m={} 4k={} + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)",
         ui_dom.tcb, ui_dom.cap_count, fb_paddr, ui_dom.mapped_2m_frames, ui_dom.mapped_4k_frames
     );
 
@@ -120,9 +123,9 @@ pub unsafe fn run_milestone_m6(
 
     let input_caps = [ExtraCapGrant {
         child_slot: 1,
-        src_cap: ep_input,
+        src_cap: p2h.ep_ui,
         rights: RIGHTS_WRITE_SEND,
-        badge: 0,
+        badge: BADGE_INPUT_TO_UI,
     }];
     let input_ioports = [IoPortGrant {
         child_slot: 2,

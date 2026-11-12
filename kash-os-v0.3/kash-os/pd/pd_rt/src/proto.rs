@@ -94,3 +94,68 @@ pub const NET_STATUS_NO_RX: u32 = 1;
 pub const NET_STATUS_DENIED: u32 = 2;
 pub const NET_STATUS_NO_NIC: u32 = 3;
 pub const NET_STATUS_ERR_IO: u32 = 4;
+
+// ---------------------------------------------------------------------------
+// P2 Unified Connected Boot Protocol (input-pd -> ui-pd -> kashfs-pd / installer-pd)
+// ---------------------------------------------------------------------------
+
+pub const BADGE_INPUT_TO_UI: usize = 1;
+pub const BADGE_KASHFS_TO_UI: usize = 5;
+pub const BADGE_UI_TO_KASHFS: usize = 0xAA03;
+
+pub const PASS_FRAME_VADDR: usize = 0x3500_0000;
+pub const PASS_MAGIC: u32 = 0x4B50_5744; // "KPWD"
+
+/// Opcodes on `EP_UI` (`ui-pd` Receive cap):
+/// - badge == 1 (`BADGE_INPUT_TO_UI`): mr0 = scancode
+/// - badge == 5 (`BADGE_KASHFS_TO_UI`): mr0 = subcmd (`UI_CMD_*`), mr1/mr2 = args
+pub const UI_MSG_INPUT_KEY: usize = 1;
+pub const UI_MSG_CONTROL: usize = 2;
+
+pub const UI_CMD_UNLOCK_FAIL: usize = 1; // mr1 = attempts, mr2 = backoff_s
+pub const UI_CMD_DESKTOP_START: usize = 2; // mr1 = m_kib, mr2 = elapsed_tenths
+pub const UI_CMD_PROMPT_INSTALL: usize = 3; // mr1 = stage (1=pass, 2=duress)
+pub const UI_CMD_INSTALL_DONE: usize = 4; // mr1 = ok (1/0)
+
+/// Opcodes sent from `ui-pd` (`BADGE_UI_TO_KASHFS = 0xAA03`) -> `EP_KASHFS`:
+pub const OP_UNLOCK_VOLUME: u32 = 0x0110;
+pub const OP_QUERY_BOOT_STATE: u32 = 0x0111;
+
+/// Persistent unlock throttle sector inside GPT unused alignment gap (LBA 34..2047).
+pub const THROTTLE_LBA: u64 = 2040;
+pub const KASHFS_PART_START_LBA: u64 = 262144;
+
+/// Pack boot telemetry word into `ui-pd` / `kashfs-pd` startup registers (`arg_rcx` / `arg_rsi`).
+pub const fn pack_boot_info_word(
+    ram_mib: usize,
+    tsc_mhz: usize,
+    reduced: bool,
+    has_hda_vol: bool,
+    has_hdb_target: bool,
+) -> usize {
+    (ram_mib & 0xFFFF)
+        | ((tsc_mhz & 0xFFFF) << 16)
+        | ((reduced as usize) << 32)
+        | ((has_hda_vol as usize) << 33)
+        | ((has_hdb_target as usize) << 34)
+}
+
+pub const fn unpack_ram_mib(w: usize) -> usize {
+    w & 0xFFFF
+}
+
+pub const fn unpack_tsc_mhz(w: usize) -> usize {
+    (w >> 16) & 0xFFFF
+}
+
+pub const fn unpack_reduced_tier(w: usize) -> bool {
+    ((w >> 32) & 1) != 0
+}
+
+pub const fn unpack_has_hda_vol(w: usize) -> bool {
+    ((w >> 33) & 1) != 0
+}
+
+pub const fn unpack_has_hdb_target(w: usize) -> bool {
+    ((w >> 34) & 1) != 0
+}

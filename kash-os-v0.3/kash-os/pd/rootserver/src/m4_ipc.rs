@@ -8,8 +8,10 @@
 
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
-    spawn_elf_domain, ExtraCapGrant, SpawnConfig, RIGHTS_ALL, RIGHTS_READ_RECV,
+    spawn_elf_domain, ExtraCapGrant, SharedFrameGrant, SpawnConfig, CHILD_PASS_VADDR,
+    CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND,
 };
+use crate::supervisor::P2SharedHandles;
 use crate::syscall::{
     message_info_label, message_info_new, sel4_cnode_revoke, sel4_recv, sel4_reply, sel4_tcb_suspend,
     sel4_untyped_retype, CAP_INIT_THREAD_CNODE, OBJ_ENDPOINT,
@@ -58,6 +60,9 @@ unsafe fn step_cell(
 pub unsafe fn run_milestone_m4(
     bi: &BootInfo,
     untyped_cap: usize,
+    p2h: &P2SharedHandles,
+    ram_mib: usize,
+    tsc_mhz: usize,
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
 ) {
@@ -70,7 +75,7 @@ pub unsafe fn run_milestone_m4(
         return;
     };
     let Ok(ep_policy) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
-    let Ok(ep_kashfs) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
+    let ep_kashfs = p2h.ep_kashfs;
     let Ok(ep_refmon) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
     let Ok(ep_coord_personal) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
     let Ok(ep_coord_work) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
@@ -83,12 +88,40 @@ pub unsafe fn run_milestone_m4(
         rights: RIGHTS_READ_RECV,
         badge: 0,
     }];
-    let kashfs_caps = [ExtraCapGrant {
-        child_slot: 1,
-        src_cap: ep_kashfs,
-        rights: RIGHTS_READ_RECV,
-        badge: 0,
-    }];
+    let kashfs_caps = [
+        ExtraCapGrant {
+            child_slot: 1,
+            src_cap: ep_kashfs,
+            rights: RIGHTS_READ_RECV,
+            badge: 0,
+        },
+        ExtraCapGrant {
+            child_slot: 2,
+            src_cap: p2h.ep_block,
+            rights: RIGHTS_ALL,
+            badge: BADGE_STORAGE_KASHFS,
+        },
+        ExtraCapGrant {
+            child_slot: 3,
+            src_cap: p2h.ep_ui,
+            rights: RIGHTS_WRITE_SEND,
+            badge: BADGE_KASHFS_TO_UI,
+        },
+    ];
+    let kashfs_shm = [
+        SharedFrameGrant {
+            root_frame_cap: p2h.shm_blk,
+            vaddr: CHILD_SHARED_VADDR,
+            rights: RIGHTS_RW,
+            child_slot: 20,
+        },
+        SharedFrameGrant {
+            root_frame_cap: p2h.shm_pass,
+            vaddr: CHILD_PASS_VADDR,
+            rights: RIGHTS_RW,
+            child_slot: 21,
+        },
+    ];
     let refmon_caps = [
         ExtraCapGrant { child_slot: 1, src_cap: ep_refmon, rights: RIGHTS_READ_RECV, badge: 0 },
         ExtraCapGrant { child_slot: 2, src_cap: ep_policy, rights: RIGHTS_ALL, badge: BADGE_REFMON_TO_POLICY },
@@ -118,6 +151,15 @@ pub unsafe fn run_milestone_m4(
         }
     };
 
+    let kdf_heap_2m = if ram_mib >= 1900 {
+        134usize // 268 MiB for 256 MiB Argon2id tier
+    } else if ram_mib >= 440 {
+        36usize // 72 MiB for 64 MiB Argon2id tier
+    } else {
+        12usize // 24 MiB for 16 MiB reduced tier
+    };
+    let kfs_boot_word = pack_boot_info_word(ram_mib, tsc_mhz, ram_mib < 440, false, false);
+
     let Ok(kfs_pd) = spawn_elf_domain(
         bi,
         &SpawnConfig {
@@ -126,8 +168,11 @@ pub unsafe fn run_milestone_m4(
             fault_ep,
             fault_badge: 0xF2,
             caps: &kashfs_caps,
-            heap_2m_pages: 4, // 8 MiB heap for Argon2id & KashFS zones
+            shared_frames: &kashfs_shm,
+            heap_2m_pages: kdf_heap_2m,
             priority: 250,
+            arg_rdi: kfs_boot_word,
+            arg_rsi: kdf_heap_2m * 2 * 1024 * 1024,
             ..Default::default()
         },
         untyped_cap,
@@ -336,7 +381,8 @@ pub unsafe fn run_milestone_m4(
         sel4_reply(message_info_new(0, 0, 0, 4), CMD_DONE, 0, 0, 0);
     }
 
-    for dom in [&c_personal, &c_work, &c_untrusted, &c_ui, &ref_pd, &kfs_pd, &pol_pd] {
+    // Keep `kfs_pd` running beyond M4 so it serves unified P2 unlock/install (`BADGE_UI_TO_KASHFS`).
+    for dom in [&c_personal, &c_work, &c_untrusted, &c_ui, &ref_pd, &pol_pd] {
         let _ = sel4_tcb_suspend(dom.tcb);
         let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, dom.cnode, 64);
     }

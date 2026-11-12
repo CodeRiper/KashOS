@@ -6,3 +6,4 @@ publish = false
 
 [dependencies]
 pd_rt = { path = "../pd_rt" }
+zeroize = { version = "1.5", default-features = false }

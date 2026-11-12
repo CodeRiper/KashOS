@@ -326,6 +326,7 @@ dependencies = [
  "kash-abi",
  "kashfs",
  "pd_rt",
+ "zeroize",
 ]
 
 [[package]]
@@ -470,6 +471,7 @@ name = "ui_pd"
 version = "0.1.0"
 dependencies = [
  "pd_rt",
+ "zeroize",
 ]
 
 [[package]]

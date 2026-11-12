@@ -252,13 +252,14 @@ def main():
     serial_txt = read_serial()
     required = [
         r"\[ROOTSERVER\] VBE/GOP Framebuffer: phys=0x[0-9a-f]+ \d+x\d+ stride_px=\d+ bpp=32",
-        r"\[m6-ui\] spawned ui-pd tcb=#\d+ caps=2 \(FB 0x[0-9a-f]+ 2m=\d+ 4k=\d+ \+ ep_input Recv ONLY, 0 IOPorts\)",
+        r"\[m6-ui\] spawned ui-pd tcb=#\d+ caps=\d+ \(FB 0x[0-9a-f]+ 2m=\d+ 4k=\d+ \+ ep_ui Recv \+ ep_kashfs Send ONLY, 0 IOPorts\)",
         r"\[m6-ui\] spawned input-pd tcb=#\d+ caps=2 \(IOPort 0x60\.\.=0x64 \+ ep_input Send ONLY\)",
         r"\[MILESTONE M6\] Unprivileged ui-pd \(GOP FB 0x[0-9a-f]+ \d+x\d+\) & input-pd \(PS/2 0x60\.\.=0x64\): SUCCESS",
-        r"\[ui-pd\] key scancode=0x25 char='k' len=1",
-        r"\[ui-pd\] key scancode=0x1e char='a' len=2",
-        r"\[ui-pd\] key scancode=0x1f char='s' len=3",
-        r"\[ui-pd\] key scancode=0x23 char='h' len=4",
+        r"\[ui-pd\] key scancode=0x25 len=1 \(char not logged\)",
+        r"\[ui-pd\] key scancode=0x1e len=2 \(char not logged\)",
+        r"\[ui-pd\] key scancode=0x1f len=3 \(char not logged\)",
+        r"\[ui-pd\] key scancode=0x23 len=4 \(char not logged\)",
+        r"\[ui-pd\] key events: 5 \(chars not logged\)",
         r"\[ui-pd\] key scancode=0x1c SUBMIT len=4",
     ]
     for pat in required:

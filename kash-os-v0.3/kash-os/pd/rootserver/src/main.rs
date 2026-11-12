@@ -307,6 +307,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     let mut fb_h: usize = 0;
     let mut fb_stride_px: usize = 0;
     let mut fb_bpp: u8 = 0;
+    let mut tsc_mhz: usize = 2000;
 
     if bi.extra_len > 0 {
         println!("[ROOTSERVER] Extra BootInfo size: {} bytes", bi.extra_len);
@@ -358,6 +359,9 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                     SEL4_BOOTINFO_HEADER_X86_TSC_FREQ => {
                         if len >= core::mem::size_of::<u32>() {
                             let freq = core::ptr::read_unaligned(data as *const u32);
+                            if freq > 0 {
+                                tsc_mhz = freq as usize;
+                            }
                             println!("[ROOTSERVER] Calibrated TSC frequency: {} MHz", freq);
                         }
                     }
@@ -678,14 +682,18 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         let _ = unsafe { sel4_tcb_suspend(child_b.tcb) };
 
         // -----------------------------------------------------------------
-        // Milestone M4: Separate IPC Domains (policy-pd, refmon-pd, kashfs-pd, cells)
+        // Milestone M4 + Phase P1/P2 Shared Boot Handles & Isolation
         // -----------------------------------------------------------------
+        let p2h = unwrap_or_halt!(
+            unsafe { supervisor::alloc_p2_handles(untyped_cap, &mut dest_slot, ipc) },
+            "Failed allocating P2 shared IPC handles"
+        );
         unsafe {
-            m4_ipc::run_milestone_m4(bi, untyped_cap, &mut dest_slot, ipc);
+            m4_ipc::run_milestone_m4(bi, untyped_cap, &p2h, ram_mib, tsc_mhz, &mut dest_slot, ipc);
         }
 
         // -----------------------------------------------------------------
-        // Phase P1 + M5/M6/M7: Manifest-driven Unprivileged Drivers & UI
+        // Phase P1 + P2/M5/M6/M7: Manifest-driven Unprivileged Drivers & UI
         // -----------------------------------------------------------------
         unsafe {
             supervisor::run_p1_drivers_and_ui(
@@ -696,6 +704,9 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 fb_h,
                 fb_stride_px,
                 fb_bpp,
+                &p2h,
+                ram_mib,
+                tsc_mhz,
                 &mut dest_slot,
                 ipc,
             );

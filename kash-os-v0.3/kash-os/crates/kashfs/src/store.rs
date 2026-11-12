@@ -208,9 +208,22 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
     /// Create a new volume. `fill_random = true` fills all chunk space with random bytes so used
     /// and unused space look identical (slow on big disks, but needed for hiding).
     pub fn format(
+        dev: D,
+        rng: R,
+        pass: &[u8],
+        kdf: KdfParams,
+        fill_random: bool,
+    ) -> Result<Self> {
+        Self::format_with_duress(dev, rng, pass, None, kdf, fill_random)
+    }
+
+    /// Create a new volume and optionally enroll reserved duress Slot 7 using the same `vmk`
+    /// without re-unlocking the header.
+    pub fn format_with_duress(
         mut dev: D,
         mut rng: R,
         pass: &[u8],
+        duress: Option<&[u8]>,
         kdf: KdfParams,
         fill_random: bool,
     ) -> Result<Self> {
@@ -221,6 +234,11 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
         let kek = header::kek_for(&hdr, pass, &kdf)?;
         let vmk = crypto::hedged_key(&mut rng, &kek, b"kashfs v1 volume key", &[])?;
         header::put_slot_kek(&mut hdr, &mut rng, &kek, 0, &vmk)?;
+        if let Some(dpass) = duress {
+            if !dpass.is_empty() && dpass != pass {
+                header::put_slot(&mut hdr, &mut rng, dpass, &kdf, header::DURESS_SLOT, &vmk)?;
+            }
+        }
         dev.write_block(0, &hdr)?;
 
         // Root records A and B start as random bytes (no valid record yet).

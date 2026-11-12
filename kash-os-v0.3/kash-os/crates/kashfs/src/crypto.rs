@@ -75,6 +75,23 @@ impl KdfParams {
     pub const PI_ZERO_2W: KdfParams = KdfParams { mem_kib: 64 * 1024, iters: 3, lanes: 4 };
     /// Normal machine.
     pub const STRONG: KdfParams = KdfParams { mem_kib: 256 * 1024, iters: 3, lanes: 4 };
+
+    /// Select tier-calibrated Argon2id cost from usable physical RAM (MiB).
+    /// Returns `(params, is_reduced_tier)`.
+    pub const fn tier_for_ram_mib(ram_mib: usize) -> (Self, bool) {
+        if ram_mib >= 1900 {
+            (Self { mem_kib: 256 * 1024, iters: 3, lanes: 1 }, false)
+        } else if ram_mib >= 440 {
+            (Self { mem_kib: 64 * 1024, iters: 3, lanes: 1 }, false)
+        } else {
+            (Self { mem_kib: 16 * 1024, iters: 4, lanes: 1 }, true)
+        }
+    }
+}
+
+/// Keyed 256-bit BLAKE3 MAC for persistent throttle record authentication.
+pub fn keyed_mac32(key: &[u8; 32], msg: &[u8]) -> [u8; 32] {
+    *blake3::keyed_hash(key, msg).as_bytes()
 }
 
 /// Passphrase -> key-encryption key (KEK).

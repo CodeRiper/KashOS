@@ -73,7 +73,7 @@ def main():
     checks = [
         r"\[manifest\] parsed \d+ PDs from system/kash\.toml",
         r"\[storage-pd\] started \(ATA PIO 0x1F0\.\.=0x1F7, shared=0x34000000\)",
-        r"\[installer-pd\] online \(0 ATA ports, heap=6MiB, using EP_BLOCK -> storage-pd\)",
+        r"\[installer-pd\] online \(0 ATA ports,.*using EP_BLOCK -> storage-pd\)",
         r"\[net-pd\] started \(e1000 BAR0 mmio=1, DMA=64x4K@0x38000000, PCI 0xCF8\.\.=0xCFF\)",
         r"\[gateway-pd\] online \(0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd\)",
         r"\[storage-pd\] cell-pd\(badge=3\) raw write lba=0 -> DENIED \(policy\)",

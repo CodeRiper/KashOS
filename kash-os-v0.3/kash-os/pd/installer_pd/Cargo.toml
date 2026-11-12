@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = []
+com1-test-input = []
+
 [dependencies]
 pd_rt = { path = "../pd_rt" }
 kashfs = { path = "../../crates/kashfs", default-features = false, features = ["cascade"] }

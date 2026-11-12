@@ -117,8 +117,8 @@ def run_boot_smoke_test():
         "[child-b] heartbeat 2",
         "[child-c] send denied (seL4_FailedLookup)",
         "[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS",
-        "[installer] target disk (ATA 0xB0) not detected",
-        "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL",
+        "[installer] target disk (ATA 0xB0) not detected -> NOT-RUN",
+        "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)",
         "[MILESTONE M6] Unprivileged ui-pd",
         "[ui-pd] GOP console + passphrase prompt drawn",
         "[input-pd] PS/2 scancode loop online",
@@ -157,7 +157,7 @@ def run_boot_smoke_test():
         print("ASSERTION FAILURE: Missing QEMU filter-dump PCAP!")
         sys.exit(1)
 
-    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M9; honest fail on absent M5 target disk; honest M8/M10/M11/M12 stubs).")
+    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M9; honest NOT-RUN on absent M5 target disk; honest M8/M10/M11/M12 stubs).")
 
 
 if __name__ == "__main__":

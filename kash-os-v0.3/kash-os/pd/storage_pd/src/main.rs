@@ -353,13 +353,24 @@ pub extern "C" fn _start(boot_gen: usize) -> ! {
         let _ = (mr0, mr1, mr2, mr3);
 
         // Policy enforcement on validated shared-frame request
-        if role == ClientRole::KashFs && lba < 262144 && (op == BLK_OP_READ || op == BLK_OP_WRITE) {
-            write_u32(shared, 28, BLK_STATUS_ERR_DENIED);
-            // SAFETY: Reply slot valid.
-            unsafe {
-                sel4_reply(message_info_new(BLK_STATUS_ERR_DENIED as usize, 0, 0, 0), 0, 0, 0, 0);
+        if role == ClientRole::KashFs {
+            let in_throttle = lba >= THROTTLE_LBA && lba + (count as u64) <= THROTTLE_LBA + 8;
+            let in_part2 = lba >= KASHFS_PART_START_LBA;
+            let in_gpt_probe = op == BLK_OP_READ && (lba == 1 || lba == 2) && count == 1;
+            let allowed = match op {
+                BLK_OP_IDENTIFY | BLK_OP_INFO | BLK_OP_FLUSH => true,
+                BLK_OP_READ => in_part2 || in_throttle || in_gpt_probe,
+                BLK_OP_WRITE => in_part2 || in_throttle,
+                _ => false,
+            };
+            if !allowed {
+                write_u32(shared, 28, BLK_STATUS_ERR_DENIED);
+                // SAFETY: Reply slot valid.
+                unsafe {
+                    sel4_reply(message_info_new(BLK_STATUS_ERR_DENIED as usize, 0, 0, 0), 0, 0, 0, 0);
+                }
+                continue;
             }
-            continue;
         }
         if role == ClientRole::Supervisor && op == BLK_OP_WRITE {
             write_u32(shared, 28, BLK_STATUS_ERR_DENIED);

@@ -22,12 +22,12 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 [ INFO]: src\loader.rs@458: [seL4] Segment: Phys 0x001082EF..0x007141B0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
 [ INFO]: src\loader.rs@458: [seL4] Segment: Phys 0x00801050..0x00C11800 (Virt 0xFFFFFFFF80801050, Filesz: 2043 KB, Memsz: 4161 KB)
 [BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
-[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 590336 bytes from EFI volume
+[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 471552 bytes from EFI volume
 [ INFO]: src\loader.rs@310: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
 [ INFO]: src\loader.rs@434: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001DE34000
 [ INFO]: src\loader.rs@649: [seL4] Multiboot 1 struct active at physical 0x000000001DE33000
-[ INFO]: src\loader.rs@650: [seL4] Module 0 (rootserver.elf): 0x1DC2A018..0x1DCBA218 (576 KB)
-[ INFO]: src\loader.rs@652: [seL4] Total Usable RAM: 457 MiB in 26 descriptors
+[ INFO]: src\loader.rs@650: [seL4] Module 0 (rootserver.elf): 0x1DD2B018..0x1DD9E218 (460 KB)
+[ INFO]: src\loader.rs@652: [seL4] Total Usable RAM: 458 MiB in 26 descriptors
 [BOOTLOADER] Multiboot 1 struct configured at physical pointer
 [BOOTLOADER] Staging complete. Ready for seL4 entry.
 [ INFO]:  src\main.rs@078: [BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!
@@ -37,7 +37,7 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 1 boot module(s):
-  module #0: start=0x1dc2a018 end=0x1dcba218 size=0x90200 name='rootserver.elf'
+  module #0: start=0x1dd2b018 end=0x1dd9e218 size=0x73200 name='rootserver.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size a0000 type 1
 	Physical Memory Region from 100000 size 700000 type 1
@@ -55,11 +55,11 @@ Adding physical memory region 0x1780000-0x1bb6c000
 	Physical Memory Region from 1bb8c000 size 1a9c000 type 1
 Adding physical memory region 0x1bb8c000-0x1d628000
 	Physical Memory Region from 1d628000 size 401000 type 2
-	Physical Memory Region from 1da29000 size 201000 type 1
-Adding physical memory region 0x1da29000-0x1dc2a000
-	Physical Memory Region from 1dc2a000 size 101000 type 2
-	Physical Memory Region from 1dd2b000 size f4000 type 1
-Adding physical memory region 0x1dd2b000-0x1de1f000
+	Physical Memory Region from 1da29000 size 302000 type 1
+Adding physical memory region 0x1da29000-0x1dd2b000
+	Physical Memory Region from 1dd2b000 size 81000 type 2
+	Physical Memory Region from 1ddac000 size 73000 type 1
+Adding physical memory region 0x1ddac000-0x1de1f000
 	Physical Memory Region from 1de1f000 size 19000 type 2
 	Physical Memory Region from 1de38000 size e000 type 1
 Adding physical memory region 0x1de38000-0x1de46000
@@ -99,8 +99,8 @@ ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
 ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0xa3000 v_entry=0x1000000 v_start=0x1000000 v_end=0x10a3000 p_start=0x1dcbb000 p_end=0x1dd5e000
-Moving loaded userland images to final location: from=0x1dcbb000 to=0xc12000 size=0xa3000
+size=0x86000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1086000 p_start=0x1dd9f000 p_end=0x1de25000
+Moving loaded userland images to final location: from=0x1dd9f000 to=0xc12000 size=0x86000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 Available phys memory regions: 11
@@ -109,36 +109,36 @@ Available phys memory regions: 11
   [80c000..811000)
   [1780000..1bb6c000)
   [1bb8c000..1d628000)
-  [1da29000..1dc2a000)
-  [1dd2b000..1de1f000)
+  [1da29000..1dd2b000)
+  [1ddac000..1de1f000)
   [1de38000..1de46000)
   [1df3b000..1df3c000)
   [1e4c3000..1e4cf000)
   [1fe00000..1fe46000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff8000cb5000)
+  [ffffff8000100000..ffffff8000c98000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x00000000010a4000
+[ROOTSERVER] BootInfo frame virtual address: 0x0000000001087000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x00000000010a3000
-[ROOTSERVER] Empty slot region: [379..4096) (3717 available slots)
-[ROOTSERVER] Userland image frames: [20..183) (163 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x0000000001086000
+[ROOTSERVER] Empty slot region: [347..4096) (3749 available slots)
+[ROOTSERVER] Userland image frames: [20..154) (134 frames)
 [ROOTSERVER] Userland paging structures: [16..19)
-[ROOTSERVER] Untyped memory slots: [183..379) (196 total regions)
-[ROOTSERVER] Usable Untyped RAM: 456 MiB across 64 regions
-[ROOTSERVER] Device Memory: 3634 MiB across 117 regions
+[ROOTSERVER] Untyped memory slots: [154..347) (193 total regions)
+[ROOTSERVER] Usable Untyped RAM: 457 MiB across 64 regions
+[ROOTSERVER] Device Memory: 3634 MiB across 114 regions
 [ROOTSERVER] Extra BootInfo size: 2092 bytes
 [ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1f77d000
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2494 MHz
+[ROOTSERVER] Calibrated TSC frequency: 2495 MHz
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.
 
@@ -147,21 +147,21 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
 [hwprobe] cpu=
    enticAMD fam=15 model=0x6b (Generic x86_64) nx=1 smep=0 smap=0 rdrand=0 vtx=0 svm=1 ept=0
-[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=456MiB
+[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=457MiB
 [tier] DMA unprotected | No hardware root of trust | Software entropy | Native cells only
 [hwprobe-json] {"cpu":{"vendor":"
-   enticAMD","family":15,"model":107,"model_name":"Generic x86_64","nx":true,"smep":false,"smap":false,"rdrand":false,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":456,"tier":["DMA unprotected","No hardware root of trust","Software entropy","Native cells only"]}
+   enticAMD","family":15,"model":107,"model_name":"Generic x86_64","nx":true,"smep":false,"smap":false,"rdrand":false,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":457,"tier":["DMA unprotected","No hardware root of trust","Software entropy","Native cells only"]}
 
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[spawn] child-a ok tcb=#390 vspace=#391 fault_ep=#1
-[spawn] child-b ok tcb=#398 vspace=#399 fault_ep=#2
+[spawn] child-a ok tcb=#358 vspace=#359 fault_ep=#1
+[spawn] child-b ok tcb=#366 vspace=#367 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#406 vspace=#407 fault_ep=#1
+[spawn] child-c ok tcb=#374 vspace=#375 fault_ep=#1
 <<seL4(CPU 0) [handleInvocation/323 T0xffffff8008a18400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
@@ -170,18 +170,18 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M4: Multi-Domain Policy, RefMon & KashFS IPC
 -----------------------------------------------------------------
-[elf-spawn] policy-pd ok entry=0x1000000 tcb=#423 caps=2 elf_4k=37 2m=0
-[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#468 caps=2 elf_4k=78 2m=4
-[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#558 caps=4 elf_4k=37 2m=0
-[elf-spawn] personal-cell ok entry=0x1000000 tcb=#603 caps=3 elf_4k=35 2m=0
-[elf-spawn] work-cell ok entry=0x1000000 tcb=#646 caps=3 elf_4k=35 2m=0
-[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#689 caps=3 elf_4k=35 2m=0
-[elf-spawn] ui-control ok entry=0x1000000 tcb=#732 caps=3 elf_4k=35 2m=0
+[elf-spawn] policy-pd ok entry=0x1000000 tcb=#395 caps=2 elf_4k=37 2m=0
+[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#440 caps=6 elf_4k=86 2m=36
+[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#575 caps=4 elf_4k=37 2m=0
+[elf-spawn] personal-cell ok entry=0x1000000 tcb=#620 caps=3 elf_4k=35 2m=0
+[elf-spawn] work-cell ok entry=0x1000000 tcb=#663 caps=3 elf_4k=35 2m=0
+[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#706 caps=3 elf_4k=35 2m=0
+[elf-spawn] ui-control ok entry=0x1000000 tcb=#749 caps=3 elf_4k=35 2m=0
 [cell-pd] online role=2
 [cell-pd] online role=6
 [cell-pd] online role=4
 [cell-pd] online role=3
-[kashfs-pd] online (heap=8MiB Argon2id/XChaCha20 ready)
+[kashfs-pd] online (heap=72MiB, tier m=65536KiB t=3 reduced=false)
 [policy-pd] online (EP_POLICY slot=1)
 [policy-pd] cells initialized in Engine: Personal, Work, Untrusted -> Running
 [refmon-pd] online (policy-pd boot ack label=0 mr0=0)
@@ -208,10 +208,10 @@ Booting all finished, dropped to user space
 [audit-ipc] refmon-pd SHA-256 chain (events=14, head=0x569e855f69256613...)
 [MILESTONE M4] Services reference monitor and verified isolation: SUCCESS
 [manifest] parsed 9 PDs from system/kash.toml (max_pds=16, fault_threshold=5)
-[elf-spawn] storage-pd ok entry=0x201718 tcb=#782 caps=5 elf_4k=38 2m=0
-[elf-spawn] installer-pd ok entry=0x20fc2c tcb=#830 caps=5 elf_4k=92 2m=3
+[elf-spawn] storage-pd ok entry=0x201738 tcb=#797 caps=5 elf_4k=38 2m=0
+[elf-spawn] installer-pd ok entry=0x202f66 tcb=#845 caps=4 elf_4k=61 2m=0
 [storage-pd] started (ATA PIO 0x1F0..=0x1F7, shared=0x34000000)
-[installer-pd] online (0 ATA ports, heap=6MiB, using EP_BLOCK -> storage-pd)
+[installer-pd] online (0 ATA ports, using EP_BLOCK -> storage-pd)
 
 -----------------------------------------------------------------
   KashOS Milestone M5: Unprivileged installer-pd -> storage-pd IPC
@@ -219,10 +219,122 @@ Booting all finished, dropped to user space
 [installer] ATA master (0xA0) detected: hda model='QEMU HARDDISK' sectors=262144 (134217728 B)
 [installer] ATA slave (0xB0) detected: hdb model='QEMU HARDDISK' sectors=327680 (167772160 B)
 [installer] ATA PIO GPT write+readback: write_sha256=85ade58202e2ab38 readback_sha256=85ade58202e2ab38 -> MATCH
-[installer] copying ESP FAT32 via ATA PIO (reserved=32, fat_secs=27, data_secs=6852, max_clus=3427)
-[installer] ATA PIO ESP verify: write_sha256=2a1aaa9b359d43c4 readback_sha256=2a1aaa9b359d43c4 -> MATCH
-[installer] Enter new KashFS volume passphrase:
+[installer] copying ESP FAT32 via ATA PIO (reserved=32, fat_secs=26, data_secs=6620, max_clus=3311)
+[installer] ATA PIO ESP verify: write_sha256=0141a801c018b825 readback_sha256=0141a801c018b825 -> MATCH
+[installer] GPT + ESP verified on hdb -> deferring Partition 2 KashFS format to ui-pd -> kashfs-pd
+--- [MILESTONE M6] Isolated Display Compositor & PS/2 Input PDs ---
+[m6-ui] BootInfo GOP framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32 bytes=4096000
+[elf-spawn] ui-pd ok entry=0x1000000 tcb=#917 caps=493 elf_4k=526 2m=1
+[m6-ui] spawned ui-pd tcb=#917 caps=493 (FB 0x80000000 2m=1 4k=526 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
+[ui-pd] prompt drawn; waiting passphrase
+[ui-pd] GOP console + passphrase prompt drawn (1280x800 stride=1280); waiting for live PS/2 input
+[elf-spawn] input-pd ok entry=0x1000000 tcb=#1493 caps=2 elf_4k=35 2m=0
+[m6-ui] spawned input-pd tcb=#1493 caps=2 (IOPort 0x60..=0x64 + ep_input Send ONLY)
+[MILESTONE M6] Unprivileged ui-pd (GOP FB 0x80000000 1280x800) & input-pd (PS/2 0x60..=0x64): SUCCESS
+[elf-spawn] net-pd ok entry=0x201513 tcb=#1537 caps=76 elf_4k=109 2m=0
+[elf-spawn] gateway-pd ok entry=0x203733 tcb=#1676 caps=4 elf_4k=64 2m=0
+[net-pd] started (e1000 BAR0 mmio=1, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)
+[gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)
 
+-----------------------------------------------------------------
+  KashOS Milestone M7: Unprivileged gateway-pd -> net-pd IPC
+-----------------------------------------------------------------
+[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0 BAR0=0x81040000 BAR1=0x0000c001
+[network] random MAC per boot: 3a:c2:9a:cf:f5:45 (source=rdtsc+jitter)
+[network] DHCP ACK ip=10.0.2.15 gw=10.0.2.2 mask=255.255.255.0 (hostname_opt=absent)
+[network] ARP resolved 10.0.2.2 -> 52:55:0a:00:02:02
+[network] WireGuard handshake timeout (no Type2 response from peer)
+[network] e1000 DMA TX/RX (paddr=0xd5f3000, status=0x80080783): wg_tx=1 tpt_up=4 tx_tail=4 rx_pkts=4 tpt_killswitch=0
+[network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)
+[MILESTONE M7] Network and privacy gateway: FAIL
+
+-----------------------------------------------------------------
+  KashOS Phase P1: Unprivileged Drivers & Least-Privilege Audit
+-----------------------------------------------------------------
+[storage-pd] cell-pd(badge=3) raw write lba=0 -> DENIED (policy)
+[spawn] unprivileged-probe ok tcb=#1751 vspace=#1752 fault_ep=#1
+[fault] unprivileged-probe inb(0x1F7) -> UserException #GP caught (badge=0xfa01, ip=0x1000005)
+[elf-spawn] storage-pd-v1 ok entry=0x201738 tcb=#1760 caps=5 elf_4k=38 2m=0
+[storage-pd] restarted (generation=1)
+[supervisor] storage-pd fault caught (label=3, ip=0x2016c1) -> restarted (gen=1) -> block IPC ok
+[elf-spawn] net-pd-v1 ok entry=0x201513 tcb=#1809 caps=68 elf_4k=101 2m=0
+[net-pd] restarted (generation=1)
+[supervisor] net-pd fault caught (label=3, ip=0x2014e9) -> restarted (gen=1) -> frame IPC ok
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003e4c]: Attempted to invoke a null cap #980.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003e4c]: Attempted to invoke a null cap #987.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003e4c]: Attempted to invoke a null cap #988.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003e4c]: Attempted to invoke a null cap #989.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003e4c]: Attempted to invoke a null cap #1925.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003e4c]: Attempted to invoke a null cap #1926.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003e4c]: Attempted to invoke a null cap #1927.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003e4c]: Attempted to invoke a null cap #1928.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe28400 "rootserver" @1003ebc]: Attempted to invoke a null cap #1535.>>
+[caps-audit] scanned slots 394..1929 moved_dev=505 dev_ut=129 leaked_dev=0 leaked_io=0
+[caps] rootserver holds 0 device ioports, 0 device frames after init
+[MILESTONE P1] Unprivileged drivers & rootserver least-privilege: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M8: Cells & Compartments (STUB)
+-----------------------------------------------------------------
+[M8] STUB: multi-cell seL4 VSpace/CSpace quarantine, quotas, and clipboard IPC not wired
+
+-----------------------------------------------------------------
+  KashOS Milestone M9: Real Driver Domain Fault Recovery
+-----------------------------------------------------------------
+[dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists
+[supervisor] domains spawned: storage-peer(tcb=#1931) netvm-driver(tcb=#1939)
+[peer] storage-peer heartbeat #1
+[supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing
+[peer] storage-peer heartbeat #2 (during recovery)
+[supervisor] netvm restarted & sent IPC 0x4f4b (scrub_nonzero=0, peer_hb=2)
+[supervisor] netvm exceeded crash threshold (6/5), permanently quarantined
+[peer] storage-peer heartbeat #3 after netvm quarantine (isolated)
+[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M10: Hardware Protections (STUB)
+-----------------------------------------------------------------
+[M10] STUB: runtime CR4 readback and NX/guard/canary fault probes not implemented
+
+-----------------------------------------------------------------
+  KashOS Milestone M11: Anti-Forensics & OPSEC (STUB)
+-----------------------------------------------------------------
+[M11] STUB: persistent unlock throttle and stateless disk hash checks not implemented
+
+-----------------------------------------------------------------
+  KashOS Milestone M12: Usable Applications (STUB)
+-----------------------------------------------------------------
+[M12] STUB: terminal/files/settings/browser/updater PD IPC not implemented
+[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.
+[input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)
+[ui-pd] key scancode=0x25 len=1 (char not logged)
+[ui-pd] key scancode=0x1e len=2 (char not logged)
+[ui-pd] key scancode=0x1f len=3 (char not logged)
+[ui-pd] key scancode=0x23 len=4 (char not logged)
+[ui-pd] key scancode=0x0c len=5 (char not logged)
+[ui-pd] key scancode=0x32 len=6 (char not logged)
+[ui-pd] key scancode=0x06 len=7 (char not logged)
+[ui-pd] key scancode=0x0c len=8 (char not logged)
+[ui-pd] key scancode=0x0b len=9 (char not logged)
+[ui-pd] key scancode=0x04 len=10 (char not logged)
+[ui-pd] key scancode=0x0a len=11 (char not logged)
+[ui-pd] key scancode=0x0b len=12 (char not logged)
+[ui-pd] key scancode=0x0b len=13 (char not logged)
+[ui-pd] key scancode=0x21 len=14 (char not logged)
+[ui-pd] key scancode=0x12 len=15 (char not logged)
+[ui-pd] key scancode=0x0a len=16 (char not logged)
+[ui-pd] key scancode=0x0a len=17 (char not logged)
+[ui-pd] key scancode=0x0b len=18 (char not logged)
+[ui-pd] key scancode=0x0b len=19 (char not logged)
+[ui-pd] key scancode=0x06 len=20 (char not logged)
+[ui-pd] key events: 21 (chars not logged)
+[ui-pd] key scancode=0x1c SUBMIT len=20
+[ui-pd] key events: 22 (chars not logged)
+[ui-pd] key scancode=0x1c SUBMIT len=0
+[kashfs-pd] mode=1 install format starting (tgt_sectors=327680, m=65536KiB t=3 duress=false)
+[kashfs-pd] install format Argon2id m=65536KiB t=3 took 6.0 s (tsc=15201349735 cycles) tier=reduced? false duress=false
 [installer] KashFS Argon2id wrong-passphrase probe: Some(Auth)
 [installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA 262144, 4k_blks=8187): write_sha256=acb50e7c188a237f readback_sha256=acb50e7c188a237f -> MATCH
-[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS
+[kashfs-pd] unlock OK -> install Partition 2 formatted; passphrase frame readback: 0 nonzero bytes of 4096
+[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS
+[ui-pd] desktop start requested by kashfs-pd badge=5 (checked)

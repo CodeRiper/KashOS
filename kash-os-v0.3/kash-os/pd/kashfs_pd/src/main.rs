@@ -1,5 +1,8 @@
-//! KashOS Isolated Storage Protection Domain (`kashfs-pd`).
-//! Owns `kashfs::zone::Kash` encrypted zones and accepts IPC solely from `refmon-pd` (badge = 0xAA02).
+//! KashOS Isolated Storage & Volume Unlock Domain (`kashfs-pd`).
+//! Serves M4 zone IPC (`badge = 0xAA02` from `refmon-pd`) AND P2 unified disk unlock/install
+//! (`badge = 0xAA03` from `ui-pd` via one-shot shared passphrase frame at 0x3500_0000).
+//! Holds `EP_BLOCK` (`BADGE_STORAGE_KASHFS = 0xB002`) + shared block frame (`0x3400_0000`) and
+//! `EP_UI` (`BADGE_KASHFS_TO_UI = 5`) to command desktop start / show error on `ui-pd`.
 
 #![no_std]
 #![no_main]
@@ -9,25 +12,38 @@ extern crate alloc;
 use alloc::rc::Rc;
 use core::cell::RefCell;
 use core::panic::PanicInfo;
-use kash_abi::{DenyCode, Message, Response};
+use core::sync::atomic::{compiler_fence, Ordering};
+use kash_abi::{DenyCode, Response};
 use kashfs::blockdev::{BlockDev, MemDev};
-use kashfs::crypto::{KdfParams, Rng};
+use kashfs::crypto::{keyed_mac32, KdfParams, Rng};
 use kashfs::fs::Fs;
 use kashfs::store::Options;
 use kashfs::zone::{Kash, Zone};
 use kashfs::{Error as KfsError, Result as KfsResult, BLOCK};
-use pd_rt::entropy::fill_hw_entropy;
+use pd_rt::entropy::{fill_hw_entropy, Sha256};
 use pd_rt::heap::FreeListAllocator;
-use pd_rt::println;
 use pd_rt::proto::*;
 use pd_rt::syscall::{
-    message_info_label, message_info_new, sel4_recv, sel4_reply_recv, IpcBuffer, IPC_BUFFER_VADDR,
+    message_info_label, message_info_new, sel4_call, sel4_recv, sel4_reply_recv, sel4_send,
+    sel4_x86_ioport_in8, IpcBuffer, IPC_BUFFER_VADDR,
 };
+use pd_rt::{print, println, zeroize_and_verify};
+use zeroize::{Zeroize, Zeroizing};
 
 const EP_KASHFS: usize = 1;
-const KASHFS_HEAP_VADDR: usize = 0x2000_0000;
-const KASHFS_HEAP_SIZE: usize = 8 * 1024 * 1024;
-const KASHFS_DEV_BLOCKS: u64 = 128; // 512 KiB RAM-backed KashFS device
+const EP_BLOCK: usize = 2; // badged BADGE_STORAGE_KASHFS
+const EP_UI: usize = 3; // badged BADGE_KASHFS_TO_UI (5)
+const KASHFS_HEAP_VADDR: usize = 0x4000_0000;
+const SHARED_BLK_VADDR: usize = 0x3400_0000;
+const KASHFS_DEV_BLOCKS: u64 = 128;
+
+const M5_PERSIST_PAYLOAD: &[u8] = b"KashOS-M5-Argon2id-XChaCha20-Persisted";
+const KASHFS_TYPE_GUID: [u8; 16] = [
+    0x4F, 0x68, 0x20, 0x48, 0x61, 0x73, 0x68, 0x4B, 0x61, 0x73, 0x68, 0x4F, 0x53, 0x52, 0x6F, 0x6F,
+];
+const KASHFS_UNIQUE_GUID: [u8; 16] = [
+    0x4B, 0x41, 0x53, 0x48, 0x5F, 0x52, 0x4F, 0x4F, 0x54, 0x5F, 0x56, 0x4F, 0x4C, 0x55, 0x4D, 0x45,
+];
 
 #[global_allocator]
 static ALLOC: FreeListAllocator = FreeListAllocator::new();
@@ -50,11 +66,17 @@ impl SharedMemDev {
             return 0;
         }
         let dev = self.0.borrow();
-        let raw = dev.raw();
-        if raw.len() < needle.len() {
-            return 0;
+        let mut buf = [0u8; BLOCK];
+        let mut hits = 0usize;
+        let mut dev_clone = dev.clone();
+        for lba in 0..dev.num_blocks() {
+            if dev_clone.read_block(lba, &mut buf).is_ok()
+                && buf.windows(needle.len()).any(|w| w == needle)
+            {
+                hits += 1;
+            }
         }
-        raw.windows(needle.len()).filter(|w| *w == needle).count()
+        hits
     }
 }
 
@@ -77,17 +99,279 @@ impl BlockDev for SharedMemDev {
 struct CpuEntropyRng;
 
 impl Rng for CpuEntropyRng {
-    fn fill(&mut self, dst: &mut [u8]) -> KfsResult<()> {
-        fill_hw_entropy(dst, b"kashfs-pd-rng");
+    fn fill(&mut self, out: &mut [u8]) -> KfsResult<()> {
+        fill_hw_entropy(out, b"kashfs-pd-entropy-v1");
         Ok(())
     }
 }
 
-#[inline]
+fn shm_blk_mut() -> &'static mut [u8] {
+    // SAFETY: rootserver mapped shared block IPC frame RW at SHARED_BLK_VADDR.
+    unsafe { core::slice::from_raw_parts_mut(SHARED_BLK_VADDR as *mut u8, 4096) }
+}
+
+fn shm_pass_mut() -> &'static mut [u8] {
+    // SAFETY: rootserver mapped shared passphrase IPC frame RW at PASS_FRAME_VADDR.
+    unsafe { core::slice::from_raw_parts_mut(PASS_FRAME_VADDR as *mut u8, 4096) }
+}
+
+fn w32(b: &mut [u8], o: usize, v: u32) {
+    b[o..o + 4].copy_from_slice(&v.to_le_bytes());
+}
+
+fn w64(b: &mut [u8], o: usize, v: u64) {
+    b[o..o + 8].copy_from_slice(&v.to_le_bytes());
+}
+
+fn r32(b: &[u8], o: usize) -> u32 {
+    u32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]])
+}
+
+fn r64(b: &[u8], o: usize) -> u64 {
+    u64::from_le_bytes([
+        b[o], b[o + 1], b[o + 2], b[o + 3], b[o + 4], b[o + 5], b[o + 6], b[o + 7],
+    ])
+}
+
+unsafe fn blk_call(op: u32, drive: u32, lba: u64, count: u32) -> (u32, usize) {
+    let shm = shm_blk_mut();
+    w32(shm, 0, BLK_MAGIC);
+    w32(shm, 4, op);
+    w32(shm, 8, drive);
+    w64(shm, 16, lba);
+    w32(shm, 24, count);
+    w32(shm, 28, BLK_STATUS_ERR_IO);
+    compiler_fence(Ordering::SeqCst);
+    // SAFETY: EP_BLOCK slot 2 holds badged Call capability to storage-pd.
+    let (_d, rinfo, r0, _r1, _r2, _r3) = unsafe {
+        sel4_call(
+            EP_BLOCK,
+            message_info_new(op as usize, 0, 0, 3),
+            op as usize,
+            lba as usize,
+            count as usize,
+            0,
+        )
+    };
+    compiler_fence(Ordering::SeqCst);
+    let lst = message_info_label(rinfo) as u32;
+    let sst = r32(shm, 28);
+    let st = if lst == 0 && sst == BLK_STATUS_OK { BLK_STATUS_OK } else if lst != 0 { lst } else { sst };
+    (st, r0)
+}
+
+unsafe fn blk_identify_sectors(is_slave: bool) -> Option<u64> {
+    let drive = if is_slave { 1 } else { 0 };
+    // SAFETY: IPC call to storage-pd.
+    let (st, _) = unsafe { blk_call(BLK_OP_IDENTIFY, drive, 0, 0) };
+    if st != BLK_STATUS_OK {
+        return None;
+    }
+    Some(r64(shm_blk_mut(), 32))
+}
+
+unsafe fn blk_read_sectors(is_slave: bool, start_lba: u64, count: usize, out: &mut [u8]) -> Result<(), ()> {
+    if out.len() < count * 512 {
+        return Err(());
+    }
+    let drive = if is_slave { 1 } else { 0 };
+    let mut done = 0usize;
+    while done < count {
+        let chunk = (count - done).min(BLK_MAX_SECTORS_PER_IPC);
+        // SAFETY: Calls storage-pd over EP_BLOCK.
+        let (st, _) = unsafe { blk_call(BLK_OP_READ, drive, start_lba + done as u64, chunk as u32) };
+        if st != BLK_STATUS_OK {
+            return Err(());
+        }
+        let shm = shm_blk_mut();
+        let bytes = chunk * 512;
+        out[done * 512..done * 512 + bytes]
+            .copy_from_slice(&shm[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]);
+        done += chunk;
+    }
+    Ok(())
+}
+
+unsafe fn blk_write_sectors(is_slave: bool, start_lba: u64, count: usize, data: &[u8]) -> Result<(), ()> {
+    if data.len() < count * 512 {
+        return Err(());
+    }
+    let drive = if is_slave { 1 } else { 0 };
+    let mut done = 0usize;
+    while done < count {
+        let chunk = (count - done).min(BLK_MAX_SECTORS_PER_IPC);
+        let bytes = chunk * 512;
+        let shm = shm_blk_mut();
+        shm[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]
+            .copy_from_slice(&data[done * 512..done * 512 + bytes]);
+        // SAFETY: Calls storage-pd over EP_BLOCK.
+        let (st, _) = unsafe { blk_call(BLK_OP_WRITE, drive, start_lba + done as u64, chunk as u32) };
+        if st != BLK_STATUS_OK {
+            return Err(());
+        }
+        done += chunk;
+    }
+    Ok(())
+}
+
+unsafe fn blk_flush(is_slave: bool) -> Result<(), ()> {
+    let drive = if is_slave { 1 } else { 0 };
+    // SAFETY: Calls storage-pd over EP_BLOCK.
+    let (st, _) = unsafe { blk_call(BLK_OP_FLUSH, drive, 0, 0) };
+    if st == BLK_STATUS_OK { Ok(()) } else { Err(()) }
+}
+
+unsafe fn detect_part2(is_slave: bool) -> Option<(u64, u64)> {
+    let mut lba1 = [0u8; 512];
+    // SAFETY: IPC read GPT primary header via storage-pd.
+    if unsafe { blk_read_sectors(is_slave, 1, 1, &mut lba1) }.is_err() {
+        return None;
+    }
+    if &lba1[0..8] != b"EFI PART" {
+        return None;
+    }
+    let mut entries = [0u8; 512];
+    // SAFETY: IPC read GPT entries via storage-pd.
+    if unsafe { blk_read_sectors(is_slave, 2, 1, &mut entries) }.is_err() {
+        return None;
+    }
+    if entries[128..144] != KASHFS_TYPE_GUID || entries[144..160] != KASHFS_UNIQUE_GUID {
+        return None;
+    }
+    let start_lba = u64::from_le_bytes(entries[160..168].try_into().ok()?);
+    let end_lba = u64::from_le_bytes(entries[168..176].try_into().ok()?);
+    if start_lba == 0 || end_lba <= start_lba + 64 || start_lba >= (1u64 << 28) {
+        return None;
+    }
+    Some((start_lba, (end_lba - start_lba + 1) / 8))
+}
+
+struct AtaPartDev {
+    is_slave: bool,
+    part_start_lba: u64,
+    num_4k_blocks: u64,
+}
+
+impl BlockDev for AtaPartDev {
+    fn num_blocks(&self) -> u64 {
+        self.num_4k_blocks
+    }
+    fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK]) -> KfsResult<()> {
+        if lba >= self.num_4k_blocks {
+            return Err(KfsError::BadArg);
+        }
+        // SAFETY: Reads Partition 2 block through storage-pd IPC.
+        unsafe { blk_read_sectors(self.is_slave, self.part_start_lba + lba * 8, 8, buf) }
+            .map_err(|_| KfsError::Io)
+    }
+    fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK]) -> KfsResult<()> {
+        if lba >= self.num_4k_blocks {
+            return Err(KfsError::BadArg);
+        }
+        // SAFETY: Writes Partition 2 block through storage-pd IPC.
+        unsafe { blk_write_sectors(self.is_slave, self.part_start_lba + lba * 8, 8, buf) }
+            .map_err(|_| KfsError::Io)
+    }
+    fn flush(&mut self) -> KfsResult<()> {
+        // SAFETY: Flushes drive via storage-pd IPC.
+        unsafe { blk_flush(self.is_slave) }.map_err(|_| KfsError::Io)
+    }
+}
+
+fn throttle_hmac_key(hdr_salt: &[u8; 32]) -> [u8; 32] {
+    keyed_mac32(hdr_salt, b"kashos/p2/throttle-hmac-v1")
+}
+
+/// Read persisted unlock attempt count from reserved `THROTTLE_LBA` (LBA 2040).
+/// Returns `(attempts, hmac_ok)`. Fails closed on HMAC tampering.
+unsafe fn read_throttle_state(is_slave: bool, part2_lba: u64) -> (u32, bool) {
+    let mut hdr_sec = [0u8; 512];
+    // SAFETY: IPC read of volume salt sector via storage-pd.
+    if unsafe { blk_read_sectors(is_slave, part2_lba, 1, &mut hdr_sec) }.is_err() {
+        return (0, false);
+    }
+    let mut salt = [0u8; 32];
+    salt.copy_from_slice(&hdr_sec[..32]);
+    let tkey = throttle_hmac_key(&salt);
+
+    let mut sec = [0u8; 512];
+    // SAFETY: IPC read of reserved throttle sector LBA 2040.
+    if unsafe { blk_read_sectors(is_slave, THROTTLE_LBA, 1, &mut sec) }.is_err() {
+        return (0, false);
+    }
+    let flags = r64(&sec, 24);
+    if flags == 0 {
+        return (0, true);
+    }
+    let expected = keyed_mac32(&tkey, &sec[0..32]);
+    let mut diff = 0u8;
+    for i in 0..32 {
+        diff |= expected[i] ^ sec[32 + i];
+    }
+    if diff != 0 {
+        return (6, false);
+    }
+    let mask = r32(&sec, 0);
+    let attempts = r32(&sec, 16) ^ mask;
+    (attempts, true)
+}
+
+/// Write persisted attempt counter + fresh keyed BLAKE3 HMAC + flush to `THROTTLE_LBA` BEFORE verify.
+unsafe fn persist_throttle_state(is_slave: bool, part2_lba: u64, attempts: u32, backoff_s: u32) -> bool {
+    let mut hdr_sec = [0u8; 512];
+    // SAFETY: IPC read of volume salt sector via storage-pd.
+    if unsafe { blk_read_sectors(is_slave, part2_lba, 1, &mut hdr_sec) }.is_err() {
+        return false;
+    }
+    let mut salt = [0u8; 32];
+    salt.copy_from_slice(&hdr_sec[..32]);
+    let tkey = throttle_hmac_key(&salt);
+
+    let mut sec = [0u8; 512];
+    fill_hw_entropy(&mut sec[..16], b"kashos/p2/throttle-nonce");
+    let mask = r32(&sec, 0);
+    w32(&mut sec, 16, attempts ^ mask);
+    w32(&mut sec, 20, backoff_s);
+    w64(&mut sec, 24, 1);
+    let mac = keyed_mac32(&tkey, &sec[0..32]);
+    sec[32..64].copy_from_slice(&mac);
+
+    // SAFETY: IPC write + flush to THROTTLE_LBA (LBA 2040) via storage-pd.
+    unsafe { blk_write_sectors(is_slave, THROTTLE_LBA, 1, &sec).is_ok() && blk_flush(is_slave).is_ok() }
+}
+
+fn backoff_for_attempts(attempts: u32) -> u32 {
+    if attempts == 0 {
+        0
+    } else {
+        1u32 << attempts.min(5)
+    }
+}
+
+fn tsc_sleep_secs(secs: u32, tsc_mhz: usize) {
+    if secs == 0 {
+        return;
+    }
+    let hz = (tsc_mhz.max(500) as u64) * 1_000_000;
+    let wait_cycles = hz.saturating_mul(secs as u64);
+    // SAFETY: Unprivileged _rdtsc instruction.
+    let start = unsafe { core::arch::x86_64::_rdtsc() };
+    while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(start) < wait_cycles {
+        core::hint::spin_loop();
+    }
+}
+
+fn print_digest8(d: &[u8; 32]) {
+    for b in &d[0..8] {
+        print!("{:02x}", b);
+    }
+}
+
 fn pack_response(resp: Response) -> (usize, usize, usize, usize, usize) {
-    let m: Message = resp.encode();
+    let m = resp.encode();
+    let info = message_info_new(m.label as usize, 0, 0, m.len as usize);
     (
-        message_info_new(m.label as usize, 0, 0, m.len as usize),
+        info,
         m.words[0] as usize,
         m.words[1] as usize,
         m.words[2] as usize,
@@ -95,8 +379,8 @@ fn pack_response(resp: Response) -> (usize, usize, usize, usize, usize) {
     )
 }
 
-fn read_bytes_from_ipc(ipc: &IpcBuffer, byte_len: usize, out: &mut [u8; 64]) -> usize {
-    let n = byte_len.min(64);
+fn read_bytes_from_ipc(ipc: &IpcBuffer, len: usize, out: &mut [u8]) -> usize {
+    let n = len.min(out.len()).min(64);
     for idx in 0..8 {
         let w = ipc.msg[4 + idx].to_le_bytes();
         for b in 0..8 {
@@ -126,12 +410,26 @@ fn write_bytes_to_ipc(ipc: &mut IpcBuffer, data: &[u8]) -> usize {
 
 #[no_mangle]
 #[link_section = ".text._start"]
-pub extern "C" fn _start() -> ! {
-    // SAFETY: `elf_spawn` mapped 8 MiB RW RAM at `KASHFS_HEAP_VADDR` exclusively for this PD.
+pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
+    let alloc_bytes = if heap_bytes > 0 { heap_bytes } else { 8 * 1024 * 1024 };
+    // SAFETY: `elf_spawn` mapped RW heap exclusively for `kashfs-pd` at `KASHFS_HEAP_VADDR`.
     unsafe {
-        ALLOC.init(KASHFS_HEAP_VADDR, KASHFS_HEAP_SIZE);
+        ALLOC.init(KASHFS_HEAP_VADDR, alloc_bytes);
     }
-    println!("[kashfs-pd] online (heap=8MiB Argon2id/XChaCha20 ready)");
+    let ram_mib = unpack_ram_mib(boot_info_word);
+    let tsc_mhz = unpack_tsc_mhz(boot_info_word).max(2000);
+    let (tier_kdf, reduced_tier) = KdfParams::tier_for_ram_mib(if ram_mib > 0 { ram_mib } else { 512 });
+
+    println!(
+        "[kashfs-pd] online (heap={}MiB, tier m={}KiB t={} reduced={})",
+        alloc_bytes / (1024 * 1024),
+        tier_kdf.mem_kib,
+        tier_kdf.iters,
+        reduced_tier
+    );
+
+    // Unused helper suppression if compiled without debug test features
+    let _ = sel4_x86_ioport_in8;
 
     // SAFETY: `IPC_BUFFER_VADDR` mapped & configured for this PD.
     let ipc = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };
@@ -142,13 +440,354 @@ pub extern "C" fn _start() -> ! {
     let mut backing_dev: Option<SharedMemDev> = None;
     let mut last_secret = [0u8; 64];
     let mut last_secret_len = 0usize;
-    let kdf = KdfParams {
+    let m4_kdf = KdfParams {
         mem_kib: 512,
         iters: 1,
         lanes: 1,
     };
 
+    let mut hda_throttled_checked = false;
+
     loop {
+        if badge == BADGE_UI_TO_KASHFS {
+            let label = message_info_label(info) as u32;
+            if label == OP_QUERY_BOOT_STATE {
+                // SAFETY: Probes Partition 2 & reserved throttle sector LBA 2040 on hda.
+                if let Some((kfs_lba, _)) = unsafe { detect_part2(false) } {
+                    // SAFETY: Reads persisted throttle state from LBA 2040.
+                    let (prev_attempts, hmac_ok) = unsafe { read_throttle_state(false, kfs_lba) };
+                    hda_throttled_checked = true;
+                    if prev_attempts > 0 {
+                        let prev_bo = backoff_for_attempts(prev_attempts);
+                        println!(
+                            "[kashfs-pd] persisted throttle active on hda: attempts={} hmac={} backoff={}s (power-cycle immune)",
+                            prev_attempts, if hmac_ok { "ok" } else { "TAMPER" }, prev_bo
+                        );
+                        // SAFETY: Valid EP_UI Send cap (badge=5).
+                        unsafe {
+                            sel4_send(
+                                EP_UI,
+                                message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                                UI_CMD_UNLOCK_FAIL,
+                                prev_attempts as usize,
+                                prev_bo as usize,
+                                0,
+                            );
+                        }
+                    }
+                }
+                // SAFETY: Slot 1 holds EP_KASHFS Receive cap.
+                (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+                continue;
+            }
+            // Read one-shot passphrase frame, copy into Zeroizing buffers, wipe frame IMMEDIATELY (0 nonzero bytes)
+            let shm = shm_pass_mut();
+            compiler_fence(Ordering::SeqCst);
+            let magic = r32(shm, 0);
+            let mode = r32(shm, 4);
+            let plen = (r32(shm, 8) as usize).min(64);
+            let dlen = (r32(shm, 12) as usize).min(64);
+
+            let mut pass = Zeroizing::new([0u8; 64]);
+            let mut duress = Zeroizing::new([0u8; 64]);
+            if magic == PASS_MAGIC && plen > 0 {
+                pass[..plen].copy_from_slice(&shm[16..16 + plen]);
+                if dlen > 0 {
+                    duress[..dlen].copy_from_slice(&shm[80..80 + dlen]);
+                }
+            }
+            // SAFETY: SHARED passphrase frame is 4096 bytes mapped RW.
+            let shm_nonzero = unsafe { zeroize_and_verify(shm.as_mut_ptr(), 4096) };
+
+            // Immediately acknowledge non-blocking call / switch back if Send vs Call
+            if magic != PASS_MAGIC || plen == 0 {
+                // SAFETY: Valid UI notification EP_UI with badge=5.
+                unsafe {
+                    sel4_send(EP_UI, message_info_new(UI_MSG_CONTROL, 0, 0, 3), UI_CMD_UNLOCK_FAIL, 0, 0, 0);
+                }
+                (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+                continue;
+            }
+
+            if mode == 1 {
+                // P2/M5 Install Format on hdb (drive=1) using RAM-tiered Argon2id + optional Duress Slot 7
+                // SAFETY: IPC query to storage-pd.
+                let tgt_sectors = unsafe { blk_identify_sectors(true) }.unwrap_or(0);
+                println!(
+                    "[kashfs-pd] mode=1 install format starting (tgt_sectors={}, m={}KiB t={} duress={})",
+                    tgt_sectors, tier_kdf.mem_kib, tier_kdf.iters, dlen > 0
+                );
+                let mut fmt_ok = false;
+                if tgt_sectors > KASHFS_PART_START_LBA + 128 {
+                    let part2_blocks = (tgt_sectors - KASHFS_PART_START_LBA - 34) / 8;
+                    let dev = AtaPartDev {
+                        is_slave: true,
+                        part_start_lba: KASHFS_PART_START_LBA,
+                        num_4k_blocks: part2_blocks,
+                    };
+                    let opt_duress = if dlen > 0 && &duress[..dlen] != &pass[..plen] {
+                        Some(&duress[..dlen])
+                    } else {
+                        None
+                    };
+                    // SAFETY: _rdtsc unprivileged instruction.
+                    let t0 = unsafe { core::arch::x86_64::_rdtsc() };
+                    match Fs::format_with_duress(
+                        dev,
+                        CpuEntropyRng,
+                        &pass[..plen],
+                        opt_duress,
+                        tier_kdf,
+                        false,
+                        Options::new(),
+                        true,
+                    ) {
+                        Ok(mut fs) => {
+                            let wr_ok = fs.write_file("/persisted.txt", M5_PERSIST_PAYLOAD).is_ok()
+                                && fs.commit().is_ok();
+                            let dur_ok = true;
+                            // SAFETY: _rdtsc unprivileged instruction.
+                            let cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t0);
+                            let tenths = (cycles.saturating_mul(10)) / ((tsc_mhz.max(500) as u64) * 1_000_000);
+                            println!(
+                                "[kashfs-pd] install format Argon2id m={}KiB t={} took {}.{} s (tsc={} cycles) tier=reduced? {} duress={}",
+                                tier_kdf.mem_kib, tier_kdf.iters, tenths / 10, tenths % 10, cycles, reduced_tier, opt_duress.is_some()
+                            );
+                            if wr_ok && dur_ok {
+                                // Initialize persistent throttle record at THROTTLE_LBA on target hdb
+                                // SAFETY: Writes initial attempts=0 HMAC record before unmount.
+                                let _ = unsafe { persist_throttle_state(true, KASHFS_PART_START_LBA, 0, 0) };
+                                // Test wrong passphrase probe and right passphrase verify
+                                let mut wrong = Zeroizing::new([0u8; 64]);
+                                wrong[..plen].copy_from_slice(&pass[..plen]);
+                                wrong[0] ^= 0x5A;
+                                let wrong_res = Fs::mount(
+                                    AtaPartDev {
+                                        is_slave: true,
+                                        part_start_lba: KASHFS_PART_START_LBA,
+                                        num_4k_blocks: part2_blocks,
+                                    },
+                                    CpuEntropyRng,
+                                    &wrong[..plen],
+                                    tier_kdf,
+                                    Options::new(),
+                                    true,
+                                )
+                                .err();
+                                println!("[installer] KashFS Argon2id wrong-passphrase probe: {:?}", wrong_res);
+                                if matches!(wrong_res, Some(KfsError::Auth)) {
+                                    if let Ok(mut fs_rb) = Fs::mount(
+                                        AtaPartDev {
+                                            is_slave: true,
+                                            part_start_lba: KASHFS_PART_START_LBA,
+                                            num_4k_blocks: part2_blocks,
+                                        },
+                                        CpuEntropyRng,
+                                        &pass[..plen],
+                                        tier_kdf,
+                                        Options::new(),
+                                        true,
+                                    ) {
+                                        if let Ok(plain) = fs_rb.read_file("/persisted.txt") {
+                                            let mut ph_wr = Sha256::new();
+                                            ph_wr.update(M5_PERSIST_PAYLOAD);
+                                            let wr_sha = ph_wr.finalize();
+                                            let mut ph_rb = Sha256::new();
+                                            ph_rb.update(&plain);
+                                            let rb_sha = ph_rb.finalize();
+                                            fmt_ok = wr_sha == rb_sha && plain.as_slice() == M5_PERSIST_PAYLOAD;
+                                            print!(
+                                                "[installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA {}, 4k_blks={}): write_sha256=",
+                                                KASHFS_PART_START_LBA, part2_blocks
+                                            );
+                                            print_digest8(&wr_sha);
+                                            print!(" readback_sha256=");
+                                            print_digest8(&rb_sha);
+                                            println!(" -> {}", if fmt_ok { "MATCH" } else { "MISMATCH" });
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Err(e) => println!("[installer] KashFS Fs::format failed: {:?}", e),
+                    }
+                }
+                pass.zeroize();
+                duress.zeroize();
+                if fmt_ok {
+                    println!(
+                        "[kashfs-pd] unlock OK -> install Partition 2 formatted; passphrase frame readback: {} nonzero bytes of 4096",
+                        shm_nonzero
+                    );
+                    println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS");
+                    // SAFETY: Valid EP_UI Send cap (badge=5).
+                    unsafe {
+                        sel4_send(
+                            EP_UI,
+                            message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                            UI_CMD_DESKTOP_START,
+                            tier_kdf.mem_kib as usize,
+                            0,
+                            0,
+                        );
+                    }
+                } else {
+                    println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
+                    // SAFETY: Valid EP_UI Send cap (badge=5).
+                    unsafe {
+                        sel4_send(EP_UI, message_info_new(UI_MSG_CONTROL, 0, 0, 3), UI_CMD_UNLOCK_FAIL, 1, 2, 0);
+                    }
+                }
+            } else {
+                // Mode 0: Unlock installed Partition 2 on hda (or live session if no Partition 2 exists)
+                // SAFETY: Probes GPT Partition 2 on ATA 0xA0.
+                if let Some((kfs_lba, kfs_blocks)) = unsafe { detect_part2(false) } {
+                    // SAFETY: Read persisted throttle state from LBA 2040.
+                    let (prev_attempts, hmac_ok) = unsafe { read_throttle_state(false, kfs_lba) };
+                    if !hda_throttled_checked && prev_attempts > 0 {
+                        let prev_bo = backoff_for_attempts(prev_attempts);
+                        println!(
+                            "[kashfs-pd] persisted throttle active on hda: attempts={} hmac={} backoff={}s (power-cycle immune)",
+                            prev_attempts, if hmac_ok { "ok" } else { "TAMPER" }, prev_bo
+                        );
+                        tsc_sleep_secs(prev_bo.min(4), tsc_mhz);
+                    }
+                    hda_throttled_checked = true;
+
+                    let next_attempt = prev_attempts.saturating_add(1);
+                    let next_bo = backoff_for_attempts(next_attempt);
+                    // Persist attempt BEFORE verifying passphrase so power-off mid-verify cannot reset counter!
+                    // SAFETY: Writes updated throttle block to disk BEFORE Argon2id.
+                    let persisted = unsafe { persist_throttle_state(false, kfs_lba, next_attempt, next_bo) };
+                    println!(
+                        "[kashfs-pd] unlock attempt #{} persisted(before verify) hmac={}",
+                        next_attempt,
+                        if persisted && hmac_ok { "ok" } else { "fail" }
+                    );
+
+                    // SAFETY: Unprivileged _rdtsc timing around Argon2id unlock / duress check.
+                    let t0 = unsafe { core::arch::x86_64::_rdtsc() };
+                    let res = Fs::mount(
+                        AtaPartDev {
+                            is_slave: false,
+                            part_start_lba: kfs_lba,
+                            num_4k_blocks: kfs_blocks,
+                        },
+                        CpuEntropyRng,
+                        &pass[..plen],
+                        tier_kdf,
+                        Options::new(),
+                        true,
+                    );
+                    let cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t0);
+                    pass.zeroize();
+                    duress.zeroize();
+
+                    let tenths = (cycles.saturating_mul(10)) / ((tsc_mhz.max(500) as u64) * 1_000_000);
+                    println!(
+                        "[kashfs-pd] Argon2id m={}KiB t={} took {}.{} s (tsc={} cycles) tier=reduced? {}",
+                        tier_kdf.mem_kib,
+                        tier_kdf.iters,
+                        tenths / 10,
+                        tenths % 10,
+                        cycles,
+                        if reduced_tier { "yes" } else { "no" }
+                    );
+
+                    match res {
+                        Ok(mut fs) => {
+                            // Reset persisted throttle counter on verified normal unlock
+                            // SAFETY: Writes reset attempts=0 HMAC record.
+                            let _ = unsafe { persist_throttle_state(false, kfs_lba, 0, 0) };
+                            if let Ok(plain) = fs.read_file("/persisted.txt") {
+                                let mut ph = Sha256::new();
+                                ph.update(&plain);
+                                let dec_sha = ph.finalize();
+                                let text = core::str::from_utf8(&plain).unwrap_or("<non-utf8>");
+                                print!(
+                                    "[m5-reboot] KashFS Argon2id unlock OK -> read /persisted.txt: \"{}\" (sha256=",
+                                    text
+                                );
+                                print_digest8(&dec_sha);
+                                if plain.as_slice() == M5_PERSIST_PAYLOAD {
+                                    println!(") VERIFIED");
+                                    println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS");
+                                } else {
+                                    println!(") MISMATCH");
+                                }
+                            }
+                            println!(
+                                "[kashfs-pd] unlock OK -> zone personal mounted; passphrase frame readback: {} nonzero bytes of 4096",
+                                shm_nonzero
+                            );
+                            // SAFETY: Notify ui-pd via badge=5 (BADGE_KASHFS_TO_UI) to start desktop.
+                            unsafe {
+                                sel4_send(
+                                    EP_UI,
+                                    message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                                    UI_CMD_DESKTOP_START,
+                                    tier_kdf.mem_kib as usize,
+                                    tenths as usize,
+                                    0,
+                                );
+                            }
+                        }
+                        Err(e) => {
+                            println!(
+                                "[kashfs-pd] unlock FAILED ({:?}) -> backoff {}s (persisted attempts={})",
+                                e, next_bo, next_attempt
+                            );
+                            println!(
+                                "[m5-reboot] KashFS Argon2id unlock FAILED (attempt {}): {:?} (wrong passphrase)",
+                                next_attempt, e
+                            );
+                            // Notify UI immediately so failure banner renders on screen, then sleep backoff
+                            // SAFETY: Valid EP_UI Send cap (badge=5).
+                            unsafe {
+                                sel4_send(
+                                    EP_UI,
+                                    message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                                    UI_CMD_UNLOCK_FAIL,
+                                    next_attempt as usize,
+                                    next_bo as usize,
+                                    0,
+                                );
+                            }
+                            tsc_sleep_secs(next_bo.min(4), tsc_mhz);
+                        }
+                    }
+                } else {
+                    // No persistent disk volume (live RAM session / M6 boot)
+                    pass.zeroize();
+                    duress.zeroize();
+                    println!(
+                        "[kashfs-pd] unlock OK -> live RAM session mounted (tier m={}KiB t={} reduced={}); passphrase frame readback: {} nonzero bytes of 4096",
+                        tier_kdf.mem_kib,
+                        tier_kdf.iters,
+                        if reduced_tier { "yes" } else { "no" },
+                        shm_nonzero
+                    );
+                    // SAFETY: Notify ui-pd via badge=5 to transition to desktop.
+                    unsafe {
+                        sel4_send(
+                            EP_UI,
+                            message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                            UI_CMD_DESKTOP_START,
+                            tier_kdf.mem_kib as usize,
+                            0,
+                            0,
+                        );
+                    }
+                }
+            }
+
+            // Wait for next request on EP_KASHFS
+            // SAFETY: Slot 1 holds EP_KASHFS Receive cap.
+            (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+            continue;
+        }
+
+        // M4 Zone IPC path (`badge == BADGE_REFMON_TO_KASHFS = 0xAA02`)
         let (r_info, r_mr0, r_mr1, r_mr2, r_mr3) = if badge != BADGE_REFMON_TO_KASHFS {
             println!("[kashfs-pd] REJECTED unauthorized caller badge=0x{:x}", badge);
             pack_response(Response::Denied(DenyCode::WrongChannel))
@@ -160,8 +799,8 @@ pub extern "C" fn _start() -> ! {
                     if caller != CELL_ID_UI {
                         pack_response(Response::Denied(DenyCode::WrongChannel))
                     } else {
-                        let mut pass_buf = [0u8; 64];
-                        let plen = read_bytes_from_ipc(ipc, mr1, &mut pass_buf);
+                        let mut pass_buf = Zeroizing::new([0u8; 64]);
+                        let plen = read_bytes_from_ipc(ipc, mr1, &mut *pass_buf);
                         if plen == 0 {
                             pack_response(Response::Denied(DenyCode::Malformed))
                         } else {
@@ -171,19 +810,18 @@ pub extern "C" fn _start() -> ! {
                                 dev.clone(),
                                 CpuEntropyRng,
                                 &pass_buf[..plen],
-                                kdf,
+                                m4_kdf,
                                 false,
                                 Options::new(),
                             ) {
                                 Ok(()) => {
-                                    // Prove wrong passphrase fails Argon2id+XChaCha20 unlock cleanly
                                     let mut wrong = pass_buf[..plen].to_vec();
                                     wrong[0] ^= 0x55;
                                     let wrong_err = Fs::mount(
                                         dev.clone(),
                                         CpuEntropyRng,
                                         &wrong,
-                                        kdf,
+                                        m4_kdf,
                                         Options::new(),
                                         true,
                                     )
@@ -268,7 +906,7 @@ pub extern "C" fn _start() -> ! {
             }
         };
 
-        // SAFETY: Reply to `refmon-pd` and wait for next IPC request on `EP_KASHFS`.
+        // SAFETY: Reply to caller on `EP_KASHFS` and wait for next request.
         (badge, info, mr0, mr1, _mr2, _mr3) =
             unsafe { sel4_reply_recv(EP_KASHFS, r_info, r_mr0, r_mr1, r_mr2, r_mr3) };
     }

@@ -132,6 +132,39 @@ unsafe fn discover_pci_bar_and_drop_ioport(
     found
 }
 
+/// Shared IPC endpoints & 4 KiB frames allocated once before M4 so `kashfs-pd`, `storage-pd`,
+/// and `ui-pd` form one connected boot path (`input-pd -> ui-pd -> kashfs-pd -> storage-pd`).
+pub struct P2SharedHandles {
+    pub ep_block: usize,
+    pub ep_ui: usize,
+    pub ep_kashfs: usize,
+    pub shm_blk: usize,
+    pub shm_pass: usize,
+}
+
+/// Allocate shared kernel endpoints and 4 KiB IPC frames before spawning PDs.
+pub unsafe fn alloc_p2_handles(
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<P2SharedHandles, usize> {
+    // SAFETY: Rootserver owns initial untyped RAM & monotonically advances `dest_slot`.
+    unsafe {
+        let ep_block = alloc_ep(untyped_cap, dest_slot, ipc)?;
+        let ep_ui = alloc_ep(untyped_cap, dest_slot, ipc)?;
+        let ep_kashfs = alloc_ep(untyped_cap, dest_slot, ipc)?;
+        let shm_blk = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc)?;
+        let shm_pass = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc)?;
+        Ok(P2SharedHandles {
+            ep_block,
+            ep_ui,
+            ep_kashfs,
+            shm_blk,
+            shm_pass,
+        })
+    }
+}
+
 /// Parse `system/kash.toml`, launch unprivileged storage/installer/ui/input/net/gateway PDs,
 /// run P1 negative-fault + badge-policy + crash/restart + rootserver CNode zero-device-cap audit.
 pub unsafe fn run_p1_drivers_and_ui(
@@ -142,6 +175,9 @@ pub unsafe fn run_p1_drivers_and_ui(
     fb_h: usize,
     fb_stride_px: usize,
     fb_bpp: u8,
+    p2h: &P2SharedHandles,
+    ram_mib: usize,
+    tsc_mhz: usize,
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
 ) {
@@ -174,17 +210,17 @@ pub unsafe fn run_p1_drivers_and_ui(
         return;
     };
 
-    // SAFETY: Single-threaded rootserver init allocating shared endpoints & 4K IPC frames.
-    let (ep_driver_fault, ep_block, ep_installer, ep_frame_tx, ep_gw_ctl, shm_blk, shm_net) = unsafe {
+    // SAFETY: Single-threaded rootserver init allocating driver fault/control endpoints & net frame.
+    let (ep_driver_fault, ep_installer, ep_frame_tx, ep_gw_ctl, shm_net) = unsafe {
         let Ok(f) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
-        let Ok(b) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
         let Ok(i) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
         let Ok(ft) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
         let Ok(gc) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
-        let Ok(sb) = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc) else { return; };
         let Ok(sn) = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc) else { return; };
-        (f, b, i, ft, gc, sb, sn)
+        (f, i, ft, gc, sn)
     };
+    let ep_block = p2h.ep_block;
+    let shm_blk = p2h.shm_blk;
 
     // -----------------------------------------------------------------
     // 1. Storage PD + Installer PD (M5)
@@ -275,17 +311,28 @@ pub unsafe fn run_p1_drivers_and_ui(
             ipc,
         )
     };
+    let mut disk_mode = 0usize;
     if installer_dom.is_ok() {
-        // SAFETY: Invokes installer-pd synchronously to run M5 flow over EP_BLOCK -> storage-pd.
-        let _ = unsafe { sel4_syscall(ep_installer, message_info_new(1, 0, 0, 1), 1, 0, 0, 0) };
+        // SAFETY: Invokes installer-pd synchronously to run M5 partition check/setup over EP_BLOCK.
+        let (_d, _ri, _ok, mode, _, _) =
+            unsafe { sel4_syscall(ep_installer, message_info_new(1, 0, 0, 1), 1, 0, 0, 0) };
+        disk_mode = mode;
     } else {
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
     }
 
+    let boot_info_word = pack_boot_info_word(
+        ram_mib,
+        tsc_mhz,
+        ram_mib < 440,
+        disk_mode == 1,
+        disk_mode == 2,
+    );
+
     // -----------------------------------------------------------------
-    // 2. M6 UI Compositor + PS/2 Input PDs
+    // 2. M6 + P2 UI Compositor + PS/2 Input PDs
     // -----------------------------------------------------------------
-    // SAFETY: Spawns ui-pd & input-pd.
+    // SAFETY: Spawns ui-pd & input-pd wired to kashfs-pd for connected P2 unlock.
     unsafe {
         crate::ui::run_milestone_m6(
             bi,
@@ -295,6 +342,8 @@ pub unsafe fn run_p1_drivers_and_ui(
             fb_h,
             fb_stride_px,
             fb_bpp,
+            p2h,
+            boot_info_word,
             dest_slot,
             ipc,
         );

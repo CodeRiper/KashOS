@@ -8,3 +8,4 @@ publish = false
 pd_rt = { path = "../pd_rt" }
 kash-abi = { path = "../../crates/kash-abi" }
 kashfs = { path = "../../crates/kashfs", default-features = false, features = ["cascade"] }
+zeroize = { version = "1.5", default-features = false }
