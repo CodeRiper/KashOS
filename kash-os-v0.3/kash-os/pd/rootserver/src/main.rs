@@ -26,12 +26,12 @@ mod cells;
 mod driverbox;
 mod elf_spawn;
 mod m4_ipc;
-mod protections;
+mod manifest;
 mod opsec;
 mod hwprobe;
-mod network;
+mod protections;
 mod refmon;
-mod storage;
+mod supervisor;
 mod syscall;
 mod ui;
 
@@ -46,7 +46,7 @@ use syscall::{
     sel4_tcb_suspend, sel4_tcb_write_registers, sel4_untyped_retype,
     sel4_x86_page_directory_map, sel4_x86_page_map, sel4_x86_page_table_map,
     sel4_x86_page_unmap, sel4_x86_pdpt_map, UserContext, CAP_INIT_THREAD_ASID_POOL,
-    CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB, CAP_INIT_THREAD_VSPACE, CAP_IO_PORT_CONTROL,
+    CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB, CAP_INIT_THREAD_VSPACE,
     FAULT_CAP_FAULT, FAULT_USER_EXCEPTION, FAULT_VM_FAULT, OBJ_CNODE, OBJ_ENDPOINT, OBJ_TCB,
     OBJ_X64_PML4, OBJ_X86_4K, OBJ_X86_PAGE_DIR, OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
 };
@@ -138,15 +138,15 @@ static CHILD_C_CODE: [u8; 34] = [
     0xeb, 0xfc,                               // jmp -4
 ];
 
-struct SpawnedDomain {
-    cnode: usize,
-    tcb: usize,
-    pml4: usize,
-    code_frame: usize,
+pub struct SpawnedDomain {
+    pub cnode: usize,
+    pub tcb: usize,
+    pub pml4: usize,
+    pub code_frame: usize,
 }
 
 /// Spawns a child protection domain with isolated CSpace and VSpace.
-unsafe fn spawn_child_domain(
+pub unsafe fn spawn_child_domain(
     name: &'static str,
     code: &[u8],
     root_ep: usize,
@@ -685,17 +685,10 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         }
 
         // -----------------------------------------------------------------
-        // Milestone M5: Storage Drivers, KashFS, & Real Installer
+        // Phase P1 + M5/M6/M7: Manifest-driven Unprivileged Drivers & UI
         // -----------------------------------------------------------------
         unsafe {
-            storage::run_milestone_m5(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
-        }
-
-        // -----------------------------------------------------------------
-        // Milestone M6: Isolated UI Compositor (GOP) & PS/2 Input PDs
-        // -----------------------------------------------------------------
-        unsafe {
-            ui::run_milestone_m6(
+            supervisor::run_p1_drivers_and_ui(
                 bi,
                 untyped_cap,
                 fb_paddr,
@@ -706,13 +699,6 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 &mut dest_slot,
                 ipc,
             );
-        }
-
-        // -----------------------------------------------------------------
-        // Milestone M7: Real PCI NIC, Random MAC & e1000 WireGuard TX
-        // -----------------------------------------------------------------
-        unsafe {
-            network::run_milestone_m7(bi, CAP_IO_PORT_CONTROL, untyped_cap, &mut dest_slot, ipc);
         }
 
         // -----------------------------------------------------------------

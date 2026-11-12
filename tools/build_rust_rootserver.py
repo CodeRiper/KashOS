@@ -18,6 +18,10 @@ CHILD_PDS = [
     "cell_pd",
     "input_pd",
     "ui_pd",
+    "storage_pd",
+    "installer_pd",
+    "net_pd",
+    "gateway_pd",
 ]
 
 

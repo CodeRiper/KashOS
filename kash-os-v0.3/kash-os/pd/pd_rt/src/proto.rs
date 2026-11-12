@@ -43,3 +43,54 @@ pub const CMD_KFS_PUT: usize = 8;
 pub const CMD_KFS_GET: usize = 9;
 pub const CMD_KFS_SCAN_RAW: usize = 10;
 pub const CMD_QUERY_AUDIT: usize = 11;
+
+// ---------------------------------------------------------------------------
+// P1 Block Storage IPC Protocol (storage-pd <-> installer-pd / kashfs-pd / supervisor)
+// ---------------------------------------------------------------------------
+
+pub const BADGE_STORAGE_INSTALLER: usize = 0xB001;
+pub const BADGE_STORAGE_KASHFS: usize = 0xB002;
+pub const BADGE_STORAGE_SUPERVISOR: usize = 0xB0FF;
+
+pub const BLK_MAGIC: u32 = 0x4B42_4C4B; // "KBLK"
+pub const BLK_DATA_OFFSET: usize = 64;
+pub const BLK_MAX_SECTORS_PER_IPC: usize = 7; // 7 * 512 = 3584 bytes (fits inside 4096 - 64)
+
+pub const BLK_OP_IDENTIFY: u32 = 1;
+pub const BLK_OP_READ: u32 = 2;
+pub const BLK_OP_WRITE: u32 = 3;
+pub const BLK_OP_FLUSH: u32 = 4;
+pub const BLK_OP_INFO: u32 = 5;
+pub const BLK_OP_PING: u32 = 6;
+pub const BLK_OP_TEST_FAULT: u32 = 7;
+
+pub const BLK_STATUS_OK: u32 = 0;
+pub const BLK_STATUS_ERR_IO: u32 = 1;
+pub const BLK_STATUS_ERR_DENIED: u32 = 2;
+pub const BLK_STATUS_ERR_MALFORMED: u32 = 3;
+pub const BLK_STATUS_ERR_NO_DEVICE: u32 = 4;
+
+// ---------------------------------------------------------------------------
+// P1 Network Driver IPC Protocol (net-pd <-> gateway-pd / supervisor)
+// ---------------------------------------------------------------------------
+
+pub const BADGE_GW_TO_NET: usize = 0xC001;
+pub const BADGE_NET_SUPERVISOR: usize = 0xC0FF;
+
+pub const NET_MAGIC: u32 = 0x4B4E_4554; // "KNET"
+pub const NET_DATA_OFFSET: usize = 64;
+pub const NET_MAX_FRAME_LEN: usize = 2048;
+
+pub const NET_OP_TX_FRAME: u32 = 1;
+pub const NET_OP_POLL_RX: u32 = 2;
+pub const NET_OP_INIT_NIC: u32 = 3;
+pub const NET_OP_GET_STATS: u32 = 4;
+pub const NET_OP_PROBE: u32 = 5;
+pub const NET_OP_PING: u32 = 6;
+pub const NET_OP_TEST_FAULT: u32 = 7;
+
+pub const NET_STATUS_OK: u32 = 0;
+pub const NET_STATUS_NO_RX: u32 = 1;
+pub const NET_STATUS_DENIED: u32 = 2;
+pub const NET_STATUS_NO_NIC: u32 = 3;
+pub const NET_STATUS_ERR_IO: u32 = 4;

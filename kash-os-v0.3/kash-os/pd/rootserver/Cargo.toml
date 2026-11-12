@@ -6,6 +6,3 @@ publish = false
 
 [dependencies]
 pd_rt = { path = "../pd_rt" }
-kashfs = { path = "../../crates/kashfs", default-features = false, features = ["cascade"] }
-kash-wg = { path = "../../crates/kash-wg" }
-zeroize = { version = "1.5", default-features = false }

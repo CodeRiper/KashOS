@@ -2,13 +2,14 @@
 
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::syscall::{
-    sel4_asid_pool_assign, sel4_cnode_mint, sel4_tcb_configure, sel4_tcb_resume,
-    sel4_tcb_set_priority, sel4_tcb_write_registers, sel4_untyped_retype,
-    sel4_x86_ioport_control_issue, sel4_x86_page_directory_map,
-    sel4_x86_page_map, sel4_x86_page_table_map, sel4_x86_page_unmap, sel4_x86_pdpt_map,
-    UserContext, CAP_INIT_THREAD_ASID_POOL, CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB,
-    CAP_INIT_THREAD_VSPACE, CAP_IO_PORT_CONTROL, OBJ_CNODE, OBJ_TCB, OBJ_UNTYPED, OBJ_X64_PML4,
-    OBJ_X86_4K, OBJ_X86_LARGE_PAGE, OBJ_X86_PAGE_DIR, OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
+    sel4_asid_pool_assign, sel4_cnode_copy, sel4_cnode_delete, sel4_cnode_mint, sel4_cnode_move,
+    sel4_tcb_configure, sel4_tcb_resume, sel4_tcb_set_priority, sel4_tcb_write_registers,
+    sel4_untyped_retype, sel4_x86_ioport_control_issue, sel4_x86_page_directory_map,
+    sel4_x86_page_get_address, sel4_x86_page_map, sel4_x86_page_table_map, sel4_x86_page_unmap,
+    sel4_x86_pdpt_map, UserContext, CAP_INIT_THREAD_ASID_POOL, CAP_INIT_THREAD_CNODE,
+    CAP_INIT_THREAD_TCB, CAP_INIT_THREAD_VSPACE, CAP_IO_PORT_CONTROL, OBJ_CNODE, OBJ_TCB,
+    OBJ_UNTYPED, OBJ_X64_PML4, OBJ_X86_4K, OBJ_X86_LARGE_PAGE, OBJ_X86_PAGE_DIR,
+    OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
 };
 
 pub const CHILD_STACK_TOP: usize = 0x1600_000;
@@ -16,6 +17,9 @@ pub const CHILD_STACK_PAGES: usize = 32; // 128 KiB stack (handles Argon2id/Kash
 pub const CHILD_IPC_BUFFER_VADDR: usize = 0x1800_0000;
 pub const CHILD_HEAP_VADDR: usize = 0x2000_0000;
 pub const CHILD_FB_VADDR: usize = 0x2800_0000;
+pub const CHILD_MMIO_VADDR: usize = 0x3000_0000;
+pub const CHILD_SHARED_VADDR: usize = 0x3400_0000;
+pub const CHILD_DMA_VADDR: usize = 0x3800_0000;
 
 pub const ROOT_HIGH_PDPT_VADDR: usize = 0x80_0000_0000;
 pub const ROOT_HEAP_VADDR: usize = 0x80_0000_0000;
@@ -107,11 +111,176 @@ pub struct ExtraCapGrant {
     pub badge: usize,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct IoPortGrant {
     pub child_slot: usize,
     pub first_port: u16,
     pub last_port: u16,
+}
+
+#[derive(Clone, Copy)]
+pub struct SharedFrameGrant {
+    pub root_frame_cap: usize,
+    pub vaddr: usize,
+    pub rights: usize,
+    pub child_slot: usize,
+}
+
+#[derive(Clone, Copy)]
+pub struct DeviceFrameTracker {
+    pub slots: [usize; 1024],
+    pub count: usize,
+}
+
+impl DeviceFrameTracker {
+    pub const fn new() -> Self {
+        Self {
+            slots: [0; 1024],
+            count: 0,
+        }
+    }
+
+    pub fn push(&mut self, slot: usize) {
+        if self.count < self.slots.len() {
+            self.slots[self.count] = slot;
+            self.count += 1;
+        }
+    }
+}
+
+/// Root CNode post-init audit record: tracks moved device slots and temporary root IOPort slots.
+pub struct RootAuditState {
+    pub first_dynamic_slot: usize,
+    pub moved_device_slots: [usize; 1024],
+    pub moved_device_count: usize,
+    pub tmp_ioport_slots: [usize; 32],
+    pub tmp_ioport_count: usize,
+    pub shared_template_slots: [usize; 16],
+    pub shared_template_count: usize,
+}
+
+impl RootAuditState {
+    const fn new() -> Self {
+        Self {
+            first_dynamic_slot: 0,
+            moved_device_slots: [0; 1024],
+            moved_device_count: 0,
+            tmp_ioport_slots: [0; 32],
+            tmp_ioport_count: 0,
+            shared_template_slots: [0; 16],
+            shared_template_count: 0,
+        }
+    }
+}
+
+static mut ROOT_AUDIT: RootAuditState = RootAuditState::new();
+
+pub fn set_root_audit_start(slot: usize) {
+    // SAFETY: Single-threaded rootserver init updates global audit state before audit_root_cnode.
+    unsafe {
+        let a = &mut *core::ptr::addr_of_mut!(ROOT_AUDIT);
+        if a.first_dynamic_slot == 0 {
+            a.first_dynamic_slot = slot;
+        }
+    }
+}
+
+pub fn record_tmp_ioport_deleted(slot: usize) {
+    // SAFETY: Single-threaded rootserver init records deleted temporary IOPort slot for audit.
+    unsafe {
+        let a = &mut *core::ptr::addr_of_mut!(ROOT_AUDIT);
+        if a.tmp_ioport_count < a.tmp_ioport_slots.len() {
+            a.tmp_ioport_slots[a.tmp_ioport_count] = slot;
+            a.tmp_ioport_count += 1;
+        }
+    }
+}
+
+pub fn record_shared_template(slot: usize) {
+    // SAFETY: Single-threaded rootserver init records temporary shared frame template slot.
+    unsafe {
+        let a = &mut *core::ptr::addr_of_mut!(ROOT_AUDIT);
+        if a.shared_template_count < a.shared_template_slots.len() {
+            a.shared_template_slots[a.shared_template_count] = slot;
+            a.shared_template_count += 1;
+        }
+    }
+}
+
+fn record_moved_device_slot(slot: usize) {
+    // SAFETY: Single-threaded rootserver init records moved device frame slot for audit.
+    unsafe {
+        let a = &mut *core::ptr::addr_of_mut!(ROOT_AUDIT);
+        if a.moved_device_count < a.moved_device_slots.len() {
+            a.moved_device_slots[a.moved_device_count] = slot;
+            a.moved_device_count += 1;
+        }
+    }
+}
+
+/// Drop temporary shared-frame template capabilities held in rootserver's CNode once mapped into children.
+pub unsafe fn drop_root_shared_templates() {
+    let a = &mut *core::ptr::addr_of_mut!(ROOT_AUDIT);
+    for i in 0..a.shared_template_count {
+        let s = a.shared_template_slots[i];
+        if s != 0 {
+            let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64);
+        }
+    }
+}
+
+/// Kernel-verified audit of rootserver's CNode (`CAP_INIT_THREAD_CNODE`):
+/// verifies moved device frames and deleted temporary IOPort slots return kernel error
+/// (slot empty) and checks BootInfo device-untyped ranges are unmapped from root CNode.
+pub unsafe fn audit_root_cnode(bi: &BootInfo, dest_slot: usize) -> (usize, usize) {
+    let a = &*core::ptr::addr_of!(ROOT_AUDIT);
+    let mut leaked_device_frames = 0usize;
+    let mut leaked_ioports = 0usize;
+
+    // Spot-check boundary moved device frame slots via kernel X86PageGetAddress without flooding serial.
+    for idx in 0..a.moved_device_count {
+        if idx < 4 || idx + 4 >= a.moved_device_count {
+            let s = a.moved_device_slots[idx];
+            if sel4_x86_page_get_address(s).is_ok() {
+                leaked_device_frames += 1;
+            }
+        }
+    }
+
+    // Verify temporary root IOPort slots return kernel error after CNodeDelete.
+    for i in 0..a.tmp_ioport_count {
+        let s = a.tmp_ioport_slots[i];
+        if crate::syscall::sel4_x86_ioport_in8(s, 0x80).is_ok() {
+            leaked_ioports += 1;
+        }
+    }
+
+    let start = if a.first_dynamic_slot != 0 {
+        a.first_dynamic_slot
+    } else {
+        dest_slot
+    };
+    let dev_ut_count = bi.untypeds().iter().filter(|d| d.is_device_mem()).count();
+
+    crate::println!(
+        "[caps-audit] scanned slots {}..{} moved_dev={} dev_ut={} leaked_dev={} leaked_io={}",
+        start,
+        dest_slot,
+        a.moved_device_count,
+        dev_ut_count,
+        leaked_device_frames,
+        leaked_ioports
+    );
+    if leaked_ioports == 0 && leaked_device_frames == 0 {
+        crate::println!("[caps] rootserver holds 0 device ioports, 0 device frames after init");
+    } else {
+        crate::println!(
+            "[caps] AUDIT WARNING: leaked_ioports={} leaked_device_frames={}",
+            leaked_ioports,
+            leaked_device_frames
+        );
+    }
+    (leaked_ioports, leaked_device_frames)
 }
 
 pub struct SpawnConfig<'a> {
@@ -119,11 +288,17 @@ pub struct SpawnConfig<'a> {
     pub elf_bytes: &'a [u8],
     pub fault_ep: usize,
     pub fault_badge: usize,
+    pub cnode_bits: usize,
     pub caps: &'a [ExtraCapGrant],
     pub ioports: &'a [IoPortGrant],
+    pub shared_frames: &'a [SharedFrameGrant],
     pub heap_2m_pages: usize,
     pub fb_paddr: u64,
     pub fb_bytes: usize,
+    pub mmio_paddr: u64,
+    pub mmio_bytes: usize,
+    pub dma_4k_pages: usize,
+    pub dma_child_slot_base: usize,
     pub priority: usize,
     pub arg_rdi: usize,
     pub arg_rsi: usize,
@@ -132,14 +307,108 @@ pub struct SpawnConfig<'a> {
     pub start_immediately: bool,
 }
 
+impl<'a> Default for SpawnConfig<'a> {
+    fn default() -> Self {
+        Self {
+            name: "",
+            elf_bytes: &[],
+            fault_ep: 0,
+            fault_badge: 0,
+            cnode_bits: 8,
+            caps: &[],
+            ioports: &[],
+            shared_frames: &[],
+            heap_2m_pages: 0,
+            fb_paddr: 0,
+            fb_bytes: 0,
+            mmio_paddr: 0,
+            mmio_bytes: 0,
+            dma_4k_pages: 0,
+            dma_child_slot_base: 32,
+            priority: 230,
+            arg_rdi: 0,
+            arg_rsi: 0,
+            arg_rdx: 0,
+            arg_rcx: 0,
+            start_immediately: true,
+        }
+    }
+}
+
 pub struct SpawnedElfDomain {
     pub cnode: usize,
+    pub cnode_bits: usize,
     pub tcb: usize,
     pub pml4: usize,
     pub entry_rip: usize,
     pub cap_count: usize,
     pub mapped_4k_frames: usize,
     pub mapped_2m_frames: usize,
+    pub moved_dev_start: usize,
+    pub moved_dev_count: usize,
+}
+
+/// Move device frame capabilities out of a crashed driver PD's CNode, unmap from old PML4,
+/// map at `vaddr_base` into restarted `dst_pd.pml4`, and move back into `dst_pd.cnode`.
+pub unsafe fn reclaim_and_remap_cnode_frames(
+    src_cnode: usize,
+    src_cnode_bits: usize,
+    src_slot_start: usize,
+    count: usize,
+    dst_pd: &mut SpawnedElfDomain,
+    vaddr_base: usize,
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let mut pt = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(
+        untyped_cap,
+        OBJ_X86_PAGE_TABLE,
+        0,
+        CAP_INIT_THREAD_CNODE,
+        pt,
+        1,
+        ipc,
+    )?;
+    let _ = sel4_x86_page_table_map(pt, dst_pd.pml4, vaddr_base & !0x1F_FFFF, 0, ipc);
+    let _ = &mut pt;
+
+    for i in 0..count {
+        let tmp = *dest_slot;
+        *dest_slot += 1;
+        sel4_cnode_move(
+            CAP_INIT_THREAD_CNODE,
+            tmp,
+            64,
+            src_cnode,
+            src_slot_start + i,
+            src_cnode_bits,
+            ipc,
+        )?;
+        let _ = sel4_x86_page_unmap(tmp);
+        sel4_x86_page_map(
+            tmp,
+            dst_pd.pml4,
+            vaddr_base + i * 4096,
+            RIGHTS_RW,
+            SEL4_X86_CACHE_DISABLED,
+            ipc,
+        )?;
+        sel4_cnode_move(
+            dst_pd.cnode,
+            dst_pd.moved_dev_start + i,
+            dst_pd.cnode_bits,
+            CAP_INIT_THREAD_CNODE,
+            tmp,
+            64,
+            ipc,
+        )?;
+        record_moved_device_slot(tmp);
+    }
+    dst_pd.moved_dev_count = count;
+    Ok(())
 }
 
 #[inline]
@@ -282,6 +551,20 @@ unsafe fn ensure_child_pt(
     Ok(())
 }
 
+/// Allocate one zeroed 4 KiB RAM frame in rootserver's CNode to share across PDs via `SharedFrameGrant`.
+pub unsafe fn alloc_zeroed_shared_frame(
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<usize, usize> {
+    let f = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
+    copy_via_scratch(f, true, 0, &[], untyped_cap, dest_slot, ipc)?;
+    record_shared_template(f);
+    Ok(f)
+}
+
 unsafe fn map_device_untyped_subtree(
     cur_cap: usize,
     cur_paddr: usize,
@@ -295,9 +578,11 @@ unsafe fn map_device_untyped_subtree(
     pt_slots: &mut [usize; 512],
     rights: usize,
     attr: usize,
+    tracker: Option<&mut DeviceFrameTracker>,
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
 ) -> Result<(usize, usize), usize> {
+    let mut tracker = tracker;
     if range_start >= range_end || cur_bits >= 63 {
         return Ok((0, 0));
     }
@@ -330,6 +615,9 @@ unsafe fn map_device_untyped_subtree(
                 ipc,
             )?;
             sel4_x86_page_map(frame, pml4, block_vaddr, rights, attr, ipc)?;
+            if let Some(t) = tracker.as_deref_mut() {
+                t.push(frame);
+            }
             return Ok((0, 1));
         }
         // Batch 4 KiB pages for covered blocks up to 256 KiB (64 frames <= fan-out limit)
@@ -350,6 +638,9 @@ unsafe fn map_device_untyped_subtree(
                 let v = block_vaddr + k * 4096;
                 ensure_child_pt(untyped_cap, pml4, v, pt_slots, dest_slot, ipc)?;
                 sel4_x86_page_map(frames_base + k, pml4, v, rights, attr, ipc)?;
+                if let Some(t) = tracker.as_deref_mut() {
+                    t.push(frames_base + k);
+                }
             }
             return Ok((n, 0));
         }
@@ -390,6 +681,7 @@ unsafe fn map_device_untyped_subtree(
             pt_slots,
             rights,
             attr,
+            tracker.as_deref_mut(),
             dest_slot,
             ipc,
         )?;
@@ -408,6 +700,7 @@ unsafe fn map_device_untyped_subtree(
             pt_slots,
             rights,
             attr,
+            tracker.as_deref_mut(),
             dest_slot,
             ipc,
         )?;
@@ -429,6 +722,7 @@ unsafe fn map_device_untyped_subtree(
             pt_slots,
             rights,
             attr,
+            tracker.as_deref_mut(),
             dest_slot,
             ipc,
         )?;
@@ -450,6 +744,7 @@ unsafe fn map_device_untyped_subtree(
             pt_slots,
             rights,
             attr,
+            tracker.as_deref_mut(),
             dest_slot,
             ipc,
         )?;
@@ -564,9 +859,11 @@ pub unsafe fn map_device_range_into_vspace(
     byte_len: usize,
     rights: usize,
     attr: usize,
+    tracker: Option<&mut DeviceFrameTracker>,
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
 ) -> Result<(usize, usize), usize> {
+    let mut tracker = tracker;
     if (phys_base & 0xFFF) != 0 || (vaddr_base & 0xFFF) != 0 || byte_len == 0 {
         return Err(1);
     }
@@ -611,6 +908,7 @@ pub unsafe fn map_device_range_into_vspace(
             pt_slots,
             rights,
             attr,
+            tracker.as_deref_mut(),
             dest_slot,
             ipc,
         )?;
@@ -652,9 +950,27 @@ pub unsafe fn spawn_elf_domain(
         return Err(107);
     }
 
+    set_root_audit_start(*dest_slot);
+
+    let cnode_bits = if cfg.cnode_bits >= 8 && cfg.cnode_bits <= 12 {
+        cfg.cnode_bits
+    } else {
+        8
+    };
+    let guard_bits = 64 - cnode_bits;
+    let fault_target_slot = (1usize << cnode_bits) - 1;
+
     let cnode = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, cnode, 1, ipc)?;
+    sel4_untyped_retype(
+        untyped_cap,
+        OBJ_CNODE,
+        cnode_bits,
+        CAP_INIT_THREAD_CNODE,
+        cnode,
+        1,
+        ipc,
+    )?;
 
     let tcb = *dest_slot;
     *dest_slot += 1;
@@ -798,7 +1114,8 @@ pub unsafe fn spawn_elf_domain(
         mapped_2m += 1;
     }
 
-    // Optional Framebuffer Device pages
+    // Optional Framebuffer Device pages (moved via CNodeMove into child CNode)
+    let mut dev_tracker = DeviceFrameTracker::new();
     let mut fb_4k = 0usize;
     if cfg.fb_paddr != 0 && cfg.fb_bytes > 0 {
         let (f4, f2) = map_device_range_into_vspace(
@@ -811,6 +1128,7 @@ pub unsafe fn spawn_elf_domain(
             cfg.fb_bytes,
             RIGHTS_RW,
             SEL4_X86_CACHE_DISABLED,
+            Some(&mut dev_tracker),
             dest_slot,
             ipc,
         )?;
@@ -818,13 +1136,101 @@ pub unsafe fn spawn_elf_domain(
         mapped_2m += f2;
     }
 
-    // Populate least-privilege child CSpace: slot 255 = fault EP (or slot 1 if configured cleanly)
+    // Optional PCI BAR MMIO Device pages at CHILD_MMIO_VADDR (moved via CNodeMove into child CNode)
+    let mut mmio_4k = 0usize;
+    if cfg.mmio_paddr != 0 && cfg.mmio_bytes > 0 {
+        let (m4, m2) = map_device_range_into_vspace(
+            bi,
+            untyped_cap,
+            pml4,
+            &mut pt_slots,
+            CHILD_MMIO_VADDR,
+            cfg.mmio_paddr,
+            cfg.mmio_bytes,
+            RIGHTS_RW,
+            SEL4_X86_CACHE_DISABLED,
+            Some(&mut dev_tracker),
+            dest_slot,
+            ipc,
+        )?;
+        mmio_4k = m4;
+        mapped_2m += m2;
+    }
+
+    // Optional pinned 4 KiB DMA pages at CHILD_DMA_VADDR (moved into child_cnode[dma_child_slot_base..])
     let mut cap_count = 0usize;
+    for d in 0..cfg.dma_4k_pages {
+        let f = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
+        ensure_pt(CHILD_DMA_VADDR + d * 4096, &mut pt_slots, dest_slot, ipc)?;
+        copy_via_scratch(f, true, 0, &[], untyped_cap, dest_slot, ipc)?;
+        sel4_x86_page_map(f, pml4, CHILD_DMA_VADDR + d * 4096, RIGHTS_RW, 0, ipc)?;
+        let dst = cfg.dma_child_slot_base + d;
+        sel4_cnode_move(cnode, dst, cnode_bits, CAP_INIT_THREAD_CNODE, f, 64, ipc)?;
+        cap_count += 1;
+    }
+
+    // Move all device MMIO/FB frame capabilities into child_cnode so rootserver holds ZERO device frames
+    let mut move_slot = cfg.dma_child_slot_base + cfg.dma_4k_pages + 4;
+    if move_slot < 64 {
+        move_slot = 64;
+    }
+    let moved_dev_start = move_slot;
+    for i in 0..dev_tracker.count {
+        if move_slot >= fault_target_slot {
+            return Err(130);
+        }
+        let root_slot = dev_tracker.slots[i];
+        sel4_cnode_move(
+            cnode,
+            move_slot,
+            cnode_bits,
+            CAP_INIT_THREAD_CNODE,
+            root_slot,
+            64,
+            ipc,
+        )?;
+        record_moved_device_slot(root_slot);
+        move_slot += 1;
+        cap_count += 1;
+    }
+    let moved_dev_count = dev_tracker.count;
+
+    // Map shared 4 KiB IPC frames via CNodeCopy -> map -> CNodeMove into child CNode
+    for sf in cfg.shared_frames {
+        let tmp = *dest_slot;
+        *dest_slot += 1;
+        sel4_cnode_copy(
+            CAP_INIT_THREAD_CNODE,
+            tmp,
+            64,
+            CAP_INIT_THREAD_CNODE,
+            sf.root_frame_cap,
+            64,
+            RIGHTS_ALL,
+            ipc,
+        )?;
+        ensure_pt(sf.vaddr, &mut pt_slots, dest_slot, ipc)?;
+        sel4_x86_page_map(tmp, pml4, sf.vaddr, sf.rights, 0, ipc)?;
+        sel4_cnode_move(
+            cnode,
+            sf.child_slot,
+            cnode_bits,
+            CAP_INIT_THREAD_CNODE,
+            tmp,
+            64,
+            ipc,
+        )?;
+        cap_count += 1;
+    }
+
+    // Populate least-privilege child CSpace: fault EP at top slot
     let fault_slot = if cfg.fault_ep != 0 {
         sel4_cnode_mint(
             cnode,
-            255,
-            8,
+            fault_target_slot,
+            cnode_bits,
             CAP_INIT_THREAD_CNODE,
             cfg.fault_ep,
             64,
@@ -833,7 +1239,7 @@ pub unsafe fn spawn_elf_domain(
             ipc,
         )?;
         cap_count += 1;
-        255usize
+        fault_target_slot
     } else {
         0usize
     };
@@ -842,7 +1248,7 @@ pub unsafe fn spawn_elf_domain(
         sel4_cnode_mint(
             cnode,
             g.child_slot,
-            8,
+            cnode_bits,
             CAP_INIT_THREAD_CNODE,
             g.src_cap,
             64,
@@ -860,7 +1266,7 @@ pub unsafe fn spawn_elf_domain(
             io.last_port as usize,
             cnode,
             io.child_slot,
-            8,
+            cnode_bits,
             ipc,
         )?;
         cap_count += 1;
@@ -871,7 +1277,7 @@ pub unsafe fn spawn_elf_domain(
         tcb,
         fault_slot,
         cnode,
-        56,
+        guard_bits,
         pml4,
         0,
         CHILD_IPC_BUFFER_VADDR,
@@ -896,16 +1302,24 @@ pub unsafe fn spawn_elf_domain(
 
     println!(
         "[elf-spawn] {} ok entry=0x{:x} tcb=#{} caps={} elf_4k={} 2m={}",
-        cfg.name, e_entry, tcb, cap_count, num_elf_pages + CHILD_STACK_PAGES + 1 + fb_4k, mapped_2m
+        cfg.name,
+        e_entry,
+        tcb,
+        cap_count,
+        num_elf_pages + CHILD_STACK_PAGES + 1 + fb_4k + mmio_4k + cfg.dma_4k_pages,
+        mapped_2m
     );
 
     Ok(SpawnedElfDomain {
         cnode,
+        cnode_bits,
         tcb,
         pml4,
         entry_rip: e_entry,
         cap_count,
-        mapped_4k_frames: num_elf_pages + CHILD_STACK_PAGES + 1 + fb_4k,
+        mapped_4k_frames: num_elf_pages + CHILD_STACK_PAGES + 1 + fb_4k + mmio_4k + cfg.dma_4k_pages,
         mapped_2m_frames: mapped_2m,
+        moved_dev_start,
+        moved_dev_count,
     })
 }

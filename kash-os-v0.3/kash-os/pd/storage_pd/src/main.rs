@@ -1,0 +1,439 @@
+//! KashOS Unprivileged ATA PIO Block Driver Protection Domain (`storage-pd`).
+//! Holds ONLY IOPorts 0x1F0..=0x1F7 (slot 10), 0x3F6 (slot 11), Receive cap on EP_BLOCK (slot 1),
+//! and a single shared 4 KiB message/data frame at 0x3400_0000.
+//! Enforces kernel-badge policy on every block request before touching ATA hardware ports.
+
+#![no_std]
+#![no_main]
+
+use core::panic::PanicInfo;
+use core::sync::atomic::{compiler_fence, Ordering};
+use pd_rt::println;
+use pd_rt::proto::*;
+use pd_rt::syscall::{
+    message_info_label, message_info_new, sel4_recv, sel4_reply, sel4_x86_ioport_in16,
+    sel4_x86_ioport_in32, sel4_x86_ioport_in8, sel4_x86_ioport_out32, sel4_x86_ioport_out8,
+};
+
+const EP_BLOCK: usize = 1;
+const IOPORT_ATA_CMD: usize = 10; // 0x1F0..=0x1F7
+const _IOPORT_ATA_ALT: usize = 11; // 0x3F6..=0x3F6
+const SHARED_FRAME_VADDR: usize = 0x3400_0000;
+
+#[panic_handler]
+fn panic(info: &PanicInfo<'_>) -> ! {
+    pd_rt::panic_halt("storage-pd", info)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ClientRole {
+    Installer,
+    KashFs,
+    Supervisor,
+}
+
+fn identify_caller(badge: usize) -> Option<ClientRole> {
+    match badge {
+        BADGE_STORAGE_INSTALLER => Some(ClientRole::Installer),
+        BADGE_STORAGE_KASHFS => Some(ClientRole::KashFs),
+        BADGE_STORAGE_SUPERVISOR => Some(ClientRole::Supervisor),
+        _ => None,
+    }
+}
+
+#[inline(always)]
+unsafe fn ata_delay_400ns() {
+    for _ in 0..4 {
+        // SAFETY: slot 10 covers 0x1F0..=0x1F7.
+        let _ = unsafe { sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F7) };
+    }
+}
+
+unsafe fn ata_wait_not_busy() -> bool {
+    for _ in 0..200_000 {
+        // SAFETY: slot 10 covers 0x1F7.
+        match unsafe { sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F7) } {
+            Ok(0xFF) => return false,
+            Ok(st) if (st & 0x80) == 0 => return true,
+            Ok(_) => {}
+            Err(_) => return false,
+        }
+        core::hint::spin_loop();
+    }
+    false
+}
+
+unsafe fn ata_wait_drq() -> bool {
+    for _ in 0..200_000 {
+        // SAFETY: slot 10 covers 0x1F7.
+        match unsafe { sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F7) } {
+            Ok(0xFF) => return false,
+            Ok(st) => {
+                if (st & 0x80) != 0 {
+                    core::hint::spin_loop();
+                    continue;
+                }
+                if (st & 0x21) != 0 {
+                    return false;
+                }
+                if (st & 0x08) != 0 {
+                    return true;
+                }
+            }
+            Err(_) => return false,
+        }
+        core::hint::spin_loop();
+    }
+    false
+}
+
+unsafe fn ata_identify(is_slave: bool, model_out: &mut [u8; 40]) -> Option<(u64, usize)> {
+    let drv_sel = if is_slave { 0xB0u8 } else { 0xA0u8 };
+    // SAFETY: Caller holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    unsafe {
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F6, drv_sel).ok()?;
+        ata_delay_400ns();
+        let pre = sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F7).ok()?;
+        if pre == 0xFF || pre == 0x00 {
+            return None;
+        }
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F2, 0);
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F3, 0);
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F4, 0);
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F5, 0);
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F7, 0xEC).ok()?;
+        ata_delay_400ns();
+        let st = sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F7).ok()?;
+        if st == 0 || st == 0xFF || !ata_wait_not_busy() {
+            return None;
+        }
+        let mid = sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F4).ok()?;
+        let hi = sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F5).ok()?;
+        if mid != 0 || hi != 0 || !ata_wait_drq() {
+            return None;
+        }
+        let mut id_buf = [0u16; 256];
+        for w in id_buf.iter_mut() {
+            *w = sel4_x86_ioport_in16(IOPORT_ATA_CMD, 0x1F0).ok()?;
+        }
+        *model_out = [b' '; 40];
+        for (i, &w) in id_buf[27..47].iter().enumerate() {
+            model_out[i * 2] = (w >> 8) as u8;
+            model_out[i * 2 + 1] = (w & 0xFF) as u8;
+        }
+        let mut mlen = 40;
+        while mlen > 0 && (model_out[mlen - 1] == b' ' || model_out[mlen - 1] == 0) {
+            mlen -= 1;
+        }
+        let sectors_28 = ((id_buf[61] as u64) << 16) | (id_buf[60] as u64);
+        let sectors_48 = ((id_buf[103] as u64) << 48)
+            | ((id_buf[102] as u64) << 32)
+            | ((id_buf[101] as u64) << 16)
+            | (id_buf[100] as u64);
+        let total = if sectors_48 > 0 { sectors_48 } else { sectors_28 };
+        if total == 0 {
+            None
+        } else {
+            Some((total, mlen))
+        }
+    }
+}
+
+unsafe fn ata_read_sectors(is_slave: bool, start_lba: u64, count: usize, out: &mut [u8]) -> Result<(), ()> {
+    if count == 0 || count > BLK_MAX_SECTORS_PER_IPC || start_lba >= (1u64 << 28) || out.len() < count * 512 {
+        return Err(());
+    }
+    let lba = start_lba as u32;
+    let drv_bits = if is_slave { 0xF0u8 } else { 0xE0u8 };
+    // SAFETY: Caller holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    unsafe {
+        if !ata_wait_not_busy() {
+            return Err(());
+        }
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F6, drv_bits | (((lba >> 24) & 0x0F) as u8)).map_err(|_| ())?;
+        ata_delay_400ns();
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F2, count as u8).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F3, lba as u8).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F4, (lba >> 8) as u8).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F5, (lba >> 16) as u8).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F7, 0x20).map_err(|_| ())?;
+        for sec in 0..count {
+            if !ata_wait_drq() {
+                return Err(());
+            }
+            let base = sec * 512;
+            for d_idx in 0..128 {
+                let d = sel4_x86_ioport_in32(IOPORT_ATA_CMD, 0x1F0).map_err(|_| ())?;
+                out[base + d_idx * 4..base + d_idx * 4 + 4].copy_from_slice(&d.to_le_bytes());
+            }
+        }
+    }
+    Ok(())
+}
+
+unsafe fn ata_write_sectors(is_slave: bool, start_lba: u64, count: usize, data: &[u8]) -> Result<(), ()> {
+    if count == 0 || count > BLK_MAX_SECTORS_PER_IPC || start_lba >= (1u64 << 28) || data.len() < count * 512 {
+        return Err(());
+    }
+    let lba = start_lba as u32;
+    let drv_bits = if is_slave { 0xF0u8 } else { 0xE0u8 };
+    // SAFETY: Caller holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    unsafe {
+        if !ata_wait_not_busy() {
+            return Err(());
+        }
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F6, drv_bits | (((lba >> 24) & 0x0F) as u8)).map_err(|_| ())?;
+        ata_delay_400ns();
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F2, count as u8).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F3, lba as u8).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F4, (lba >> 8) as u8).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F5, (lba >> 16) as u8).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F7, 0x30).map_err(|_| ())?;
+        for sec in 0..count {
+            if !ata_wait_drq() {
+                return Err(());
+            }
+            let base = sec * 512;
+            for d_idx in 0..128 {
+                let d = u32::from_le_bytes([
+                    data[base + d_idx * 4],
+                    data[base + d_idx * 4 + 1],
+                    data[base + d_idx * 4 + 2],
+                    data[base + d_idx * 4 + 3],
+                ]);
+                sel4_x86_ioport_out32(IOPORT_ATA_CMD, 0x1F0, d).map_err(|_| ())?;
+            }
+        }
+        if !ata_wait_not_busy() {
+            return Err(());
+        }
+    }
+    Ok(())
+}
+
+unsafe fn ata_flush_cache(is_slave: bool) -> Result<(), ()> {
+    let drv_sel = if is_slave { 0xB0u8 } else { 0xA0u8 };
+    // SAFETY: Caller holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    unsafe {
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F6, drv_sel);
+        ata_delay_400ns();
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F7, 0xE7).map_err(|_| ())?;
+        if !ata_wait_not_busy() {
+            return Err(());
+        }
+    }
+    Ok(())
+}
+
+#[inline(never)]
+fn trigger_real_de_fault() -> ! {
+    // SAFETY: Deliberate #DE fault inside unprivileged driver PD on supervisor TEST_FAULT command.
+    unsafe {
+        let divisor: u64 = 0;
+        let _q: u64;
+        core::arch::asm!(
+            "xor rdx, rdx",
+            "mov rax, 1",
+            "div {d}",
+            d = in(reg) divisor,
+            out("rax") _q,
+            out("rdx") _,
+        );
+    }
+    loop {
+        core::hint::spin_loop();
+    }
+}
+
+fn read_u32(buf: &[u8], off: usize) -> u32 {
+    u32::from_le_bytes([buf[off], buf[off + 1], buf[off + 2], buf[off + 3]])
+}
+
+fn read_u64(buf: &[u8], off: usize) -> u64 {
+    u64::from_le_bytes([
+        buf[off],
+        buf[off + 1],
+        buf[off + 2],
+        buf[off + 3],
+        buf[off + 4],
+        buf[off + 5],
+        buf[off + 6],
+        buf[off + 7],
+    ])
+}
+
+fn write_u32(buf: &mut [u8], off: usize, v: u32) {
+    buf[off..off + 4].copy_from_slice(&v.to_le_bytes());
+}
+
+fn write_u64(buf: &mut [u8], off: usize, v: u64) {
+    buf[off..off + 8].copy_from_slice(&v.to_le_bytes());
+}
+
+#[no_mangle]
+#[link_section = ".text._start"]
+pub extern "C" fn _start(boot_gen: usize) -> ! {
+    if boot_gen == 0 {
+        println!("[storage-pd] started (ATA PIO 0x1F0..=0x1F7, shared=0x34000000)");
+    } else {
+        println!("[storage-pd] restarted (generation={})", boot_gen);
+    }
+
+    // SAFETY: rootserver mapped shared 4 KiB IPC frame RW at SHARED_FRAME_VADDR.
+    let shared = unsafe { core::slice::from_raw_parts_mut(SHARED_FRAME_VADDR as *mut u8, 4096) };
+
+    loop {
+        // SAFETY: Slot 1 holds EP_BLOCK Receive capability.
+        let (badge, info, mr0, mr1, mr2, mr3) = unsafe { sel4_recv(EP_BLOCK) };
+        let req_label = message_info_label(info) as u32;
+
+        let Some(role) = identify_caller(badge) else {
+            let op_req = if req_label != 0 { req_label } else { mr0 as u32 };
+            let lba_req = mr1 as u64;
+            println!(
+                "[storage-pd] cell-pd(badge={}) raw {} lba={} -> DENIED (policy)",
+                badge,
+                if op_req == BLK_OP_WRITE { "write" } else { "op" },
+                lba_req
+            );
+            // SAFETY: Reply immediately without touching hardware IOPorts or shared frame.
+            unsafe {
+                sel4_reply(
+                    message_info_new(BLK_STATUS_ERR_DENIED as usize, 0, 0, 1),
+                    BLK_STATUS_ERR_DENIED as usize,
+                    0,
+                    0,
+                    0,
+                );
+            }
+            continue;
+        };
+
+        // Fast-path ping / test_fault without needing shared frame decode
+        if req_label == BLK_OP_PING {
+            // SAFETY: Valid kernel reply slot.
+            unsafe {
+                sel4_reply(message_info_new(0, 0, 0, 2), 0x4F4B, boot_gen, 0, 0);
+            }
+            continue;
+        }
+        if req_label == BLK_OP_TEST_FAULT {
+            if role == ClientRole::Supervisor {
+                trigger_real_de_fault();
+            } else {
+                // SAFETY: Valid kernel reply slot.
+                unsafe {
+                    sel4_reply(message_info_new(BLK_STATUS_ERR_DENIED as usize, 0, 0, 0), 0, 0, 0, 0);
+                }
+                continue;
+            }
+        }
+
+        compiler_fence(Ordering::SeqCst);
+        let magic = read_u32(shared, 0);
+        if magic != BLK_MAGIC {
+            // SAFETY: Valid kernel reply slot.
+            unsafe {
+                sel4_reply(
+                    message_info_new(BLK_STATUS_ERR_MALFORMED as usize, 0, 0, 1),
+                    BLK_STATUS_ERR_MALFORMED as usize,
+                    0,
+                    0,
+                    0,
+                );
+            }
+            continue;
+        }
+
+        let op = read_u32(shared, 4);
+        let drive = read_u32(shared, 8);
+        let lba = read_u64(shared, 16);
+        let count = read_u32(shared, 24) as usize;
+        let is_slave = drive == 1;
+        let _ = (mr0, mr1, mr2, mr3);
+
+        // Policy enforcement on validated shared-frame request
+        if role == ClientRole::KashFs && lba < 262144 && (op == BLK_OP_READ || op == BLK_OP_WRITE) {
+            write_u32(shared, 28, BLK_STATUS_ERR_DENIED);
+            // SAFETY: Reply slot valid.
+            unsafe {
+                sel4_reply(message_info_new(BLK_STATUS_ERR_DENIED as usize, 0, 0, 0), 0, 0, 0, 0);
+            }
+            continue;
+        }
+        if role == ClientRole::Supervisor && op == BLK_OP_WRITE {
+            write_u32(shared, 28, BLK_STATUS_ERR_DENIED);
+            // SAFETY: Reply slot valid.
+            unsafe {
+                sel4_reply(message_info_new(BLK_STATUS_ERR_DENIED as usize, 0, 0, 0), 0, 0, 0, 0);
+            }
+            continue;
+        }
+
+        let mut reply_r0 = 0usize;
+        let mut reply_r1 = 0usize;
+        let status: u32 = match op {
+            BLK_OP_IDENTIFY | BLK_OP_INFO => {
+                let mut model = [b' '; 40];
+                // SAFETY: Valid ATA IOPort cap.
+                match unsafe { ata_identify(is_slave, &mut model) } {
+                    Some((total_sectors, mlen)) => {
+                        write_u64(shared, 32, total_sectors);
+                        write_u32(shared, 40, mlen as u32);
+                        shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(&model);
+                        reply_r0 = total_sectors as usize;
+                        reply_r1 = mlen;
+                        BLK_STATUS_OK
+                    }
+                    None => BLK_STATUS_ERR_NO_DEVICE,
+                }
+            }
+            BLK_OP_READ => {
+                if count == 0 || count > BLK_MAX_SECTORS_PER_IPC {
+                    BLK_STATUS_ERR_MALFORMED
+                } else {
+                    let bytes = count * 512;
+                    // SAFETY: SHARED_FRAME_VADDR has 4096 bytes; BLK_DATA_OFFSET + 7*512 <= 3648 < 4096.
+                    match unsafe { ata_read_sectors(is_slave, lba, count, &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]) } {
+                        Ok(()) => {
+                            reply_r0 = bytes;
+                            BLK_STATUS_OK
+                        }
+                        Err(()) => BLK_STATUS_ERR_IO,
+                    }
+                }
+            }
+            BLK_OP_WRITE => {
+                if count == 0 || count > BLK_MAX_SECTORS_PER_IPC {
+                    BLK_STATUS_ERR_MALFORMED
+                } else {
+                    let bytes = count * 512;
+                    // SAFETY: SHARED_FRAME_VADDR has 4096 bytes.
+                    match unsafe { ata_write_sectors(is_slave, lba, count, &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]) } {
+                        Ok(()) => {
+                            reply_r0 = bytes;
+                            BLK_STATUS_OK
+                        }
+                        Err(()) => BLK_STATUS_ERR_IO,
+                    }
+                }
+            }
+            BLK_OP_FLUSH => {
+                // SAFETY: Valid ATA IOPort cap.
+                if unsafe { ata_flush_cache(is_slave) }.is_ok() {
+                    BLK_STATUS_OK
+                } else {
+                    BLK_STATUS_ERR_IO
+                }
+            }
+            _ => BLK_STATUS_ERR_MALFORMED,
+        };
+
+        write_u32(shared, 28, status);
+        compiler_fence(Ordering::SeqCst);
+        // SAFETY: Valid kernel reply cap from sel4_recv.
+        unsafe {
+            sel4_reply(message_info_new(status as usize, 0, 0, 2), reply_r0, reply_r1, 0, 0);
+        }
+    }
+}

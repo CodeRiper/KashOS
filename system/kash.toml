@@ -1,0 +1,82 @@
+# KashOS Capability Manifest (system/kash.toml)
+# Parsed by rootserver at boot to instantiate Protection Domains, IOPort caps,
+# PCI BAR0 MMIO mappings, pinned DMA pools, shared 4 KiB IPC frames, and endpoints.
+# Rootserver retains zero device IOPort or device MMIO frame capabilities after init.
+
+[system]
+max_pds = 16
+fault_restart_threshold = 5
+
+[pd.policy]
+elf = "policy_pd"
+prio = 240
+cnode_bits = 8
+heap_2m = 0
+endpoints = { policy = "recv" }
+
+[pd.kashfs]
+elf = "kashfs_pd"
+prio = 240
+cnode_bits = 8
+heap_2m = 1
+endpoints = { kashfs = "recv" }
+
+[pd.refmon]
+elf = "refmon_pd"
+prio = 240
+cnode_bits = 8
+heap_2m = 0
+endpoints = { refmon = "recv", policy = "send", kashfs = "send" }
+
+[pd.storage]
+elf = "storage_pd"
+prio = 240
+cnode_bits = 8
+heap_2m = 0
+ioport = [[0x1F0, 0x1F7], [0x3F6, 0x3F6]]
+shared_frame_bytes = 4096
+endpoints = { block_srv = "recv" }
+
+[pd.installer]
+elf = "installer_pd"
+prio = 230
+cnode_bits = 8
+heap_2m = 3
+ioport = [[0x3F8, 0x3FF]]
+shared_frame = "storage"
+endpoints = { block_srv = "call", installer = "recv" }
+
+[pd.net]
+elf = "net_pd"
+prio = 240
+cnode_bits = 8
+heap_2m = 0
+pci_bar = { vendor = 0x8086, device = 0x100E, bar = 0 }
+ioport = [[0xCF8, 0xCFF]]
+dma_bytes = 262144
+shared_frame_bytes = 4096
+endpoints = { frame_tx = "recv", frame_rx = "send" }
+
+[pd.gateway]
+elf = "gateway_pd"
+prio = 230
+cnode_bits = 8
+heap_2m = 0
+shared_frame = "net"
+endpoints = { frame_tx = "call", gw_ctl = "recv" }
+
+[pd.input]
+elf = "input_pd"
+prio = 220
+cnode_bits = 8
+heap_2m = 0
+ioport = [[0x60, 0x60], [0x64, 0x64]]
+endpoints = { input = "recv" }
+
+[pd.ui]
+elf = "ui_pd"
+prio = 225
+cnode_bits = 10
+heap_2m = 1
+framebuffer = true
+endpoints = { input = "call", ui = "recv" }

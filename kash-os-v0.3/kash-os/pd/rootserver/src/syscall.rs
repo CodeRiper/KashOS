@@ -15,6 +15,7 @@ pub const INVOCATION_CNODE_REVOKE: usize = 17;
 pub const INVOCATION_CNODE_DELETE: usize = 18;
 pub const INVOCATION_CNODE_COPY: usize = 20;
 pub const INVOCATION_CNODE_MINT: usize = 21;
+pub const INVOCATION_CNODE_MOVE: usize = 22;
 pub const INVOCATION_X86_PDPT_MAP: usize = 33;
 pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
 pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
@@ -370,6 +371,33 @@ pub unsafe fn sel4_cnode_mint(
         src_depth,
     );
 
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Move a capability from `src_root[src_index]` into `dest_cnode[dest_index]`, leaving `src_root[src_index]` empty.
+pub unsafe fn sel4_cnode_move(
+    dest_cnode: usize,
+    dest_index: usize,
+    dest_depth: usize,
+    src_root: usize,
+    src_index: usize,
+    src_depth: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = src_root;
+    let info = message_info_new(INVOCATION_CNODE_MOVE, 0, 1, 4);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        dest_cnode,
+        info,
+        dest_index,
+        dest_depth,
+        src_index,
+        src_depth,
+    );
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {

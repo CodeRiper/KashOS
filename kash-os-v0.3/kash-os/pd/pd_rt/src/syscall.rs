@@ -356,6 +356,83 @@ pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Res
     }
 }
 
+/// Read 16-bit port via an X86 IOPort capability.
+///
+/// # Safety
+/// Caller must hold IOPort cap covering `port..=port+1`.
+pub unsafe fn sel4_x86_ioport_in16(ioport_cap: usize, port: u16) -> Result<u16, usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_IN16, 0, 0, 1);
+    // SAFETY: Invokes kernel IOPort cap.
+    let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(ioport_cap, info, port as usize, 0, 0, 0) };
+    if message_info_label(ret_info) == 0 {
+        Ok((mr0 & 0xFFFF) as u16)
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Write 16-bit port via an X86 IOPort capability.
+///
+/// # Safety
+/// Caller must hold IOPort cap covering `port..=port+1`.
+pub unsafe fn sel4_x86_ioport_out16(ioport_cap: usize, port: u16, val: u16) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_OUT16, 0, 0, 2);
+    // SAFETY: Invokes kernel IOPort cap.
+    let (_dest, ret_info, mr0, _, _, _) =
+        unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Read 32-bit port via an X86 IOPort capability.
+///
+/// # Safety
+/// Caller must hold IOPort cap covering `port..=port+3`.
+pub unsafe fn sel4_x86_ioport_in32(ioport_cap: usize, port: u16) -> Result<u32, usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_IN32, 0, 0, 1);
+    // SAFETY: Invokes kernel IOPort cap.
+    let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(ioport_cap, info, port as usize, 0, 0, 0) };
+    if message_info_label(ret_info) == 0 {
+        Ok(mr0 as u32)
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Write 32-bit port via an X86 IOPort capability.
+///
+/// # Safety
+/// Caller must hold IOPort cap covering `port..=port+3`.
+pub unsafe fn sel4_x86_ioport_out32(ioport_cap: usize, port: u16, val: u32) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_OUT32, 0, 0, 2);
+    // SAFETY: Invokes kernel IOPort cap.
+    let (_dest, ret_info, mr0, _, _, _) =
+        unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Query physical address backing an X86 page capability held in this PD's CNode.
+///
+/// # Safety
+/// `page_cap` must be a valid CPtr to an X86 4K or LargePage capability.
+pub unsafe fn sel4_x86_page_get_address(page_cap: usize) -> Result<usize, usize> {
+    let info = message_info_new(INVOCATION_X86_PAGE_GET_ADDRESS, 0, 0, 0);
+    // SAFETY: Invokes X86PageGetAddress kernel method; returns paddr in mr0 on success.
+    let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(page_cap, info, 0, 0, 0, 0) };
+    if message_info_label(ret_info) == 0 {
+        Ok(mr0)
+    } else {
+        Err(mr0)
+    }
+}
+
 /// Configure a TCB's CSpace, VSpace, fault endpoint, and IPC buffer frame simultaneously.
 ///
 /// # Safety

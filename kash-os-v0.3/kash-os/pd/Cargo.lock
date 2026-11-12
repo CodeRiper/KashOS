@@ -236,6 +236,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1c66915cc5391097de7a2b0b972e8505aa33c0df401fd3a6811dbdb32881ba48"
 
 [[package]]
+name = "gateway_pd"
+version = "0.1.0"
+dependencies = [
+ "kash-wg",
+ "pd_rt",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -262,6 +270,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "installer_pd"
+version = "0.1.0"
+dependencies = [
+ "kashfs",
+ "pd_rt",
+ "zeroize",
+]
+
+[[package]]
 name = "kash-abi"
 version = "0.3.0"
 
@@ -276,10 +293,7 @@ dependencies = [
 name = "kash-rootserver"
 version = "0.3.0"
 dependencies = [
- "kash-wg",
- "kashfs",
  "pd_rt",
- "zeroize",
 ]
 
 [[package]]
@@ -319,6 +333,13 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "net_pd"
+version = "0.1.0"
+dependencies = [
+ "pd_rt",
+]
 
 [[package]]
 name = "opaque-debug"
@@ -413,6 +434,13 @@ name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
+
+[[package]]
+name = "storage_pd"
+version = "0.1.0"
+dependencies = [
+ "pd_rt",
+]
 
 [[package]]
 name = "subtle"

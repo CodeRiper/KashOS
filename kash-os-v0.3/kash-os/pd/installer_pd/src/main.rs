@@ -1,25 +1,36 @@
-//! KashOS Milestone M5: Real ATA PIO Storage Driver, GPT Partitioning,
-//! Genuine KashFS Volume Encryption (`kashfs` Argon2id + random salt + XChaCha20-Poly1305
-//! + AES-256-CTR cascade), and Reboot Passphrase Verification.
-//!
-//! Zero simulation policy:
-//! - Hardware ATA PIO on Primary IDE Channel (`0x1F0..=0x1F7`) via seL4 IOPort cap.
-//! - Real user passphrase input via COM1 UART (`0x3F8..=0x3FF`) IOPort cap (no hardcoded key/pass).
-//! - Volume key derived strictly from user passphrase + random 32B salt via `kashfs` Argon2id.
+//! KashOS Unprivileged M5 Installer & Reboot-Unlock Domain (`installer-pd`).
+//! Holds ZERO ATA hardware IOPorts! Issues all disk reads/writes/flushes strictly
+//! through `EP_BLOCK` (slot 1) + shared 4 KiB frame (0x3400_0000) to `storage-pd`.
+//! Holds `EP_INSTALLER` (slot 2, Recv) for supervisor coordination and `0x3F8..=0x3FF` (slot 10)
+//! for temporary COM1 passphrase entry (moved to `ui-pd` in P2).
 
-use crate::bootinfo::IpcBuffer;
-use crate::refmon::Sha256;
-use crate::syscall::{
-    sel4_x86_ioport_control_issue, sel4_x86_ioport_in16, sel4_x86_ioport_in32,
-    sel4_x86_ioport_in8, sel4_x86_ioport_out32, sel4_x86_ioport_out8, CAP_INIT_THREAD_CNODE,
-};
+#![no_std]
+#![no_main]
+
+extern crate alloc;
+
+use core::panic::PanicInfo;
+use core::sync::atomic::{compiler_fence, Ordering};
 use kashfs::blockdev::BlockDev;
 use kashfs::crypto::{KdfParams, Rng};
 use kashfs::fs::Fs;
 use kashfs::store::Options;
 use kashfs::{Error as KfsError, Result as KfsResult, BLOCK};
-use pd_rt::entropy::fill_hw_entropy;
+use pd_rt::entropy::{fill_hw_entropy, Sha256};
+use pd_rt::heap::FreeListAllocator;
+use pd_rt::proto::*;
+use pd_rt::syscall::{
+    message_info_label, message_info_new, sel4_call, sel4_recv, sel4_reply, sel4_x86_ioport_in8,
+};
+use pd_rt::{print, println};
 use zeroize::Zeroize;
+
+const EP_BLOCK: usize = 1;
+const EP_INSTALLER: usize = 2;
+const IOPORT_UART: usize = 10; // 0x3F8..=0x3FF from kash.toml
+const HEAP_VADDR: usize = 0x2000_0000;
+const HEAP_SIZE: usize = 6 * 1024 * 1024;
+const SHARED_FRAME_VADDR: usize = 0x3400_0000;
 
 const M5_PERSIST_PAYLOAD: &[u8] = b"KashOS-M5-Argon2id-XChaCha20-Persisted";
 const M5_KDF: KdfParams = KdfParams {
@@ -28,7 +39,7 @@ const M5_KDF: KdfParams = KdfParams {
     lanes: 1,
 };
 const ESP_PART_START_LBA: u64 = 2048;
-const ESP_PART_END_LBA: u64 = 262143; // 260,096 sectors (127 MiB, matches boot ESP geometry)
+const ESP_PART_END_LBA: u64 = 262143;
 const KASHFS_PART_START_LBA: u64 = 262144;
 const KASHFS_TYPE_GUID: [u8; 16] = [
     0x4F, 0x68, 0x20, 0x48, 0x61, 0x73, 0x68, 0x4B, 0x61, 0x73, 0x68, 0x4F, 0x53, 0x52, 0x6F, 0x6F,
@@ -37,19 +48,165 @@ const KASHFS_UNIQUE_GUID: [u8; 16] = [
     0x4B, 0x41, 0x53, 0x48, 0x5F, 0x52, 0x4F, 0x4F, 0x54, 0x5F, 0x56, 0x4F, 0x4C, 0x55, 0x4D, 0x45,
 ];
 
-/// Discovered ATA Block Storage Device
-pub struct BlockDevice {
-    pub is_slave: bool,
-    pub name: &'static str,
-    pub model: [u8; 40],
-    pub model_len: usize,
-    pub total_sectors: u64,
-    pub sector_size: u32,
-    pub capacity_bytes: u64,
+#[global_allocator]
+static ALLOC: FreeListAllocator = FreeListAllocator::new();
+
+#[panic_handler]
+fn panic(info: &PanicInfo<'_>) -> ! {
+    pd_rt::panic_halt("installer-pd", info)
 }
 
-/// Calculate IEEE 802.3 CRC32 checksum over a byte slice.
-pub fn crc32(data: &[u8]) -> u32 {
+fn shared_mut() -> &'static mut [u8] {
+    // SAFETY: rootserver mapped shared 4 KiB IPC frame RW at SHARED_FRAME_VADDR.
+    unsafe { core::slice::from_raw_parts_mut(SHARED_FRAME_VADDR as *mut u8, 4096) }
+}
+
+fn write_u32(b: &mut [u8], off: usize, v: u32) {
+    b[off..off + 4].copy_from_slice(&v.to_le_bytes());
+}
+
+fn write_u64(b: &mut [u8], off: usize, v: u64) {
+    b[off..off + 8].copy_from_slice(&v.to_le_bytes());
+}
+
+fn read_u32(b: &[u8], off: usize) -> u32 {
+    u32::from_le_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]])
+}
+
+fn read_u64(b: &[u8], off: usize) -> u64 {
+    u64::from_le_bytes([
+        b[off], b[off + 1], b[off + 2], b[off + 3], b[off + 4], b[off + 5], b[off + 6], b[off + 7],
+    ])
+}
+
+struct BlockDeviceInfo {
+    name: &'static str,
+    model: [u8; 40],
+    model_len: usize,
+    total_sectors: u64,
+    capacity_bytes: u64,
+}
+
+unsafe fn blk_call(op: u32, drive: u32, lba: u64, count: u32) -> (u32, usize, usize) {
+    let shm = shared_mut();
+    write_u32(shm, 0, BLK_MAGIC);
+    write_u32(shm, 4, op);
+    write_u32(shm, 8, drive);
+    write_u64(shm, 16, lba);
+    write_u32(shm, 24, count);
+    write_u32(shm, 28, BLK_STATUS_ERR_IO);
+    compiler_fence(Ordering::SeqCst);
+    // SAFETY: EP_BLOCK (slot 1) holds Call/Send rights to storage-pd.
+    let (_d, rinfo, r0, r1, _r2, _r3) = unsafe {
+        sel4_call(
+            EP_BLOCK,
+            message_info_new(op as usize, 0, 0, 3),
+            op as usize,
+            lba as usize,
+            count as usize,
+            0,
+        )
+    };
+    compiler_fence(Ordering::SeqCst);
+    let label_st = message_info_label(rinfo) as u32;
+    let shm_st = read_u32(shm, 28);
+    let st = if label_st == 0 && shm_st == BLK_STATUS_OK {
+        BLK_STATUS_OK
+    } else if label_st != 0 {
+        label_st
+    } else {
+        shm_st
+    };
+    (st, r0, r1)
+}
+
+unsafe fn blk_identify(is_slave: bool) -> Option<BlockDeviceInfo> {
+    let drive = if is_slave { 1 } else { 0 };
+    // SAFETY: Shared frame mapped.
+    let (st, _r0, _r1) = unsafe { blk_call(BLK_OP_IDENTIFY, drive, 0, 0) };
+    if st != BLK_STATUS_OK {
+        return None;
+    }
+    let shm = shared_mut();
+    let total_sectors = read_u64(shm, 32);
+    let mlen = (read_u32(shm, 40) as usize).min(40);
+    let mut model = [b' '; 40];
+    model[..mlen].copy_from_slice(&shm[BLK_DATA_OFFSET..BLK_DATA_OFFSET + mlen]);
+    Some(BlockDeviceInfo {
+        name: if is_slave { "hdb" } else { "hda" },
+        model,
+        model_len: mlen,
+        total_sectors,
+        capacity_bytes: total_sectors * 512,
+    })
+}
+
+unsafe fn blk_read_sectors(
+    is_slave: bool,
+    start_lba: u64,
+    total_count: usize,
+    out: &mut [u8],
+) -> Result<(), &'static str> {
+    if out.len() < total_count * 512 {
+        return Err("read buffer too small");
+    }
+    let drive = if is_slave { 1 } else { 0 };
+    let mut done = 0usize;
+    while done < total_count {
+        let chunk = (total_count - done).min(4);
+        // SAFETY: Invokes storage-pd over EP_BLOCK.
+        let (st, _, _) = unsafe { blk_call(BLK_OP_READ, drive, start_lba + done as u64, chunk as u32) };
+        if st != BLK_STATUS_OK {
+            return Err("blk IPC read failed");
+        }
+        let shm = shared_mut();
+        let bytes = chunk * 512;
+        out[done * 512..done * 512 + bytes]
+            .copy_from_slice(&shm[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]);
+        done += chunk;
+    }
+    Ok(())
+}
+
+unsafe fn blk_write_sectors(
+    is_slave: bool,
+    start_lba: u64,
+    total_count: usize,
+    data: &[u8],
+) -> Result<(), &'static str> {
+    if data.len() < total_count * 512 {
+        return Err("write buffer too small");
+    }
+    let drive = if is_slave { 1 } else { 0 };
+    let mut done = 0usize;
+    while done < total_count {
+        let chunk = (total_count - done).min(4);
+        let bytes = chunk * 512;
+        let shm = shared_mut();
+        shm[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]
+            .copy_from_slice(&data[done * 512..done * 512 + bytes]);
+        // SAFETY: Invokes storage-pd over EP_BLOCK.
+        let (st, _, _) = unsafe { blk_call(BLK_OP_WRITE, drive, start_lba + done as u64, chunk as u32) };
+        if st != BLK_STATUS_OK {
+            return Err("blk IPC write failed");
+        }
+        done += chunk;
+    }
+    Ok(())
+}
+
+unsafe fn blk_flush(is_slave: bool) -> Result<(), &'static str> {
+    let drive = if is_slave { 1 } else { 0 };
+    // SAFETY: Invokes storage-pd over EP_BLOCK.
+    let (st, _, _) = unsafe { blk_call(BLK_OP_FLUSH, drive, 0, 0) };
+    if st == BLK_STATUS_OK {
+        Ok(())
+    } else {
+        Err("blk IPC flush failed")
+    }
+}
+
+fn crc32(data: &[u8]) -> u32 {
     let mut crc = 0xFFFF_FFFFu32;
     for &b in data {
         crc ^= b as u32;
@@ -64,276 +221,13 @@ pub fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
-/// 400ns ATA settling delay (4 reads of status register per ATA spec).
-#[inline(always)]
-unsafe fn ata_delay_400ns(ioport_cap: usize) {
-    for _ in 0..4 {
-        let _ = sel4_x86_ioport_in8(ioport_cap, 0x1F7);
-    }
-}
-
-/// Poll ATA status register until BSY clears (returns false on timeout, floating bus, or error).
-unsafe fn ata_wait_not_busy(ioport_cap: usize) -> bool {
-    for _ in 0..200_000 {
-        match sel4_x86_ioport_in8(ioport_cap, 0x1F7) {
-            Ok(0xFF) => return false,
-            Ok(st) if (st & 0x80) == 0 => return true,
-            Ok(_) => {}
-            Err(_) => return false,
-        }
-        core::hint::spin_loop();
-    }
-    false
-}
-
-/// Poll ATA status register until BSY == 0 and DRQ == 1 (returns false on ERR/DF/timeout).
-unsafe fn ata_wait_drq(ioport_cap: usize) -> bool {
-    for _ in 0..200_000 {
-        match sel4_x86_ioport_in8(ioport_cap, 0x1F7) {
-            Ok(0xFF) => return false,
-            Ok(st) => {
-                if (st & 0x80) != 0 {
-                    core::hint::spin_loop();
-                    continue;
-                }
-                if (st & 0x21) != 0 {
-                    // ERR (bit 0) or Device Fault (bit 5)
-                    return false;
-                }
-                if (st & 0x08) != 0 {
-                    return true;
-                }
-            }
-            Err(_) => return false,
-        }
-        core::hint::spin_loop();
-    }
-    false
-}
-
-/// Issue ATA IDENTIFY DEVICE (`0xEC`) on Primary Master or Slave.
-pub unsafe fn ata_identify(ioport_cap: usize, is_slave: bool) -> Option<BlockDevice> {
-    let drv_sel = if is_slave { 0xB0u8 } else { 0xA0u8 };
-    sel4_x86_ioport_out8(ioport_cap, 0x1F6, drv_sel).ok()?;
-    ata_delay_400ns(ioport_cap);
-
-    let pre = sel4_x86_ioport_in8(ioport_cap, 0x1F7).ok()?;
-    if pre == 0xFF || pre == 0x00 {
-        return None;
-    }
-
-    let _ = sel4_x86_ioport_out8(ioport_cap, 0x1F2, 0);
-    let _ = sel4_x86_ioport_out8(ioport_cap, 0x1F3, 0);
-    let _ = sel4_x86_ioport_out8(ioport_cap, 0x1F4, 0);
-    let _ = sel4_x86_ioport_out8(ioport_cap, 0x1F5, 0);
-    sel4_x86_ioport_out8(ioport_cap, 0x1F7, 0xEC).ok()?;
-    ata_delay_400ns(ioport_cap);
-
-    let st = sel4_x86_ioport_in8(ioport_cap, 0x1F7).ok()?;
-    if st == 0 || st == 0xFF {
-        return None;
-    }
-
-    if !ata_wait_not_busy(ioport_cap) {
-        return None;
-    }
-
-    // Reject ATAPI / non-ATA signatures on LBA_MID/LBA_HI
-    let mid = sel4_x86_ioport_in8(ioport_cap, 0x1F4).ok()?;
-    let hi = sel4_x86_ioport_in8(ioport_cap, 0x1F5).ok()?;
-    if mid != 0 || hi != 0 {
-        return None;
-    }
-
-    if !ata_wait_drq(ioport_cap) {
-        return None;
-    }
-
-    let mut id_buf = [0u16; 256];
-    for w in id_buf.iter_mut() {
-        *w = sel4_x86_ioport_in16(ioport_cap, 0x1F0).ok()?;
-    }
-
-    let mut model = [b' '; 40];
-    for (i, &w) in id_buf[27..47].iter().enumerate() {
-        model[i * 2] = (w >> 8) as u8;
-        model[i * 2 + 1] = (w & 0xFF) as u8;
-    }
-    let mut model_len = 40;
-    while model_len > 0 && (model[model_len - 1] == b' ' || model[model_len - 1] == 0) {
-        model_len -= 1;
-    }
-
-    let sectors_28 = ((id_buf[61] as u64) << 16) | (id_buf[60] as u64);
-    let sectors_48 = ((id_buf[103] as u64) << 48)
-        | ((id_buf[102] as u64) << 32)
-        | ((id_buf[101] as u64) << 16)
-        | (id_buf[100] as u64);
-
-    let total_sectors = if sectors_48 > 0 { sectors_48 } else { sectors_28 };
-    if total_sectors == 0 {
-        return None;
-    }
-
-    Some(BlockDevice {
-        is_slave,
-        name: if is_slave { "hdb" } else { "hda" },
-        model,
-        model_len,
-        total_sectors,
-        sector_size: 512,
-        capacity_bytes: total_sectors * 512,
-    })
-}
-
-/// Read `count` 512-byte sectors via ATA LBA28 PIO `READ SECTORS (0x20)`.
-pub unsafe fn ata_read_sectors(
-    ioport_cap: usize,
-    is_slave: bool,
-    start_lba: u64,
-    total_count: usize,
-    out: &mut [u8],
-) -> Result<(), &'static str> {
-    if out.len() < total_count * 512 {
-        return Err("read buffer too small");
-    }
-    if start_lba >= (1u64 << 28) {
-        return Err("LBA exceeds LBA28 range");
-    }
-
-    let mut done = 0usize;
-    while done < total_count {
-        let chunk = (total_count - done).min(64);
-        let lba = (start_lba + done as u64) as u32;
-        let drv_bits = if is_slave { 0xF0u8 } else { 0xE0u8 };
-
-        if !ata_wait_not_busy(ioport_cap) {
-            return Err("ATA busy timeout before read");
-        }
-        sel4_x86_ioport_out8(ioport_cap, 0x1F6, drv_bits | (((lba >> 24) & 0x0F) as u8))
-            .map_err(|_| "ioport out8 0x1F6 failed")?;
-        ata_delay_400ns(ioport_cap);
-        sel4_x86_ioport_out8(ioport_cap, 0x1F2, chunk as u8)
-            .map_err(|_| "ioport out8 0x1F2 failed")?;
-        sel4_x86_ioport_out8(ioport_cap, 0x1F3, lba as u8)
-            .map_err(|_| "ioport out8 0x1F3 failed")?;
-        sel4_x86_ioport_out8(ioport_cap, 0x1F4, (lba >> 8) as u8)
-            .map_err(|_| "ioport out8 0x1F4 failed")?;
-        sel4_x86_ioport_out8(ioport_cap, 0x1F5, (lba >> 16) as u8)
-            .map_err(|_| "ioport out8 0x1F5 failed")?;
-        sel4_x86_ioport_out8(ioport_cap, 0x1F7, 0x20)
-            .map_err(|_| "ioport out8 0x1F7 READ failed")?;
-
-        for sec in 0..chunk {
-            if !ata_wait_drq(ioport_cap) {
-                return Err("ATA DRQ timeout during read");
-            }
-            let base = (done + sec) * 512;
-            for d_idx in 0..128 {
-                let d = sel4_x86_ioport_in32(ioport_cap, 0x1F0)
-                    .map_err(|_| "ioport in32 0x1F0 failed")?;
-                out[base + d_idx * 4..base + d_idx * 4 + 4].copy_from_slice(&d.to_le_bytes());
-            }
-        }
-        done += chunk;
-    }
-    Ok(())
-}
-
-/// Issue ATA FLUSH CACHE (`0xE7`) on Primary Master or Slave.
-pub unsafe fn ata_flush_cache(ioport_cap: usize, is_slave: bool) -> Result<(), &'static str> {
-    let drv_sel = if is_slave { 0xB0u8 } else { 0xA0u8 };
-    let _ = sel4_x86_ioport_out8(ioport_cap, 0x1F6, drv_sel);
-    ata_delay_400ns(ioport_cap);
-    sel4_x86_ioport_out8(ioport_cap, 0x1F7, 0xE7).map_err(|_| "FLUSH CACHE failed")?;
-    if !ata_wait_not_busy(ioport_cap) {
-        return Err("ATA busy timeout on flush");
-    }
-    Ok(())
-}
-
-/// Write `count` 512-byte sectors via ATA LBA28 PIO `WRITE SECTORS (0x30)` without explicit flush.
-pub unsafe fn ata_write_sectors_noflush(
-    ioport_cap: usize,
-    is_slave: bool,
-    start_lba: u64,
-    total_count: usize,
-    data: &[u8],
-) -> Result<(), &'static str> {
-    if data.len() < total_count * 512 {
-        return Err("write buffer too small");
-    }
-    if start_lba >= (1u64 << 28) {
-        return Err("LBA exceeds LBA28 range");
-    }
-
-    let mut done = 0usize;
-    while done < total_count {
-        let chunk = (total_count - done).min(64);
-        let lba = (start_lba + done as u64) as u32;
-        let drv_bits = if is_slave { 0xF0u8 } else { 0xE0u8 };
-
-        if !ata_wait_not_busy(ioport_cap) {
-            return Err("ATA busy timeout before write");
-        }
-        sel4_x86_ioport_out8(ioport_cap, 0x1F6, drv_bits | (((lba >> 24) & 0x0F) as u8))
-            .map_err(|_| "ioport out8 0x1F6 failed")?;
-        ata_delay_400ns(ioport_cap);
-        sel4_x86_ioport_out8(ioport_cap, 0x1F2, chunk as u8)
-            .map_err(|_| "ioport out8 0x1F2 failed")?;
-        sel4_x86_ioport_out8(ioport_cap, 0x1F3, lba as u8)
-            .map_err(|_| "ioport out8 0x1F3 failed")?;
-        sel4_x86_ioport_out8(ioport_cap, 0x1F4, (lba >> 8) as u8)
-            .map_err(|_| "ioport out8 0x1F4 failed")?;
-        sel4_x86_ioport_out8(ioport_cap, 0x1F5, (lba >> 16) as u8)
-            .map_err(|_| "ioport out8 0x1F5 failed")?;
-        sel4_x86_ioport_out8(ioport_cap, 0x1F7, 0x30)
-            .map_err(|_| "ioport out8 0x1F7 WRITE failed")?;
-
-        for sec in 0..chunk {
-            if !ata_wait_drq(ioport_cap) {
-                return Err("ATA DRQ timeout during write");
-            }
-            let base = (done + sec) * 512;
-            for d_idx in 0..128 {
-                let d = u32::from_le_bytes([
-                    data[base + d_idx * 4],
-                    data[base + d_idx * 4 + 1],
-                    data[base + d_idx * 4 + 2],
-                    data[base + d_idx * 4 + 3],
-                ]);
-                sel4_x86_ioport_out32(ioport_cap, 0x1F0, d)
-                    .map_err(|_| "ioport out32 0x1F0 failed")?;
-            }
-        }
-        if !ata_wait_not_busy(ioport_cap) {
-            return Err("ATA busy timeout after write");
-        }
-        done += chunk;
-    }
-    Ok(())
-}
-
-/// Write `count` 512-byte sectors via ATA LBA28 PIO `WRITE SECTORS (0x30)` and flush.
-pub unsafe fn ata_write_sectors(
-    ioport_cap: usize,
-    is_slave: bool,
-    start_lba: u64,
-    total_count: usize,
-    data: &[u8],
-) -> Result<(), &'static str> {
-    ata_write_sectors_noflush(ioport_cap, is_slave, start_lba, total_count, data)?;
-    ata_flush_cache(ioport_cap, is_slave)
-}
-
-/// Synthesize a Protective MBR (LBA 0, 512 bytes)
-pub fn synthesize_protective_mbr(out: &mut [u8; 512], total_sectors: u64) {
+fn synthesize_protective_mbr(out: &mut [u8; 512], total_sectors: u64) {
     out.fill(0);
     out[446] = 0x00;
     out[447] = 0x00;
     out[448] = 0x02;
     out[449] = 0x00;
-    out[450] = 0xEE; // GPT Protective MBR
+    out[450] = 0xEE;
     out[451] = 0xFF;
     out[452] = 0xFF;
     out[453] = 0xFF;
@@ -344,13 +238,8 @@ pub fn synthesize_protective_mbr(out: &mut [u8; 512], total_sectors: u64) {
     out[511] = 0xAA;
 }
 
-/// Synthesize 128 GPT Partition Entries (16,384 bytes = 32 sectors).
-/// Entry 0: EFI System Partition (`LBA 2048..262143`).
-/// Entry 1: KashFS Encrypted Root Volume (`LBA 262144..last_usable`).
-pub fn synthesize_partition_entries(out: &mut [u8; 16384], total_sectors: u64) -> (usize, u32) {
+fn synthesize_partition_entries(out: &mut [u8; 16384], total_sectors: u64) -> (usize, u32) {
     out.fill(0);
-
-    // Entry 0: EFI System Partition (C12A7328-F81F-11D2-BA4B-00A0C93EC93B)
     let esp_type_guid: [u8; 16] = [
         0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B,
     ];
@@ -361,26 +250,17 @@ pub fn synthesize_partition_entries(out: &mut [u8; 16384], total_sectors: u64) -
     out[16..32].copy_from_slice(&esp_unique_guid);
     out[32..40].copy_from_slice(&ESP_PART_START_LBA.to_le_bytes());
     out[40..48].copy_from_slice(&ESP_PART_END_LBA.to_le_bytes());
-    out[48..56].copy_from_slice(&0u64.to_le_bytes());
     for (i, c) in "EFI System Partition".encode_utf16().enumerate() {
         if 56 + i * 2 + 2 <= 128 {
             out[56 + i * 2..56 + i * 2 + 2].copy_from_slice(&c.to_le_bytes());
         }
     }
 
-    // Entry 1: KashFS Encrypted Root Volume
-    let kashfs_type_guid: [u8; 16] = [
-        0x4F, 0x68, 0x20, 0x48, 0x61, 0x73, 0x68, 0x4B, 0x61, 0x73, 0x68, 0x4F, 0x53, 0x52, 0x6F, 0x6F,
-    ];
-    let kashfs_unique_guid: [u8; 16] = [
-        0x4B, 0x41, 0x53, 0x48, 0x5F, 0x52, 0x4F, 0x4F, 0x54, 0x5F, 0x56, 0x4F, 0x4C, 0x55, 0x4D, 0x45,
-    ];
     let kashfs_end_lba = total_sectors.saturating_sub(34);
-    out[128..144].copy_from_slice(&kashfs_type_guid);
-    out[144..160].copy_from_slice(&kashfs_unique_guid);
+    out[128..144].copy_from_slice(&KASHFS_TYPE_GUID);
+    out[144..160].copy_from_slice(&KASHFS_UNIQUE_GUID);
     out[160..168].copy_from_slice(&KASHFS_PART_START_LBA.to_le_bytes());
     out[168..176].copy_from_slice(&kashfs_end_lba.to_le_bytes());
-    out[176..184].copy_from_slice(&0u64.to_le_bytes());
     for (i, c) in "KashOS-Root-Encrypted".encode_utf16().enumerate() {
         if 184 + i * 2 + 2 <= 256 {
             out[184 + i * 2..184 + i * 2 + 2].copy_from_slice(&c.to_le_bytes());
@@ -392,8 +272,7 @@ pub fn synthesize_partition_entries(out: &mut [u8; 16384], total_sectors: u64) -
     (entries_size, crc)
 }
 
-/// Synthesize Primary or Backup GPT Header (512 bytes).
-pub fn synthesize_gpt_header(
+fn synthesize_gpt_header(
     out: &mut [u8; 512],
     is_primary: bool,
     disk_guid: &[u8; 16],
@@ -404,7 +283,6 @@ pub fn synthesize_gpt_header(
     out[0..8].copy_from_slice(b"EFI PART");
     out[8..12].copy_from_slice(&0x00010000u32.to_le_bytes());
     out[12..16].copy_from_slice(&92u32.to_le_bytes());
-
     let (current_lba, backup_lba, entries_lba) = if is_primary {
         (1u64, total_sectors.saturating_sub(1), 2u64)
     } else {
@@ -414,7 +292,6 @@ pub fn synthesize_gpt_header(
             total_sectors.saturating_sub(33),
         )
     };
-
     out[24..32].copy_from_slice(&current_lba.to_le_bytes());
     out[32..40].copy_from_slice(&backup_lba.to_le_bytes());
     out[40..48].copy_from_slice(&34u64.to_le_bytes());
@@ -424,7 +301,6 @@ pub fn synthesize_gpt_header(
     out[80..84].copy_from_slice(&128u32.to_le_bytes());
     out[84..88].copy_from_slice(&128u32.to_le_bytes());
     out[88..92].copy_from_slice(&partition_entries_crc.to_le_bytes());
-
     let header_crc = crc32(&out[0..92]);
     out[16..20].copy_from_slice(&header_crc.to_le_bytes());
 }
@@ -435,18 +311,18 @@ fn print_digest8(digest: &[u8; 32]) {
     }
 }
 
-/// Detect whether disk contains GPT ("EFI PART") and Entry 1 matches KashOS Partition 2 GUIDs.
-/// Returns `(start_lba, total_4k_blocks)`. Zero cleartext magic on Partition 2 itself.
-unsafe fn detect_installed_kashfs_part(ioport_cap: usize, is_slave: bool) -> Option<(u64, u64)> {
+unsafe fn detect_installed_kashfs_part(is_slave: bool) -> Option<(u64, u64)> {
     let mut lba1 = [0u8; 512];
-    if ata_read_sectors(ioport_cap, is_slave, 1, 1, &mut lba1).is_err() {
+    // SAFETY: Uses block IPC.
+    if unsafe { blk_read_sectors(is_slave, 1, 1, &mut lba1) }.is_err() {
         return None;
     }
     if &lba1[0..8] != b"EFI PART" {
         return None;
     }
     let mut entries = [0u8; 512];
-    if ata_read_sectors(ioport_cap, is_slave, 2, 1, &mut entries).is_err() {
+    // SAFETY: Uses block IPC.
+    if unsafe { blk_read_sectors(is_slave, 2, 1, &mut entries) }.is_err() {
         return None;
     }
     if entries[128..144] != KASHFS_TYPE_GUID || entries[144..160] != KASHFS_UNIQUE_GUID {
@@ -461,14 +337,13 @@ unsafe fn detect_installed_kashfs_part(ioport_cap: usize, is_slave: bool) -> Opt
     Some((start_lba, total_4k_blocks))
 }
 
-struct AtaPartitionBlockDev {
-    ioport_cap: usize,
+struct IpcPartitionBlockDev {
     is_slave: bool,
     part_start_lba: u64,
     num_4k_blocks: u64,
 }
 
-impl BlockDev for AtaPartitionBlockDev {
+impl BlockDev for IpcPartitionBlockDev {
     fn num_blocks(&self) -> u64 {
         self.num_4k_blocks
     }
@@ -478,8 +353,8 @@ impl BlockDev for AtaPartitionBlockDev {
             return Err(KfsError::BadArg);
         }
         let sec_lba = self.part_start_lba + lba * 8;
-        unsafe { ata_read_sectors(self.ioport_cap, self.is_slave, sec_lba, 8, buf) }
-            .map_err(|_| KfsError::Io)
+        // SAFETY: Calls storage-pd over EP_BLOCK.
+        unsafe { blk_read_sectors(self.is_slave, sec_lba, 8, buf) }.map_err(|_| KfsError::Io)
     }
 
     fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK]) -> KfsResult<()> {
@@ -487,12 +362,13 @@ impl BlockDev for AtaPartitionBlockDev {
             return Err(KfsError::BadArg);
         }
         let sec_lba = self.part_start_lba + lba * 8;
-        unsafe { ata_write_sectors(self.ioport_cap, self.is_slave, sec_lba, 8, buf) }
-            .map_err(|_| KfsError::Io)
+        // SAFETY: Calls storage-pd over EP_BLOCK.
+        unsafe { blk_write_sectors(self.is_slave, sec_lba, 8, buf) }.map_err(|_| KfsError::Io)
     }
 
     fn flush(&mut self) -> KfsResult<()> {
-        unsafe { ata_flush_cache(self.ioport_cap, self.is_slave) }.map_err(|_| KfsError::Io)
+        // SAFETY: Calls storage-pd over EP_BLOCK.
+        unsafe { blk_flush(self.is_slave) }.map_err(|_| KfsError::Io)
     }
 }
 
@@ -501,23 +377,18 @@ struct HwEntropyRng;
 
 impl Rng for HwEntropyRng {
     fn fill(&mut self, dst: &mut [u8]) -> KfsResult<()> {
-        fill_hw_entropy(dst, b"kashfs-m5-ata");
+        fill_hw_entropy(dst, b"kashfs-m5-ipc");
         Ok(())
     }
 }
 
-/// Read an interactive user passphrase line over COM1 (`0x3F8..=0x3FF`) using seL4 IOPort cap.
-unsafe fn read_passphrase_uart(
-    uart_cap: usize,
-    prompt: &str,
-    out: &mut [u8; 64],
-) -> Option<usize> {
+unsafe fn read_passphrase_uart(prompt: &str, out: &mut [u8; 64]) -> Option<usize> {
     out.fill(0);
-    // Drain stale RX FIFO bytes
     for _ in 0..64 {
-        match sel4_x86_ioport_in8(uart_cap, 0x3FD) {
+        // SAFETY: Slot 10 holds IOPort cap 0x3F8..=0x3FF.
+        match unsafe { sel4_x86_ioport_in8(IOPORT_UART, 0x3FD) } {
             Ok(lsr) if (lsr & 0x01) != 0 => {
-                let _ = sel4_x86_ioport_in8(uart_cap, 0x3F8);
+                let _ = unsafe { sel4_x86_ioport_in8(IOPORT_UART, 0x3F8) };
             }
             _ => break,
         }
@@ -525,12 +396,14 @@ unsafe fn read_passphrase_uart(
     println!("{}", prompt);
 
     let mut len = 0usize;
-    let start_tsc = core::arch::x86_64::_rdtsc();
-    // Wait up to ~10B cycles (~5s TCG / several sec real CPU) for start of line, longer once typing starts
+    // SAFETY: rdtsc unprivileged instruction.
+    let start_tsc = unsafe { core::arch::x86_64::_rdtsc() };
     loop {
-        if let Ok(lsr) = sel4_x86_ioport_in8(uart_cap, 0x3FD) {
+        // SAFETY: Slot 10 holds IOPort cap 0x3F8..=0x3FF.
+        if let Ok(lsr) = unsafe { sel4_x86_ioport_in8(IOPORT_UART, 0x3FD) } {
             if (lsr & 0x01) != 0 {
-                if let Ok(ch) = sel4_x86_ioport_in8(uart_cap, 0x3F8) {
+                // SAFETY: Slot 10 holds IOPort cap 0x3F8..=0x3FF.
+                if let Ok(ch) = unsafe { sel4_x86_ioport_in8(IOPORT_UART, 0x3F8) } {
                     if ch == b'\r' || ch == b'\n' {
                         if len > 0 {
                             println!();
@@ -549,7 +422,8 @@ unsafe fn read_passphrase_uart(
                 }
             }
         }
-        let elapsed = core::arch::x86_64::_rdtsc().wrapping_sub(start_tsc);
+        // SAFETY: rdtsc unprivileged instruction.
+        let elapsed = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(start_tsc);
         let limit = if len == 0 { 12_000_000_000u64 } else { 24_000_000_000u64 };
         if elapsed > limit {
             return None;
@@ -562,49 +436,15 @@ static mut WR_CHUNK: [u8; 16384] = [0; 16384];
 static mut RB_CHUNK: [u8; 16384] = [0; 16384];
 static mut PART_ENTRIES: [u8; 16384] = [0; 16384];
 
-/// Execute real ATA PIO storage probe, GPT/ESP/KashFS write + readback hash match, or reboot verification.
-pub unsafe fn run_milestone_m5(
-    ioport_control_cap: usize,
-    dest_slot: &mut usize,
-    ipc: &mut IpcBuffer,
-) {
+unsafe fn run_m5_flow() -> bool {
     println!("\n-----------------------------------------------------------------");
-    println!("  KashOS Milestone M5: Real ATA PIO Storage & Installer");
+    println!("  KashOS Milestone M5: Unprivileged installer-pd -> storage-pd IPC");
     println!("-----------------------------------------------------------------");
 
-    let ata_ioport_slot = *dest_slot;
-    *dest_slot += 1;
-    if sel4_x86_ioport_control_issue(
-        ioport_control_cap,
-        0x1F0,
-        0x1F7,
-        CAP_INIT_THREAD_CNODE,
-        ata_ioport_slot,
-        64,
-        ipc,
-    )
-    .is_err()
-    {
-        println!("[installer] ATA IOPort capability issue failed");
-        println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
-    }
-
-    let uart_ioport_slot = *dest_slot;
-    *dest_slot += 1;
-    let has_uart = sel4_x86_ioport_control_issue(
-        ioport_control_cap,
-        0x3F8,
-        0x3FF,
-        CAP_INIT_THREAD_CNODE,
-        uart_ioport_slot,
-        64,
-        ipc,
-    )
-    .is_ok();
-
-    let master = ata_identify(ata_ioport_slot, false);
-    let slave = ata_identify(ata_ioport_slot, true);
+    // SAFETY: Queries storage-pd over EP_BLOCK.
+    let master = unsafe { blk_identify(false) };
+    // SAFETY: Queries storage-pd over EP_BLOCK.
+    let slave = unsafe { blk_identify(true) };
 
     if let Some(ref m) = master {
         let model_str = core::str::from_utf8(&m.model[..m.model_len]).unwrap_or("unknown");
@@ -621,33 +461,24 @@ pub unsafe fn run_milestone_m5(
         );
     }
 
-    // Mode 1: Booted from an already GPT-installed KashFS master disk (`0xA0`)
+    // Mode 1: Booted from an already GPT-installed KashFS master disk (0xA0)
     if let Some((kfs_lba, kfs_blocks)) = master
         .as_ref()
-        .and_then(|_| detect_installed_kashfs_part(ata_ioport_slot, false))
+        .and_then(|_| unsafe { detect_installed_kashfs_part(false) })
     {
         println!(
             "[m5-reboot] GPT KashOS Partition 2 detected on ATA 0xA0 (kashfs_lba={}, blocks_4k={})",
             kfs_lba, kfs_blocks
         );
-        if !has_uart {
-            println!("[m5-reboot] UART IOPort unavailable; failing closed");
-            println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-            return;
-        }
         let mut unlocked_ok = false;
         let mut pass_buf = [0u8; 64];
         for attempt in 1..=3usize {
-            let Some(plen) = read_passphrase_uart(
-                uart_ioport_slot,
-                "[m5-reboot] Enter KashFS volume passphrase:",
-                &mut pass_buf,
-            ) else {
+            // SAFETY: Uses slot 10 UART IOPort cap.
+            let Some(plen) = (unsafe { read_passphrase_uart("[m5-reboot] Enter KashFS volume passphrase:", &mut pass_buf) }) else {
                 println!("[m5-reboot] Passphrase timeout/empty on attempt {}", attempt);
                 continue;
             };
-            let dev = AtaPartitionBlockDev {
-                ioport_cap: ata_ioport_slot,
+            let dev = IpcPartitionBlockDev {
                 is_slave: false,
                 part_start_lba: kfs_lba,
                 num_4k_blocks: kfs_blocks,
@@ -673,9 +504,7 @@ pub unsafe fn run_milestone_m5(
                                 println!(") MISMATCH");
                             }
                         }
-                        Err(e) => {
-                            println!("[m5-reboot] read_file(/persisted.txt) failed: {:?}", e);
-                        }
+                        Err(e) => println!("[m5-reboot] read_file(/persisted.txt) failed: {:?}", e),
                     }
                     break;
                 }
@@ -694,29 +523,29 @@ pub unsafe fn run_milestone_m5(
         } else {
             println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
         }
-        return;
+        return unlocked_ok;
     }
 
-    // Mode 2: Install to blank secondary ATA target disk (`0xB0`)
+    // Mode 2: Install to blank secondary ATA target disk (0xB0) via storage-pd IPC
     let Some(ref tgt) = slave else {
         println!("[installer] target disk (ATA 0xB0) not detected");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     };
     if master.is_none() || tgt.total_sectors < KASHFS_PART_START_LBA + 128 {
         println!("[installer] target disk too small or boot master missing (sectors={})", tgt.total_sectors);
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     }
 
-    // Step 2a: Write Protective MBR + Primary GPT + Backup GPT to slave (`0xB0`) via ATA PIO
     let disk_guid: [u8; 16] = [
         0x4B, 0x41, 0x53, 0x48, 0x4F, 0x53, 0x5F, 0x44, 0x49, 0x53, 0x4B, 0x5F, 0x47, 0x55, 0x49, 0x44,
     ];
     let mut mbr_wr = [0u8; 512];
     let mut gpt_pri_wr = [0u8; 512];
     let mut gpt_bak_wr = [0u8; 512];
-    let entries_wr = &mut *core::ptr::addr_of_mut!(PART_ENTRIES);
+    // SAFETY: Single-threaded access inside installer-pd.
+    let entries_wr = unsafe { &mut *core::ptr::addr_of_mut!(PART_ENTRIES) };
 
     synthesize_protective_mbr(&mut mbr_wr, tgt.total_sectors);
     let (_, entries_crc) = synthesize_partition_entries(entries_wr, tgt.total_sectors);
@@ -730,32 +559,39 @@ pub unsafe fn run_milestone_m5(
     gpt_wr_hasher.update(&gpt_bak_wr);
     let gpt_wr_digest = gpt_wr_hasher.finalize();
 
-    if ata_write_sectors(ata_ioport_slot, true, 0, 1, &mbr_wr).is_err()
-        || ata_write_sectors(ata_ioport_slot, true, 1, 1, &gpt_pri_wr).is_err()
-        || ata_write_sectors(ata_ioport_slot, true, 2, 32, entries_wr).is_err()
-        || ata_write_sectors(ata_ioport_slot, true, tgt.total_sectors - 33, 32, entries_wr).is_err()
-        || ata_write_sectors(ata_ioport_slot, true, tgt.total_sectors - 1, 1, &gpt_bak_wr).is_err()
-    {
+    // SAFETY: Issues block writes through storage-pd IPC.
+    let wr_err = unsafe {
+        blk_write_sectors(true, 0, 1, &mbr_wr).is_err()
+            || blk_write_sectors(true, 1, 1, &gpt_pri_wr).is_err()
+            || blk_write_sectors(true, 2, 32, entries_wr).is_err()
+            || blk_write_sectors(true, tgt.total_sectors - 33, 32, entries_wr).is_err()
+            || blk_write_sectors(true, tgt.total_sectors - 1, 1, &gpt_bak_wr).is_err()
+            || blk_flush(true).is_err()
+    };
+    if wr_err {
         println!("[installer] ATA PIO GPT write error");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     }
 
-    // Clear readback buffers, read GPT back from slave disk, hash readback
     let mut mbr_rb = [0u8; 512];
     let mut gpt_pri_rb = [0u8; 512];
     let mut gpt_bak_rb = [0u8; 512];
-    let entries_rb = &mut *core::ptr::addr_of_mut!(RB_CHUNK);
+    // SAFETY: Single-threaded access inside installer-pd.
+    let entries_rb = unsafe { &mut *core::ptr::addr_of_mut!(RB_CHUNK) };
     entries_rb.fill(0);
 
-    if ata_read_sectors(ata_ioport_slot, true, 0, 1, &mut mbr_rb).is_err()
-        || ata_read_sectors(ata_ioport_slot, true, 1, 1, &mut gpt_pri_rb).is_err()
-        || ata_read_sectors(ata_ioport_slot, true, 2, 32, entries_rb).is_err()
-        || ata_read_sectors(ata_ioport_slot, true, tgt.total_sectors - 1, 1, &mut gpt_bak_rb).is_err()
-    {
+    // SAFETY: Issues block reads through storage-pd IPC.
+    let rb_err = unsafe {
+        blk_read_sectors(true, 0, 1, &mut mbr_rb).is_err()
+            || blk_read_sectors(true, 1, 1, &mut gpt_pri_rb).is_err()
+            || blk_read_sectors(true, 2, 32, entries_rb).is_err()
+            || blk_read_sectors(true, tgt.total_sectors - 1, 1, &mut gpt_bak_rb).is_err()
+    };
+    if rb_err {
         println!("[installer] ATA PIO GPT readback error");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     }
 
     let mut gpt_rb_hasher = Sha256::new();
@@ -773,17 +609,20 @@ pub unsafe fn run_milestone_m5(
     println!(" -> {}", if gpt_ok { "MATCH" } else { "MISMATCH" });
     if !gpt_ok {
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     }
 
-    // Step 2b: Copy bootable FAT32 ESP sectors from master (`0xA0`) to slave (`0xB0`) via ATA PIO
-    let wr_chunk = &mut *core::ptr::addr_of_mut!(WR_CHUNK);
-    let rb_chunk = &mut *core::ptr::addr_of_mut!(RB_CHUNK);
+    // Step 2b: Copy bootable FAT32 ESP sectors via storage-pd IPC
+    // SAFETY: Single-threaded access inside installer-pd.
+    let wr_chunk = unsafe { &mut *core::ptr::addr_of_mut!(WR_CHUNK) };
+    // SAFETY: Single-threaded access inside installer-pd.
+    let rb_chunk = unsafe { &mut *core::ptr::addr_of_mut!(RB_CHUNK) };
     let mut vbr = [0u8; 512];
-    if ata_read_sectors(ata_ioport_slot, false, ESP_PART_START_LBA, 1, &mut vbr).is_err() {
+    // SAFETY: Reads VBR via block IPC.
+    if unsafe { blk_read_sectors(false, ESP_PART_START_LBA, 1, &mut vbr) }.is_err() {
         println!("[installer] failed reading master ESP VBR");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     }
     let sec_per_clus = (vbr[13] as u64).max(1);
     let reserved_sec = u16::from_le_bytes([vbr[14], vbr[15]]) as u64;
@@ -792,12 +631,12 @@ pub unsafe fn run_milestone_m5(
     let fat1_start = ESP_PART_START_LBA + reserved_sec;
     let data_start = fat1_start + num_fats * sec_per_fat;
 
-    // Scan FAT1 to find last allocated cluster
     let mut last_used_cluster: u64 = 4;
     let mut last_nonzero_fat_sec: u64 = 1;
     for fsec in 0..sec_per_fat {
         let mut sbuf = [0u8; 512];
-        if ata_read_sectors(ata_ioport_slot, false, fat1_start + fsec, 1, &mut sbuf).is_err() {
+        // SAFETY: Reads FAT1 sector via block IPC.
+        if unsafe { blk_read_sectors(false, fat1_start + fsec, 1, &mut sbuf) }.is_err() {
             break;
         }
         let mut any_nz = false;
@@ -824,9 +663,11 @@ pub unsafe fn run_milestone_m5(
         let mut off = 0u64;
         while off < count_secs {
             let n = (count_secs - off).min(32) as usize;
-            ata_read_sectors(ata_ioport_slot, false, start_lba + off, n, &mut wr_chunk[..n * 512])?;
+            // SAFETY: Uses block IPC.
+            unsafe { blk_read_sectors(false, start_lba + off, n, &mut wr_chunk[..n * 512])? };
             hasher.update(&wr_chunk[..n * 512]);
-            ata_write_sectors_noflush(ata_ioport_slot, true, dest_lba + off, n, &wr_chunk[..n * 512])?;
+            // SAFETY: Uses block IPC.
+            unsafe { blk_write_sectors(true, dest_lba + off, n, &wr_chunk[..n * 512])? };
             off += n as u64;
         }
         Ok(())
@@ -837,7 +678,8 @@ pub unsafe fn run_milestone_m5(
         while off < count_secs {
             let n = (count_secs - off).min(32) as usize;
             rb_chunk[..n * 512].fill(0);
-            ata_read_sectors(ata_ioport_slot, true, lba + off, n, &mut rb_chunk[..n * 512])?;
+            // SAFETY: Uses block IPC.
+            unsafe { blk_read_sectors(true, lba + off, n, &mut rb_chunk[..n * 512])? };
             hasher.update(&rb_chunk[..n * 512]);
             off += n as u64;
         }
@@ -851,14 +693,14 @@ pub unsafe fn run_milestone_m5(
         copy_ok = copy_range(fat1_start, last_nonzero_fat_sec, fat1_start + sec_per_fat, &mut esp_wr_hasher).is_ok();
     }
     if copy_ok {
+        // SAFETY: Flushes slave drive cache.
         copy_ok = copy_range(data_start, data_sectors_used, data_start, &mut esp_wr_hasher).is_ok()
-            && ata_flush_cache(ata_ioport_slot, true).is_ok();
+            && unsafe { blk_flush(true) }.is_ok();
     }
-
     if !copy_ok {
         println!("[installer] ATA PIO ESP copy failed");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     }
     let esp_wr_digest = esp_wr_hasher.finalize();
 
@@ -871,11 +713,10 @@ pub unsafe fn run_milestone_m5(
     if rb_ok {
         rb_ok = readback_hash_range(data_start, data_sectors_used, &mut esp_rb_hasher).is_ok();
     }
-
     if !rb_ok {
         println!("[installer] ATA PIO ESP readback failed");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     }
     let esp_rb_digest = esp_rb_hasher.finalize();
     let esp_ok = esp_wr_digest == esp_rb_digest;
@@ -887,63 +728,43 @@ pub unsafe fn run_milestone_m5(
     println!(" -> {}", if esp_ok { "MATCH" } else { "MISMATCH" });
     if !esp_ok {
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     }
 
-    // Step 2c: Format Partition 2 (`KASHFS_PART_START_LBA`) with real kashfs Argon2id + random salt
+    // Step 2c: Format Partition 2 with Argon2id + XChaCha20-Poly1305
     let mut pass_buf = [0u8; 64];
-    let Some(plen) = (if has_uart {
-        read_passphrase_uart(
-            uart_ioport_slot,
-            "[installer] Enter new KashFS volume passphrase:",
-            &mut pass_buf,
-        )
-    } else {
-        None
-    }) else {
+    // SAFETY: Uses slot 10 UART IOPort cap.
+    let Some(plen) = (unsafe { read_passphrase_uart("[installer] Enter new KashFS volume passphrase:", &mut pass_buf) }) else {
         println!("[installer] no passphrase provided; failing closed (zero hardcoded keys)");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+        return false;
     };
 
     let part2_sectors = tgt.total_sectors.saturating_sub(KASHFS_PART_START_LBA + 34);
     let part2_blocks = part2_sectors / 8;
-    let dev_fmt = AtaPartitionBlockDev {
-        ioport_cap: ata_ioport_slot,
+    let dev_fmt = IpcPartitionBlockDev {
         is_slave: true,
         part_start_lba: KASHFS_PART_START_LBA,
         num_4k_blocks: part2_blocks,
     };
 
     let mut fmt_ok = false;
-    match Fs::format(
-        dev_fmt,
-        HwEntropyRng,
-        &pass_buf[..plen],
-        M5_KDF,
-        false,
-        Options::new(),
-        true,
-    ) {
+    match Fs::format(dev_fmt, HwEntropyRng, &pass_buf[..plen], M5_KDF, false, Options::new(), true) {
         Ok(mut fs) => {
             if fs.write_file("/persisted.txt", M5_PERSIST_PAYLOAD).is_ok() && fs.commit().is_ok() {
                 fmt_ok = true;
             }
         }
-        Err(e) => {
-            println!("[installer] KashFS Fs::format failed: {:?}", e);
-        }
+        Err(e) => println!("[installer] KashFS Fs::format failed: {:?}", e),
     }
 
-    // Independently probe: wrong passphrase MUST fail Auth, right passphrase MUST readback identical SHA-256
     let mut kfs_ok = false;
     if fmt_ok {
         let mut wrong_pass = [0u8; 64];
         wrong_pass[..plen].copy_from_slice(&pass_buf[..plen]);
         wrong_pass[0] ^= 0x5A;
         let wrong_res = Fs::mount(
-            AtaPartitionBlockDev {
-                ioport_cap: ata_ioport_slot,
+            IpcPartitionBlockDev {
                 is_slave: true,
                 part_start_lba: KASHFS_PART_START_LBA,
                 num_4k_blocks: part2_blocks,
@@ -956,15 +777,11 @@ pub unsafe fn run_milestone_m5(
         )
         .err();
         wrong_pass.zeroize();
-        println!(
-            "[installer] KashFS Argon2id wrong-passphrase probe: {:?}",
-            wrong_res
-        );
+        println!("[installer] KashFS Argon2id wrong-passphrase probe: {:?}", wrong_res);
 
         if matches!(wrong_res, Some(KfsError::Auth)) {
             if let Ok(mut fs_rb) = Fs::mount(
-                AtaPartitionBlockDev {
-                    ioport_cap: ata_ioport_slot,
+                IpcPartitionBlockDev {
                     is_slave: true,
                     part_start_lba: KASHFS_PART_START_LBA,
                     num_4k_blocks: part2_blocks,
@@ -979,11 +796,9 @@ pub unsafe fn run_milestone_m5(
                     let mut ph_wr = Sha256::new();
                     ph_wr.update(M5_PERSIST_PAYLOAD);
                     let wr_sha = ph_wr.finalize();
-
                     let mut ph_rb = Sha256::new();
                     ph_rb.update(&plain);
                     let rb_sha = ph_rb.finalize();
-
                     kfs_ok = wr_sha == rb_sha && plain.as_slice() == M5_PERSIST_PAYLOAD;
                     print!(
                         "[installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA {}, 4k_blks={}): write_sha256=",
@@ -1001,7 +816,34 @@ pub unsafe fn run_milestone_m5(
 
     if gpt_ok && esp_ok && kfs_ok {
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS");
+        true
     } else {
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
+        false
+    }
+}
+
+#[no_mangle]
+#[link_section = ".text._start"]
+pub extern "C" fn _start() -> ! {
+    // SAFETY: elf_spawn mapped 6 MiB RW RAM at HEAP_VADDR exclusively for installer-pd.
+    unsafe {
+        ALLOC.init(HEAP_VADDR, HEAP_SIZE);
+    }
+    println!("[installer-pd] online (0 ATA ports, heap=6MiB, using EP_BLOCK -> storage-pd)");
+
+    loop {
+        // SAFETY: Slot 2 holds EP_INSTALLER Receive cap.
+        let (_badge, _info, cmd, _, _, _) = unsafe { sel4_recv(EP_INSTALLER) };
+        let ok = if cmd == 1 {
+            // SAFETY: Runs M5 installer flow strictly over IPC to storage-pd.
+            unsafe { run_m5_flow() }
+        } else {
+            false
+        };
+        // SAFETY: Valid kernel reply slot.
+        unsafe {
+            sel4_reply(message_info_new(if ok { 0 } else { 1 }, 0, 0, 1), ok as usize, 0, 0, 0);
+        }
     }
 }

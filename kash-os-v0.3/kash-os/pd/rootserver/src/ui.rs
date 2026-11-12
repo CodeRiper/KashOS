@@ -91,19 +91,15 @@ pub unsafe fn run_milestone_m6(
     let ui_cfg = SpawnConfig {
         name: "ui-pd",
         elf_bytes: UI_PD_ELF,
-        fault_ep: 0,
-        fault_badge: 0,
+        cnode_bits: 10,
         caps: &ui_caps,
-        ioports: &[],
-        heap_2m_pages: 0,
         fb_paddr,
         fb_bytes,
-        priority: 250,
+        priority: 225,
         arg_rdi: fb_w,
         arg_rsi: fb_h,
         arg_rdx: fb_stride_px,
-        arg_rcx: 0,
-        start_immediately: true,
+        ..Default::default()
     };
 
     let ui_dom = match spawn_elf_domain(bi, &ui_cfg, untyped_cap, dest_slot, ipc) {
@@ -137,19 +133,10 @@ pub unsafe fn run_milestone_m6(
     let input_cfg = SpawnConfig {
         name: "input-pd",
         elf_bytes: INPUT_PD_ELF,
-        fault_ep: 0,
-        fault_badge: 0,
         caps: &input_caps,
         ioports: &input_ioports,
-        heap_2m_pages: 0,
-        fb_paddr: 0,
-        fb_bytes: 0,
-        priority: 248,
-        arg_rdi: 0,
-        arg_rsi: 0,
-        arg_rdx: 0,
-        arg_rcx: 0,
-        start_immediately: true,
+        priority: 220,
+        ..Default::default()
     };
 
     let input_dom = match spawn_elf_domain(bi, &input_cfg, untyped_cap, dest_slot, ipc) {
