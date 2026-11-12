@@ -6,4 +6,5 @@ publish = false
 
 [dependencies]
 pd_rt = { path = "../pd_rt" }
+kash-abi = { path = "../../crates/kash-abi" }
 zeroize = { version = "1.5", default-features = false }

@@ -103,6 +103,7 @@ pub extern "C" fn _start() -> ! {
     let mut now_ms: usize = 200;
     let mut work_mailbox = [0u8; 64];
     let mut work_mailbox_len: usize = 0;
+    let mut work_mailbox_dst: u8 = CELL_ID_WORK;
     let mut last_bounce_nonzero: usize = usize::MAX;
 
     // SAFETY: Slot 1 holds Receive cap for `EP_REFMON`.
@@ -122,10 +123,22 @@ pub extern "C" fn _start() -> ! {
             Some(actor) => match label {
                 OP_PING | OP_STATUS | OP_LIFECYCLE | OP_TRANSFER | OP_GESTURE => {
                     let abi_len = if label == OP_TRANSFER { 3 } else { msg_len };
+                    // Mask un-transmitted register slots (`i >= msg_len`): seL4 leaves prior
+                    // registers untouched when `msg_len == 0` (e.g., OP_PING after OP_AUDIT_INFO).
+                    let words = if label == OP_TRANSFER {
+                        [mr0 as u64, mr1 as u64, mr2 as u64, 0]
+                    } else {
+                        [
+                            if msg_len > 0 { mr0 as u64 } else { 0 },
+                            if msg_len > 1 { mr1 as u64 } else { 0 },
+                            if msg_len > 2 { mr2 as u64 } else { 0 },
+                            if msg_len > 3 { mr3 as u64 } else { 0 },
+                        ]
+                    };
                     let abi_msg = Message {
                         label,
                         len: abi_len,
-                        words: [mr0 as u64, mr1 as u64, mr2 as u64, mr3 as u64],
+                        words,
                     };
                     if let Err(_) = Request::decode(&abi_msg) {
                         println!("[refmon-pd] REJECTED non-canonical frame label=0x{:x} from badge={}", label, badge);
@@ -149,16 +162,17 @@ pub extern "C" fn _start() -> ! {
                             sel4_call(
                                 EP_POLICY,
                                 message_info_new(label as usize, 0, 0, 7),
-                                mr0,
-                                mr1,
-                                mr2,
-                                mr3,
+                                words[0] as usize,
+                                words[1] as usize,
+                                words[2] as usize,
+                                words[3] as usize,
                             )
                         };
                         let pol_lbl = message_info_label(pol_info);
                         audit.append(badge, label, if pol_lbl == RES_DENIED as usize { pm0 } else { 0 });
 
                         if label == OP_TRANSFER && pol_lbl == RES_OK as usize {
+                            work_mailbox_dst = mr1 as u8;
                             let xfer_len = (mr2).min(64);
                             let bounce_ptr = core::ptr::addr_of_mut!(BOUNCE_BUFFER) as *mut u8;
                             // Stage payload into refmon bounce buffer
@@ -188,7 +202,7 @@ pub extern "C" fn _start() -> ! {
                     }
                 }
                 OP_RECV_TRANSFER => {
-                    if badge as u8 != CELL_ID_WORK {
+                    if badge as u8 != work_mailbox_dst {
                         audit.append(badge, label, DenyCode::WrongChannel as usize);
                         encode_denied(DenyCode::WrongChannel)
                     } else {

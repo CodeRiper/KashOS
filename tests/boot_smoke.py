@@ -132,7 +132,9 @@ def run_boot_smoke_test():
         "tpt_killswitch=0",
         "[network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)",
         "[MILESTONE M7] Network and privacy gateway: SUCCESS",
-        "[M8] STUB:",
+        "[cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB",
+        "[cell untrusted] alloc loop: denied at 32768 KiB (err=10 seL4_NotEnoughMemory from allocator)",
+        "[disposable] destroyed: scrub readback 0 nonzero of 1048576",
         "[supervisor] domains spawned: storage-peer",
         "[peer] storage-peer heartbeat #1",
         "netvm real fault caught (label=3",
@@ -157,7 +159,7 @@ def run_boot_smoke_test():
         print("ASSERTION FAILURE: Missing QEMU filter-dump PCAP!")
         sys.exit(1)
 
-    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M9; honest NOT-RUN on absent M5 target disk; honest M8/M10/M11/M12 stubs).")
+    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M8/M9; honest NOT-RUN on absent M5 target disk; honest M10/M11/M12 stubs).")
 
 
 if __name__ == "__main__":

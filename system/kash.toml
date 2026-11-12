@@ -74,8 +74,36 @@ endpoints = { input = "recv" }
 
 [pd.ui]
 elf = "ui_pd"
-prio = 225
+prio = 235
 cnode_bits = 10
 heap_2m = 1
 framebuffer = true
 endpoints = { input = "call", ui = "recv" }
+
+[cell.personal]
+zone = 1
+prio = 232
+quota_kib = 131072
+disposable = false
+border_rgb = 0x30D158
+
+[cell.work]
+zone = 2
+prio = 232
+quota_kib = 65536
+disposable = false
+border_rgb = 0x0A84FF
+
+[cell.untrusted]
+zone = 3
+prio = 226
+quota_kib = 32768
+disposable = false
+border_rgb = 0xFF453A
+
+[cell.disposable]
+zone = 4
+prio = 226
+quota_kib = 1024
+disposable = true
+border_rgb = 0xFF9F0A

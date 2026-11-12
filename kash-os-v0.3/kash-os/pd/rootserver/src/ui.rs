@@ -3,11 +3,11 @@
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
     spawn_elf_domain, ExtraCapGrant, IoPortGrant, SharedFrameGrant, SpawnConfig,
-    CHILD_PASS_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND,
+    CHILD_PASS_VADDR, CHILD_SURFACE_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_WRITE_SEND,
 };
 use crate::supervisor::P2SharedHandles;
-use crate::syscall::{sel4_recv, sel4_untyped_retype, CAP_INIT_THREAD_CNODE, OBJ_ENDPOINT};
-use pd_rt::proto::{BADGE_INPUT_TO_UI, BADGE_UI_TO_KASHFS};
+use crate::syscall::sel4_recv;
+use pd_rt::proto::{BADGE_INPUT_TO_UI, BADGE_UI_TO_KASHFS, CELL_ID_UI, CELL_SURF_PAGES};
 
 static UI_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/ui_pd.stripped");
@@ -46,21 +46,7 @@ pub unsafe fn run_milestone_m6(
         fb_paddr, fb_w, fb_h, fb_stride_px, fb_bpp, fb_bytes
     );
 
-    let ep_ui_ready = *dest_slot;
-    *dest_slot += 1;
-    if let Err(e) = sel4_untyped_retype(
-        untyped_cap,
-        OBJ_ENDPOINT,
-        0,
-        CAP_INIT_THREAD_CNODE,
-        ep_ui_ready,
-        1,
-        ipc,
-    ) {
-        println!("[m6-ui] Failed to create EP_UI_READY endpoint: {:?}", e);
-        println!("[MILESTONE M6] Unprivileged ui-pd & PS/2 input-pd: FAIL");
-        return;
-    }
+    let ep_ui_ready = p2h.ep_ui_ready;
 
     let ui_caps = [
         ExtraCapGrant {
@@ -81,13 +67,30 @@ pub unsafe fn run_milestone_m6(
             rights: RIGHTS_ALL,
             badge: BADGE_UI_TO_KASHFS,
         },
+        ExtraCapGrant {
+            child_slot: 4,
+            src_cap: p2h.ep_refmon,
+            rights: RIGHTS_ALL,
+            badge: CELL_ID_UI as usize,
+        },
     ];
-    let ui_shm = [SharedFrameGrant {
+    let mut ui_shm = [SharedFrameGrant {
         root_frame_cap: p2h.shm_pass,
         vaddr: CHILD_PASS_VADDR,
-        rights: RIGHTS_RW,
+        rights: crate::elf_spawn::RIGHTS_RW,
         child_slot: 21,
-    }];
+    }; 1 + 3 * CELL_SURF_PAGES];
+    for c in 0..3 {
+        for p in 0..CELL_SURF_PAGES {
+            let idx = 1 + c * CELL_SURF_PAGES + p;
+            ui_shm[idx] = SharedFrameGrant {
+                root_frame_cap: p2h.surf_frames[c][p],
+                vaddr: CHILD_SURFACE_VADDR + c * 0x1_0000 + p * 4096,
+                rights: RIGHTS_READ_RECV, // Mapped strictly READ-ONLY in ui-pd
+                child_slot: 640 + c * CELL_SURF_PAGES + p,
+            };
+        }
+    }
 
     let ui_cfg = SpawnConfig {
         name: "ui-pd",
@@ -97,7 +100,7 @@ pub unsafe fn run_milestone_m6(
         shared_frames: &ui_shm,
         fb_paddr,
         fb_bytes,
-        priority: 225,
+        priority: 235,
         arg_rdi: fb_w,
         arg_rsi: fb_h,
         arg_rdx: fb_stride_px,

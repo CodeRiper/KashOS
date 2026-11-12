@@ -714,9 +714,13 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         }
 
         // -----------------------------------------------------------------
-        // Milestone M8: Cells & Compartments (STUB)
+        // Milestone M8 (Phase P3): Real Cells, Quotas, Surfaces & Amnesia
         // -----------------------------------------------------------------
-        cells::run_milestone_m8();
+        let ui_available =
+            fb_paddr != 0 && fb_w != 0 && fb_h != 0 && fb_stride_px != 0 && fb_bpp == 32;
+        let m8_ctx = unsafe {
+            cells::run_milestone_m8(bi, untyped_cap, &p2h, ui_available, &mut dest_slot, ipc)
+        };
 
         // -----------------------------------------------------------------
         // Milestone M9: Real Driver Domain Fault Recovery
@@ -742,23 +746,12 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
         println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");
 
-        let dispatch_ep = dest_slot;
-        if unsafe {
-            sel4_untyped_retype(
-                untyped_cap,
-                OBJ_ENDPOINT,
-                0,
-                CAP_INIT_THREAD_CNODE,
-                dispatch_ep,
-                1,
-                ipc,
-            )
-        }
-        .is_ok()
-        {
-            // Block rootserver on an unused endpoint so lower-priority domains (ui-pd, input-pd) run.
-            loop {
-                let _ = unsafe { sel4_recv(dispatch_ep) };
+        loop {
+            let (_b, _info, evt, _, _, _) = unsafe { sel4_recv(p2h.ep_ui_ready) };
+            if evt == pd_rt::proto::UI_EVT_GESTURE_CLIPBOARD {
+                if let Some(ref ctx) = m8_ctx {
+                    unsafe { cells::complete_gesture_clipboard(ctx, ipc) };
+                }
             }
         }
     } else {

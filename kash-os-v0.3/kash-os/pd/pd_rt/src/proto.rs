@@ -182,3 +182,27 @@ pub const CMD_CELL_HTTP_GET: usize = 21;
 pub const CMD_CELL_TRY_ALLOW_SELF: usize = 22;
 
 pub const SLOT_CELL_GW: usize = 3;
+
+// ---------------------------------------------------------------------------
+// P3 / M8 Real Cells: Quotas, Surfaces, Disposable Amnesia & Live UI Gesture
+// ---------------------------------------------------------------------------
+
+pub const CELL_SURFACE_VADDR: usize = 0x3600_0000;
+pub const CELL_ID_DISPOSABLE: u8 = 7;
+pub const CELL_SURF_W: usize = 128;
+pub const CELL_SURF_H: usize = 64;
+pub const CELL_SURF_PAGES: usize = 8; // 128 * 64 * 4 = 32768 B (8 x 4 KiB)
+
+pub const SLOT_CELL_ALLOC: usize = 4;
+pub const OP_CELL_ALLOC_2M: usize = 0x0130;
+
+pub const UI_CMD_BENCH_FRAME: usize = 5;
+pub const UI_CMD_SHOW_CELLS: usize = 6;
+pub const UI_EVT_GESTURE_CLIPBOARD: usize = 7;
+
+pub const CMD_CELL_ALLOC_FLOOD: usize = 30;
+pub const CMD_CELL_DRAW_SURFACE: usize = 31;
+pub const CMD_CELL_TOUCH_DISP: usize = 32;
+
+pub const OP_KFS_DISP_WRITE: u32 = 0x0046;
+pub const OP_KFS_DISP_WIPE: u32 = 0x0047;

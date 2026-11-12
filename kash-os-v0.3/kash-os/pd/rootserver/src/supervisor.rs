@@ -8,10 +8,10 @@
 
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
-    alloc_zeroed_shared_frame, audit_root_cnode, drop_root_shared_templates,
-    reclaim_and_remap_cnode_frames, record_tmp_ioport_deleted, spawn_elf_domain, ExtraCapGrant,
-    SharedFrameGrant, SpawnConfig, CHILD_MMIO_VADDR, CHILD_SHARED_VADDR, RIGHTS_ALL,
-    RIGHTS_READ_RECV, RIGHTS_RW,
+    alloc_zeroed_persistent_frame, alloc_zeroed_shared_frame, audit_root_cnode,
+    drop_root_shared_templates, reclaim_and_remap_cnode_frames, record_tmp_ioport_deleted,
+    spawn_elf_domain, ExtraCapGrant, SharedFrameGrant, SpawnConfig, CHILD_MMIO_VADDR,
+    CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW,
 };
 use crate::manifest::{parse_manifest, KASH_MANIFEST_TOML, PciBarSpec};
 use crate::syscall::{
@@ -138,8 +138,11 @@ pub struct P2SharedHandles {
     pub ep_block: usize,
     pub ep_ui: usize,
     pub ep_kashfs: usize,
+    pub ep_refmon: usize,
+    pub ep_ui_ready: usize,
     pub shm_blk: usize,
     pub shm_pass: usize,
+    pub surf_frames: [[usize; CELL_SURF_PAGES]; 3],
 }
 
 /// Allocate shared kernel endpoints and 4 KiB IPC frames before spawning PDs.
@@ -153,14 +156,25 @@ pub unsafe fn alloc_p2_handles(
         let ep_block = alloc_ep(untyped_cap, dest_slot, ipc)?;
         let ep_ui = alloc_ep(untyped_cap, dest_slot, ipc)?;
         let ep_kashfs = alloc_ep(untyped_cap, dest_slot, ipc)?;
+        let ep_refmon = alloc_ep(untyped_cap, dest_slot, ipc)?;
+        let ep_ui_ready = alloc_ep(untyped_cap, dest_slot, ipc)?;
         let shm_blk = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc)?;
         let shm_pass = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc)?;
+        let mut surf_frames = [[0usize; CELL_SURF_PAGES]; 3];
+        for c in 0..3 {
+            for p in 0..CELL_SURF_PAGES {
+                surf_frames[c][p] = alloc_zeroed_persistent_frame(untyped_cap, dest_slot, ipc)?;
+            }
+        }
         Ok(P2SharedHandles {
             ep_block,
             ep_ui,
             ep_kashfs,
+            ep_refmon,
+            ep_ui_ready,
             shm_blk,
             shm_pass,
+            surf_frames,
         })
     }
 }

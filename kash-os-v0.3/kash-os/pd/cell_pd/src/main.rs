@@ -334,6 +334,77 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                 }
                 continue;
             }
+            CMD_CELL_ALLOC_FLOOD => {
+                let mut total_kib = 0usize;
+                let mut last_err = 0usize;
+                for idx in 0..64usize {
+                    // SAFETY: Slot 4 (`SLOT_CELL_ALLOC`) calls cellmgr quota allocator.
+                    let (_rd, inf, err_code, _, _, _) = unsafe {
+                        sel4_call(
+                            SLOT_CELL_ALLOC,
+                            message_info_new(OP_CELL_ALLOC_2M, 0, 0, 2),
+                            OP_CELL_ALLOC_2M,
+                            idx,
+                            0,
+                            0,
+                        )
+                    };
+                    if message_info_label(inf) != 0 || err_code != 0 {
+                        last_err = if err_code != 0 { err_code } else { message_info_label(inf) };
+                        break;
+                    }
+                    // Touch bytes inside newly mapped 2 MiB frame to prove real VSpace access
+                    let ptr = (0x4000_0000 + idx * (2 * 1024 * 1024)) as *mut u8;
+                    // SAFETY: cellmgr mapped RW 2 MiB RAM frame before replying 0.
+                    unsafe {
+                        ptr.write_volatile(0xA5);
+                        ptr.add(4096).write_volatile(0x5A);
+                    }
+                    total_kib += 2048;
+                }
+                pd_rt::println!(
+                    "[cell untrusted] alloc loop: denied at {} KiB (err={} seL4_NotEnoughMemory from allocator)",
+                    total_kib, last_err
+                );
+                status_lbl = 0;
+                r0 = total_kib;
+                r1 = last_err;
+                r2 = 0;
+            }
+            CMD_CELL_DRAW_SURFACE => {
+                // Writes pixel content strictly into this cell's mapped surface (`CELL_SURFACE_VADDR`).
+                let base = CELL_SURFACE_VADDR as *mut u32;
+                let fill_rgb = a0 as u32;
+                let spoof_border = a1 != 0;
+                for y in 0..CELL_SURF_H {
+                    for x in 0..CELL_SURF_W {
+                        let c = if spoof_border && (x < 4 || x >= CELL_SURF_W - 4 || y < 4 || y >= CELL_SURF_H - 4) {
+                            // Hostile untrusted cell tries to paint a fake GREEN trusted border!
+                            0x0030D158
+                        } else {
+                            fill_rgb
+                        };
+                        // SAFETY: Surface frame mapped at CELL_SURFACE_VADDR (128x64*4 bytes).
+                        unsafe { base.add(y * CELL_SURF_W + x).write_volatile(c) };
+                    }
+                }
+                status_lbl = RES_OK as usize;
+                r0 = CELL_SURF_W * CELL_SURF_H;
+                r1 = spoof_border as usize;
+                r2 = 0;
+            }
+            CMD_CELL_TOUCH_DISP => {
+                // Disposable cell writes runtime secret pattern across all 256 x 4 KiB pages (1 MiB)
+                let base = 0x4000_0000usize as *mut u8;
+                for i in 0..(1024 * 1024) {
+                    // SAFETY: Disposable cell holds 1 MiB RAM mapped RW at 0x4000_0000.
+                    unsafe { base.add(i).write_volatile(0xD5) };
+                }
+                status_lbl = RES_OK as usize;
+                r0 = 1024 * 1024;
+                r1 = 0;
+                r2 = 0;
+            }
             CMD_CELL_TRY_ALLOW_SELF => {
                 // SAFETY: Slot 3 (`SLOT_CELL_GW`) holds cell's ONLY network cap (to gateway-pd).
                 let (_rd, inf, m0, _, _, _) = unsafe {

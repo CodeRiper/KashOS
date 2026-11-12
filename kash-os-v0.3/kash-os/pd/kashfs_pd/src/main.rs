@@ -438,6 +438,8 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
 
     let mut kash: Kash<SharedMemDev, CpuEntropyRng> = Kash::new();
     let mut backing_dev: Option<SharedMemDev> = None;
+    let mut disp_dev: Option<SharedMemDev> = None;
+    let mut disp_key = Zeroizing::new([0u8; 32]);
     let mut last_secret = [0u8; 64];
     let mut last_secret_len = 0usize;
     let m4_kdf = KdfParams {
@@ -901,6 +903,44 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     } else {
                         pack_response(Response::Denied(DenyCode::BadState))
                     }
+                }
+                OP_KFS_DISP_WRITE => {
+                    let mut ent = [0u8; 32];
+                    fill_hw_entropy(&mut ent, b"kashos-disp-zone-v1");
+                    for i in 0..32 {
+                        disp_key[i] = b'A' + (ent[i] % 26);
+                    }
+                    let ddev = SharedMemDev::new(128);
+                    match Fs::format(ddev.clone(), CpuEntropyRng, &*disp_key, m4_kdf, false, Options::new(), true) {
+                        Ok(mut dfs) => {
+                            let secret = b"KashOS-P3-Disposable-Amnesia-9914";
+                            if dfs.write_file("/disp.bin", secret).is_ok() && dfs.commit().is_ok() {
+                                disp_dev = Some(ddev);
+                                println!("[kashfs-pd] disposable RAM zone encrypted write (/disp.bin, 33 B)");
+                                pack_response(Response::Ok)
+                            } else {
+                                pack_response(Response::Denied(DenyCode::BadState))
+                            }
+                        }
+                        Err(_) => pack_response(Response::Denied(DenyCode::BadState)),
+                    }
+                }
+                OP_KFS_DISP_WIPE => {
+                    // Zeroize ephemeral disposable zone key and verify readback == 0
+                    // SAFETY: `disp_key` is 32 owned writable bytes.
+                    let key_nz = unsafe { zeroize_and_verify(disp_key.as_mut_ptr(), 32) };
+                    disp_key.zeroize();
+                    let raw_hits = if let Some(ref dev) = disp_dev {
+                        dev.count_needle(b"KashOS-P3-Disposable")
+                    } else {
+                        0
+                    };
+                    disp_dev = None;
+                    println!(
+                        "[kashfs-pd] disposable zone key zeroized ({} nonzero of 32); raw scan: {} plaintext hits",
+                        key_nz, raw_hits
+                    );
+                    (message_info_new(RES_OK as usize, 0, 0, 2), key_nz, raw_hits, 0, 0)
                 }
                 _ => pack_response(Response::Denied(DenyCode::Malformed)),
             }

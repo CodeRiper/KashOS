@@ -20,6 +20,7 @@ pub const CHILD_FB_VADDR: usize = 0x2800_0000;
 pub const CHILD_MMIO_VADDR: usize = 0x3000_0000;
 pub const CHILD_SHARED_VADDR: usize = 0x3400_0000;
 pub const CHILD_PASS_VADDR: usize = 0x3500_0000;
+pub const CHILD_SURFACE_VADDR: usize = 0x3600_0000;
 pub const CHILD_DMA_VADDR: usize = 0x3800_0000;
 
 pub const ROOT_HIGH_PDPT_VADDR: usize = 0x80_0000_0000;
@@ -156,7 +157,7 @@ pub struct RootAuditState {
     pub moved_device_count: usize,
     pub tmp_ioport_slots: [usize; 32],
     pub tmp_ioport_count: usize,
-    pub shared_template_slots: [usize; 16],
+    pub shared_template_slots: [usize; 64],
     pub shared_template_count: usize,
 }
 
@@ -168,7 +169,7 @@ impl RootAuditState {
             moved_device_count: 0,
             tmp_ioport_slots: [0; 32],
             tmp_ioport_count: 0,
-            shared_template_slots: [0; 16],
+            shared_template_slots: [0; 64],
             shared_template_count: 0,
         }
     }
@@ -294,6 +295,7 @@ pub struct SpawnConfig<'a> {
     pub ioports: &'a [IoPortGrant],
     pub shared_frames: &'a [SharedFrameGrant],
     pub heap_2m_pages: usize,
+    pub alloc_heap_pd: bool,
     pub fb_paddr: u64,
     pub fb_bytes: usize,
     pub mmio_paddr: u64,
@@ -320,6 +322,7 @@ impl<'a> Default for SpawnConfig<'a> {
             ioports: &[],
             shared_frames: &[],
             heap_2m_pages: 0,
+            alloc_heap_pd: false,
             fb_paddr: 0,
             fb_bytes: 0,
             mmio_paddr: 0,
@@ -463,6 +466,67 @@ pub unsafe fn ensure_root_high_vspace(
     Ok(())
 }
 
+/// Unmap `frames` from a suspended disposable child, map each frame via `ROOT_SCRATCH_VADDR`,
+/// perform a 3-pass scrub (`0xFF`, `0x55`, `0x00`), and verify readback zero across all bytes.
+/// Returns `(dirty_seen_bytes, remaining_nonzero_bytes)`.
+pub unsafe fn unmap_and_scrub_4k_frames(
+    frames: &[usize],
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(usize, usize), usize> {
+    ensure_root_high_vspace(untyped_cap, dest_slot, ipc)?;
+    let mut dirty_seen = 0usize;
+    let mut nz_total = 0usize;
+    for &f in frames {
+        let _ = sel4_x86_page_unmap(f);
+        sel4_x86_page_map(f, CAP_INIT_THREAD_VSPACE, ROOT_SCRATCH_VADDR, RIGHTS_RW, 0, ipc)?;
+        let ptr = ROOT_SCRATCH_VADDR as *mut u8;
+        if core::ptr::read_volatile(ptr) != 0 {
+            dirty_seen += 4096;
+        }
+        for &pat in &[0xFFu8, 0x55u8, 0x00u8] {
+            for b in 0..4096 {
+                core::ptr::write_volatile(ptr.add(b), pat);
+            }
+            core::arch::asm!("mfence", options(nostack));
+        }
+        for b in 0..4096 {
+            if core::ptr::read_volatile(ptr.add(b)) != 0 {
+                nz_total += 1;
+            }
+        }
+        sel4_x86_page_unmap(f)?;
+    }
+    Ok((dirty_seen, nz_total))
+}
+
+/// Allocate `256 x 4 KiB` (1 MiB) RAM frames and map them RW at `CHILD_HEAP_VADDR` in `pml4`.
+pub unsafe fn alloc_and_map_disp_1m(
+    untyped_cap: usize,
+    pml4: usize,
+    out_frames: &mut [usize; 256],
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let pd = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+    sel4_x86_page_directory_map(pd, pml4, CHILD_HEAP_VADDR, 0, ipc)?;
+    let pt = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+    sel4_x86_page_table_map(pt, pml4, CHILD_HEAP_VADDR, 0, ipc)?;
+    for i in 0..256usize {
+        let f = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
+        sel4_x86_page_map(f, pml4, CHILD_HEAP_VADDR + i * 4096, RIGHTS_RW, 0, ipc)?;
+        out_frames[i] = f;
+    }
+    Ok(())
+}
+
 /// Allocate and map `pages_2m * 2 MiB` RW heap in `CAP_INIT_THREAD_VSPACE` at `ROOT_HEAP_VADDR`.
 pub unsafe fn map_root_heap_2m(
     untyped_cap: usize,
@@ -550,6 +614,19 @@ unsafe fn ensure_child_pt(
         pt_slots[pd_idx] = pt;
     }
     Ok(())
+}
+
+/// Allocate one zeroed 4 KiB RAM frame without auto-dropping on P1 (used for M8 cell surfaces).
+pub unsafe fn alloc_zeroed_persistent_frame(
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<usize, usize> {
+    let f = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
+    copy_via_scratch(f, true, 0, &[], untyped_cap, dest_slot, ipc)?;
+    Ok(f)
 }
 
 /// Allocate one zeroed 4 KiB RAM frame in rootserver's CNode to share across PDs via `SharedFrameGrant`.
@@ -928,6 +1005,48 @@ pub unsafe fn map_device_range_into_vspace(
 }
 
 /// Spawn a real ELF64 Protection Domain in isolated CSpace + 4-level PML4 VSpace.
+/// Retype a 2 MiB RAM frame from available untypeds and map RW at `vaddr` in `pml4`.
+pub unsafe fn alloc_and_map_2m_ram_page(
+    bi: &BootInfo,
+    untyped_cap: usize,
+    pml4: usize,
+    vaddr: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let f = *dest_slot;
+    *dest_slot += 1;
+    let mut allocated = sel4_untyped_retype(
+        untyped_cap,
+        OBJ_X86_LARGE_PAGE,
+        0,
+        CAP_INIT_THREAD_CNODE,
+        f,
+        1,
+        ipc,
+    )
+    .is_ok();
+    if !allocated {
+        for (i, desc) in bi.untypeds().iter().enumerate() {
+            if desc.is_device_mem() || desc.size_bits < 21 {
+                continue;
+            }
+            let cap = bi.untyped.start + i;
+            if cap == untyped_cap {
+                continue;
+            }
+            if sel4_untyped_retype(cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc).is_ok() {
+                allocated = true;
+                break;
+            }
+        }
+    }
+    if !allocated {
+        return Err(10); // seL4_NotEnoughMemory
+    }
+    sel4_x86_page_map(f, pml4, vaddr, RIGHTS_RW, 0, ipc)
+}
+
 pub unsafe fn spawn_elf_domain(
     bi: &BootInfo,
     cfg: &SpawnConfig<'_>,
@@ -1107,7 +1226,7 @@ pub unsafe fn spawn_elf_domain(
 
     // Optional 2 MiB Heap pages in dedicated [0x4000_0000 .. 0x8000_0000) Page Directory (up to 1 GiB)
     let mut mapped_2m = 0usize;
-    if cfg.heap_2m_pages > 0 {
+    if cfg.heap_2m_pages > 0 || cfg.alloc_heap_pd {
         let pd_heap = *dest_slot;
         *dest_slot += 1;
         sel4_untyped_retype(
@@ -1121,42 +1240,12 @@ pub unsafe fn spawn_elf_domain(
         )?;
         sel4_x86_page_directory_map(pd_heap, pml4, CHILD_HEAP_VADDR, 0, ipc)?;
         for h in 0..cfg.heap_2m_pages {
-            let f = *dest_slot;
-            *dest_slot += 1;
-            let mut allocated = sel4_untyped_retype(
+            alloc_and_map_2m_ram_page(
+                bi,
                 untyped_cap,
-                OBJ_X86_LARGE_PAGE,
-                0,
-                CAP_INIT_THREAD_CNODE,
-                f,
-                1,
-                ipc,
-            )
-            .is_ok();
-            if !allocated {
-                for (i, desc) in bi.untypeds().iter().enumerate() {
-                    if desc.is_device_mem() || desc.size_bits < 21 {
-                        continue;
-                    }
-                    let cap = bi.untyped.start + i;
-                    if cap == untyped_cap {
-                        continue;
-                    }
-                    if sel4_untyped_retype(cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc).is_ok() {
-                        allocated = true;
-                        break;
-                    }
-                }
-            }
-            if !allocated {
-                return Err(140);
-            }
-            sel4_x86_page_map(
-                f,
                 pml4,
                 CHILD_HEAP_VADDR + h * (2 * 1024 * 1024),
-                RIGHTS_RW,
-                0,
+                dest_slot,
                 ipc,
             )?;
             mapped_2m += 1;

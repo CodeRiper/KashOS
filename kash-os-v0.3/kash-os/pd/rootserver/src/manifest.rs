@@ -9,8 +9,38 @@ use crate::elf_spawn::IoPortGrant;
 pub static KASH_MANIFEST_TOML: &str = include_str!("../../../../../system/kash.toml");
 
 pub const MAX_MANIFEST_PDS: usize = 16;
+pub const MAX_MANIFEST_CELLS: usize = 8;
 pub const MAX_IOPORT_GRANTS: usize = 4;
 pub const MAX_EP_SPECS: usize = 4;
+
+#[derive(Clone, Copy, Debug)]
+pub struct CellManifestSpec {
+    pub name: [u8; 24],
+    pub name_len: usize,
+    pub zone: u8,
+    pub prio: usize,
+    pub quota_kib: usize,
+    pub disposable: bool,
+    pub border_rgb: u32,
+}
+
+impl CellManifestSpec {
+    pub const fn empty() -> Self {
+        Self {
+            name: [0; 24],
+            name_len: 0,
+            zone: 0,
+            prio: 226,
+            quota_kib: 4096,
+            disposable: false,
+            border_rgb: 0x00FFFFFF,
+        }
+    }
+
+    pub fn name_str(&self) -> &str {
+        core::str::from_utf8(&self.name[..self.name_len]).unwrap_or("")
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EpDir {
@@ -122,6 +152,8 @@ pub struct ParsedManifest {
     pub fault_restart_threshold: usize,
     pub pds: [PdManifestSpec; MAX_MANIFEST_PDS],
     pub pd_count: usize,
+    pub cells: [CellManifestSpec; MAX_MANIFEST_CELLS],
+    pub cell_count: usize,
 }
 
 impl ParsedManifest {
@@ -129,6 +161,15 @@ impl ParsedManifest {
         for i in 0..self.pd_count {
             if self.pds[i].name_str() == name {
                 return Some(&self.pds[i]);
+            }
+        }
+        None
+    }
+
+    pub fn find_cell(&self, name: &str) -> Option<&CellManifestSpec> {
+        for i in 0..self.cell_count {
+            if self.cells[i].name_str() == name {
+                return Some(&self.cells[i]);
             }
         }
         None
@@ -288,6 +329,8 @@ pub fn parse_manifest(toml: &str) -> Result<ParsedManifest, ManifestError> {
         fault_restart_threshold: 5,
         pds: [PdManifestSpec::empty(); MAX_MANIFEST_PDS],
         pd_count: 0,
+        cells: [CellManifestSpec::empty(); MAX_MANIFEST_CELLS],
+        cell_count: 0,
     };
 
     #[derive(Clone, Copy)]
@@ -295,6 +338,7 @@ pub fn parse_manifest(toml: &str) -> Result<ParsedManifest, ManifestError> {
         None,
         System,
         Pd(usize),
+        Cell(usize),
     }
 
     let mut sec = Section::None;
@@ -315,6 +359,14 @@ pub fn parse_manifest(toml: &str) -> Result<ParsedManifest, ManifestError> {
                 out.pd_count += 1;
                 out.pds[idx].name_len = copy_name_into(&mut out.pds[idx].name, pd_name.trim())?;
                 sec = Section::Pd(idx);
+            } else if let Some(cell_name) = hdr.strip_prefix("cell.") {
+                if out.cell_count >= MAX_MANIFEST_CELLS {
+                    return Err(ManifestError::TooManyEntries);
+                }
+                let idx = out.cell_count;
+                out.cell_count += 1;
+                out.cells[idx].name_len = copy_name_into(&mut out.cells[idx].name, cell_name.trim())?;
+                sec = Section::Cell(idx);
             } else {
                 return Err(ManifestError::MalformedSection);
             }
@@ -352,6 +404,17 @@ pub fn parse_manifest(toml: &str) -> Result<ParsedManifest, ManifestError> {
                     }
                     "framebuffer" => pd.framebuffer = val == "true",
                     "endpoints" => parse_endpoints(val, pd)?,
+                    _ => {}
+                }
+            }
+            Section::Cell(idx) => {
+                let c = &mut out.cells[idx];
+                match key {
+                    "zone" => c.zone = parse_int(val)? as u8,
+                    "prio" => c.prio = parse_int(val)?,
+                    "quota_kib" => c.quota_kib = parse_int(val)?,
+                    "disposable" => c.disposable = val == "true",
+                    "border_rgb" => c.border_rgb = parse_int(val)? as u32,
                     _ => {}
                 }
             }

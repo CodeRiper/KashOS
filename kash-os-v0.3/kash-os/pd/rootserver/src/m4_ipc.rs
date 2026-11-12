@@ -76,7 +76,7 @@ pub unsafe fn run_milestone_m4(
     };
     let Ok(ep_policy) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
     let ep_kashfs = p2h.ep_kashfs;
-    let Ok(ep_refmon) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
+    let ep_refmon = p2h.ep_refmon;
     let Ok(ep_coord_personal) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
     let Ok(ep_coord_work) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
     let Ok(ep_coord_untrusted) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
@@ -128,7 +128,7 @@ pub unsafe fn run_milestone_m4(
         ExtraCapGrant { child_slot: 3, src_cap: ep_kashfs, rights: RIGHTS_ALL, badge: BADGE_REFMON_TO_KASHFS },
     ];
 
-    let pol_pd = match spawn_elf_domain(
+    let _pol_pd = match spawn_elf_domain(
         bi,
         &SpawnConfig {
             name: "policy-pd",
@@ -160,7 +160,7 @@ pub unsafe fn run_milestone_m4(
     };
     let kfs_boot_word = pack_boot_info_word(ram_mib, tsc_mhz, ram_mib < 440, false, false);
 
-    let Ok(kfs_pd) = spawn_elf_domain(
+    let Ok(_kfs_pd) = spawn_elf_domain(
         bi,
         &SpawnConfig {
             name: "kashfs-pd",
@@ -184,7 +184,7 @@ pub unsafe fn run_milestone_m4(
         return;
     };
 
-    let Ok(ref_pd) = spawn_elf_domain(
+    let Ok(_ref_pd) = spawn_elf_domain(
         bi,
         &SpawnConfig {
             name: "refmon-pd",
@@ -381,8 +381,8 @@ pub unsafe fn run_milestone_m4(
         sel4_reply(message_info_new(0, 0, 0, 4), CMD_DONE, 0, 0, 0);
     }
 
-    // Keep `kfs_pd` running beyond M4 so it serves unified P2 unlock/install (`BADGE_UI_TO_KASHFS`).
-    for dom in [&c_personal, &c_work, &c_untrusted, &c_ui, &ref_pd, &pol_pd] {
+    // Keep `pol_pd`, `ref_pd`, and `kfs_pd` running beyond M4 for P2 unlock and P3 cells/clipboard.
+    for dom in [&c_personal, &c_work, &c_untrusted, &c_ui] {
         let _ = sel4_tcb_suspend(dom.tcb);
         let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, dom.cnode, 64);
     }

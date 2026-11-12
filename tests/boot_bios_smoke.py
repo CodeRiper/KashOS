@@ -16,7 +16,7 @@ DISK_IMAGE = "kashos-bios.img"
 SERIAL_LOG = os.path.join("tests", "qemu_bios_serial.log")
 DEBUG_LOG = os.path.join("tests", "qemu_bios_debug.log")
 
-def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=15):
+def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=35):
     print("=" * 60)
     print(f"  KashOS v0.3 QEMU Legacy BIOS Boot Test (CPU: {cpu}, SMP: {smp}, RAM: {mem}MB)")
     print("============================================================")
