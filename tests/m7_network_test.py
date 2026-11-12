@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-KashOS Milestone M7 Acceptance Test: Real PCI NIC, Hardware MAC, QEMU filter-dump PCAP, & No-NIC Fail
+KashOS Milestone M7 Acceptance Test:
+- Real PCI NIC + random MAC per boot
+- Real e1000 DMA RX+TX: DHCP (without Option 12 Hostname) + ARP + WireGuard Noise_IKpsk2
+- Local Python WireGuard peer (`tests/wg_peer.py`) logging Type1/Type2/Type4 decryption
+- QEMU `-object filter-dump` PCAP verification + `-nic none` fail-closed + hardware TPT=0 killswitch
 """
 
 import os
@@ -22,10 +26,11 @@ UEFI_DISK = os.path.join(ROOT_DIR, "kashos-uefi.img")
 SERIAL_LOG = os.path.join(EVIDENCE_DIR, "qemu_serial.log")
 DEBUG_LOG = os.path.join(EVIDENCE_DIR, "qemu_debug.log")
 PCAP_PATH = os.path.join(EVIDENCE_DIR, "egress.pcap")
+WG_PEER_LOG = os.path.join(EVIDENCE_DIR, "wg_peer.log")
 
 
 def parse_pcap_packets(pcap_path):
-    """Parse standard libpcap (QEMU filter-dump) file and return decoded UDP/IP packets."""
+    """Parse standard libpcap (QEMU filter-dump) file and return decoded Ethernet/IP/UDP packets."""
     with open(pcap_path, "rb") as f:
         data = f.read()
 
@@ -49,21 +54,56 @@ def parse_pcap_packets(pcap_path):
         ethertype = struct.unpack(">H", frame[12:14])[0]
         pkt = {"src_mac": src_mac, "dst_mac": dst_mac, "ethertype": ethertype, "raw": frame}
         if ethertype == 0x0800 and len(frame) >= 34:
+            ihl = (frame[14] & 0x0F) * 4
             proto = frame[23]
             src_ip = socket.inet_ntoa(frame[26:30])
             dst_ip = socket.inet_ntoa(frame[30:34])
             pkt.update({"proto": proto, "src_ip": src_ip, "dst_ip": dst_ip})
-            if proto == 17 and len(frame) >= 42:
-                sport, dport, ulen = struct.unpack(">HHH", frame[34:40])
-                pkt.update({"sport": sport, "dport": dport, "ulen": ulen})
+            if proto == 17 and len(frame) >= 14 + ihl + 8:
+                uoff = 14 + ihl
+                sport, dport, ulen = struct.unpack(">HHH", frame[uoff : uoff + 6])
+                payload = frame[uoff + 8 : uoff + ulen]
+                pkt.update({"sport": sport, "dport": dport, "ulen": ulen, "udp_payload": payload})
         pkts.append(pkt)
     return pkts
 
 
-def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, pcap_out=PCAP_PATH):
+def parse_dhcp_options(bootp_payload):
+    """Extract DHCP option tag numbers from a BOOTP payload."""
+    if len(bootp_payload) < 240 or bootp_payload[236:240] != b"\x63\x82\x53\x63":
+        return []
+    opts = []
+    i = 240
+    while i < len(bootp_payload):
+        opt = bootp_payload[i]
+        i += 1
+        if opt == 0:
+            continue
+        if opt == 0xFF or i >= len(bootp_payload):
+            break
+        olen = bootp_payload[i]
+        i += 1
+        opts.append((opt, bootp_payload[i : i + olen]))
+        i += olen
+    return opts
+
+
+def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, pcap_out=PCAP_PATH, with_peer=True):
     for p in (serial_out, debug_out, pcap_out):
         if p and os.path.exists(p):
             os.remove(p)
+
+    peer_proc = None
+    if with_nic and with_peer:
+        if os.path.exists(WG_PEER_LOG):
+            os.remove(WG_PEER_LOG)
+        peer_proc = subprocess.Popen(
+            [sys.executable, os.path.join(ROOT_DIR, "tests", "wg_peer.py"),
+             "--bind", "127.0.0.1", "--port", "51820", "--log", WG_PEER_LOG, "--timeout", "30"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        time.sleep(0.35)
 
     cmd = [
         QEMU_BIN,
@@ -86,36 +126,43 @@ def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, 
         cmd.extend(["-nic", "none"])
 
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.time() + 25
+    deadline = time.time() + 30
     markers = (
         "[MILESTONE M7] Network and privacy gateway: SUCCESS",
         "[MILESTONE M7] Network and privacy gateway: FAIL",
         "[ROOTSERVER] KashOS Root Task operational",
     )
-    while time.time() < deadline:
-        if proc.poll() is not None:
-            break
-        if os.path.exists(serial_out):
-            with open(serial_out, "r", encoding="utf-8", errors="ignore") as f:
-                txt = f.read()
-            if any(m in txt for m in markers):
-                time.sleep(0.5)  # allow filter-dump flush
-                break
-        time.sleep(0.4)
-
     try:
-        proc.terminate()
-        proc.wait(timeout=3)
-    except Exception:
-        proc.kill()
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                break
+            if os.path.exists(serial_out):
+                with open(serial_out, "r", encoding="utf-8", errors="ignore") as f:
+                    txt = f.read()
+                if any(m in txt for m in markers):
+                    time.sleep(0.5)
+                    break
+            time.sleep(0.3)
+    finally:
+        try:
+            proc.terminate()
+            proc.wait(timeout=3)
+        except Exception:
+            proc.kill()
+        if peer_proc:
+            try:
+                peer_proc.terminate()
+                peer_proc.wait(timeout=3)
+            except Exception:
+                peer_proc.kill()
 
     with open(serial_out, "r", encoding="utf-8", errors="ignore") as f:
         return f.read()
 
 
 def main():
-    print("[1/3] Running QEMU with e1000 + native QEMU `-object filter-dump` capture...")
-    serial = run_qemu_capture(with_nic=True)
+    print("[1/3] Running QEMU with e1000 + local wg_peer.py + `-object filter-dump` capture...")
+    serial = run_qemu_capture(with_nic=True, with_peer=True)
 
     if "Ports 3324--3327 fall outside permitted range" in serial:
         print("FAIL: Kernel rejected PCI IOPort 0xCFC..0xCFF!")
@@ -124,13 +171,17 @@ def main():
     for req in (
         "[network] NIC probe: e1000 (8086:100e) detected",
         "[network] random MAC per boot:",
-        "[network] e1000 DMA TX",
-        "sent_wg=2 tpt_up=2 tx_tail=2 tpt_killswitch=0",
+        "[network] DHCP ACK ip=",
+        "(hostname_opt=absent)",
+        "[network] ARP resolved ",
+        "[network] WireGuard Noise_IKpsk2 handshake + Type4 AEAD verified",
+        "rx_pong='KASH-WG-PONG:KASH-WG-PING-M7'",
         "[network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)",
         "[MILESTONE M7] Network and privacy gateway: SUCCESS",
     ):
         if req not in serial:
             print(f"FAIL: Missing '{req}' in {SERIAL_LOG}")
+            print(serial[-2000:])
             sys.exit(1)
         print(f"  ASSERTION PASS: {req}")
 
@@ -140,25 +191,47 @@ def main():
         sys.exit(1)
     boot_mac = m.group(1)
 
-    print(f"\n[2/3] Inspecting QEMU-captured {PCAP_PATH} for src_mac={boot_mac}...")
+    print(f"\n[2/3] Inspecting QEMU-captured {PCAP_PATH} + {WG_PEER_LOG} for src_mac={boot_mac}...")
     pkts = parse_pcap_packets(PCAP_PATH)
     guest_pkts = [p for p in pkts if p["src_mac"] == boot_mac]
     print(f"  Total packets in filter-dump pcap: {len(pkts)} | Packets from KashOS MAC {boot_mac}: {len(guest_pkts)}")
 
-    if len(guest_pkts) != 2:
-        print(f"FAIL: Expected 2 WireGuard UDP packets from {boot_mac}, got {len(guest_pkts)}")
-        sys.exit(1)
+    dhcp_pkts = [p for p in guest_pkts if p.get("proto") == 17 and p.get("dport") == 67]
+    arp_pkts = [p for p in guest_pkts if p.get("ethertype") == 0x0806]
+    wg_tx_pkts = [p for p in guest_pkts if p.get("proto") == 17 and p.get("dport") == 51820]
+    wg_rx_pkts = [p for p in pkts if p["dst_mac"] == boot_mac and p.get("proto") == 17 and p.get("sport") == 51820]
 
-    for i, p in enumerate(guest_pkts):
-        if p.get("proto") != 17 or p.get("dst_ip") != "198.51.100.1" or p.get("dport") != 51820:
-            print(f"FAIL: Packet {i} is not UDP 198.51.100.1:51820: {p}")
-            sys.exit(1)
-        print(f"  PCAP PACKET {i}: src_mac={p['src_mac']} -> {p['dst_ip']}:{p['dport']} UDP len={p['ulen']}")
+    assert len(dhcp_pkts) >= 2, f"Expected >=2 DHCP requests (DISCOVER+REQUEST), got {len(dhcp_pkts)}"
+    for i, dp in enumerate(dhcp_pkts):
+        opt_nums = [tag for tag, _ in parse_dhcp_options(dp["udp_payload"])]
+        assert 12 not in opt_nums, f"PRIVACY VIOLATION: DHCP Option 12 (Hostname) present in packet {i}: {opt_nums}"
+        assert 61 not in opt_nums, f"PRIVACY VIOLATION: DHCP Option 61 (Client ID) present in packet {i}: {opt_nums}"
+        print(f"  PCAP DHCP TX {i}: opts={opt_nums} (no Option 12 Hostname / no Option 61)")
+
+    assert len(arp_pkts) >= 1, "Expected >=1 ARP packet"
+    wg_tx_types = [p["udp_payload"][0] for p in wg_tx_pkts if p.get("udp_payload")]
+    wg_rx_types = [p["udp_payload"][0] for p in wg_rx_pkts if p.get("udp_payload")]
+    print(f"  PCAP WG TX msg types: {wg_tx_types} (lens={[len(p['udp_payload']) for p in wg_tx_pkts]})")
+    print(f"  PCAP WG RX msg types: {wg_rx_types} (lens={[len(p['udp_payload']) for p in wg_rx_pkts]})")
+    assert wg_tx_types == [1, 4], f"Expected WG TX [Type1, Type4], got {wg_tx_types}"
+    assert wg_rx_types == [2, 4], f"Expected WG RX [Type2, Type4], got {wg_rx_types}"
 
     for p in pkts:
         if p.get("dport") in (53, 5353, 5355, 137, 138) and p["src_mac"] == boot_mac:
             print(f"FAIL: Plaintext leak packet from KashOS MAC: {p}")
             sys.exit(1)
+
+    assert os.path.exists(WG_PEER_LOG), f"Missing peer log {WG_PEER_LOG}"
+    with open(WG_PEER_LOG, "r", encoding="utf-8") as f:
+        peer_log = f.read()
+    for peer_req in (
+        "rx Type1 (148 B)",
+        "-> tx Type2 (92 B)",
+        "decrypted='KASH-WG-PING-M7'",
+        "tx Type4 pong",
+    ):
+        assert peer_req in peer_log, f"Missing '{peer_req}' in {WG_PEER_LOG}:\n{peer_log}"
+    print(f"  WG PEER LOG VERIFIED:\n{peer_log.strip()}")
 
     print("\n[3/3] Testing `-nic none` fail-closed behavior...")
     no_nic_log = os.path.join(EVIDENCE_DIR, "no_nic_serial.log")
@@ -173,7 +246,7 @@ def main():
             sys.exit(1)
         print(f"  ASSERTION PASS: {req}")
 
-    print("\nMILESTONE M7 REAL PCI NIC + FILTER-DUMP PCAP + NO-NIC FAIL PASSED.")
+    print("\nMILESTONE M7 REAL DHCP + ARP + WIREGUARD NOISE_IK + FILTER-DUMP PCAP + NO-NIC FAIL PASSED.")
 
 
 if __name__ == "__main__":

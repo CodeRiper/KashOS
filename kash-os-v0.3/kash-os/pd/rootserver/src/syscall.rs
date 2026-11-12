@@ -184,6 +184,45 @@ pub unsafe fn sel4_reply(
     );
 }
 
+/// Wait/receive/reply atomic IPC via `seL4_SysReplyRecv` (`-2`).
+#[inline(always)]
+pub unsafe fn sel4_reply_recv(
+    src: usize,
+    reply_info: usize,
+    mr0: usize,
+    mr1: usize,
+    mr2: usize,
+    mr3: usize,
+) -> (usize, usize, usize, usize, usize, usize) {
+    let mut out_badge: usize = src;
+    let mut out_info: usize = reply_info;
+    let mut out_mr0: usize = mr0;
+    let mut out_mr1: usize = mr1;
+    let mut out_mr2: usize = mr2;
+    let mut out_mr3: usize = mr3;
+
+    core::arch::asm!(
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov [r11], rsp",
+        "syscall",
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov rsp, [r11]",
+        inout("rdx") -2isize => _,
+        inout("rdi") out_badge,
+        inout("rsi") out_info,
+        inout("r10") out_mr0,
+        inout("r8")  out_mr1,
+        inout("r9")  out_mr2,
+        inout("r15") out_mr3,
+        out("rcx") _,
+        out("r11") _,
+        out("rax") _,
+        options(nostack),
+    );
+
+    (out_badge, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
+}
+
 /// Receive an IPC message or fault notification via seL4_SysRecv (-5).
 #[inline(always)]
 pub unsafe fn sel4_recv(
@@ -377,6 +416,37 @@ pub unsafe fn sel4_asid_pool_assign(
     ipc.caps_or_badges[0] = vspace;
     let info = message_info_new(INVOCATION_X86_ASID_POOL_ASSIGN, 0, 1, 0);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(asid_pool, info, 0, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Configure TCB CSpace, VSpace, fault endpoint, and IPC buffer frame simultaneously.
+pub unsafe fn sel4_tcb_configure(
+    tcb: usize,
+    fault_ep: usize,
+    cspace_root: usize,
+    cspace_root_data: usize,
+    vspace_root: usize,
+    vspace_root_data: usize,
+    buffer_vaddr: usize,
+    buffer_frame: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = cspace_root;
+    ipc.caps_or_badges[1] = vspace_root;
+    ipc.caps_or_badges[2] = buffer_frame;
+    let info = message_info_new(INVOCATION_TCB_CONFIGURE, 0, 3, 4);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(
+        tcb,
+        info,
+        fault_ep,
+        cspace_root_data,
+        vspace_root_data,
+        buffer_vaddr,
+    );
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {

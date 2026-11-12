@@ -13,12 +13,19 @@
 #![no_std]
 #![no_main]
 
+extern crate alloc;
+
+#[global_allocator]
+static ALLOC: pd_rt::heap::FreeListAllocator = pd_rt::heap::FreeListAllocator::new();
+
 mod bootinfo;
 #[macro_use]
 mod console;
 mod apps;
 mod cells;
 mod driverbox;
+mod elf_spawn;
+mod m4_ipc;
 mod protections;
 mod opsec;
 mod hwprobe;
@@ -31,6 +38,7 @@ mod ui;
 use bootinfo::{
     AcpiRsdpDescriptor, BootInfo, SEL4_BOOTINFO_HEADER_X86_ACPI_RSDP,
     SEL4_BOOTINFO_HEADER_X86_MBMMAP, SEL4_BOOTINFO_HEADER_X86_TSC_FREQ,
+    SEL4_BOOTINFO_HEADER_X86_VBE,
 };
 use syscall::{
     message_info_label, sel4_asid_pool_assign, sel4_cnode_mint, sel4_cnode_revoke,
@@ -181,10 +189,10 @@ unsafe fn spawn_child_domain(
     sel4_x86_page_directory_map(pd, pml4, 0x1000000, 0, ipc)?;
     sel4_x86_page_table_map(pt, pml4, 0x1000000, 0, ipc)?;
 
-    // Write code to code_frame by temporarily mapping into root task at 0x1040000
-    sel4_x86_page_map(code_frame, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc)?;
-    core::ptr::write_bytes(0x1040000 as *mut u8, 0, 4096);
-    core::ptr::copy_nonoverlapping(code.as_ptr(), 0x1040000 as *mut u8, code.len());
+    // Write code to code_frame by temporarily mapping into root task at ROOT_SCRATCH_VADDR
+    sel4_x86_page_map(code_frame, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc)?;
+    core::ptr::write_bytes(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0, 4096);
+    core::ptr::copy_nonoverlapping(code.as_ptr(), crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, code.len());
     sel4_x86_page_unmap(code_frame)?;
 
     // Map code frame and stack frame into child VSpace
@@ -294,11 +302,43 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     );
 
     // Parse additional architecture-specific bootinfo headers (Multiboot MMAP, ACPI RSDP, TSC).
+    let mut fb_paddr: u64 = 0;
+    let mut fb_w: usize = 0;
+    let mut fb_h: usize = 0;
+    let mut fb_stride_px: usize = 0;
+    let mut fb_bpp: u8 = 0;
+
     if bi.extra_len > 0 {
         println!("[ROOTSERVER] Extra BootInfo size: {} bytes", bi.extra_len);
         unsafe {
             bi.walk_extra_headers(|id, len, data| {
                 match id {
+                    SEL4_BOOTINFO_HEADER_X86_VBE => {
+                        if len >= 512 + 52 {
+                            let mode = data.add(512);
+                            let pitch = u16::from_le_bytes([*mode.add(16), *mode.add(17)]) as usize;
+                            let x_res = u16::from_le_bytes([*mode.add(18), *mode.add(19)]) as usize;
+                            let y_res = u16::from_le_bytes([*mode.add(20), *mode.add(21)]) as usize;
+                            let bpp = *mode.add(25);
+                            let phys = u32::from_le_bytes([
+                                *mode.add(40),
+                                *mode.add(41),
+                                *mode.add(42),
+                                *mode.add(43),
+                            ]) as u64;
+                            if phys != 0 && x_res > 0 && y_res > 0 && bpp == 32 {
+                                fb_paddr = phys;
+                                fb_w = x_res;
+                                fb_h = y_res;
+                                fb_stride_px = if pitch >= x_res * 4 { pitch / 4 } else { x_res };
+                                fb_bpp = bpp;
+                                println!(
+                                    "[ROOTSERVER] VBE/GOP Framebuffer: phys=0x{:x} {}x{} stride_px={} bpp={}",
+                                    fb_paddr, fb_w, fb_h, fb_stride_px, fb_bpp
+                                );
+                            }
+                        }
+                    }
                     SEL4_BOOTINFO_HEADER_X86_ACPI_RSDP => {
                         if len >= core::mem::size_of::<AcpiRsdpDescriptor>() {
                             let rsdp = core::ptr::read_unaligned(data as *const AcpiRsdpDescriptor);
@@ -429,6 +469,18 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         let untyped_cap = bi.untyped.start + idx;
         let mut dest_slot = bi.empty.start;
 
+        unwrap_or_halt!(
+            unsafe { elf_spawn::ensure_root_high_vspace(untyped_cap, &mut dest_slot, ipc) },
+            "Failed to initialize high VSpace scratch/DMA mappings"
+        );
+        let (heap_base, heap_bytes) = unwrap_or_halt!(
+            unsafe { elf_spawn::map_root_heap_2m(untyped_cap, 4, &mut dest_slot, ipc) },
+            "Failed to map rootserver Argon2id/KashFS heap"
+        );
+        unsafe {
+            ALLOC.init(heap_base, heap_bytes);
+        }
+
         // 1. Retype root fault endpoint
         let root_fault_ep = dest_slot;
         dest_slot += 1;
@@ -524,15 +576,15 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // First unmap child-a frame from child-a's PML4
         let _ = unsafe { sel4_x86_page_unmap(child_a.code_frame) };
         unwrap_or_halt!(
-            unsafe { sel4_x86_page_map(child_a.code_frame, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc) },
+            unsafe { sel4_x86_page_map(child_a.code_frame, CAP_INIT_THREAD_VSPACE, elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc) },
             "Failed to map child-a frame for scrubbing"
         );
         unsafe {
-            core::ptr::write_bytes(0x1040000 as *mut u8, 0, 4096);
+            core::ptr::write_bytes(elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0, 4096);
         }
         let mut nonzero_bytes = 0usize;
         for i in 0..4096 {
-            if unsafe { *((0x1040000 + i) as *const u8) } != 0 {
+            if unsafe { *((elf_spawn::ROOT_SCRATCH_VADDR + i) as *const u8) } != 0 {
                 nonzero_bytes += 1;
             }
         }
@@ -601,16 +653,16 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             "Failed to retype test frame"
         );
         unwrap_or_halt!(
-            unsafe { sel4_x86_page_map(test_frame, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc) },
+            unsafe { sel4_x86_page_map(test_frame, CAP_INIT_THREAD_VSPACE, elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc) },
             "Failed to map test frame"
         );
         unsafe {
-            core::ptr::write_bytes(0x1040000 as *mut u8, 0xAA, 4096);
-            core::ptr::write_bytes(0x1040000 as *mut u8, 0, 4096);
+            core::ptr::write_bytes(elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0xAA, 4096);
+            core::ptr::write_bytes(elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0, 4096);
         }
         let mut untyped_nonzero = 0usize;
         for i in 0..4096 {
-            if unsafe { *((0x1040000 + i) as *const u8) } != 0 {
+            if unsafe { *((elf_spawn::ROOT_SCRATCH_VADDR + i) as *const u8) } != 0 {
                 untyped_nonzero += 1;
             }
         }
@@ -623,87 +675,13 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         if nonzero_bytes == 0 && untyped_nonzero == 0 {
             println!("[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS");
         }
+        let _ = unsafe { sel4_tcb_suspend(child_b.tcb) };
 
         // -----------------------------------------------------------------
-        // Milestone M4: Services as Real Domains + Reference Monitor
+        // Milestone M4: Separate IPC Domains (policy-pd, refmon-pd, kashfs-pd, cells)
         // -----------------------------------------------------------------
-        println!("\n-----------------------------------------------------------------");
-        println!("  KashOS Milestone M4: Reference Monitor & Cross-Domain IPC");
-        println!("-----------------------------------------------------------------");
-
-        // 1. Allowed request: client-a (PERSONAL badge=1) sends Ping
-        let res_ping = refmon::evaluate_request(refmon::BADGE_PERSONAL, 0x01, &[0, 0, 0, 0]);
-        if matches!(res_ping, refmon::KashAbiResponse::Ok) {
-            println!("[refmon] client-a (PERSONAL badge=1) ping: ALLOWED");
-        } else {
-            println!("[refmon] client-a ping: FAILED");
-        }
-
-        // 2. Forbidden request: untrusted (badge=3) attempts unauthorized lifecycle stop on Personal
-        let res_stop = refmon::evaluate_request(refmon::BADGE_UNTRUSTED, 0x10, &[1, 0, 0, 0]);
-        if matches!(res_stop, refmon::KashAbiResponse::Denied(refmon::DenyCode::NotPermitted)) {
-            println!("[refmon] untrusted (badge=3) lifecycle stop: DENIED (NotPermitted)");
-        } else {
-            println!("[refmon] untrusted lifecycle stop: UNEXPECTED");
-        }
-
-        // 3. Forged sender field ignored: Work cell (badge=2) attempting privileged lifecycle stop
-        let res_forge = refmon::evaluate_request(refmon::BADGE_WORK, 0x10, &[1, 0, 0, 0]);
-        if matches!(res_forge, refmon::KashAbiResponse::Denied(refmon::DenyCode::WrongChannel)) {
-            println!("[refmon] forged sender ignored: caller identity from badge=2 (WORK), request DENIED");
-        } else {
-            println!("[refmon] forged sender test: UNEXPECTED");
-        }
-
-        // 4. Malformed frame rejected: invalid label 0xFFFF
-        let res_malformed = refmon::evaluate_request(refmon::BADGE_PERSONAL, 0xFFFF, &[0, 0, 0, 0]);
-        if matches!(res_malformed, refmon::KashAbiResponse::Denied(refmon::DenyCode::Malformed)) {
-            println!("[refmon] malformed frame (label=0xFFFF): REJECTED (Malformed)");
-        } else {
-            println!("[refmon] malformed frame: UNEXPECTED");
-        }
-
-        // 5. Memory wipe: RAM scrub zero readback verification
-        static mut TEST_WIPE_MEM: [u8; 4096] = [0x5A; 4096];
-        let wipe_nonzero = unsafe {
-            refmon::scrub_memory_region(core::ptr::addr_of_mut!(TEST_WIPE_MEM) as *mut u8, 4096)
-        };
-        println!("[wipe] personal ram scrub: readback {} nonzero bytes of 4096", wipe_nonzero);
-
-        // 6. Bounce-buffer transfer: pattern 0x42 A->B and bounce buffer cleared
-        static mut SRC_MEM: [u8; 64] = [0x42; 64];
-        static mut DST_MEM: [u8; 64] = [0x00; 64];
-        let (pattern_match, bounce_nonzero) = unsafe {
-            refmon::bounce_buffer_transfer(
-                core::ptr::addr_of!(SRC_MEM) as *const u8,
-                core::ptr::addr_of_mut!(DST_MEM) as *mut u8,
-                64,
-            )
-        };
-        if pattern_match && bounce_nonzero == 0 {
-            println!("[transfer] pattern 0x42 A->B verified, bounce buffer cleared (readback: {} nonzero bytes)", bounce_nonzero);
-        } else {
-            println!("[transfer] bounce buffer transfer FAILED");
-        }
-
-        // 7. Audit hash chain verification
-        let audit_events = unsafe { refmon::AUDIT_CHAIN.sequence };
-        let audit_head = unsafe { refmon::AUDIT_CHAIN.head };
-        print!("[audit] hash chain verified (events={}, head=", audit_events);
-        for b in &audit_head[0..4] {
-            print!("{:02x}", b);
-        }
-        println!("...)");
-
-        if matches!(res_ping, refmon::KashAbiResponse::Ok)
-            && matches!(res_stop, refmon::KashAbiResponse::Denied(refmon::DenyCode::NotPermitted))
-            && matches!(res_forge, refmon::KashAbiResponse::Denied(refmon::DenyCode::WrongChannel))
-            && matches!(res_malformed, refmon::KashAbiResponse::Denied(refmon::DenyCode::Malformed))
-            && wipe_nonzero == 0
-            && pattern_match
-            && bounce_nonzero == 0
-        {
-            println!("[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS");
+        unsafe {
+            m4_ipc::run_milestone_m4(bi, untyped_cap, &mut dest_slot, ipc);
         }
 
         // -----------------------------------------------------------------
@@ -714,10 +692,20 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         }
 
         // -----------------------------------------------------------------
-        // Milestone M6: Input & Unprivileged UI Compositor (STUB)
+        // Milestone M6: Isolated UI Compositor (GOP) & PS/2 Input PDs
         // -----------------------------------------------------------------
         unsafe {
-            ui::run_milestone_m6(CAP_IO_PORT_CONTROL, &mut dest_slot, ipc);
+            ui::run_milestone_m6(
+                bi,
+                untyped_cap,
+                fb_paddr,
+                fb_w,
+                fb_h,
+                fb_stride_px,
+                fb_bpp,
+                &mut dest_slot,
+                ipc,
+            );
         }
 
         // -----------------------------------------------------------------
@@ -753,13 +741,32 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // Milestone M12: Usable Applications (STUB)
         // -----------------------------------------------------------------
         apps::run_milestone_m12();
+
+        println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");
+
+        let dispatch_ep = dest_slot;
+        if unsafe {
+            sel4_untyped_retype(
+                untyped_cap,
+                OBJ_ENDPOINT,
+                0,
+                CAP_INIT_THREAD_CNODE,
+                dispatch_ep,
+                1,
+                ipc,
+            )
+        }
+        .is_ok()
+        {
+            // Block rootserver on an unused endpoint so lower-priority domains (ui-pd, input-pd) run.
+            loop {
+                let _ = unsafe { sel4_recv(dispatch_ep) };
+            }
+        }
     } else {
         println!("[FATAL] No usable RAM untyped capability found!");
     }
 
-    println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");
-
-    // Enter idle loop awaiting microkernel IPC notifications and interrupts.
     loop {
         core::hint::spin_loop();
     }

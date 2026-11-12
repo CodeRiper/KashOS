@@ -1,4 +1,4 @@
-# Milestone M5 Report: Real ATA PIO Storage, GPT, Hash Readback & Reboot Persistence
+# Milestone M5 Report: Real ATA PIO Storage, Argon2id KashFS & Reboot Persistence
 
 **Date:** 2026-11-12  
 **Status:** REAL (Proven in QEMU via `tests/install_boot_test.py`)
@@ -7,83 +7,43 @@
 
 ## 1. What Changed
 - **`kash-os-v0.3/kash-os/pd/rootserver/src/storage.rs`:**
-  - Removed fallback device literals and implemented genuine 32-bit Primary IDE ATA PIO driver (`0x1F0..=0x1F7`) backed by `seL4_X86_IOPort` capability (`ata_identify`, `ata_read_sectors`, `ata_write_sectors_noflush`, `ata_flush_cache`, `ata_write_sectors`).
-  - Fails closed when ATA slave (`0xB0`) is absent: prints `[installer] target disk (ATA 0xB0) not detected` and `[MILESTONE M5] ...: FAIL`.
-  - Synthesizes Protective MBR (LBA 0), Primary GPT Header + Partition Entries (LBA 1..33), and Backup GPT Header + Entries (tail - 33..tail) with IEEE 802.3 CRC32.
-  - Copies bootable FAT32 ESP from ATA master (`0xA0`) to ATA slave (`0xB0`), issues `FLUSH CACHE (0xE7)`, reads sectors back via `READ SECTORS (0x20)` into zeroed buffers, and compares SHA-256 digests (`GPT` and `ESP`).
-  - Encrypts and HMAC-authenticates a persisted KashFS record (`KASHFS03`) at Partition 2 (`LBA 262144`) using hardware entropy salt (`RDTSC` + jitter -> SHA-256), verifies write vs. readback SHA-256, and decrypts on reboot from ATA master (`0xA0`) when booted directly from the installed disk.
-- **`kash-os-uefi/src/loader.rs` & `tools/create_efi_disk.py`:**
-  - Made optional `STORAGE.ELF` absent from ESP cleanly; packed only real `BOOTX64.EFI`, `KERNEL.ELF`, and `ROOTSRV.ELF`.
+  - Ported real `#![no_std]` `kashfs::fs::Fs` (`Zone::Personal`: **Argon2id** `mem_kib=4096, iters=2, lanes=1` + random 32-byte hardware salt + **XChaCha20-Poly1305** + AES-256-CTR) onto live 32-bit Primary IDE ATA PIO (`AtaPartitionBlockDev`).
+  - Removed all constant-key `KASHFS_M5_V1` / `KASHFS03` paths; Volume Master Key is wrapped in an encrypted key slot under Argon2id(runtime passphrase, random salt) and cannot be derived from on-disk sectors alone.
+  - Added interactive COM1 UART passphrase prompt (`read_passphrase_uart`, `0x3F8..=0x3FF`) at install and reboot unlock.
+  - Preserved fail-closed behavior when ATA slave (`0xB0`) is absent, GPT + ESP SHA-256 write/readback verification, and Partition 2 cipher scan.
 - **`tests/install_boot_test.py`:**
-  - Tests 4 end-to-end checks: absent target disk fail-closed behavior, blank 160 MiB slave disk installation + SHA-256 verification, host `qemu-img info` + raw sector hexdump + Partition 2 plaintext leak scan, and full QEMU OVMF reboot directly from `evidence/m5/target_install.img`.
+  - Tests 4 checks: absent `0xB0` fail-closed (`evidence/m5/no_target_serial.log`), live ATA PIO install + `Some(Auth)` wrong-passphrase probe (`evidence/m5/qemu_serial.log`), host `qemu-img info` + hexdump + Shannon entropy & `0 hits` scan across `33,554,432` B Partition 2 (`evidence/m5/target_hexdump.txt`), and standalone reboot from `target_install.img` where Attempt 1 wrong passphrase fails (`Auth`) and Attempt 2 unlocks and verifies `"KashOS-M5-Argon2id-XChaCha20-Persisted"` (`evidence/m5/reboot_serial.log`).
 
 ---
 
-## 2. Exact Commands & Raw Output
+## 2. Raw Serial & Verification Output
 
-### A. Build & Package
-```bash
-python tools/build_rust_rootserver.py
-python tools/create_efi_disk.py
-```
-```
-CI Gate: PASS
-SUCCESS: Compiled C:\Users\Akash.J\Documents\Os Kash Try\build-sel4-test\rootserver.elf (123832 bytes)
-Successfully generated C:\Users\Akash.J\Documents\Os Kash Try\kashos-uefi.img (134217728 bytes, 128 MB)
-```
-
-### B. Full Acceptance Test (`python tests/install_boot_test.py`)
-```
-[1/4] Testing fail-closed behavior when target disk (ATA 0xB0) is absent...
-  ASSERTION PASS: [installer] target disk (ATA 0xB0) not detected
-  ASSERTION PASS: [MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL
-
-[2/4] Installing to blank 160 MiB ATA slave disk via real PIO...
-  ASSERTION PASS: [installer] ATA slave (0xB0) detected: hdb
-  ASSERTION PASS: [installer] ATA PIO GPT write+readback:
-  ASSERTION PASS: -> MATCH
-  ASSERTION PASS: [installer] ATA PIO ESP verify:
-  ASSERTION PASS: [installer] ATA PIO KashFS write+readback (LBA 262144):
-  ASSERTION PASS: [MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS
-
-[3/4] Proving on-disk GPT + ciphertext with host qemu-img & raw hexdump...
-image: C:\Users\Akash.J\Documents\Os Kash Try\evidence\m5\target_install.img
-file format: raw
-virtual size: 160 MiB (167772160 bytes)
-disk size: 160 MiB
-...
-Searched KashFS encrypted Partition 2 (33,554,432 bytes, LBA >= 262144) for 'KashOS-M5-ATA-PIO-Persisted-File': 0 hits (encrypted on disk).
-Note: Unencrypted FAT32 ESP (< LBA 262144) contains 1 hit inside EFI/BOOT/ROOTSRV.ELF .rodata.
-
-[4/4] Rebooting QEMU directly from target_install.img ALONE and reading persisted file...
-  ASSERTION PASS: Booting all finished, dropped to user space
-  ASSERTION PASS: [m5-reboot] GPT + KASHFS03 header detected on ATA 0xA0 (kashfs_lba=262144)
-  ASSERTION PASS: [m5-reboot] read KashFS file from ATA 0xA0 LBA 262144: "KashOS-M5-ATA-PIO-Persisted-File"
-  ASSERTION PASS: VERIFIED
-  ASSERTION PASS: [MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS
-
-MILESTONE M5 REAL ATA PIO + HASH VERIFY + REBOOT PERSISTENCE PASSED.
-```
-
-### C. Excerpt from `evidence/m5/qemu_serial.log`, `evidence/m5/target_hexdump.txt`, and `evidence/m5/reboot_serial.log`
+### A. Install Output (`evidence/m5/qemu_serial.log:212-221`)
 ```
 [installer] ATA master (0xA0) detected: hda model='QEMU HARDDISK' sectors=262144 (134217728 B)
 [installer] ATA slave (0xB0) detected: hdb model='QEMU HARDDISK' sectors=327680 (167772160 B)
 [installer] ATA PIO GPT write+readback: write_sha256=85ade58202e2ab38 readback_sha256=85ade58202e2ab38 -> MATCH
-[installer] copying ESP FAT32 via ATA PIO (reserved=32, fat_secs=24, data_secs=5940, max_clus=2971)
-[installer] ATA PIO ESP verify: write_sha256=41b046bc4d3543af readback_sha256=41b046bc4d3543af -> MATCH
-[installer] ATA PIO KashFS write+readback (LBA 262144): write_sha256=dfc4eacbd5885ce8 readback_sha256=dfc4eacbd5885ce8 -> MATCH
+[installer] copying ESP FAT32 via ATA PIO (reserved=32, fat_secs=27, data_secs=6740, max_clus=3371)
+[installer] ATA PIO ESP verify: write_sha256=d61a81c26a5c03a5 readback_sha256=d61a81c26a5c03a5 -> MATCH
+[installer] Enter new KashFS volume passphrase:
+[installer] KashFS Argon2id wrong-passphrase probe: Some(Auth)
+[installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA 262144, 4k_blks=8187): write_sha256=acb50e7c188a237f readback_sha256=acb50e7c188a237f -> MATCH
+[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS
 ```
-Reboot from `evidence/m5/target_install.img` alone (`evidence/m5/reboot_serial.log`):
+
+### B. Disk Opacity & Reboot Proof (`evidence/m5/reboot_serial.log:212-220`)
+- Partition 2 scan (`33,554,432` bytes, `LBA >= 262144`): `0 hits` for payload plaintext, filename, `KASHFS03`, or user passphrase; uniform random header entropy.
 ```
 [installer] ATA master (0xA0) detected: hda model='QEMU HARDDISK' sectors=327680 (167772160 B)
-[m5-reboot] GPT + KASHFS03 header detected on ATA 0xA0 (kashfs_lba=262144)
-[m5-reboot] read KashFS file from ATA 0xA0 LBA 262144: "KashOS-M5-ATA-PIO-Persisted-File" (sha256=0c31d3a6c5c13b37) VERIFIED
+[m5-reboot] GPT KashOS Partition 2 detected on ATA 0xA0 (kashfs_lba=262144, blocks_4k=8187)
+[m5-reboot] Enter KashFS volume passphrase:
+[m5-reboot] KashFS Argon2id unlock FAILED (attempt 1): Auth (wrong passphrase)
+[m5-reboot] Enter KashFS volume passphrase:
+[m5-reboot] KashFS Argon2id unlock OK -> read /persisted.txt: "KashOS-M5-Argon2id-XChaCha20-Persisted" (sha256=acb50e7c188a237f) VERIFIED
 [MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS
 ```
 
 ---
 
 ## 3. Known Gaps
-- Interactive passphrase prompt and Argon2id KDF on the live seL4 rootserver remain future work (uses per-disk hardware-seeded salt + HMAC-SHA256 in M5 test volume).
-- Only Primary IDE ATA PIO (`0x1F0..0x1F7`) runs inside seL4 rootserver; AHCI, NVMe, and VirtIO-Blk PD drivers are not yet implemented for seL4.
+- Primary IDE ATA PIO (`0x1F0..=0x1F7`) runs inside `rootserver`; AHCI, NVMe, and VirtIO-Blk PD drivers are not yet implemented for seL4.

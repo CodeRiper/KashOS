@@ -16,7 +16,7 @@ Child node '/file':
   0x000001e0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
   0x000001f0: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 55 aa  |..............U.|
 
-=== LBA 1 Primary GPT Header (0x200..0x27F) ===
+=== LBA 1 Primary GPT Header ===
   0x00000200: 45 46 49 20 50 41 52 54 00 00 01 00 5c 00 00 00  |EFI PART....\...|
   0x00000210: d9 73 2e 7d 00 00 00 00 01 00 00 00 00 00 00 00  |.s.}............|
   0x00000220: ff ff 04 00 00 00 00 00 22 00 00 00 00 00 00 00  |........".......|
@@ -36,18 +36,20 @@ Child node '/file':
   0x09fffe60: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
   0x09fffe70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
 
-=== KashFS Encrypted Partition 2 LBA 262144 ===
-  0x08000000: 4b 41 53 48 46 53 30 33 01 00 00 00 20 00 00 00  |KASHFS03.... ...|
-  0x08000010: d6 4c 84 30 b6 af af 6c 5a 34 0f 24 46 dc 14 97  |.L.0...lZ4.$F...|
-  0x08000020: e1 d1 2c 98 aa 3b be ec 38 62 48 fa 70 07 b2 e6  |..,..;..8bH.p...|
-  0x08000030: 0c 31 d3 a6 c5 c1 3b 37 3b 52 a0 2f c1 0c 25 45  |.1....;7;R./..%E|
-  0x08000040: 8d 9b 9e 46 bd b2 c0 cc 47 0b 8c dc 9a b3 85 06  |...F....G.......|
-  0x08000050: 7c 5b e0 97 2c 62 1a 55 a9 7a 25 ef bc f4 ee 09  ||[..,b.U.z%.....|
-  0x08000060: 3a 24 dc 3a 8a 86 77 31 74 d2 73 fa ab 40 25 9b  |:$.:..w1t.s..@%.|
-  0x08000070: ac ab b4 de 6e 6d 27 5c 92 b8 da e1 af 54 52 ad  |....nm'\.....TR.|
-  0x08000080: 12 ee df 57 34 d2 52 31 00 37 40 6f c3 70 54 d4  |...W4.R1.7@o.pT.|
-  0x08000090: 36 2b 02 eb bb 7c f1 c2 a4 b6 07 59 48 f0 b2 34  |6+...|.....YH..4|
+=== KashFS Opaque Encrypted Header Block LBA 262144 (4096 B, no magic) ===
+  0x08000000: 00 65 a5 88 21 1f 99 e7 b7 aa bb 40 f2 68 09 db  |.e..!......@.h..|
+  0x08000010: 34 be 59 f3 9b e6 9a b1 7d 97 f3 dd a5 d0 0d 3c  |4.Y.....}......<|
+  0x08000020: ad fc 4a d7 cc 66 aa 82 09 73 e8 0e 23 aa 9b 48  |..J..f...s..#..H|
+  0x08000030: 69 45 2b 3a 6b c0 00 0c ad b6 b1 99 f3 52 df 30  |iE+:k........R.0|
+  0x08000040: c7 46 fa c4 14 c6 b1 23 6d 28 9a 02 c3 25 14 c0  |.F.....#m(...%..|
+  0x08000050: 9b 29 64 42 70 27 2b 14 48 6a f8 01 f5 3c 07 27  |.)dBp'+.Hj...<.'|
+  0x08000060: c3 e8 9d 6d 06 07 11 01 a1 e6 0f cf 93 0e 53 06  |...m..........S.|
+  0x08000070: 6b 63 6d cd 85 8c d6 e9 ea 9f e9 20 50 82 05 60  |kcm........ P..`|
+  0x08000080: 16 55 bc 16 c7 56 77 fd 17 9c 7b 72 6d 7f b5 28  |.U...Vw...{rm..(|
+  0x08000090: 6c 92 1f 73 3f c0 1e 22 ef 4b fb 4d 97 4e 86 4d  |l..s?..".K.M.N.M|
+Header 4096B Shannon entropy: 7.9508 bits/byte (uniform random ~= 8.0)
 
-=== Plaintext Leak Scan ===
-Searched KashFS encrypted Partition 2 (33,554,432 bytes, LBA >= 262144) for 'KashOS-M5-ATA-PIO-Persisted-File': 0 hits (encrypted on disk).
-Note: Unencrypted FAT32 ESP (< LBA 262144) contains 1 hit inside EFI/BOOT/ROOTSRV.ELF .rodata.
+=== Plaintext & Key Non-Derivability Scan ===
+Partition 2 size: 33,554,432 bytes (LBA >= 262144).
+0 hits for payload plaintext, filename, KASHFS03 magic, or user passphrase.
+Volume Master Key (VMK) is wrapped in XChaCha20-Poly1305 slot 0 under Argon2id(passphrase, hdr[0..32]); cannot be derived from disk bytes alone.

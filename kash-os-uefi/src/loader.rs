@@ -261,6 +261,9 @@ static mut BOOT_MMAP_ENTRIES: [MultibootMmap; 48] = [
     MultibootMmap { size: 20, base_addr: 0, length: 0, r#type: 0 }; 48
 ];
 
+static mut VBE_INFO_BLOCK: [u8; 512] = [0; 512];
+static mut VBE_MODE_INFO_BLOCK: [u8; 256] = [0; 256];
+
 static CMDLINE_STR: &[u8] = b"console=ttyS0 kash.security=qubes-graphene sel4.priority=high\0";
 static MOD0_NAME: &[u8] = b"rootserver.elf\0";
 static MOD1_NAME: &[u8] = b"storage.elf\0";
@@ -580,6 +583,26 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
             }
         });
 
+        // Populate VBE 3.0 control + mode info blocks from live UEFI GOP so seL4's MBI1 parser
+        // forwards the hardware framebuffer into BootInfo (`SEL4_BOOTINFO_HEADER_X86_VBE`).
+        if fb_base != 0 && w > 0 && h > 0 {
+            let pitch = (stride * 4) as u16;
+            VBE_INFO_BLOCK.fill(0);
+            VBE_INFO_BLOCK[0..4].copy_from_slice(b"VESA");
+            VBE_INFO_BLOCK[4..6].copy_from_slice(&0x0300u16.to_le_bytes());
+
+            VBE_MODE_INFO_BLOCK.fill(0);
+            VBE_MODE_INFO_BLOCK[0..2].copy_from_slice(&0x009Bu16.to_le_bytes()); // supported + color + graphics + LFB
+            VBE_MODE_INFO_BLOCK[16..18].copy_from_slice(&pitch.to_le_bytes());
+            VBE_MODE_INFO_BLOCK[18..20].copy_from_slice(&(w as u16).to_le_bytes());
+            VBE_MODE_INFO_BLOCK[20..22].copy_from_slice(&(h as u16).to_le_bytes());
+            VBE_MODE_INFO_BLOCK[25] = 32; // bpp
+            VBE_MODE_INFO_BLOCK[27] = 6;  // direct color RGB
+            VBE_MODE_INFO_BLOCK[31..40].copy_from_slice(&[8, 16, 8, 8, 8, 0, 8, 24, 0]);
+            VBE_MODE_INFO_BLOCK[40..44].copy_from_slice(&(fb_base as u32).to_le_bytes());
+            VBE_MODE_INFO_BLOCK[50..52].copy_from_slice(&pitch.to_le_bytes());
+        }
+
         // Fill Multiboot 1 struct
         BOOT_MULTIBOOT_INFO.flags = MULTIBOOT_INFO_MEM_FLAG | MULTIBOOT_INFO_CMDLINE_FLAG | MULTIBOOT_INFO_MODS_FLAG | MULTIBOOT_INFO_MMAP_FLAG | MULTIBOOT_INFO_GRAPHICS_FLAG;
         BOOT_MULTIBOOT_INFO.mem_lower = 640;
@@ -591,6 +614,9 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         BOOT_MULTIBOOT_INFO.mmap_addr = core::ptr::addr_of!(BOOT_MMAP_ENTRIES) as u32;
         BOOT_MULTIBOOT_INFO.config_table = acpi_rsdp_paddr;
         BOOT_MULTIBOOT_INFO.boot_loader_name = BOOTLOADER_NAME.as_ptr() as u32;
+        BOOT_MULTIBOOT_INFO.vbe_control_info = core::ptr::addr_of!(VBE_INFO_BLOCK) as u32;
+        BOOT_MULTIBOOT_INFO.vbe_mode_info = core::ptr::addr_of!(VBE_MODE_INFO_BLOCK) as u32;
+        BOOT_MULTIBOOT_INFO.vbe_mode = 0x4118;
         BOOT_MULTIBOOT_INFO.framebuffer_addr = fb_base;
         BOOT_MULTIBOOT_INFO.framebuffer_pitch = (stride * 4) as u32;
         BOOT_MULTIBOOT_INFO.framebuffer_width = w as u32;

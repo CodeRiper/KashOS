@@ -140,21 +140,21 @@
 </style>
 </head>
 <body>
-<h1>Technical Audit Report: KashOS v0.3 (Honesty Reset + Real M5 / M7 / M9)</h1>
+<h1>Technical Audit Report: KashOS v0.3 (Real M4 IPC, M5 Argon2id, M6 GOP+PS/2, M7 WireGuard <code>Noise_IK</code>, M9)</h1>
 
 <p><strong>Workspace:</strong> <code>c:\Users\Akash.J\Documents\Os Kash Try</code>  </p>
 <p><strong>Audit Date:</strong> 2026-11-12  </p>
-<p><strong>Verification Basis:</strong> Actual QEMU serial logs, QEMU <code>-object filter-dump</code> packet captures, host <code>qemu-img info</code> + raw disk hexdumps, QEMU reboot persistence verification, <code>cargo test</code> host test counts, and <code>tools/no_fake_check.py</code> CI gate output.  </p>
+<p><strong>Verification Basis:</strong> Actual QEMU serial logs, QEMU monitor PNG screendumps, QEMU <code>-object filter-dump</code> packet captures + live <code>wg_peer.py</code> peer logs, host <code>qemu-img info</code> + raw disk hexdumps, QEMU reboot Argon2id unlock verification, <code>cargo test --offline</code> host test counts, and <code>tools/no_fake_check.py</code> CI gate output.</p>
 
 <hr>
 
-<h2>1. Honest Architecture & Kernel Configuration</h2>
+<h2>1. Architecture & Kernel Configuration</h2>
 
 <ul>
-<li><strong>Boot Path:</strong> Dual 64-bit UEFI (<code>kash-os-uefi</code>, <code>BOOTX64.EFI</code>, <code>53,760</code> bytes) and Legacy SeaBIOS MBR/Stage 2 (<code>boot/bios/mbr.s</code>, <code>boot/bios/stage2.s</code>) load seL4 and transition to 32-bit protected mode (<code>CR0.PG=0</code>) with Multiboot 1 info and ACPI RSDP passed in <code>config_table</code>.</li>
+<li><strong>Boot Path:</strong> Dual 64-bit UEFI (<code>kash-os-uefi</code>, <code>BOOTX64.EFI</code>, <code>53,760</code> bytes) and Legacy SeaBIOS MBR/Stage 2 (<code>boot/bios/mbr.s</code>, <code>boot/bios/stage2.s</code>) load seL4 and transition to 32-bit protected mode (<code>CR0.PG=0</code>) with Multiboot 1 info, VBE 3.0 GOP framebuffer (<code>1280x800x32</code> on UEFI), and ACPI RSDP in <code>config_table</code>.</li>
 <li><strong>Microkernel (<code>kernel.elf</code>):</strong> seL4 <code>17.0.0 + local patches</code> (<code>seL4-17.0.0/src/arch/x86/kernel/boot_sys.c</code> config_table RSDP), compiled with <code>KernelVerificationBuild=OFF</code>, <code>KernelIOMMU=OFF</code>, and <code>DebugBuild=ON</code>. It is <strong>NOT</strong> an upstream-verified configuration.</li>
-<li><strong>Root Task (<code>pd/rootserver</code>):</strong> <code>#![no_std]</code> Rust Ring 3 (<code>CPL=3</code>) initial thread (<code>rootserver.elf</code>, <code>123,832</code> bytes), built directly with <code>rustc --target x86_64-unknown-none</code>.</li>
-<li><strong>Host-Tested Workspace Libraries:</strong> <code>kash-os-v0.3/kash-os/crates/*</code> (<code>240 passed</code>, <code>1</code> doc-test ignored) and <code>kash-ui (2)/kash-ui</code> (<code>149 passed</code>, <code>1</code> doc-test ignored) are unit-tested on Windows host only and do <strong>NOT</strong> execute as standalone seL4 PDs yet.</li>
+<li><strong>Root Task (<code>pd/rootserver</code>) & Isolated Child PDs (<code>pd/*_pd</code>):</strong> <code>#![no_std]</code> Rust Ring 3 (<code>CPL=3</code>) rootserver (<code>532,992</code> bytes stripped) built via Cargo (<code>tools/build_rust_rootserver.py</code>), embedding stripped <code>ET_EXEC</code> child ELFs (<code>policy_pd</code>, <code>kashfs_pd</code>, <code>refmon_pd</code>, <code>cell_pd</code>, <code>ui_pd</code>, <code>input_pd</code>).</li>
+<li><strong>Host-Tested Workspace Crates:</strong> <code>kash-os-v0.3/kash-os/Cargo.toml</code> (<code>242 passed</code>, <code>1</code> doc-test ignored) and <code>kash-ui/kash-ui/Cargo.toml</code> (<code>149 passed</code>, <code>1</code> doc-test ignored).</li>
 </ul>
 
 <hr>
@@ -163,20 +163,20 @@
 
 <div class="table-container"><table>
 <tr><th>Milestone</th><th>Feature / Subsystem</th><th>Status</th><th>Proof Source / File</th><th>Exact Measured Evidence</th></tr>
-<tr><td><strong>M0</strong></td><td>UEFI Loader (<code>BOOTX64.EFI</code>), 32-bit Handoff & BootInfo</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>kash-os-uefi/src/main.rs:26-167</code>, <code>pd/rootserver/src/main.rs:232-354</code></td><td><code>tests/boot_smoke.py</code> (<code>tests/qemu_serial.log</code>): seL4 drops to CPL=3, <code>457 MiB</code> usable Untyped RAM across <code>63</code> regions, <code>1280x800</code> GOP, <code>0</code> triple faults.</td></tr>
-<tr><td><strong>M1</strong></td><td>Child Domain Spawning, Fault Isolation & CapFault</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/main.rs:142-228,450-625</code></td><td><code>tests/boot_smoke.py</code>: <code>child-a</code> <code>#PF</code> caught at <code>addr=0xdead0000</code>, killed & scrubbed (<code>0</code> nonzero bytes), <code>child-b</code> emits <code>heartbeat 2</code>, <code>child-c</code> hits <code>seL4_FailedLookup</code>.</td></tr>
-<tr><td><strong>M2</strong></td><td>Live CPUID Probe, Hardware Entropy & Assurance Tier</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/hwprobe.rs:1-205</code>, <code>crates/kash-hwprobe/src/lib.rs:1-603</code></td><td><code>cargo test -p kash-hwprobe</code> (<code>6 passed</code>), <code>evidence/m2/hwprobe.json</code>: emits <code>vtx=0</code>, <code>svm=1</code>, <code>Native cells only</code>, <code>iommu=absent</code>, <code>tpm=absent</code>.</td></tr>
-<tr><td><strong>M3</strong></td><td>Legacy BIOS MBR + Stage 2 Multiboot Handoff</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>boot/bios/mbr.s</code>, <code>boot/bios/stage2.s</code>, <code>tests/boot_bios_smoke.py</code></td><td><code>tests/boot_bios_smoke.py</code> (<code>tests/qemu_bios_serial.log</code>): SeaBIOS <code>-cpu Nehalem</code> boots <code>rootserver.elf</code>, runs M0..M9 cleanly with <code>0</code> triple faults.</td></tr>
-<tr><td><strong>M4</strong></td><td>Reference Monitor, Audit Chain & Bounce Buffer</td><td><strong><span class="badge badge-partial">PARTIAL</span></strong></td><td><code>pd/rootserver/src/refmon.rs:1-360</code></td><td>Runs in-process inside <code>rootserver</code>; cross-domain client service PDs are NOT spawned separately.</td></tr>
-<tr><td><strong>M5</strong></td><td>Real 32-bit ATA PIO GPT/ESP/KashFS Installer & Reboot</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/storage.rs:174-310,509-840</code>, <code>tests/install_boot_test.py</code></td><td>Absent <code>0xB0</code> fails closed; installs to 160 MiB <code>evidence/m5/target_install.img</code> with SHA-256 readback match (<code>85ade58202e2ab38</code>, <code>41b046bc4d3543af</code>, <code>dfc4eacbd5885ce8</code>); Partition 2 plaintext scan <code>0 hits</code> (<code>evidence/m5/target_hexdump.txt</code>); QEMU OVMF reboot reads/decrypts <code>KASHFS03</code> (<code>sha256=0c31d3a6c5c13b37</code>).</td></tr>
-<tr><td><strong>M6</strong></td><td>PS/2 Input Driver & <code>kash-ui</code> Framebuffer PD</td><td><strong><span class="badge badge-simulated">SIMULATED</span></strong></td><td><code>pd/rootserver/src/ui.rs</code>, <code>kash-ui/.../installer.rs</code></td><td>Reads port <code>0x64</code> (<code>status=0x1c</code>) and prints <code>[M6] <span class="badge badge-stub">STUB</span></code>; GOP framebuffer mapping and isolated <code>kash-ui</code> PD are NOT implemented.</td></tr>
-<tr><td><strong>M7</strong></td><td>PCI <code>0xCF8..=0xCFF</code>, Random MAC, e1000 MMIO/DMA TX & Killswitch</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/network.rs:165-607</code>, <code>tests/m7_network_test.py</code>, <code>tests/mac_change.py</code>, <code>tests/killswitch.py</code></td><td>Issues <code>0xCF8..=0xCFF</code> (<code>0</code> kernel warnings); detects <code>e1000 (8086:100e)</code> (<code>BAR0=0x81040000</code> UEFI, <code>0xfebc0000</code> BIOS); fails closed under <code>-nic none</code>; maps BAR0 Device Untyped (<code>CacheDisabled</code>); proves distinct per-boot MACs (<code>7e:6c:0a:76:48:9b != 96:64:7b:12:60:cb</code>); captures 2 real UDP:51820 frames via QEMU <code>-object filter-dump</code> (<code>evidence/m7/egress.pcap</code>, <code>236</code> B); killswitch enforces <code>e1000 TPT=0</code>.</td></tr>
+<tr><td><strong>M0</strong></td><td>UEFI Loader (<code>BOOTX64.EFI</code>), VBE GOP & BootInfo</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>kash-os-uefi/src/loader.rs:586-628</code>, <code>pd/rootserver/src/main.rs:232-390</code></td><td><code>tests/boot_smoke.py</code> (<code>tests/qemu_serial.log</code>): seL4 drops to CPL=3, forwards <code>SEL4_BOOTINFO_HEADER_X86_VBE</code> (<code>0x80000000 1280x800</code>), <code>0</code> triple faults.</td></tr>
+<tr><td><strong>M1</strong></td><td>Child Domain Spawning, Fault Isolation & CapFault</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/main.rs:142-228,450-646</code></td><td><code>tests/boot_smoke.py</code>: <code>child-a</code> <code>#PF</code> at <code>addr=0xdead0000</code>, killed & scrubbed (<code>0</code> nonzero bytes), <code>child-b</code> emits <code>heartbeat 2</code>, <code>child-c</code> hits <code>seL4_FailedLookup</code>.</td></tr>
+<tr><td><strong>M2</strong></td><td>Live CPUID Probe, Hardware Entropy & Assurance Tier</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/hwprobe.rs:1-205</code>, <code>crates/kash-hwprobe/src/lib.rs:1-603</code></td><td><code>cargo test -p kash-hwprobe</code> (<code>6 passed</code>), <code>evidence/m2/hwprobe.json</code>: emits <code>vtx=0</code>, <code>Native cells only</code>, <code>iommu=absent</code>, <code>tpm=absent</code>.</td></tr>
+<tr><td><strong>M3</strong></td><td>Legacy BIOS MBR + Stage 2 Multiboot Handoff</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>boot/bios/mbr.s</code>, <code>boot/bios/stage2.s</code>, <code>tests/boot_bios_smoke.py</code></td><td><code>tests/boot_bios_smoke.py</code> (<code>tests/qemu_bios_serial.log</code>): SeaBIOS <code>-cpu Nehalem</code> boots <code>rootserver.elf</code> (<code>0</code> triple faults), passes M4 IPC & M9.</td></tr>
+<tr><td><strong>M4</strong></td><td>Separate Policy, RefMon, KashFS & Cell IPC Domains</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/m4_ipc.rs:1-383</code>, <code>pd/{policy_pd,refmon_pd,kashfs_pd,cell_pd}/src/main.rs</code></td><td><code>tests/boot_smoke.py</code>, <code>tests/boot_bios_smoke.py</code>: 7 spawned seL4 PDs; badge-enforced allow/deny, forged-gesture rejection (<code>badge=4</code>), <code>64 B</code> bounce scrub (<code>nonzero=0</code>), <code>kashfs-pd</code> <code>0 plaintext hits</code>, SHA-256 audit chain (<code>events=14</code>).</td></tr>
+<tr><td><strong>M5</strong></td><td>ATA PIO Installer, Argon2id KashFS & Reboot Unlock</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/storage.rs</code>, <code>tests/install_boot_test.py</code></td><td>Absent <code>0xB0</code> fails closed; COM1 passphrase + Argon2id (<code>4 MiB, 2 iters</code>) + random 32B salt + XChaCha20-Poly1305 (<code>evidence/m5/qemu_serial.log</code>); <code>0</code> plaintext/passphrase hits in 32 MiB Partition 2 (<code>evidence/m5/target_hexdump.txt</code>); reboot fails wrong passphrase (<code>Auth</code>) and unlocks right passphrase (<code>"KashOS-M5-Argon2id-XChaCha20-Persisted"</code>).</td></tr>
+<tr><td><strong>M6</strong></td><td>Isolated GOP Framebuffer <code>ui-pd</code> & PS/2 <code>input-pd</code></td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/ui.rs</code>, <code>pd/{ui_pd,input_pd}/src/main.rs</code>, <code>tests/m6_ui_input_test.py</code></td><td><code>ui-pd</code> (only FB frames <code>0x80000000</code> + <code>EP_INPUT</code> Recv, <code>0</code> IOPorts) & <code>input-pd</code> (<code>0x60..=0x64</code> + <code>EP_INPUT</code> Send); <code>sendkey k a s h ret</code> renders <code><strong></strong></code> & green submit (<code>changed_pixels=48496/1024000</code>, <code>evidence/m6/before.png</code>, <code>after.png</code>).</td></tr>
+<tr><td><strong>M7</strong></td><td>PCI <code>e1000</code> RX/TX, DHCP (No Hostname), WireGuard <code>Noise_IKpsk2</code> & Killswitch</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>crates/kash-wg/src/lib.rs</code>, <code>pd/rootserver/src/network.rs</code>, <code>tests/m7_network_test.py</code>, <code>tests/wg_peer.py</code></td><td><code>Boot 1 MAC: 1a:6e:7d:83:21:ab != Boot 2 MAC: 4a:2c:13:29:a7:d3</code>; DHCP ACK <code>10.0.2.15</code> omitting Option 12 & 61; ARP <code>10.0.2.2</code>; <code>Noise_IKpsk2</code> Type 1 (<code>148 B</code>) <-> Type 2 (<code>92 B</code>) + Type 4 (<code>47 B</code> ping / <code>60 B</code> pong) captured in <code>evidence/m7/egress.pcap</code> & <code>evidence/m7/wg_peer.log</code>; killswitch <code>TPT=0</code>; <code>-nic none</code> fail-closed.</td></tr>
 <tr><td><strong>M8</strong></td><td>Multi-Cell Qubes Isolation, Quotas & Clipboard IPC</td><td><strong><span class="badge badge-stub">STUB</span></strong></td><td><code>pd/rootserver/src/cells.rs</code></td><td>Prints <code>[M8] <span class="badge badge-stub">STUB</span>: multi-cell seL4 VSpace/CSpace quarantine, quotas, and clipboard IPC not wired</code>.</td></tr>
-<tr><td><strong>M9</strong></td><td>Driver Boxes Fault Recovery, Scrub & Quarantine</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/driverbox.rs:35-383</code>, <code>tests/driver_crash_recovery.py</code></td><td>Spawns <code>storage-peer</code> (<code>tcb=#345</code>) and <code>netvm-driver</code> (<code>tcb=#353</code>); catches real <code>#DE</code> (<code>label=3, ip=0x1000009</code>); suspends & scrubs (<code>scrub_nonzero=0</code>), restarts (<code>rax=1</code>), receives <code>0x4f4b</code> IPC + concurrent <code>peer_hb=2</code>; quarantines at <code>6/5</code> while <code>storage-peer</code> reaches <code>heartbeat #3</code>.</td></tr>
+<tr><td><strong>M9</strong></td><td>Driver Boxes Fault Recovery, Scrub & Quarantine</td><td><strong><span class="badge badge-real">REAL</span></strong></td><td><code>pd/rootserver/src/driverbox.rs:35-383</code>, <code>tests/driver_crash_recovery.py</code></td><td>Spawns <code>storage-peer</code> & <code>netvm-driver</code>; catches <code>#DE</code> (<code>label=3</code>), scrubs (<code>scrub_nonzero=0</code>), restarts (<code>0x4f4b</code>), quarantines at <code>6/5</code> while <code>storage-peer</code> reaches <code>heartbeat #3</code>.</td></tr>
 <tr><td><strong>M10</strong></td><td>Runtime Hardware Protections (NX / CR4 / Guard / Canary)</td><td><strong><span class="badge badge-stub">STUB</span></strong></td><td><code>pd/rootserver/src/protections.rs</code></td><td>Prints <code>[M10] <span class="badge badge-stub">STUB</span>: runtime CR4 readback and NX/guard/canary fault probes not implemented</code>.</td></tr>
 <tr><td><strong>M11</strong></td><td>Anti-Forensics Wipe Throughput, Throttle & Stateless Disk Hash</td><td><strong><span class="badge badge-stub">STUB</span></strong></td><td><code>pd/rootserver/src/opsec.rs</code></td><td>Prints <code>[M11] <span class="badge badge-stub">STUB</span>: persistent unlock throttle and stateless disk hash checks not implemented</code>.</td></tr>
-<tr><td><strong>M12</strong></td><td>Terminal, Files, Settings Killswitches, Browser & Updater</td><td><strong><span class="badge badge-stub">STUB</span></strong></td><td><code>pd/rootserver/src/apps.rs</code>, <code>kash-ui/.../secpanes.rs</code></td><td>Prints <code>[M12] <span class="badge badge-stub">STUB</span></code>; <code>kash-ui</code> kill switches labeled <code>"UI preference only (not enforced)"</code>.</td></tr>
-<tr><td><strong>M13</strong></td><td>Assurance Fuzz Harness & Reproducible Build</td><td><strong><span class="badge badge-partial">PARTIAL</span></strong></td><td><code>tests/m13_assurance.py</code>, <code>evidence/m13/reproducible_build.json</code></td><td>Python loop fuzz harness (<code>250,000</code> Python iterations, NOT Rust <code>cargo-fuzz</code>); real deterministic rebuild SHA-256 verified (<code>rootserver.elf</code>: <code>66b06766...</code>, <code>kashos-uefi.img</code>: <code>473fb1b6...</code>).</td></tr>
+<tr><td><strong>M12</strong></td><td>Terminal, Files, Settings Killswitches, Browser & Updater</td><td><strong><span class="badge badge-stub">STUB</span></strong></td><td><code>pd/rootserver/src/apps.rs</code>, <code>kash-ui/kash-ui/crates/kash-ui/src/apps/secpanes.rs</code></td><td>Prints <code>[M12] <span class="badge badge-stub">STUB</span></code>; <code>kash-ui</code> kill switches labeled <code>"UI preference only (not enforced)"</code>.</td></tr>
+<tr><td><strong>M13</strong></td><td>Assurance Fuzz Harness & Reproducible Build</td><td><strong><span class="badge badge-partial">PARTIAL</span></strong></td><td><code>tests/m13_assurance.py</code>, <code>evidence/m13/reproducible_build.json</code></td><td>Python loop fuzz harness (<code>250,000</code> iterations, NOT Rust <code>cargo-fuzz</code>); deterministic rebuild SHA-256 verified.</td></tr>
 <tr><td><strong>M14</strong></td><td>QEMU Boot Coverage & Physical Flash Scripts</td><td><strong><span class="badge badge-partial">PARTIAL</span></strong></td><td><code>tests/boot_smoke.py</code>, <code>tests/boot_bios_smoke.py</code>, <code>tools/make_usb.sh</code></td><td>Verified in QEMU SeaBIOS & OVMF UEFI; physical bare-metal hardware testing NOT performed.</td></tr>
 </table></div>
 
@@ -184,57 +184,34 @@
 
 <h2>3. Executed Commands & Observed Raw Test Outputs</h2>
 
-<h3>3.1 Zero-Simulation Linter (<code>tools/no_fake_check.py</code>)</h3>
+<h3>3.1 Zero-Simulation Linter & Host Unit Tests</h3>
 <ul>
-<li>Command: <code>python tools/no_fake_check.py</code></li>
-<li>Output: <code>Scanned 155 source/test files (40698 lines) and documentation ledgers. OK: All scanned source files and ledgers pass zero-simulation checks. CI Gate: PASS</code></li>
+<li><code>python tools/no_fake_check.py</code>: <code>Scanned 107 source/test files (26337 lines) and documentation ledgers. CI Gate: PASS</code></li>
+<li><code>cargo test --manifest-path "kash-os-v0.3/kash-os/Cargo.toml" --offline</code>: <strong>242 passed, 0 failed</strong> (1 doc-test ignored in <code>kash_fs_api</code>; includes <code>kash_wg</code>: 2 passed, <code>kashfs</code>: 57 passed, <code>kash_policy</code>: 45 passed).</li>
+<li><code>cargo test --manifest-path "kash-ui/kash-ui/Cargo.toml" --offline</code>: <strong>149 passed, 0 failed</strong> (1 doc-test ignored).</li>
+<li>Combined host tests: <strong>391 passed, 0 failed</strong>.</li>
 </ul>
 
-<h3>3.2 Host Rust Unit Tests</h3>
-<ul>
-<li><code>cargo test --manifest-path "kash-os-v0.3/kash-os/Cargo.toml"</code>: <strong>240 passed, 0 failed</strong> (<code>kash_abi</code>: 7, <code>kash_driver</code>: 36, <code>kash_fs_api</code>: 10 + 1 ignored doc-test, <code>kash_hwprobe</code>: 6, <code>kash_lock</code>: 25, <code>kash_perm</code>: 24, <code>kash_policy</code>: 45, <code>kash_sandbox</code>: 9, <code>kash_storage</code>: 21, <code>kashfs</code>: 57).</li>
-<li><code>cargo test --manifest-path "kash-ui (2)/kash-ui/Cargo.toml"</code>: <strong>149 passed, 0 failed</strong> (1 ignored doc-test).</li>
-<li>Combined host tests: <strong>389 passed, 0 failed</strong>.</li>
-</ul>
-
-<h3>3.3 Real M5 Proof (<code>python tests/install_boot_test.py</code>)</h3>
-<pre class="code-"><code>[1/4] Absent slave ATA 0xB0:
-  [installer] target disk (ATA 0xB0) not detected -&gt; FAIL
-[2/4] Install to blank 160 MiB ATA 0xB0 (evidence/m5/target_install.img):
-  [installer] ATA PIO GPT write+readback: write_sha256=85ade58202e2ab38 readback_sha256=85ade58202e2ab38 -&gt; MATCH
-  [installer] ATA PIO ESP verify: write_sha256=41b046bc4d3543af readback_sha256=41b046bc4d3543af -&gt; MATCH
-  [installer] ATA PIO KashFS write+readback (LBA 262144): write_sha256=dfc4eacbd5885ce8 readback_sha256=dfc4eacbd5885ce8 -&gt; MATCH
-[3/4] Host qemu-img info + raw hexdump (evidence/m5/target_hexdump.txt):
-  virtual size: 160 MiB (167772160 bytes)
-  Searched KashFS encrypted Partition 2 (33,554,432 bytes, LBA &gt;= 262144): 0 plaintext hits.
-[4/4] Reboot directly from target_install.img alone (evidence/m5/reboot_serial.log):
-  [m5-reboot] GPT + KASHFS03 header detected on ATA 0xA0 (kashfs_lba=262144)
-  [m5-reboot] read KashFS file from ATA 0xA0 LBA 262144: &quot;KashOS-M5-ATA-PIO-Persisted-File&quot; (sha256=0c31d3a6c5c13b37) VERIFIED</code></pre>
-
-<h3>3.4 Real M7 Proof (<code>tests/m7_network_test.py</code>, <code>tests/mac_change.py</code>, <code>tests/killswitch.py</code>)</h3>
-<pre class="code-"><code>[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0 BAR0=0x81040000 BAR1=0x0000c001
-Boot 1 MAC: 7e:6c:0a:76:48:9b != Boot 2 MAC: 96:64:7b:12:60:cb
-QEMU filter-dump PCAP (evidence/m7/egress.pcap): 2 packets -&gt; 198.51.100.1:51820 UDP len=56
-[network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)
--nic none: [network] NIC not detected on PCI bus 0 -&gt; FAIL</code></pre>
-
-<h3>3.5 Real M9 Proof (<code>tests/driver_crash_recovery.py</code>)</h3>
-<pre class="code-"><code>[supervisor] domains spawned: storage-peer(tcb=#345) netvm-driver(tcb=#353)
-[peer] storage-peer heartbeat #1
-[supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending &amp; scrubbing
-[peer] storage-peer heartbeat #2 (during recovery)
-[supervisor] netvm restarted &amp; sent IPC 0x4f4b (scrub_nonzero=0, peer_hb=2)
-[supervisor] netvm exceeded crash threshold (6/5), permanently quarantined
-[peer] storage-peer heartbeat #3 after netvm quarantine (isolated)</code></pre>
+<h3>3.2 All 8 Live QEMU Integration Tests (<code>0</code> Failed)</h3>
+<ol>
+<li><code>python tests/boot_smoke.py</code>: <strong>PASS</strong> (UEFI OVMF, <code>qemu_egress.pcap</code> <code>2669 B</code>, real M0/M1/M2/M4/M6/M7/M9)</li>
+<li><code>python tests/boot_bios_smoke.py</code>: <strong>PASS</strong> (Legacy SeaBIOS <code>-cpu Nehalem</code>, <code>0</code> triple faults, M4 IPC & M9)</li>
+<li><code>python tests/install_boot_test.py</code>: <strong>PASS</strong> (ATA PIO GPT/ESP/Argon2id KashFS, <code>0</code> plaintext hits in 32 MiB Partition 2, reboot wrong-pass <code>Auth</code> -> right-pass unlock)</li>
+<li><code>python tests/m6_ui_input_test.py</code>: <strong>PASS</strong> (GOP FB <code>0x80000000</code> in <code>ui-pd</code>, PS/2 <code>0x60..=0x64</code> in <code>input-pd</code>, <code>before.png</code> vs <code>after.png</code> delta <code>48,496 px</code>)</li>
+<li><code>python tests/m7_network_test.py</code>: <strong>PASS</strong> (DHCP no Option 12/61, ARP, <code>kash-wg</code> <code>Noise_IKpsk2</code> + Type 4 ping/pong with <code>wg_peer.py</code>, <code>egress.pcap</code>, <code>-nic none</code> fail-closed)</li>
+<li><code>python tests/mac_change.py</code>: <strong>PASS</strong> (<code>1a:6e:7d:83:21:ab != 4a:2c:13:29:a7:d3</code>)</li>
+<li><code>python tests/killswitch.py</code>: <strong>PASS</strong> (<code>e1000 TPT=0</code>, only <code>2/2</code> pre-killswitch WG packets on wire)</li>
+<li><code>python tests/driver_crash_recovery.py</code>: <strong>PASS</strong> (<code>netvm-driver</code> <code>#DE</code> recovery & <code>6/5</code> quarantine, <code>storage-peer</code> isolated)</li>
+</ol>
 
 <hr>
 
 <h2>4. Open Security & Architecture Gaps</h2>
 <ol>
-<li><strong>Unverified Microkernel Config:</strong> seL4 runs with <code>KernelVerificationBuild=OFF</code>, <code>KernelIOMMU=OFF</code>, and <code>DebugBuild=ON</code>. Physical DMA attack surface remains open (<code>iommu=absent</code>).</li>
-<li><strong>Unimplemented Real Subsystems:</strong> M6 (<code>kash-ui</code> on GOP), M8 (multi-cell compartments), M10 (runtime CR4/NX/canary probes), M11 (anti-forensic benchmark & stateless disk hashing), M12 (UI app IPC), and M4 separate client PDs remain <code><span class="badge badge-stub">STUB</span></code> / <code><span class="badge badge-simulated">SIMULATED</span></code> / <code><span class="badge badge-partial">PARTIAL</span></code>.</li>
-<li><strong>Storage & Networking Scope in Rootserver:</strong> Rootserver currently implements Primary IDE ATA PIO and Intel <code>e1000</code> MMIO TX only (no AHCI/NVMe/VirtIO-Blk or RX/Noise IK inside seL4 rootserver yet).</li>
-<li><strong>No Physical Bare-Metal Validation Yet:</strong> All runtime evidence is from QEMU TCG emulation.</li>
+<li><strong>Unverified Microkernel Config:</strong> seL4 runs with <code>KernelVerificationBuild=OFF</code>, <code>KernelIOMMU=OFF</code>, and <code>DebugBuild=ON</code> (<code>iommu=absent</code>).</li>
+<li><strong>Remaining Stubs (M8, M10, M11, M12):</strong> Quota enforcement, CR4/NX runtime fault probes, persistent unlock throttling, and full app PDs remain stubs.</li>
+<li><strong>Host-Only UI Desktop:</strong> <code>kash-ui</code> (<code>149 passed</code>) runs on host; <code>ui-pd</code> on seL4 currently renders a GOP console + PS/2 passphrase prompt.</li>
+<li><strong>Driver Privileges:</strong> IDE ATA PIO (<code>storage.rs</code>) and Intel <code>e1000</code> (<code>network.rs</code>) currently execute inside <code>rootserver</code>; moving them into unprivileged storage/netvm PDs remains future work.</li>
 </ol>
 </body>
 </html>

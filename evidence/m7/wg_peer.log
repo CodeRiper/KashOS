@@ -1,0 +1,4 @@
+[12:38:34] [wg-peer] listening udp://127.0.0.1:51820 static_pub=91cfe19bbc00648ff2c6c4e86cb8f6b136c4bbd0c162b005e61d9020ca96e960
+[12:38:46] [wg-peer] rx Type1 (148 B) from 127.0.0.1:57764 init_pub=dd089cdbc77d5a37.. init_idx=0x4ca13889 -> tx Type2 (92 B) resp_idx=0x90010001
+[12:38:46] [wg-peer] rx Type4 (47 B) ctr=0 idx=0x90010001 decrypted='KASH-WG-PING-M7'
+[12:38:46] [wg-peer] tx Type4 pong (60 B) ctr=0 -> 127.0.0.1:57764 to_idx=0x4ca13889

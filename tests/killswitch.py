@@ -36,12 +36,19 @@ def verify_hardware_killswitch():
 
     pkts = net_test.parse_pcap_packets(pcap_path)
     guest_pkts = [p for p in pkts if p["src_mac"] == mac]
-    # Only the 2 encrypted WireGuard packets sent BEFORE killswitch engage may appear on wire
-    if len(guest_pkts) != 2:
-        print(f"FAIL: Expected 2 pre-killswitch WireGuard packets on wire, found {len(guest_pkts)}")
+    wg_tx_pkts = [p for p in guest_pkts if p.get("proto") == 17 and p.get("dport") == 51820]
+    # Only the 2 encrypted WireGuard packets (Type 1 + Type 4) sent BEFORE killswitch engage may appear on wire
+    if len(wg_tx_pkts) != 2:
+        print(f"FAIL: Expected 2 pre-killswitch WireGuard packets on wire, found {len(wg_tx_pkts)}")
         sys.exit(1)
 
-    print(f"PASS: Killswitch blocked plaintext + post-tunnel sends (e1000 TPT=0, {len(guest_pkts)}/2 allowed WG packets in QEMU pcap)")
+    for p in guest_pkts:
+        raw = p["raw"]
+        if b"BLOCKED_AFTER_KILLSWITCH" in raw or b"DNS_PLAINTEXT_QUERY" in raw:
+            print(f"FAIL: Blocked payload leaked onto wire: {raw!r}")
+            sys.exit(1)
+
+    print(f"PASS: Killswitch blocked plaintext + post-tunnel sends (e1000 TPT=0, {len(wg_tx_pkts)}/2 allowed WG packets in QEMU pcap)")
 
 
 if __name__ == "__main__":

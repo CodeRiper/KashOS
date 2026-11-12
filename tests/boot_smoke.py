@@ -42,17 +42,28 @@ def run_boot_smoke_test():
         "-display", "none",
     ]
 
+    peer_log = os.path.join("tests", "wg_peer_smoke.log")
+    if os.path.exists(peer_log):
+        os.remove(peer_log)
+    peer_proc = subprocess.Popen(
+        [sys.executable, os.path.join("tests", "wg_peer.py"),
+         "--bind", "127.0.0.1", "--port", "51820", "--log", peer_log, "--timeout", "30"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    time.sleep(0.3)
+
     print(f"Launching QEMU...")
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    deadline = time.time() + 25
+    deadline = time.time() + 30
     while time.time() < deadline:
         if proc.poll() is not None:
             break
         if os.path.exists(SERIAL_LOG):
             with open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore") as f:
-                if "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch." in f.read():
-                    time.sleep(0.5)
+                if "[input-pd] PS/2 scancode loop online" in f.read():
+                    time.sleep(0.4)
                     break
         time.sleep(0.4)
 
@@ -61,6 +72,11 @@ def run_boot_smoke_test():
         proc.wait(timeout=3)
     except Exception:
         proc.kill()
+    try:
+        peer_proc.terminate()
+        peer_proc.wait(timeout=3)
+    except Exception:
+        peer_proc.kill()
 
     with open(DEBUG_LOG, "r", encoding="utf-8", errors="ignore") as f:
         if "Triple fault" in f.read():
@@ -103,11 +119,17 @@ def run_boot_smoke_test():
         "[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS",
         "[installer] target disk (ATA 0xB0) not detected",
         "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL",
-        "[M6] STUB:",
+        "[MILESTONE M6] Unprivileged ui-pd",
+        "[ui-pd] GOP console + passphrase prompt drawn",
+        "[input-pd] PS/2 scancode loop online",
+        "[network] DHCP ACK ip=",
+        "(hostname_opt=absent)",
+        "[network] WireGuard Noise_IKpsk2 handshake + Type4 AEAD verified",
         "[network] NIC probe: e1000 (8086:100e) detected",
         "[network] random MAC per boot:",
-        "[network] e1000 DMA TX",
-        "sent_wg=2 tpt_up=2 tx_tail=2 tpt_killswitch=0",
+        "[network] e1000 DMA TX/RX",
+        "wg_tx=2",
+        "tpt_killswitch=0",
         "[network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)",
         "[MILESTONE M7] Network and privacy gateway: SUCCESS",
         "[M8] STUB:",
@@ -135,7 +157,7 @@ def run_boot_smoke_test():
         print("ASSERTION FAILURE: Missing QEMU filter-dump PCAP!")
         sys.exit(1)
 
-    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M7/M9; honest fail on absent M5 target disk; honest M6/M8/M10/M11/M12 stubs).")
+    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M9; honest fail on absent M5 target disk; honest M8/M10/M11/M12 stubs).")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,911 @@
+//! Real ELF64 loader and least-privilege seL4 Protection Domain spawner.
+
+use crate::bootinfo::{BootInfo, IpcBuffer};
+use crate::syscall::{
+    sel4_asid_pool_assign, sel4_cnode_mint, sel4_tcb_configure, sel4_tcb_resume,
+    sel4_tcb_set_priority, sel4_tcb_write_registers, sel4_untyped_retype,
+    sel4_x86_ioport_control_issue, sel4_x86_page_directory_map,
+    sel4_x86_page_map, sel4_x86_page_table_map, sel4_x86_page_unmap, sel4_x86_pdpt_map,
+    UserContext, CAP_INIT_THREAD_ASID_POOL, CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_TCB,
+    CAP_INIT_THREAD_VSPACE, CAP_IO_PORT_CONTROL, OBJ_CNODE, OBJ_TCB, OBJ_UNTYPED, OBJ_X64_PML4,
+    OBJ_X86_4K, OBJ_X86_LARGE_PAGE, OBJ_X86_PAGE_DIR, OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
+};
+
+pub const CHILD_STACK_TOP: usize = 0x1600_000;
+pub const CHILD_STACK_PAGES: usize = 32; // 128 KiB stack (handles Argon2id/KashFS 4K stack frames)
+pub const CHILD_IPC_BUFFER_VADDR: usize = 0x1800_0000;
+pub const CHILD_HEAP_VADDR: usize = 0x2000_0000;
+pub const CHILD_FB_VADDR: usize = 0x2800_0000;
+
+pub const ROOT_HIGH_PDPT_VADDR: usize = 0x80_0000_0000;
+pub const ROOT_HEAP_VADDR: usize = 0x80_0000_0000;
+pub const ROOT_SCRATCH_VADDR: usize = 0x80_0100_0000;
+pub const ROOT_DMA_VADDR: usize = 0x80_0200_0000;
+pub const ROOT_MMIO_VADDR: usize = 0x80_0300_0000;
+
+pub const RIGHTS_WRITE_SEND: usize = 1;
+pub const RIGHTS_READ_RECV: usize = 2;
+pub const RIGHTS_RW: usize = 3;
+pub const RIGHTS_ALL: usize = 0xF;
+
+const SEL4_X86_CACHE_DISABLED: usize = 2;
+
+static mut ROOT_HIGH_INIT: bool = false;
+static mut ROOT_SCRATCH_MAPPED: bool = false;
+
+#[derive(Clone, Copy)]
+struct DevUtNode {
+    cap: usize,
+    paddr: usize,
+    size_bits: usize,
+    used: bool,
+}
+
+const EMPTY_DEV_UT: DevUtNode = DevUtNode {
+    cap: 0,
+    paddr: 0,
+    size_bits: 0,
+    used: true,
+};
+
+struct DevUtPool {
+    nodes: [DevUtNode; 256],
+    len: usize,
+    initialized: bool,
+}
+
+impl DevUtPool {
+    const fn new() -> Self {
+        Self {
+            nodes: [EMPTY_DEV_UT; 256],
+            len: 0,
+            initialized: false,
+        }
+    }
+
+    fn init_from_bi(&mut self, bi: &BootInfo) {
+        if self.initialized {
+            return;
+        }
+        self.initialized = true;
+        for (i, desc) in bi.untypeds().iter().enumerate() {
+            if !desc.is_device_mem() || desc.size_bits < 12 || desc.size_bits >= 63 {
+                continue;
+            }
+            if self.len < self.nodes.len() {
+                self.nodes[self.len] = DevUtNode {
+                    cap: bi.untyped.start + i,
+                    paddr: desc.paddr,
+                    size_bits: desc.size_bits as usize,
+                    used: false,
+                };
+                self.len += 1;
+            }
+        }
+    }
+
+    fn push(&mut self, cap: usize, paddr: usize, size_bits: usize) {
+        if self.len < self.nodes.len() {
+            self.nodes[self.len] = DevUtNode {
+                cap,
+                paddr,
+                size_bits,
+                used: false,
+            };
+            self.len += 1;
+        }
+    }
+}
+
+static mut DEV_UT_POOL: DevUtPool = DevUtPool::new();
+
+#[derive(Clone, Copy)]
+pub struct ExtraCapGrant {
+    pub child_slot: usize,
+    pub src_cap: usize,
+    pub rights: usize,
+    pub badge: usize,
+}
+
+#[derive(Clone, Copy)]
+pub struct IoPortGrant {
+    pub child_slot: usize,
+    pub first_port: u16,
+    pub last_port: u16,
+}
+
+pub struct SpawnConfig<'a> {
+    pub name: &'static str,
+    pub elf_bytes: &'a [u8],
+    pub fault_ep: usize,
+    pub fault_badge: usize,
+    pub caps: &'a [ExtraCapGrant],
+    pub ioports: &'a [IoPortGrant],
+    pub heap_2m_pages: usize,
+    pub fb_paddr: u64,
+    pub fb_bytes: usize,
+    pub priority: usize,
+    pub arg_rdi: usize,
+    pub arg_rsi: usize,
+    pub arg_rdx: usize,
+    pub arg_rcx: usize,
+    pub start_immediately: bool,
+}
+
+pub struct SpawnedElfDomain {
+    pub cnode: usize,
+    pub tcb: usize,
+    pub pml4: usize,
+    pub entry_rip: usize,
+    pub cap_count: usize,
+    pub mapped_4k_frames: usize,
+    pub mapped_2m_frames: usize,
+}
+
+#[inline]
+fn read_u16_le(b: &[u8], off: usize) -> Option<u16> {
+    let s = b.get(off..off + 2)?;
+    Some(u16::from_le_bytes([s[0], s[1]]))
+}
+
+#[inline]
+fn read_u32_le(b: &[u8], off: usize) -> Option<u32> {
+    let s = b.get(off..off + 4)?;
+    Some(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+}
+
+#[inline]
+fn read_u64_le(b: &[u8], off: usize) -> Option<u64> {
+    let s = b.get(off..off + 8)?;
+    Some(u64::from_le_bytes([
+        s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7],
+    ]))
+}
+
+/// Ensure rootserver's dedicated high VSpace region (`0x80_0000_0000..0x80_4000_0000`)
+/// has PDPT, PD, and PTs for scratch/DMA/MMIO without colliding with rootserver ELF.
+pub unsafe fn ensure_root_high_vspace(
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    if ROOT_HIGH_INIT {
+        return Ok(());
+    }
+    let pdpt = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PDPT, 0, CAP_INIT_THREAD_CNODE, pdpt, 1, ipc)?;
+    sel4_x86_pdpt_map(pdpt, CAP_INIT_THREAD_VSPACE, ROOT_HIGH_PDPT_VADDR, 0, ipc)?;
+
+    let pd = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+    sel4_x86_page_directory_map(pd, CAP_INIT_THREAD_VSPACE, ROOT_HIGH_PDPT_VADDR, 0, ipc)?;
+
+    for &pt_vaddr in &[ROOT_SCRATCH_VADDR, ROOT_DMA_VADDR, ROOT_MMIO_VADDR] {
+        let pt = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+        sel4_x86_page_table_map(pt, CAP_INIT_THREAD_VSPACE, pt_vaddr, 0, ipc)?;
+    }
+
+    ROOT_HIGH_INIT = true;
+    Ok(())
+}
+
+/// Allocate and map `pages_2m * 2 MiB` RW heap in `CAP_INIT_THREAD_VSPACE` at `ROOT_HEAP_VADDR`.
+pub unsafe fn map_root_heap_2m(
+    untyped_cap: usize,
+    pages_2m: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(usize, usize), usize> {
+    ensure_root_high_vspace(untyped_cap, dest_slot, ipc)?;
+    for idx in 0..pages_2m {
+        let frame = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(untyped_cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, frame, 1, ipc)?;
+        sel4_x86_page_map(
+            frame,
+            CAP_INIT_THREAD_VSPACE,
+            ROOT_HEAP_VADDR + idx * (2 * 1024 * 1024),
+            RIGHTS_RW,
+            0,
+            ipc,
+        )?;
+    }
+    Ok((ROOT_HEAP_VADDR, pages_2m * (2 * 1024 * 1024)))
+}
+
+unsafe fn copy_via_scratch(
+    frame_cap: usize,
+    zero_first: bool,
+    dst_off: usize,
+    src: &[u8],
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ensure_root_high_vspace(untyped_cap, dest_slot, ipc)?;
+    if ROOT_SCRATCH_MAPPED {
+        // Scratch slot is unmapped on every exit below.
+        ROOT_SCRATCH_MAPPED = false;
+    }
+    sel4_x86_page_map(
+        frame_cap,
+        CAP_INIT_THREAD_VSPACE,
+        ROOT_SCRATCH_VADDR,
+        RIGHTS_RW,
+        0,
+        ipc,
+    )?;
+    ROOT_SCRATCH_MAPPED = true;
+    if zero_first {
+        core::ptr::write_bytes(ROOT_SCRATCH_VADDR as *mut u8, 0, 4096);
+    }
+    if !src.is_empty() && dst_off + src.len() <= 4096 {
+        core::ptr::copy_nonoverlapping(
+            src.as_ptr(),
+            (ROOT_SCRATCH_VADDR + dst_off) as *mut u8,
+            src.len(),
+        );
+    }
+    sel4_x86_page_unmap(frame_cap)?;
+    ROOT_SCRATCH_MAPPED = false;
+    Ok(())
+}
+
+unsafe fn ensure_child_pt(
+    untyped_cap: usize,
+    pml4: usize,
+    vaddr: usize,
+    pt_slots: &mut [usize; 512],
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let pd_idx = (vaddr >> 21) & 0x1FF;
+    if pt_slots[pd_idx] == 0 {
+        let pt = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(
+            untyped_cap,
+            OBJ_X86_PAGE_TABLE,
+            0,
+            CAP_INIT_THREAD_CNODE,
+            pt,
+            1,
+            ipc,
+        )?;
+        sel4_x86_page_table_map(pt, pml4, vaddr & !0x1F_FFFF, 0, ipc)?;
+        pt_slots[pd_idx] = pt;
+    }
+    Ok(())
+}
+
+unsafe fn map_device_untyped_subtree(
+    cur_cap: usize,
+    cur_paddr: usize,
+    cur_bits: usize,
+    range_start: usize,
+    range_end: usize,
+    need_start: usize,
+    vaddr_base: usize,
+    untyped_cap: usize,
+    pml4: usize,
+    pt_slots: &mut [usize; 512],
+    rights: usize,
+    attr: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(usize, usize), usize> {
+    if range_start >= range_end || cur_bits >= 63 {
+        return Ok((0, 0));
+    }
+    let cur_size = 1usize << cur_bits;
+    let cur_end = match cur_paddr.checked_add(cur_size) {
+        Some(e) => e,
+        None => return Ok((0, 0)),
+    };
+    if cur_paddr >= range_end || cur_end <= range_start {
+        return Ok((0, 0));
+    }
+
+    let fully_covered = cur_paddr >= range_start && cur_end <= range_end;
+    if fully_covered {
+        let block_vaddr = vaddr_base + (cur_paddr - need_start);
+        // Fast path: full 2 MiB aligned block -> 1 large page (only if no 4K PT already exists)
+        if cur_bits == 21
+            && (block_vaddr & 0x1F_FFFF) == 0
+            && pt_slots[(block_vaddr >> 21) & 0x1FF] == 0
+        {
+            let frame = *dest_slot;
+            *dest_slot += 1;
+            sel4_untyped_retype(
+                cur_cap,
+                OBJ_X86_LARGE_PAGE,
+                0,
+                CAP_INIT_THREAD_CNODE,
+                frame,
+                1,
+                ipc,
+            )?;
+            sel4_x86_page_map(frame, pml4, block_vaddr, rights, attr, ipc)?;
+            return Ok((0, 1));
+        }
+        // Batch 4 KiB pages for covered blocks up to 256 KiB (64 frames <= fan-out limit)
+        if cur_bits >= 12 && cur_bits <= 18 {
+            let n = 1usize << (cur_bits - 12);
+            let frames_base = *dest_slot;
+            *dest_slot += n;
+            sel4_untyped_retype(
+                cur_cap,
+                OBJ_X86_4K,
+                0,
+                CAP_INIT_THREAD_CNODE,
+                frames_base,
+                n,
+                ipc,
+            )?;
+            for k in 0..n {
+                let v = block_vaddr + k * 4096;
+                ensure_child_pt(untyped_cap, pml4, v, pt_slots, dest_slot, ipc)?;
+                sel4_x86_page_map(frames_base + k, pml4, v, rights, attr, ipc)?;
+            }
+            return Ok((n, 0));
+        }
+    }
+
+    if cur_bits <= 12 {
+        return Err(7);
+    }
+
+    let half_bits = cur_bits - 1;
+    let half_sz = 1usize << half_bits;
+    let mid = cur_paddr + half_sz;
+    let split_slot = *dest_slot;
+    *dest_slot += 2;
+    sel4_untyped_retype(
+        cur_cap,
+        OBJ_UNTYPED,
+        half_bits,
+        CAP_INIT_THREAD_CNODE,
+        split_slot,
+        2,
+        ipc,
+    )?;
+
+    let mut tot4 = 0usize;
+    let mut tot2m = 0usize;
+    if range_start < mid && range_end > mid {
+        let (f4, f2) = map_device_untyped_subtree(
+            split_slot,
+            cur_paddr,
+            half_bits,
+            range_start,
+            mid,
+            need_start,
+            vaddr_base,
+            untyped_cap,
+            pml4,
+            pt_slots,
+            rights,
+            attr,
+            dest_slot,
+            ipc,
+        )?;
+        tot4 += f4;
+        tot2m += f2;
+        let (r4, r2) = map_device_untyped_subtree(
+            split_slot + 1,
+            mid,
+            half_bits,
+            mid,
+            range_end,
+            need_start,
+            vaddr_base,
+            untyped_cap,
+            pml4,
+            pt_slots,
+            rights,
+            attr,
+            dest_slot,
+            ipc,
+        )?;
+        tot4 += r4;
+        tot2m += r2;
+    } else if range_start < mid {
+        // Right sibling [mid, cur_end) is untouched; save in shared DeviceUntyped pool
+        (&mut *core::ptr::addr_of_mut!(DEV_UT_POOL)).push(split_slot + 1, mid, half_bits);
+        let (f4, f2) = map_device_untyped_subtree(
+            split_slot,
+            cur_paddr,
+            half_bits,
+            range_start,
+            range_end,
+            need_start,
+            vaddr_base,
+            untyped_cap,
+            pml4,
+            pt_slots,
+            rights,
+            attr,
+            dest_slot,
+            ipc,
+        )?;
+        tot4 += f4;
+        tot2m += f2;
+    } else if range_end > mid {
+        // Left sibling [cur_paddr, mid) is untouched; save in shared DeviceUntyped pool
+        (&mut *core::ptr::addr_of_mut!(DEV_UT_POOL)).push(split_slot, cur_paddr, half_bits);
+        let (r4, r2) = map_device_untyped_subtree(
+            split_slot + 1,
+            mid,
+            half_bits,
+            range_start,
+            range_end,
+            need_start,
+            vaddr_base,
+            untyped_cap,
+            pml4,
+            pt_slots,
+            rights,
+            attr,
+            dest_slot,
+            ipc,
+        )?;
+        tot4 += r4;
+        tot2m += r2;
+    }
+    Ok((tot4, tot2m))
+}
+
+/// Allocate `count` contiguous 4 KiB Device Frame capabilities starting at aligned `phys_base`,
+/// carving from the shared DeviceUntyped pool so multiple PCI BARs inside one large DeviceUntyped never collide.
+pub unsafe fn alloc_device_4k_frames(
+    bi: &BootInfo,
+    phys_base: usize,
+    count: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<usize, usize> {
+    if (phys_base & 0xFFF) != 0 || count == 0 || count > 64 {
+        return Err(1);
+    }
+    let mut need_bits = 12usize;
+    while (1usize << need_bits) < count * 4096 {
+        need_bits += 1;
+    }
+    let align_bytes = 1usize << need_bits;
+    if (phys_base & (align_bytes - 1)) != 0 {
+        return Err(2);
+    }
+
+    let pool = &mut *core::ptr::addr_of_mut!(DEV_UT_POOL);
+    pool.init_from_bi(bi);
+
+    let mut chosen_idx: Option<usize> = None;
+    for idx in 0..pool.len {
+        let n = pool.nodes[idx];
+        if n.used || n.size_bits < need_bits {
+            continue;
+        }
+        let sz = 1usize << n.size_bits;
+        if let Some(end) = n.paddr.checked_add(sz) {
+            if phys_base >= n.paddr && phys_base + align_bytes <= end {
+                let replace = match chosen_idx {
+                    None => true,
+                    Some(prev) => n.size_bits < pool.nodes[prev].size_bits,
+                };
+                if replace {
+                    chosen_idx = Some(idx);
+                }
+            }
+        }
+    }
+
+    let idx = chosen_idx.ok_or(3usize)?;
+    pool.nodes[idx].used = true;
+    let mut cur_cap = pool.nodes[idx].cap;
+    let mut cur_paddr = pool.nodes[idx].paddr;
+    let mut cur_bits = pool.nodes[idx].size_bits;
+
+    while cur_bits > need_bits {
+        let half_bits = cur_bits - 1;
+        let half_sz = 1usize << half_bits;
+        let mid = cur_paddr + half_sz;
+        let split_slot = *dest_slot;
+        *dest_slot += 2;
+        sel4_untyped_retype(
+            cur_cap,
+            OBJ_UNTYPED,
+            half_bits,
+            CAP_INIT_THREAD_CNODE,
+            split_slot,
+            2,
+            ipc,
+        )?;
+        if phys_base < mid {
+            pool.push(split_slot + 1, mid, half_bits);
+            cur_cap = split_slot;
+        } else {
+            pool.push(split_slot, cur_paddr, half_bits);
+            cur_cap = split_slot + 1;
+            cur_paddr = mid;
+        }
+        cur_bits = half_bits;
+    }
+
+    if cur_paddr != phys_base {
+        return Err(4);
+    }
+
+    let frames_base = *dest_slot;
+    *dest_slot += count;
+    sel4_untyped_retype(
+        cur_cap,
+        OBJ_X86_4K,
+        0,
+        CAP_INIT_THREAD_CNODE,
+        frames_base,
+        count,
+        ipc,
+    )?;
+    Ok(frames_base)
+}
+
+/// Single-pass top-down Device Untyped splitter and mapper (uses 2 MiB large pages + 4 KiB tail pages).
+pub unsafe fn map_device_range_into_vspace(
+    bi: &BootInfo,
+    untyped_cap: usize,
+    pml4: usize,
+    pt_slots: &mut [usize; 512],
+    vaddr_base: usize,
+    phys_base: u64,
+    byte_len: usize,
+    rights: usize,
+    attr: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(usize, usize), usize> {
+    if (phys_base & 0xFFF) != 0 || (vaddr_base & 0xFFF) != 0 || byte_len == 0 {
+        return Err(1);
+    }
+    let need_start = phys_base as usize;
+    let need_len = (byte_len + 0xFFF) & !0xFFF;
+    let need_end = need_start.checked_add(need_len).ok_or(2usize)?;
+
+    let pool = &mut *core::ptr::addr_of_mut!(DEV_UT_POOL);
+    pool.init_from_bi(bi);
+
+    let mut mapped_4k = 0usize;
+    let mut mapped_2m = 0usize;
+    let mut mapped_bytes = 0usize;
+
+    let initial_len = pool.len;
+    for idx in 0..initial_len {
+        let n = pool.nodes[idx];
+        if n.used {
+            continue;
+        }
+        let u_size = 1usize << n.size_bits;
+        let u_end = match n.paddr.checked_add(u_size) {
+            Some(e) => e,
+            None => continue,
+        };
+        let clip_start = need_start.max(n.paddr);
+        let clip_end = need_end.min(u_end);
+        if clip_start >= clip_end {
+            continue;
+        }
+        pool.nodes[idx].used = true;
+        let (f4, f2) = map_device_untyped_subtree(
+            n.cap,
+            n.paddr,
+            n.size_bits,
+            clip_start,
+            clip_end,
+            need_start,
+            vaddr_base,
+            untyped_cap,
+            pml4,
+            pt_slots,
+            rights,
+            attr,
+            dest_slot,
+            ipc,
+        )?;
+        mapped_4k += f4;
+        mapped_2m += f2;
+        mapped_bytes += f4 * 4096 + f2 * (2 * 1024 * 1024);
+        if mapped_bytes >= need_len {
+            break;
+        }
+    }
+
+    if mapped_bytes < need_len {
+        return Err(6);
+    }
+    Ok((mapped_4k, mapped_2m))
+}
+
+/// Spawn a real ELF64 Protection Domain in isolated CSpace + 4-level PML4 VSpace.
+pub unsafe fn spawn_elf_domain(
+    bi: &BootInfo,
+    cfg: &SpawnConfig<'_>,
+    untyped_cap: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> Result<SpawnedElfDomain, usize> {
+    let elf = cfg.elf_bytes;
+    if elf.len() < 64 || &elf[0..4] != b"\x7fELF" || elf[4] != 2 {
+        return Err(100);
+    }
+    let e_machine = read_u16_le(elf, 18).ok_or(101usize)?;
+    if e_machine != 62 {
+        return Err(102);
+    }
+    let e_entry = read_u64_le(elf, 24).ok_or(103usize)? as usize;
+    let e_phoff = read_u64_le(elf, 32).ok_or(104usize)? as usize;
+    let e_phentsize = read_u16_le(elf, 54).ok_or(105usize)? as usize;
+    let e_phnum = read_u16_le(elf, 56).ok_or(106usize)? as usize;
+    if e_phentsize < 56 {
+        return Err(107);
+    }
+
+    let cnode = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, cnode, 1, ipc)?;
+
+    let tcb = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_TCB, 0, CAP_INIT_THREAD_CNODE, tcb, 1, ipc)?;
+
+    let pml4 = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X64_PML4, 0, CAP_INIT_THREAD_CNODE, pml4, 1, ipc)?;
+    sel4_asid_pool_assign(CAP_INIT_THREAD_ASID_POOL, pml4, ipc)?;
+
+    let pdpt = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PDPT, 0, CAP_INIT_THREAD_CNODE, pdpt, 1, ipc)?;
+    sel4_x86_pdpt_map(pdpt, pml4, 0, 0, ipc)?;
+
+    let pd = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+    sel4_x86_page_directory_map(pd, pml4, 0, 0, ipc)?;
+
+    // Track mapped 2 MiB Page Tables by pd index (all below 1 GiB -> max 512 entries)
+    let mut pt_slots = [0usize; 512];
+    let ensure_pt = |vaddr: usize,
+                     pt_slots: &mut [usize; 512],
+                     dest_slot: &mut usize,
+                     ipc: &mut IpcBuffer|
+     -> Result<(), usize> {
+        let pd_idx = (vaddr >> 21) & 0x1FF;
+        if pt_slots[pd_idx] == 0 {
+            let pt = *dest_slot;
+            *dest_slot += 1;
+            sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+            sel4_x86_page_table_map(pt, pml4, vaddr & !0x1F_FFFF, 0, ipc)?;
+            pt_slots[pd_idx] = pt;
+        }
+        Ok(())
+    };
+
+    // Track mapped ELF vpages so adjacent segments on different segments never double-map
+    const MAX_ELF_PAGES: usize = 256;
+    let mut mapped_vpages = [0usize; MAX_ELF_PAGES];
+    let mut mapped_frames = [0usize; MAX_ELF_PAGES];
+    let mut num_elf_pages = 0usize;
+
+    for i in 0..e_phnum {
+        let off = e_phoff + i * e_phentsize;
+        let p_type = read_u32_le(elf, off).ok_or(108usize)?;
+        if p_type != 1 {
+            continue; // PT_LOAD only
+        }
+        let p_offset = read_u64_le(elf, off + 8).ok_or(109usize)? as usize;
+        let p_vaddr = read_u64_le(elf, off + 16).ok_or(110usize)? as usize;
+        let p_filesz = read_u64_le(elf, off + 32).ok_or(111usize)? as usize;
+        let p_memsz = read_u64_le(elf, off + 40).ok_or(112usize)? as usize;
+        if p_memsz == 0 || p_vaddr >= 0x4000_0000 {
+            continue;
+        }
+
+        let start_page = p_vaddr & !0xFFF;
+        let end_page = (p_vaddr + p_memsz + 0xFFF) & !0xFFF;
+        let mut page = start_page;
+        while page < end_page {
+            let mut existing_frame = None;
+            for idx in 0..num_elf_pages {
+                if mapped_vpages[idx] == page {
+                    existing_frame = Some(mapped_frames[idx]);
+                    break;
+                }
+            }
+            let (frame, is_new) = if let Some(f) = existing_frame {
+                (f, false)
+            } else {
+                if num_elf_pages >= MAX_ELF_PAGES {
+                    return Err(113);
+                }
+                let f = *dest_slot;
+                *dest_slot += 1;
+                sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
+                mapped_vpages[num_elf_pages] = page;
+                mapped_frames[num_elf_pages] = f;
+                num_elf_pages += 1;
+                (f, true)
+            };
+
+            let file_end = p_vaddr + p_filesz;
+            let seg_lo = page.max(p_vaddr);
+            let seg_hi = (page + 4096).min(file_end);
+            let src_slice = if seg_hi > seg_lo {
+                let src_off = p_offset + (seg_lo - p_vaddr);
+                let len = seg_hi - seg_lo;
+                elf.get(src_off..src_off + len).ok_or(114usize)?
+            } else {
+                &[]
+            };
+            copy_via_scratch(
+                frame,
+                is_new,
+                seg_lo - page,
+                src_slice,
+                untyped_cap,
+                dest_slot,
+                ipc,
+            )?;
+            page += 4096;
+        }
+    }
+
+    // Now that all segment copies into scratch are done and unmapped, map every ELF page into child PML4
+    for idx in 0..num_elf_pages {
+        ensure_pt(mapped_vpages[idx], &mut pt_slots, dest_slot, ipc)?;
+        sel4_x86_page_map(mapped_frames[idx], pml4, mapped_vpages[idx], RIGHTS_ALL, 0, ipc)?;
+    }
+
+    // Map Stack pages [CHILD_STACK_TOP - CHILD_STACK_PAGES*4096 .. CHILD_STACK_TOP)
+    let stack_base = CHILD_STACK_TOP - CHILD_STACK_PAGES * 4096;
+    for s in 0..CHILD_STACK_PAGES {
+        let vaddr = stack_base + s * 4096;
+        let f = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
+        ensure_pt(vaddr, &mut pt_slots, dest_slot, ipc)?;
+        copy_via_scratch(f, true, 0, &[], untyped_cap, dest_slot, ipc)?;
+        sel4_x86_page_map(f, pml4, vaddr, RIGHTS_RW, 0, ipc)?;
+    }
+
+    // Map Child IPC Buffer frame at CHILD_IPC_BUFFER_VADDR
+    let ipc_frame = *dest_slot;
+    *dest_slot += 1;
+    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, ipc_frame, 1, ipc)?;
+    ensure_pt(CHILD_IPC_BUFFER_VADDR, &mut pt_slots, dest_slot, ipc)?;
+    copy_via_scratch(ipc_frame, true, 0, &[], untyped_cap, dest_slot, ipc)?;
+    sel4_x86_page_map(ipc_frame, pml4, CHILD_IPC_BUFFER_VADDR, RIGHTS_RW, 0, ipc)?;
+
+    // Optional 2 MiB Heap pages
+    let mut mapped_2m = 0usize;
+    for h in 0..cfg.heap_2m_pages {
+        let f = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(untyped_cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
+        sel4_x86_page_map(f, pml4, CHILD_HEAP_VADDR + h * (2 * 1024 * 1024), RIGHTS_RW, 0, ipc)?;
+        mapped_2m += 1;
+    }
+
+    // Optional Framebuffer Device pages
+    let mut fb_4k = 0usize;
+    if cfg.fb_paddr != 0 && cfg.fb_bytes > 0 {
+        let (f4, f2) = map_device_range_into_vspace(
+            bi,
+            untyped_cap,
+            pml4,
+            &mut pt_slots,
+            CHILD_FB_VADDR,
+            cfg.fb_paddr,
+            cfg.fb_bytes,
+            RIGHTS_RW,
+            SEL4_X86_CACHE_DISABLED,
+            dest_slot,
+            ipc,
+        )?;
+        fb_4k = f4;
+        mapped_2m += f2;
+    }
+
+    // Populate least-privilege child CSpace: slot 255 = fault EP (or slot 1 if configured cleanly)
+    let mut cap_count = 0usize;
+    let fault_slot = if cfg.fault_ep != 0 {
+        sel4_cnode_mint(
+            cnode,
+            255,
+            8,
+            CAP_INIT_THREAD_CNODE,
+            cfg.fault_ep,
+            64,
+            RIGHTS_ALL,
+            cfg.fault_badge,
+            ipc,
+        )?;
+        cap_count += 1;
+        255usize
+    } else {
+        0usize
+    };
+
+    for g in cfg.caps {
+        sel4_cnode_mint(
+            cnode,
+            g.child_slot,
+            8,
+            CAP_INIT_THREAD_CNODE,
+            g.src_cap,
+            64,
+            g.rights,
+            g.badge,
+            ipc,
+        )?;
+        cap_count += 1;
+    }
+
+    for io in cfg.ioports {
+        sel4_x86_ioport_control_issue(
+            CAP_IO_PORT_CONTROL,
+            io.first_port as usize,
+            io.last_port as usize,
+            cnode,
+            io.child_slot,
+            8,
+            ipc,
+        )?;
+        cap_count += 1;
+    }
+
+    // Configure TCB CSpace, VSpace, Fault EP, and IPC Buffer simultaneously
+    sel4_tcb_configure(
+        tcb,
+        fault_slot,
+        cnode,
+        56,
+        pml4,
+        0,
+        CHILD_IPC_BUFFER_VADDR,
+        ipc_frame,
+        ipc,
+    )?;
+    sel4_tcb_set_priority(tcb, CAP_INIT_THREAD_TCB, cfg.priority, ipc)?;
+
+    let mut regs = UserContext::default();
+    regs.rip = e_entry;
+    regs.rsp = CHILD_STACK_TOP - 8; // SysV AMD64 ABI entry alignment
+    regs.rflags = 0x202;
+    regs.rdi = cfg.arg_rdi;
+    regs.rsi = cfg.arg_rsi;
+    regs.rdx = cfg.arg_rdx;
+    regs.rcx = cfg.arg_rcx;
+    sel4_tcb_write_registers(tcb, cfg.start_immediately, 0, &regs, ipc)?;
+
+    if cfg.start_immediately {
+        let _ = sel4_tcb_resume(tcb);
+    }
+
+    println!(
+        "[elf-spawn] {} ok entry=0x{:x} tcb=#{} caps={} elf_4k={} 2m={}",
+        cfg.name, e_entry, tcb, cap_count, num_elf_pages + CHILD_STACK_PAGES + 1 + fb_4k, mapped_2m
+    );
+
+    Ok(SpawnedElfDomain {
+        cnode,
+        tcb,
+        pml4,
+        entry_rip: e_entry,
+        cap_count,
+        mapped_4k_frames: num_elf_pages + CHILD_STACK_PAGES + 1 + fb_4k,
+        mapped_2m_frames: mapped_2m,
+    })
+}

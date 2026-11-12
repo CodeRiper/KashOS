@@ -1,0 +1,394 @@
+//! Native seL4 x86_64 syscall ABI wrappers shared by rootserver and spawned PDs.
+
+pub const IPC_BUFFER_VADDR: usize = 0x1800_0000;
+
+/// Invocation label constants from seL4 invocation.h.
+pub const INVOCATION_UNTYPED_RETYPE: usize = 1;
+pub const INVOCATION_TCB_READ_REGISTERS: usize = 2;
+pub const INVOCATION_TCB_WRITE_REGISTERS: usize = 3;
+pub const INVOCATION_TCB_CONFIGURE: usize = 5;
+pub const INVOCATION_TCB_SET_PRIORITY: usize = 6;
+pub const INVOCATION_TCB_SET_SPACE: usize = 10;
+pub const INVOCATION_TCB_SUSPEND: usize = 11;
+pub const INVOCATION_TCB_RESUME: usize = 12;
+pub const INVOCATION_CNODE_REVOKE: usize = 17;
+pub const INVOCATION_CNODE_DELETE: usize = 18;
+pub const INVOCATION_CNODE_COPY: usize = 20;
+pub const INVOCATION_CNODE_MINT: usize = 21;
+pub const INVOCATION_X86_PDPT_MAP: usize = 33;
+pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
+pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
+pub const INVOCATION_X86_PAGE_MAP: usize = 39;
+pub const INVOCATION_X86_PAGE_UNMAP: usize = 40;
+pub const INVOCATION_X86_PAGE_GET_ADDRESS: usize = 41;
+pub const INVOCATION_X86_ASID_POOL_ASSIGN: usize = 43;
+pub const INVOCATION_X86_IOPORT_CONTROL_ISSUE: usize = 44;
+pub const INVOCATION_X86_IOPORT_IN8: usize = 45;
+pub const INVOCATION_X86_IOPORT_IN16: usize = 46;
+pub const INVOCATION_X86_IOPORT_IN32: usize = 47;
+pub const INVOCATION_X86_IOPORT_OUT8: usize = 48;
+pub const INVOCATION_X86_IOPORT_OUT16: usize = 49;
+pub const INVOCATION_X86_IOPORT_OUT32: usize = 50;
+
+/// Fault tags from seL4 types_gen.h.
+pub const FAULT_NULL_FAULT: usize = 0;
+pub const FAULT_CAP_FAULT: usize = 1;
+pub const FAULT_UNKNOWN_SYSCALL: usize = 2;
+pub const FAULT_USER_EXCEPTION: usize = 3;
+pub const FAULT_VM_FAULT: usize = 5;
+
+/// Object types from seL4 objecttype.h (x86_64).
+pub const OBJ_UNTYPED: usize = 0;
+pub const OBJ_TCB: usize = 1;
+pub const OBJ_ENDPOINT: usize = 2;
+pub const OBJ_NOTIFICATION: usize = 3;
+pub const OBJ_CNODE: usize = 4;
+pub const OBJ_X86_PDPT: usize = 5;
+pub const OBJ_X64_PML4: usize = 6;
+pub const OBJ_X86_4K: usize = 7;
+pub const OBJ_X86_LARGE_PAGE: usize = 8;
+pub const OBJ_X86_PAGE_TABLE: usize = 9;
+pub const OBJ_X86_PAGE_DIR: usize = 10;
+
+/// Root CNode capability slot indices from seL4 bootinfo_types.h.
+pub const CAP_INIT_THREAD_TCB: usize = 1;
+pub const CAP_INIT_THREAD_CNODE: usize = 2;
+pub const CAP_INIT_THREAD_VSPACE: usize = 3;
+pub const CAP_IRQ_CONTROL: usize = 4;
+pub const CAP_ASID_CONTROL: usize = 5;
+pub const CAP_INIT_THREAD_ASID_POOL: usize = 6;
+pub const CAP_IO_PORT_CONTROL: usize = 7;
+pub const CAP_IO_SPACE: usize = 8;
+pub const CAP_BOOT_INFO_FRAME: usize = 9;
+pub const CAP_INIT_THREAD_IPC_BUFFER: usize = 10;
+pub const CAP_DOMAIN: usize = 11;
+
+/// Native seL4 IPC Buffer structure (matches `libsel4` `seL4_IPCBuffer`).
+#[repr(C)]
+pub struct IpcBuffer {
+    pub tag: usize,
+    pub msg: [usize; 120],
+    pub user_data: usize,
+    pub caps_or_badges: [usize; 3],
+    pub receive_cnode: usize,
+    pub receive_index: usize,
+    pub receive_depth: usize,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+pub struct UserContext {
+    pub rip: usize,
+    pub rsp: usize,
+    pub rflags: usize,
+    pub rax: usize,
+    pub rbx: usize,
+    pub rcx: usize,
+    pub rdx: usize,
+    pub rsi: usize,
+    pub rdi: usize,
+    pub rbp: usize,
+    pub r8: usize,
+    pub r9: usize,
+    pub r10: usize,
+    pub r11: usize,
+    pub r12: usize,
+    pub r13: usize,
+    pub r14: usize,
+    pub r15: usize,
+    pub fs_base: usize,
+    pub gs_base: usize,
+}
+
+#[inline(always)]
+pub const fn message_info_new(
+    label: usize,
+    caps_unwrapped: usize,
+    extra_caps: usize,
+    length: usize,
+) -> usize {
+    ((label & 0xFFFFFFFFFFFFF) << 12)
+        | ((caps_unwrapped & 0x7) << 9)
+        | ((extra_caps & 0x3) << 7)
+        | (length & 0x7F)
+}
+
+#[inline(always)]
+pub const fn message_info_label(info: usize) -> usize {
+    (info >> 12) & 0xFFFFFFFFFFFFF
+}
+
+#[inline(always)]
+pub const fn message_info_length(info: usize) -> usize {
+    info & 0x7F
+}
+
+/// Emit a single byte via `seL4_SysDebugPutChar` (`-9`).
+#[inline(always)]
+pub fn sel4_debug_put_char(c: u8) {
+    // SAFETY: `seL4_SysDebugPutChar (-9)` takes char in `rdi` and uses kernel debug console; `rsp` preserved in `r12`.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            in("rdx") -9isize,
+            in("rdi") c as usize,
+            in("rsi") 0usize,
+            in("r10") 0usize,
+            in("r8")  0usize,
+            in("r9")  0usize,
+            in("r15") 0usize,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+}
+
+/// Invoke / Call a capability or endpoint via `seL4_SysCall` (`-1`).
+///
+/// # Safety
+/// Caller must provide valid CPtr and configured IPC buffer if `length > 4` or `extra_caps > 0`.
+#[inline(always)]
+pub unsafe fn sel4_call(
+    dest: usize,
+    info: usize,
+    mr0: usize,
+    mr1: usize,
+    mr2: usize,
+    mr3: usize,
+) -> (usize, usize, usize, usize, usize, usize) {
+    let mut out_dest = dest;
+    let mut out_info = info;
+    let mut out_mr0 = mr0;
+    let mut out_mr1 = mr1;
+    let mut out_mr2 = mr2;
+    let mut out_mr3 = mr3;
+
+    // SAFETY: Follows x86_64 seL4 `syscall` register ABI; `r12` preserves `rsp` across non-MCS fastsyscall.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            inout("rdx") -1isize => _,
+            inout("rdi") out_dest,
+            inout("rsi") out_info,
+            inout("r10") out_mr0,
+            inout("r8")  out_mr1,
+            inout("r9")  out_mr2,
+            inout("r15") out_mr3,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+    (out_dest, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
+}
+
+/// Reply to current caller and atomically wait for next IPC via `seL4_SysReplyRecv` (`-2`).
+///
+/// # Safety
+/// Must be called from a domain owning receive rights on `ep_cap`.
+#[inline(always)]
+pub unsafe fn sel4_reply_recv(
+    ep_cap: usize,
+    reply_info: usize,
+    mr0: usize,
+    mr1: usize,
+    mr2: usize,
+    mr3: usize,
+) -> (usize, usize, usize, usize, usize, usize) {
+    let mut out_badge = ep_cap;
+    let mut out_info = reply_info;
+    let mut out_mr0 = mr0;
+    let mut out_mr1 = mr1;
+    let mut out_mr2 = mr2;
+    let mut out_mr3 = mr3;
+
+    // SAFETY: Follows x86_64 seL4 `SysReplyRecv (-2)` ABI; `r12` preserves `rsp`.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            inout("rdx") -2isize => _,
+            inout("rdi") out_badge,
+            inout("rsi") out_info,
+            inout("r10") out_mr0,
+            inout("r8")  out_mr1,
+            inout("r9")  out_mr2,
+            inout("r15") out_mr3,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+    (out_badge, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
+}
+
+/// Wait/receive on an endpoint (`seL4_SysRecv`, `-5`).
+///
+/// # Safety
+/// Caller must hold Receive capability at `src`.
+#[inline(always)]
+pub unsafe fn sel4_recv(src: usize) -> (usize, usize, usize, usize, usize, usize) {
+    let mut out_badge = src;
+    let mut out_info = 0usize;
+    let mut out_mr0 = 0usize;
+    let mut out_mr1 = 0usize;
+    let mut out_mr2 = 0usize;
+    let mut out_mr3 = 0usize;
+
+    // SAFETY: Follows x86_64 seL4 `SysRecv (-5)` ABI; `r12` preserves `rsp`.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            inout("rdx") -5isize => _,
+            inout("rdi") out_badge,
+            inout("rsi") out_info,
+            inout("r10") out_mr0,
+            inout("r8")  out_mr1,
+            inout("r9")  out_mr2,
+            inout("r15") out_mr3,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+    (out_badge, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
+}
+
+/// Send an IPC message (`seL4_SysSend`, `-3`).
+///
+/// # Safety
+/// Caller must hold Send capability at `dest`.
+#[inline(always)]
+pub unsafe fn sel4_send(dest: usize, info: usize, mr0: usize, mr1: usize, mr2: usize, mr3: usize) {
+    // SAFETY: Follows x86_64 seL4 `SysSend (-3)` ABI; `r12` preserves `rsp`.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            in("rdx") -3isize,
+            in("rdi") dest,
+            in("rsi") info,
+            in("r10") mr0,
+            in("r8")  mr1,
+            in("r9")  mr2,
+            in("r15") mr3,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+}
+
+/// Reply to caller (`seL4_SysReply`, `-6`).
+///
+/// # Safety
+/// Valid only when holding an implicit caller reply capability.
+#[inline(always)]
+pub unsafe fn sel4_reply(info: usize, mr0: usize, mr1: usize, mr2: usize, mr3: usize) {
+    // SAFETY: Follows x86_64 seL4 `SysReply (-6)` ABI; `r12` preserves `rsp`.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            in("rdx") -6isize,
+            in("rsi") info,
+            in("r10") mr0,
+            in("r8")  mr1,
+            in("r9")  mr2,
+            in("r15") mr3,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+}
+
+/// Read 8-bit port via an X86 IOPort capability.
+///
+/// # Safety
+/// Caller must hold IOPort cap covering `port`.
+pub unsafe fn sel4_x86_ioport_in8(ioport_cap: usize, port: u16) -> Result<u8, usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_IN8, 0, 0, 1);
+    // SAFETY: Invokes kernel IOPort cap.
+    let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(ioport_cap, info, port as usize, 0, 0, 0) };
+    if message_info_label(ret_info) == 0 {
+        Ok((mr0 & 0xFF) as u8)
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Write 8-bit port via an X86 IOPort capability.
+///
+/// # Safety
+/// Caller must hold IOPort cap covering `port`.
+pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_X86_IOPORT_OUT8, 0, 0, 2);
+    // SAFETY: Invokes kernel IOPort cap.
+    let (_dest, ret_info, mr0, _, _, _) =
+        unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Configure a TCB's CSpace, VSpace, fault endpoint, and IPC buffer frame simultaneously.
+///
+/// # Safety
+/// Caller must hold valid TCB, CNode, PML4, and 4K frame capabilities, with `buffer_vaddr` mapped into `vspace_root`.
+pub unsafe fn sel4_tcb_configure(
+    tcb: usize,
+    fault_ep: usize,
+    cspace_root: usize,
+    cspace_root_data: usize,
+    vspace_root: usize,
+    vspace_root_data: usize,
+    buffer_vaddr: usize,
+    buffer_frame: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = cspace_root;
+    ipc.caps_or_badges[1] = vspace_root;
+    ipc.caps_or_badges[2] = buffer_frame;
+    let info = message_info_new(INVOCATION_TCB_CONFIGURE, 0, 3, 4);
+    // SAFETY: Matches `decodeTCBConfigure` non-MCS argument order (`faultEP`, `cRootData`, `vRootData`, `bufferAddr`).
+    let (_dest, ret_info, mr0, _, _, _) = unsafe {
+        sel4_call(
+            tcb,
+            info,
+            fault_ep,
+            cspace_root_data,
+            vspace_root_data,
+            buffer_vaddr,
+        )
+    };
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}

@@ -1,25 +1,41 @@
 //! KashOS Milestone M5: Real ATA PIO Storage Driver, GPT Partitioning,
-//! KashFS Encrypted Volume Formatting, and Reboot Persistence Verification.
+//! Genuine KashFS Volume Encryption (`kashfs` Argon2id + random salt + XChaCha20-Poly1305
+//! + AES-256-CTR cascade), and Reboot Passphrase Verification.
 //!
 //! Zero simulation policy:
 //! - Hardware ATA PIO on Primary IDE Channel (`0x1F0..=0x1F7`) via seL4 IOPort cap.
-//! - No fallback device literals or dummy sector counts: fails closed if disk not detected.
-//! - Real sector writes (`0x30` WRITE SECTORS + `0xE7` FLUSH CACHE) followed by
-//!   independent buffer ATA PIO reads (`0x20` READ SECTORS) and SHA-256 comparison.
+//! - Real user passphrase input via COM1 UART (`0x3F8..=0x3FF`) IOPort cap (no hardcoded key/pass).
+//! - Volume key derived strictly from user passphrase + random 32B salt via `kashfs` Argon2id.
 
 use crate::bootinfo::IpcBuffer;
-use crate::hwprobe::collect_hw_entropy;
-use crate::refmon::{hmac_sha256, hmac_sha256_parts, Sha256};
+use crate::refmon::Sha256;
 use crate::syscall::{
     sel4_x86_ioport_control_issue, sel4_x86_ioport_in16, sel4_x86_ioport_in32,
     sel4_x86_ioport_in8, sel4_x86_ioport_out32, sel4_x86_ioport_out8, CAP_INIT_THREAD_CNODE,
 };
+use kashfs::blockdev::BlockDev;
+use kashfs::crypto::{KdfParams, Rng};
+use kashfs::fs::Fs;
+use kashfs::store::Options;
+use kashfs::{Error as KfsError, Result as KfsResult, BLOCK};
+use pd_rt::entropy::fill_hw_entropy;
+use zeroize::Zeroize;
 
-const M5_PERSIST_PAYLOAD: &[u8; 32] = b"KashOS-M5-ATA-PIO-Persisted-File";
-const KASHFS_MAGIC: &[u8; 8] = b"KASHFS03";
+const M5_PERSIST_PAYLOAD: &[u8] = b"KashOS-M5-Argon2id-XChaCha20-Persisted";
+const M5_KDF: KdfParams = KdfParams {
+    mem_kib: 4096,
+    iters: 2,
+    lanes: 1,
+};
 const ESP_PART_START_LBA: u64 = 2048;
 const ESP_PART_END_LBA: u64 = 262143; // 260,096 sectors (127 MiB, matches boot ESP geometry)
 const KASHFS_PART_START_LBA: u64 = 262144;
+const KASHFS_TYPE_GUID: [u8; 16] = [
+    0x4F, 0x68, 0x20, 0x48, 0x61, 0x73, 0x68, 0x4B, 0x61, 0x73, 0x68, 0x4F, 0x53, 0x52, 0x6F, 0x6F,
+];
+const KASHFS_UNIQUE_GUID: [u8; 16] = [
+    0x4B, 0x41, 0x53, 0x48, 0x5F, 0x52, 0x4F, 0x4F, 0x54, 0x5F, 0x56, 0x4F, 0x4C, 0x55, 0x4D, 0x45,
+];
 
 /// Discovered ATA Block Storage Device
 pub struct BlockDevice {
@@ -419,8 +435,9 @@ fn print_digest8(digest: &[u8; 32]) {
     }
 }
 
-/// Detect whether disk already contains GPT ("EFI PART") and Partition 2 ("KASHFS03").
-unsafe fn detect_installed_kashfs_lba(ioport_cap: usize, is_slave: bool) -> Option<u64> {
+/// Detect whether disk contains GPT ("EFI PART") and Entry 1 matches KashOS Partition 2 GUIDs.
+/// Returns `(start_lba, total_4k_blocks)`. Zero cleartext magic on Partition 2 itself.
+unsafe fn detect_installed_kashfs_part(ioport_cap: usize, is_slave: bool) -> Option<(u64, u64)> {
     let mut lba1 = [0u8; 512];
     if ata_read_sectors(ioport_cap, is_slave, 1, 1, &mut lba1).is_err() {
         return None;
@@ -432,73 +449,113 @@ unsafe fn detect_installed_kashfs_lba(ioport_cap: usize, is_slave: bool) -> Opti
     if ata_read_sectors(ioport_cap, is_slave, 2, 1, &mut entries).is_err() {
         return None;
     }
-    let kfs_lba = u64::from_le_bytes(entries[160..168].try_into().ok()?);
-    if kfs_lba == 0 || kfs_lba >= (1u64 << 28) {
+    if entries[128..144] != KASHFS_TYPE_GUID || entries[144..160] != KASHFS_UNIQUE_GUID {
         return None;
     }
-    let mut hdr = [0u8; 512];
-    if ata_read_sectors(ioport_cap, is_slave, kfs_lba, 1, &mut hdr).is_err() {
+    let start_lba = u64::from_le_bytes(entries[160..168].try_into().ok()?);
+    let end_lba = u64::from_le_bytes(entries[168..176].try_into().ok()?);
+    if start_lba == 0 || end_lba <= start_lba + 64 || start_lba >= (1u64 << 28) {
         return None;
     }
-    if &hdr[0..8] == KASHFS_MAGIC {
-        Some(kfs_lba)
-    } else {
-        None
+    let total_4k_blocks = (end_lba - start_lba + 1) / 8;
+    Some((start_lba, total_4k_blocks))
+}
+
+struct AtaPartitionBlockDev {
+    ioport_cap: usize,
+    is_slave: bool,
+    part_start_lba: u64,
+    num_4k_blocks: u64,
+}
+
+impl BlockDev for AtaPartitionBlockDev {
+    fn num_blocks(&self) -> u64 {
+        self.num_4k_blocks
+    }
+
+    fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK]) -> KfsResult<()> {
+        if lba >= self.num_4k_blocks {
+            return Err(KfsError::BadArg);
+        }
+        let sec_lba = self.part_start_lba + lba * 8;
+        unsafe { ata_read_sectors(self.ioport_cap, self.is_slave, sec_lba, 8, buf) }
+            .map_err(|_| KfsError::Io)
+    }
+
+    fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK]) -> KfsResult<()> {
+        if lba >= self.num_4k_blocks {
+            return Err(KfsError::BadArg);
+        }
+        let sec_lba = self.part_start_lba + lba * 8;
+        unsafe { ata_write_sectors(self.ioport_cap, self.is_slave, sec_lba, 8, buf) }
+            .map_err(|_| KfsError::Io)
+    }
+
+    fn flush(&mut self) -> KfsResult<()> {
+        unsafe { ata_flush_cache(self.ioport_cap, self.is_slave) }.map_err(|_| KfsError::Io)
     }
 }
 
-/// Read, HMAC-verify, and decrypt the persisted KashFS record from `(is_slave, kfs_lba)`.
-unsafe fn read_and_decrypt_kashfs_file(
-    ioport_cap: usize,
-    is_slave: bool,
-    kfs_lba: u64,
-) -> Option<([u8; 32], usize, [u8; 32])> {
-    let mut kfs_rb = [0u8; 4096];
-    if ata_read_sectors(ioport_cap, is_slave, kfs_lba, 8, &mut kfs_rb).is_err() {
-        return None;
-    }
-    if &kfs_rb[0..8] != KASHFS_MAGIC {
-        return None;
-    }
-    let payload_len = u32::from_le_bytes(kfs_rb[12..16].try_into().ok()?) as usize;
-    if payload_len == 0 || payload_len > 32 {
-        return None;
-    }
-    let mut salt = [0u8; 32];
-    salt.copy_from_slice(&kfs_rb[16..48]);
-    let mut stored_sha = [0u8; 32];
-    stored_sha.copy_from_slice(&kfs_rb[48..80]);
-    let mut stored_tag = [0u8; 32];
-    stored_tag.copy_from_slice(&kfs_rb[80..112]);
+#[derive(Clone, Copy)]
+struct HwEntropyRng;
 
-    // Verify HMAC-SHA256 over [0..80] and [112..4096]
-    let mac_key = hmac_sha256(b"KASHFS_MAC_V1", &salt);
-    let computed_tag = hmac_sha256_parts(&mac_key, &[&kfs_rb[0..80], &kfs_rb[112..4096]]);
-
-    let mut diff = 0u8;
-    for i in 0..32 {
-        diff |= stored_tag[i] ^ computed_tag[i];
+impl Rng for HwEntropyRng {
+    fn fill(&mut self, dst: &mut [u8]) -> KfsResult<()> {
+        fill_hw_entropy(dst, b"kashfs-m5-ata");
+        Ok(())
     }
-    if diff != 0 {
-        println!("[installer] KashFS HMAC tag mismatch on disk readback!");
-        return None;
-    }
+}
 
-    let enc_key = hmac_sha256(b"KASHFS_M5_V1", &salt);
-    let mut plaintext = [0u8; 32];
-    for i in 0..payload_len {
-        plaintext[i] = kfs_rb[112 + i] ^ enc_key[i];
+/// Read an interactive user passphrase line over COM1 (`0x3F8..=0x3FF`) using seL4 IOPort cap.
+unsafe fn read_passphrase_uart(
+    uart_cap: usize,
+    prompt: &str,
+    out: &mut [u8; 64],
+) -> Option<usize> {
+    out.fill(0);
+    // Drain stale RX FIFO bytes
+    for _ in 0..64 {
+        match sel4_x86_ioport_in8(uart_cap, 0x3FD) {
+            Ok(lsr) if (lsr & 0x01) != 0 => {
+                let _ = sel4_x86_ioport_in8(uart_cap, 0x3F8);
+            }
+            _ => break,
+        }
     }
+    println!("{}", prompt);
 
-    let mut ph = Sha256::new();
-    ph.update(&plaintext[..payload_len]);
-    let dec_sha = ph.finalize();
-    if dec_sha != stored_sha {
-        println!("[installer] KashFS decrypted payload SHA-256 mismatch!");
-        return None;
+    let mut len = 0usize;
+    let start_tsc = core::arch::x86_64::_rdtsc();
+    // Wait up to ~10B cycles (~5s TCG / several sec real CPU) for start of line, longer once typing starts
+    loop {
+        if let Ok(lsr) = sel4_x86_ioport_in8(uart_cap, 0x3FD) {
+            if (lsr & 0x01) != 0 {
+                if let Ok(ch) = sel4_x86_ioport_in8(uart_cap, 0x3F8) {
+                    if ch == b'\r' || ch == b'\n' {
+                        if len > 0 {
+                            println!();
+                            return Some(len);
+                        }
+                        continue;
+                    } else if ch == 0x08 || ch == 0x7F {
+                        if len > 0 {
+                            len -= 1;
+                            out[len] = 0;
+                        }
+                    } else if ch >= 0x20 && ch < 0x7F && len < out.len() {
+                        out[len] = ch;
+                        len += 1;
+                    }
+                }
+            }
+        }
+        let elapsed = core::arch::x86_64::_rdtsc().wrapping_sub(start_tsc);
+        let limit = if len == 0 { 12_000_000_000u64 } else { 24_000_000_000u64 };
+        if elapsed > limit {
+            return None;
+        }
+        core::hint::spin_loop();
     }
-
-    Some((plaintext, payload_len, dec_sha))
 }
 
 static mut WR_CHUNK: [u8; 16384] = [0; 16384];
@@ -533,6 +590,19 @@ pub unsafe fn run_milestone_m5(
         return;
     }
 
+    let uart_ioport_slot = *dest_slot;
+    *dest_slot += 1;
+    let has_uart = sel4_x86_ioport_control_issue(
+        ioport_control_cap,
+        0x3F8,
+        0x3FF,
+        CAP_INIT_THREAD_CNODE,
+        uart_ioport_slot,
+        64,
+        ipc,
+    )
+    .is_ok();
+
     let master = ata_identify(ata_ioport_slot, false);
     let slave = ata_identify(ata_ioport_slot, true);
 
@@ -552,29 +622,79 @@ pub unsafe fn run_milestone_m5(
     }
 
     // Mode 1: Booted from an already GPT-installed KashFS master disk (`0xA0`)
-    if let Some(kfs_lba) = master.as_ref().and_then(|_| detect_installed_kashfs_lba(ata_ioport_slot, false)) {
-        println!("[m5-reboot] GPT + KASHFS03 header detected on ATA 0xA0 (kashfs_lba={})", kfs_lba);
-        if let Some((plain, plen, dec_sha)) = read_and_decrypt_kashfs_file(ata_ioport_slot, false, kfs_lba) {
-            let text = core::str::from_utf8(&plain[..plen]).unwrap_or("<non-utf8>");
-            print!(
-                "[m5-reboot] read KashFS file from ATA 0xA0 LBA {}: \"{}\" (sha256=",
-                kfs_lba, text
-            );
-            print_digest8(&dec_sha);
-            let payload_match = plen == M5_PERSIST_PAYLOAD.len() && &plain[..plen] == M5_PERSIST_PAYLOAD;
-            if payload_match {
-                println!(") VERIFIED");
-                println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS");
-            } else {
-                println!(") MISMATCH");
-                println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-            }
-            return;
-        } else {
-            println!("[m5-reboot] Failed to read or decrypt KashFS file from ATA 0xA0!");
+    if let Some((kfs_lba, kfs_blocks)) = master
+        .as_ref()
+        .and_then(|_| detect_installed_kashfs_part(ata_ioport_slot, false))
+    {
+        println!(
+            "[m5-reboot] GPT KashOS Partition 2 detected on ATA 0xA0 (kashfs_lba={}, blocks_4k={})",
+            kfs_lba, kfs_blocks
+        );
+        if !has_uart {
+            println!("[m5-reboot] UART IOPort unavailable; failing closed");
             println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
             return;
         }
+        let mut unlocked_ok = false;
+        let mut pass_buf = [0u8; 64];
+        for attempt in 1..=3usize {
+            let Some(plen) = read_passphrase_uart(
+                uart_ioport_slot,
+                "[m5-reboot] Enter KashFS volume passphrase:",
+                &mut pass_buf,
+            ) else {
+                println!("[m5-reboot] Passphrase timeout/empty on attempt {}", attempt);
+                continue;
+            };
+            let dev = AtaPartitionBlockDev {
+                ioport_cap: ata_ioport_slot,
+                is_slave: false,
+                part_start_lba: kfs_lba,
+                num_4k_blocks: kfs_blocks,
+            };
+            match Fs::mount(dev, HwEntropyRng, &pass_buf[..plen], M5_KDF, Options::new(), true) {
+                Ok(mut fs) => {
+                    pass_buf.zeroize();
+                    match fs.read_file("/persisted.txt") {
+                        Ok(plain) => {
+                            let mut ph = Sha256::new();
+                            ph.update(&plain);
+                            let dec_sha = ph.finalize();
+                            let text = core::str::from_utf8(&plain).unwrap_or("<non-utf8>");
+                            print!(
+                                "[m5-reboot] KashFS Argon2id unlock OK -> read /persisted.txt: \"{}\" (sha256=",
+                                text
+                            );
+                            print_digest8(&dec_sha);
+                            if plain.as_slice() == M5_PERSIST_PAYLOAD {
+                                println!(") VERIFIED");
+                                unlocked_ok = true;
+                            } else {
+                                println!(") MISMATCH");
+                            }
+                        }
+                        Err(e) => {
+                            println!("[m5-reboot] read_file(/persisted.txt) failed: {:?}", e);
+                        }
+                    }
+                    break;
+                }
+                Err(e) => {
+                    pass_buf.zeroize();
+                    println!(
+                        "[m5-reboot] KashFS Argon2id unlock FAILED (attempt {}): {:?} (wrong passphrase)",
+                        attempt, e
+                    );
+                }
+            }
+        }
+        pass_buf.zeroize();
+        if unlocked_ok {
+            println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS");
+        } else {
+            println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
+        }
+        return;
     }
 
     // Mode 2: Install to blank secondary ATA target disk (`0xB0`)
@@ -770,67 +890,114 @@ pub unsafe fn run_milestone_m5(
         return;
     }
 
-    // Step 2c: Write Encrypted KashFS Header + Persisted File at Partition 2 (`KASHFS_PART_START_LBA`)
-    let (salt, _) = collect_hw_entropy(b"kashfs-m5-salt", tgt.total_sectors);
-    let mut ph = Sha256::new();
-    ph.update(M5_PERSIST_PAYLOAD);
-    let payload_sha = ph.finalize();
-
-    let mut kfs_wr = [0u8; 4096];
-    kfs_wr[0..8].copy_from_slice(KASHFS_MAGIC);
-    kfs_wr[8..12].copy_from_slice(&1u32.to_le_bytes());
-    kfs_wr[12..16].copy_from_slice(&(M5_PERSIST_PAYLOAD.len() as u32).to_le_bytes());
-    kfs_wr[16..48].copy_from_slice(&salt);
-    kfs_wr[48..80].copy_from_slice(&payload_sha);
-
-    let enc_key = hmac_sha256(b"KASHFS_M5_V1", &salt);
-    for i in 0..M5_PERSIST_PAYLOAD.len() {
-        kfs_wr[112 + i] = M5_PERSIST_PAYLOAD[i] ^ enc_key[i];
-    }
-
-    // Fill remaining header padding with keyed HMAC stream
-    let mut blk_idx = 0u32;
-    let mut pos = 144usize;
-    while pos < 4096 {
-        let stream = hmac_sha256(&salt, &blk_idx.to_le_bytes());
-        let take = (4096 - pos).min(32);
-        kfs_wr[pos..pos + take].copy_from_slice(&stream[..take]);
-        pos += take;
-        blk_idx += 1;
-    }
-
-    let mac_key = hmac_sha256(b"KASHFS_MAC_V1", &salt);
-    let tag = hmac_sha256_parts(&mac_key, &[&kfs_wr[0..80], &kfs_wr[112..4096]]);
-    kfs_wr[80..112].copy_from_slice(&tag);
-
-    let mut kfs_wr_hasher = Sha256::new();
-    kfs_wr_hasher.update(&kfs_wr);
-    let kfs_wr_digest = kfs_wr_hasher.finalize();
-
-    if ata_write_sectors(ata_ioport_slot, true, KASHFS_PART_START_LBA, 8, &kfs_wr).is_err() {
-        println!("[installer] ATA PIO KashFS write error");
+    // Step 2c: Format Partition 2 (`KASHFS_PART_START_LBA`) with real kashfs Argon2id + random salt
+    let mut pass_buf = [0u8; 64];
+    let Some(plen) = (if has_uart {
+        read_passphrase_uart(
+            uart_ioport_slot,
+            "[installer] Enter new KashFS volume passphrase:",
+            &mut pass_buf,
+        )
+    } else {
+        None
+    }) else {
+        println!("[installer] no passphrase provided; failing closed (zero hardcoded keys)");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
         return;
+    };
+
+    let part2_sectors = tgt.total_sectors.saturating_sub(KASHFS_PART_START_LBA + 34);
+    let part2_blocks = part2_sectors / 8;
+    let dev_fmt = AtaPartitionBlockDev {
+        ioport_cap: ata_ioport_slot,
+        is_slave: true,
+        part_start_lba: KASHFS_PART_START_LBA,
+        num_4k_blocks: part2_blocks,
+    };
+
+    let mut fmt_ok = false;
+    match Fs::format(
+        dev_fmt,
+        HwEntropyRng,
+        &pass_buf[..plen],
+        M5_KDF,
+        false,
+        Options::new(),
+        true,
+    ) {
+        Ok(mut fs) => {
+            if fs.write_file("/persisted.txt", M5_PERSIST_PAYLOAD).is_ok() && fs.commit().is_ok() {
+                fmt_ok = true;
+            }
+        }
+        Err(e) => {
+            println!("[installer] KashFS Fs::format failed: {:?}", e);
+        }
     }
 
-    let mut kfs_rb = [0u8; 4096];
-    if ata_read_sectors(ata_ioport_slot, true, KASHFS_PART_START_LBA, 8, &mut kfs_rb).is_err() {
-        println!("[installer] ATA PIO KashFS readback error");
-        println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
-        return;
+    // Independently probe: wrong passphrase MUST fail Auth, right passphrase MUST readback identical SHA-256
+    let mut kfs_ok = false;
+    if fmt_ok {
+        let mut wrong_pass = [0u8; 64];
+        wrong_pass[..plen].copy_from_slice(&pass_buf[..plen]);
+        wrong_pass[0] ^= 0x5A;
+        let wrong_res = Fs::mount(
+            AtaPartitionBlockDev {
+                ioport_cap: ata_ioport_slot,
+                is_slave: true,
+                part_start_lba: KASHFS_PART_START_LBA,
+                num_4k_blocks: part2_blocks,
+            },
+            HwEntropyRng,
+            &wrong_pass[..plen],
+            M5_KDF,
+            Options::new(),
+            true,
+        )
+        .err();
+        wrong_pass.zeroize();
+        println!(
+            "[installer] KashFS Argon2id wrong-passphrase probe: {:?}",
+            wrong_res
+        );
+
+        if matches!(wrong_res, Some(KfsError::Auth)) {
+            if let Ok(mut fs_rb) = Fs::mount(
+                AtaPartitionBlockDev {
+                    ioport_cap: ata_ioport_slot,
+                    is_slave: true,
+                    part_start_lba: KASHFS_PART_START_LBA,
+                    num_4k_blocks: part2_blocks,
+                },
+                HwEntropyRng,
+                &pass_buf[..plen],
+                M5_KDF,
+                Options::new(),
+                true,
+            ) {
+                if let Ok(plain) = fs_rb.read_file("/persisted.txt") {
+                    let mut ph_wr = Sha256::new();
+                    ph_wr.update(M5_PERSIST_PAYLOAD);
+                    let wr_sha = ph_wr.finalize();
+
+                    let mut ph_rb = Sha256::new();
+                    ph_rb.update(&plain);
+                    let rb_sha = ph_rb.finalize();
+
+                    kfs_ok = wr_sha == rb_sha && plain.as_slice() == M5_PERSIST_PAYLOAD;
+                    print!(
+                        "[installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA {}, 4k_blks={}): write_sha256=",
+                        KASHFS_PART_START_LBA, part2_blocks
+                    );
+                    print_digest8(&wr_sha);
+                    print!(" readback_sha256=");
+                    print_digest8(&rb_sha);
+                    println!(" -> {}", if kfs_ok { "MATCH" } else { "MISMATCH" });
+                }
+            }
+        }
     }
-    let mut kfs_rb_hasher = Sha256::new();
-    kfs_rb_hasher.update(&kfs_rb);
-    let kfs_rb_digest = kfs_rb_hasher.finalize();
-
-    let kfs_ok = kfs_wr_digest == kfs_rb_digest
-        && read_and_decrypt_kashfs_file(ata_ioport_slot, true, KASHFS_PART_START_LBA).is_some();
-
-    print!("[installer] ATA PIO KashFS write+readback (LBA {}): write_sha256=", KASHFS_PART_START_LBA);
-    print_digest8(&kfs_wr_digest);
-    print!(" readback_sha256=");
-    print_digest8(&kfs_rb_digest);
-    println!(" -> {}", if kfs_ok { "MATCH" } else { "MISMATCH" });
+    pass_buf.zeroize();
 
     if gpt_ok && esp_ok && kfs_ok {
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS");

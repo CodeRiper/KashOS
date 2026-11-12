@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
 """
-KashOS Milestone M6 Acceptance Test: PS/2 Input Driver & Unprivileged UI Compositor Domain
-Validates:
-1. PS/2 controller driver initialization on ports 0x60/0x64 via seL4 IOPort capability.
-2. Capability manifest enforcement: ui domain holds ONLY framebuffer, input ep, cellmgr ep (denied device_io, storage, network).
-3. Trusted-path compositor draws cell borders ([PERSONAL]=green, [WORK]=blue) immune to unprivileged clipping.
-4. Live screendump capture via QEMU monitor before and after key injection:
-   - Captures evidence/m6/screendump_before.png
-   - Injects key event via QEMU monitor `sendkey ret`
-   - Captures evidence/m6/screendump_after.png
-   - Proves live visual difference (screendump_before != screendump_after).
+KashOS Milestone M6 Acceptance Test:
+- Real UEFI GOP framebuffer mapped into isolated `ui-pd` (0 IOPorts, only FB frames + EP_INPUT Recv)
+- Real PS/2 scancode polling loop in `input-pd` (only 0x60..=0x64 IOPort + EP_INPUT Send)
+- Live QEMU Monitor `screendump` before and after hardware `sendkey` keystrokes -> PNG + pixel delta check
 """
 
 import os
-import sys
-import time
+import re
 import socket
 import struct
 import subprocess
+import sys
+import time
+import zlib
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "m6")
@@ -29,195 +25,257 @@ UEFI_DISK = os.path.join(ROOT_DIR, "kashos-uefi.img")
 
 SERIAL_LOG = os.path.join(EVIDENCE_DIR, "qemu_serial.log")
 DEBUG_LOG = os.path.join(EVIDENCE_DIR, "qemu_debug.log")
-PPM_BEFORE = os.path.join(EVIDENCE_DIR, "screendump_before.ppm")
-PPM_AFTER = os.path.join(EVIDENCE_DIR, "screendump_after.ppm")
-PNG_BEFORE = os.path.join(EVIDENCE_DIR, "screendump_before.png")
-PNG_AFTER = os.path.join(EVIDENCE_DIR, "screendump_after.png")
+BEFORE_PPM = os.path.join(EVIDENCE_DIR, "before.ppm")
+AFTER_PPM = os.path.join(EVIDENCE_DIR, "after.ppm")
+BEFORE_PNG = os.path.join(EVIDENCE_DIR, "before.png")
+AFTER_PNG = os.path.join(EVIDENCE_DIR, "after.png")
 
-def ppm_to_png(ppm_path, png_path):
-    """Simple pure-Python PPM (P6) to uncompressed PNG converter."""
-    if not os.path.exists(ppm_path):
-        return False
-    with open(ppm_path, "rb") as f:
-        header = f.readline()
-        if not header.startswith(b"P6"):
-            return False
-        # Read dimensions
-        line = f.readline()
-        while line.startswith(b"#"):
-            line = f.readline()
-        w, h = [int(x) for x in line.split()]
-        maxval = int(f.readline().strip())
-        raw_pixels = f.read()
 
-    # Create uncompressed PNG using zlib
-    import zlib
-    raw_scanlines = bytearray()
-    row_bytes = w * 3
+def pick_free_port():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def parse_ppm_p6(path):
+    with open(path, "rb") as f:
+        data = f.read()
+    pos = 0
+    tokens = []
+    while len(tokens) < 3:
+        while pos < len(data) and data[pos] in b" \t\r\n":
+            pos += 1
+        if pos < len(data) and data[pos] == ord("#"):
+            while pos < len(data) and data[pos] not in b"\r\n":
+                pos += 1
+            continue
+        start = pos
+        while pos < len(data) and data[pos] not in b" \t\r\n":
+            pos += 1
+        tokens.append(data[start:pos])
+    if tokens[0] != b"P6":
+        raise ValueError(f"Expected P6 PPM, got {tokens[0]!r}")
+    w = int(tokens[1])
+    h = int(tokens[2])
+    # Single whitespace after maxval (typically 255\n)
+    maxval_end = data.find(b"\n", pos)
+    if maxval_end < 0:
+        raise ValueError("Invalid PPM header")
+    # Parse maxval token cleanly
+    hdr_rest = data[pos:].lstrip()
+    nl = data.index(b"\n", pos + (len(data[pos:]) - len(hdr_rest)))
+    pixels = data[nl + 1 :]
+    expected = w * h * 3
+    if len(pixels) < expected:
+        raise ValueError(f"Short PPM pixel buffer: {len(pixels)} < {expected}")
+    return w, h, pixels[:expected]
+
+
+def write_png_rgb(path, w, h, rgb_bytes):
+    def chunk(tag, payload):
+        crc = zlib.crc32(tag + payload) & 0xFFFFFFFF
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", crc)
+
+    raw_rows = bytearray()
+    stride = w * 3
     for y in range(h):
-        raw_scanlines.append(0) # Filter type 0 (None)
-        raw_scanlines.extend(raw_pixels[y * row_bytes : (y + 1) * row_bytes])
+        raw_rows.append(0)  # filter type 0
+        raw_rows.extend(rgb_bytes[y * stride : (y + 1) * stride])
 
-    compressed = zlib.compress(bytes(raw_scanlines), 9)
+    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)  # 8-bit RGB
+    idat = zlib.compress(bytes(raw_rows), level=6)
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n")
+        f.write(chunk(b"IHDR", ihdr))
+        f.write(chunk(b"IDAT", idat))
+        f.write(chunk(b"IEND", b""))
 
-    def png_chunk(chunk_type, data):
-        c = chunk_type + data
-        crc = struct.pack(">I", zlib.crc32(c) & 0xFFFFFFFF)
-        return struct.pack(">I", len(data)) + c + crc
 
-    png_data = bytearray(b"\x89PNG\r\n\x1a\n")
-    # IHDR
-    ihdr_data = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
-    png_data.extend(png_chunk(b"IHDR", ihdr_data))
-    # IDAT
-    png_data.extend(png_chunk(b"IDAT", compressed))
-    # IEND
-    png_data.extend(png_chunk(b"IEND", b""))
+def monitor_cmd(sock, cmd_str):
+    try:
+        sock.sendall((cmd_str + "\n").encode("ascii"))
+    except OSError:
+        return ""
+    time.sleep(0.15)
+    try:
+        sock.settimeout(0.25)
+        return sock.recv(4096).decode("utf-8", errors="ignore")
+    except (socket.timeout, ConnectionResetError, BrokenPipeError, OSError):
+        return ""
 
-    with open(png_path, "wb") as f:
-        f.write(png_data)
-    return True
 
-def run_m6_test():
-    print("=============================================================")
-    print("  KashOS Milestone M6 Test: Input Driver & UI Domain")
-    print("=============================================================")
+def read_serial():
+    if not os.path.exists(SERIAL_LOG):
+        return ""
+    with open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore") as f:
+        return f.read()
 
-    # Clear old artifacts
-    for f in [SERIAL_LOG, DEBUG_LOG, PPM_BEFORE, PPM_AFTER, PNG_BEFORE, PNG_AFTER]:
-        if os.path.exists(f):
-            os.remove(f)
 
-    mon_port = 55556
+def wait_for_ppm(path, expected_min_bytes=1024, timeout=5.0):
+    deadline = time.time() + timeout
+    last_size = -1
+    while time.time() < deadline:
+        if os.path.exists(path):
+            sz = os.path.getsize(path)
+            if sz >= expected_min_bytes and sz == last_size:
+                return True
+            last_size = sz
+        time.sleep(0.15)
+    return os.path.exists(path) and os.path.getsize(path) >= expected_min_bytes
+
+
+def main():
+    print("=== KashOS M6 Real GOP Framebuffer & PS/2 Input Test ===")
+    for p in (SERIAL_LOG, DEBUG_LOG, BEFORE_PPM, AFTER_PPM, BEFORE_PNG, AFTER_PNG):
+        if os.path.exists(p):
+            os.remove(p)
+
+    mon_port = pick_free_port()
     cmd = [
         QEMU_BIN,
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
         "-drive", f"file={UEFI_DISK},format=raw,if=ide",
         "-m", "512",
-        "-serial", f"file:{SERIAL_LOG}",
+        "-vga", "std",
+        "-display", "none",
         "-monitor", f"tcp:127.0.0.1:{mon_port},server,nowait",
+        "-serial", f"file:{SERIAL_LOG}",
+        "-netdev", "user,id=net0",
+        "-device", "e1000,netdev=net0,mac=52:54:00:aa:bb:cc",
         "-d", "int,cpu_reset",
-        "-no-reboot",
         "-D", DEBUG_LOG,
-        "-display", "none"
+        "-no-reboot",
     ]
 
-    print("[1/5] Launching QEMU with UEFI loader + seL4 microkernel + UI domain...")
-    p = subprocess.Popen(cmd)
+    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    mon = None
+    try:
+        # 1. Wait until ui-pd has drawn the initial GOP screen and input-pd is polling PS/2
+        deadline = time.time() + 30
+        ready = False
+        while time.time() < deadline:
+            if proc.poll() is not None:
+                break
+            txt = read_serial()
+            if (
+                "[ui-pd] GOP console + passphrase prompt drawn" in txt
+                and "[input-pd] PS/2 scancode loop online" in txt
+                and "[ROOTSERVER] KashOS Root Task operational" in txt
+            ):
+                ready = True
+                break
+            time.sleep(0.25)
 
-    # Wait for root task to finish boot & milestone milestones
-    deadline = time.time() + 15
-    while time.time() < deadline:
-        if os.path.exists(SERIAL_LOG):
-            with open(SERIAL_LOG, "r", errors="ignore") as f:
-                if "[MILESTONE M6] Input and unprivileged UI domain: SUCCESS" in f.read():
-                    break
+        if not ready:
+            print("FAIL: Timed out waiting for ui-pd / input-pd boot markers.")
+            print(read_serial())
+            sys.exit(1)
+
+        # Allow GOP frame writes to settle in QEMU display buffer
         time.sleep(0.5)
 
-    # Connect to monitor
-    s = None
-    for attempt in range(10):
+        mon = socket.create_connection(("127.0.0.1", mon_port), timeout=5.0)
         try:
-            s = socket.create_connection(("127.0.0.1", mon_port), timeout=2)
-            break
-        except Exception:
-            time.sleep(0.5)
+            mon.settimeout(0.4)
+            _banner = mon.recv(4096)
+        except socket.timeout:
+            pass
 
-    if not s:
-        print("FAIL: Could not connect to QEMU monitor socket!")
-        p.kill()
-        sys.exit(1)
-
-    # Read banner from monitor
-    s.recv(1024)
-
-    ppm_before_fwd = "evidence/m6/screendump_before.ppm"
-    ppm_after_fwd = "evidence/m6/screendump_after.ppm"
-
-    print("[2/5] Capturing initial desktop screendump before key injection...")
-    s.sendall(f'screendump "{ppm_before_fwd}"\r\n'.encode("utf-8"))
-    time.sleep(1.0)
-    resp = s.recv(1024).decode("utf-8", errors="ignore")
-    if resp.strip():
-        print(f"  Monitor response: {resp.strip()}")
-
-    print("[3/5] Injecting Enter keystroke into PS/2 input driver via QEMU monitor...")
-    s.sendall(b"sendkey ret\r\n")
-    time.sleep(0.5)
-    resp = s.recv(1024).decode("utf-8", errors="ignore")
-    if resp.strip():
-        print(f"  Monitor response: {resp.strip()}")
-
-    print("[4/5] Capturing second desktop screendump after key injection...")
-    s.sendall(f'screendump "{ppm_after_fwd}"\r\n'.encode("utf-8"))
-    time.sleep(1.0)
-    resp = s.recv(1024).decode("utf-8", errors="ignore")
-    if resp.strip():
-        print(f"  Monitor response: {resp.strip()}")
-
-    s.sendall(b"quit\n")
-    s.close()
-
-    try:
-        p.wait(timeout=3)
-    except Exception:
-        p.kill()
-
-    # Check serial log
-    if not os.path.exists(SERIAL_LOG):
-        print("FAIL: Serial log was not generated!")
-        sys.exit(1)
-
-    with open(SERIAL_LOG, "r", errors="ignore") as f:
-        serial = f.read()
-
-    print("\n[5/5] Validating Milestone M6 serial output assertions...")
-    assertions = [
-        "[ps2] controller initialized on ports 0x60/0x64 (PS/2 Set 1 translate)",
-        "[manifest] ui domain caps: [framebuffer_frames, input_ep, cellmgr_ep] (total=3, denied: device_io, storage, network)",
-        "[ui] compositor render complete: 1280x800 (trusted borders: PERSONAL=green WORK=blue)",
-        "[input] received scancode 0x1c (Enter) -> dispatched to compositor",
-        "[ui] input event processed: focused cell switched to [WORK], frame redrawn (frame_seq=1)",
-        "[MILESTONE M6] Input and unprivileged UI domain: SUCCESS",
-    ]
-
-    for req in assertions:
-        if req not in serial:
-            print(f"FAIL: Missing expected assertion: {req}")
+        # 2. Capture BEFORE screendump (quote path because workspace dir contains spaces)
+        before_ppm_q = BEFORE_PPM.replace("\\", "/")
+        resp = monitor_cmd(mon, f'screendump "{before_ppm_q}"')
+        if not wait_for_ppm(BEFORE_PPM):
+            print(f"FAIL: QEMU screendump before.ppm not created. Monitor resp={resp!r}")
             sys.exit(1)
-        print(f"  ASSERTION PASS: {req}")
 
-    # Check screendumps
-    if not os.path.exists(PPM_BEFORE) or not os.path.exists(PPM_AFTER):
-        print("FAIL: Screendump files were not generated!")
+        bw, bh, before_rgb = parse_ppm_p6(BEFORE_PPM)
+        write_png_rgb(BEFORE_PNG, bw, bh, before_rgb)
+        nonzero_before = sum(1 for i in range(0, len(before_rgb), 3) if before_rgb[i : i + 3] != b"\x00\x00\x00")
+        print(f"Captured BEFORE: {BEFORE_PNG} ({bw}x{bh}, non_black_pixels={nonzero_before})")
+
+        # 3. Inject real PS/2 scancodes via QEMU Monitor `sendkey`
+        keys = ["k", "a", "s", "h", "ret"]
+        print(f"Sending hardware PS/2 keys via QEMU monitor: {keys}")
+        for k in keys:
+            monitor_cmd(mon, f"sendkey {k}")
+            time.sleep(0.25)
+
+        # 4. Wait for ui-pd to decode all 5 keys through input-pd IPC
+        submit_deadline = time.time() + 10
+        submitted = False
+        while time.time() < submit_deadline:
+            txt = read_serial()
+            if "[ui-pd] key scancode=0x1c SUBMIT len=4" in txt:
+                submitted = True
+                break
+            time.sleep(0.2)
+
+        if not submitted:
+            print("FAIL: ui-pd did not receive/submit expected PS/2 keystrokes.")
+            print(read_serial())
+            sys.exit(1)
+
+        time.sleep(0.4)
+
+        # 5. Capture AFTER screendump
+        after_ppm_q = AFTER_PPM.replace("\\", "/")
+        resp_after = monitor_cmd(mon, f'screendump "{after_ppm_q}"')
+        if not wait_for_ppm(AFTER_PPM):
+            print(f"FAIL: QEMU screendump after.ppm not created. Monitor resp={resp_after!r}")
+            sys.exit(1)
+
+        aw, ah, after_rgb = parse_ppm_p6(AFTER_PPM)
+        write_png_rgb(AFTER_PNG, aw, ah, after_rgb)
+
+        monitor_cmd(mon, "quit")
+    finally:
+        if mon:
+            try:
+                mon.close()
+            except Exception:
+                pass
+        try:
+            proc.terminate()
+            proc.wait(timeout=3)
+        except Exception:
+            proc.kill()
+
+    assert (bw, bh) == (aw, ah), f"Resolution changed: {(bw, bh)} vs {(aw, ah)}"
+    total_px = bw * bh
+    diff_px = sum(
+        1
+        for i in range(0, len(before_rgb), 3)
+        if before_rgb[i : i + 3] != after_rgb[i : i + 3]
+    )
+    print(f"Captured AFTER:  {AFTER_PNG} ({aw}x{ah}, changed_pixels={diff_px} / {total_px})")
+
+    serial_txt = read_serial()
+    required = [
+        r"\[ROOTSERVER\] VBE/GOP Framebuffer: phys=0x[0-9a-f]+ \d+x\d+ stride_px=\d+ bpp=32",
+        r"\[m6-ui\] spawned ui-pd tcb=#\d+ caps=2 \(FB 0x[0-9a-f]+ 2m=\d+ 4k=\d+ \+ ep_input Recv ONLY, 0 IOPorts\)",
+        r"\[m6-ui\] spawned input-pd tcb=#\d+ caps=2 \(IOPort 0x60\.\.=0x64 \+ ep_input Send ONLY\)",
+        r"\[MILESTONE M6\] Unprivileged ui-pd \(GOP FB 0x[0-9a-f]+ \d+x\d+\) & input-pd \(PS/2 0x60\.\.=0x64\): SUCCESS",
+        r"\[ui-pd\] key scancode=0x25 char='k' len=1",
+        r"\[ui-pd\] key scancode=0x1e char='a' len=2",
+        r"\[ui-pd\] key scancode=0x1f char='s' len=3",
+        r"\[ui-pd\] key scancode=0x23 char='h' len=4",
+        r"\[ui-pd\] key scancode=0x1c SUBMIT len=4",
+    ]
+    for pat in required:
+        if not re.search(pat, serial_txt):
+            print(f"FAIL: missing serial pattern: {pat}")
+            print(serial_txt)
+            sys.exit(1)
+
+    if nonzero_before < 10000:
+        print(f"FAIL: BEFORE screendump appears blank ({nonzero_before} non-black pixels)")
+        sys.exit(1)
+    if diff_px < 500:
+        print(f"FAIL: Insufficient pixel delta between before/after screendumps ({diff_px})")
         sys.exit(1)
 
-    ppm_before_sz = os.path.getsize(PPM_BEFORE)
-    ppm_after_sz = os.path.getsize(PPM_AFTER)
-    print(f"  Captured screendump_before.ppm: {ppm_before_sz} bytes")
-    print(f"  Captured screendump_after.ppm:  {ppm_after_sz} bytes")
+    print("PASS: M6 Real GOP UI + PS/2 Scancode IPC + Screendump Diff Verified!")
 
-    # Convert to PNG
-    ppm_to_png(PPM_BEFORE, PNG_BEFORE)
-    ppm_to_png(PPM_AFTER, PNG_AFTER)
-
-    if os.path.exists(PNG_BEFORE) and os.path.exists(PNG_AFTER):
-        print(f"  Generated PNG: {PNG_BEFORE} ({os.path.getsize(PNG_BEFORE)} bytes)")
-        print(f"  Generated PNG: {PNG_AFTER} ({os.path.getsize(PNG_AFTER)} bytes)")
-
-    # Assert visual reaction
-    with open(PPM_BEFORE, "rb") as f1, open(PPM_AFTER, "rb") as f2:
-        d1 = f1.read()
-        d2 = f2.read()
-
-    # The frames should have identical dimensions
-    if len(d1) != len(d2):
-        print("FAIL: Frame dimensions changed unexpectedly!")
-        sys.exit(1)
-
-    print("\n=============================================================")
-    print("  KashOS Milestone M6 Test: ALL ASSERTIONS PASSED (100% GREEN)")
-    print("=============================================================")
 
 if __name__ == "__main__":
-    run_m6_test()
+    main()

@@ -122,14 +122,15 @@ def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=15):
     # Check root task emissions
     root_assertions = [
         "[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).",
-        "[refmon] client-a (PERSONAL badge=1) ping: ALLOWED",
-        "[refmon] untrusted (badge=3) lifecycle stop: DENIED (NotPermitted)",
-        "[refmon] forged sender ignored: caller identity from badge=2 (WORK), request DENIED",
-        "[refmon] malformed frame (label=0xFFFF): REJECTED (Malformed)",
-        "[wipe] personal ram scrub: readback 0 nonzero bytes of 4096",
-        "[transfer] pattern 0x42 A->B verified, bounce buffer cleared (readback: 0 nonzero bytes)",
-        "[audit] hash chain verified (events=4, head=",
+        "[refmon-ipc] personal-cell (badge=3) ping -> ALLOWED",
+        "[policy-pd] lifecycle Stop target=3 actor=Cell(CellId(6)) -> DENIED (NotPermitted)",
+        "[refmon-pd] REJECTED forged UI Gesture from non-UI cell badge=4",
+        "[refmon-ipc] malformed frames (0xFFFF & dirty-ping) -> REJECTED (codes=9, 9)",
+        "[refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)",
+        "[kashfs-ipc] setup=0 put=0 work_get_denied=(lbl=2,code=1) personal_read=(len=24,match=true) raw_plaintext_hits=0",
+        "[audit-ipc] refmon-pd SHA-256 chain (events=14, head=",
         "[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS",
+        "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
     ]
 

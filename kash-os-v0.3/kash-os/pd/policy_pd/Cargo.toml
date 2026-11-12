@@ -1,0 +1,10 @@
+[package]
+name = "policy_pd"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pd_rt = { path = "../pd_rt" }
+kash-abi = { path = "../../crates/kash-abi" }
+kash-policy = { path = "../../crates/kash-policy" }

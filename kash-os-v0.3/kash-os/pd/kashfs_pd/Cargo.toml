@@ -1,0 +1,10 @@
+[package]
+name = "kashfs_pd"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+pd_rt = { path = "../pd_rt" }
+kash-abi = { path = "../../crates/kash-abi" }
+kashfs = { path = "../../crates/kashfs", default-features = false, features = ["cascade"] }

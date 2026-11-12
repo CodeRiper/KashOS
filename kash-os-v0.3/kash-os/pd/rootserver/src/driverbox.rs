@@ -123,9 +123,9 @@ unsafe fn spawn_managed_domain(
     sel4_x86_page_directory_map(pd, pml4, 0x1000000, 0, ipc)?;
     sel4_x86_page_table_map(pt, pml4, 0x1000000, 0, ipc)?;
 
-    sel4_x86_page_map(code_frame, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc)?;
-    core::ptr::write_bytes(0x1040000 as *mut u8, 0, 4096);
-    core::ptr::copy_nonoverlapping(code.as_ptr(), 0x1040000 as *mut u8, code.len());
+    sel4_x86_page_map(code_frame, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc)?;
+    core::ptr::write_bytes(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0, 4096);
+    core::ptr::copy_nonoverlapping(code.as_ptr(), crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, code.len());
     sel4_x86_page_unmap(code_frame)?;
 
     sel4_x86_page_map(code_frame, pml4, 0x1000000, 7, 0, ipc)?;
@@ -135,8 +135,8 @@ unsafe fn spawn_managed_domain(
         let sf = *dest_slot;
         *dest_slot += 1;
         sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, sf, 1, ipc)?;
-        sel4_x86_page_map(sf, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc)?;
-        core::ptr::write_bytes(0x1040000 as *mut u8, 0x77, 4096);
+        sel4_x86_page_map(sf, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc)?;
+        core::ptr::write_bytes(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0x77, 4096);
         sel4_x86_page_unmap(sf)?;
         sel4_x86_page_map(sf, pml4, 0x1004000, 7, 0, ipc)?;
         Some(sf)
@@ -281,8 +281,8 @@ pub unsafe fn run_milestone_m9(
     let mut nonzero_after_wipe = usize::MAX;
     if let Some(sf) = driver.scratch_frame {
         let _ = sel4_x86_page_unmap(sf);
-        if sel4_x86_page_map(sf, CAP_INIT_THREAD_VSPACE, 0x1040000, 7, 0, ipc).is_ok() {
-            nonzero_after_wipe = scrub_memory_region(0x1040000 as *mut u8, 4096);
+        if sel4_x86_page_map(sf, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc).is_ok() {
+            nonzero_after_wipe = scrub_memory_region(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 4096);
             let _ = sel4_x86_page_unmap(sf);
             let _ = sel4_x86_page_map(sf, driver.pml4, 0x1004000, 7, 0, ipc);
         }
