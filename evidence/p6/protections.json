@@ -1,0 +1,139 @@
+{
+  "kernel_build": "seL4 17.0.0 + local patches (debug, KernelPrinting=ON, KernelIOMMU=OFF)",
+  "profiles": [
+    {
+      "cpu_flag": "qemu64",
+      "kernel_cpu_prot": {
+        "cr0": "0x80010033",
+        "cr4": "0x668",
+        "efer": "0xd01",
+        "nx": 1,
+        "smep": 0,
+        "smap": 0,
+        "umip": 0,
+        "pcid": 0,
+        "fsgsbase": 0
+      },
+      "measured_bits": {
+        "wp": true,
+        "nx_efer": true,
+        "smep_cr4": false,
+        "smep_cpuid": false,
+        "smap_cr4": false,
+        "smap_cpuid": false,
+        "umip_cr4": false,
+        "umip_cpuid": false,
+        "pcid_cr4": false,
+        "pcid_cpuid": false,
+        "fsgsbase_cr4": false,
+        "fsgsbase_cpuid": false,
+        "cet_cr4": false
+      },
+      "acpi": {
+        "mapped": true,
+        "tables_scanned": 5,
+        "dmar": false,
+        "ivrs": false,
+        "tpm2": false,
+        "tcpa": false,
+        "iommu_enforcing": false,
+        "elf_wx_violations": 0
+      },
+      "fault_probes": {
+        "nx": {
+          "ok": true,
+          "label": 5,
+          "ip": "0x1fffeb8",
+          "addr": "0x1fffeb8",
+          "prefetch": 1
+        },
+        "guard": {
+          "ok": true,
+          "label": 5,
+          "ip": "0x10004ae",
+          "addr": "0x1fdf800",
+          "expect_page": "0x1fdf000"
+        },
+        "wx": {
+          "ok": true,
+          "label": 5,
+          "ip": "0x10009ba",
+          "addr": "0x1000000"
+        },
+        "canary": {
+          "ok": true,
+          "label": 3,
+          "ip": "0x1000b14",
+          "vec": "0x1fffeb0"
+        }
+      }
+    },
+    {
+      "cpu_flag": "Haswell,+smap",
+      "kernel_cpu_prot": {
+        "cr0": "0x80010033",
+        "cr4": "0x100668",
+        "efer": "0xd01",
+        "nx": 1,
+        "smep": 1,
+        "smap": 0,
+        "umip": 0,
+        "pcid": 0,
+        "fsgsbase": 0
+      },
+      "measured_bits": {
+        "wp": true,
+        "nx_efer": true,
+        "smep_cr4": true,
+        "smep_cpuid": true,
+        "smap_cr4": false,
+        "smap_cpuid": true,
+        "umip_cr4": false,
+        "umip_cpuid": false,
+        "pcid_cr4": false,
+        "pcid_cpuid": false,
+        "fsgsbase_cr4": false,
+        "fsgsbase_cpuid": true,
+        "cet_cr4": false
+      },
+      "acpi": {
+        "mapped": true,
+        "tables_scanned": 5,
+        "dmar": false,
+        "ivrs": false,
+        "tpm2": false,
+        "tcpa": false,
+        "iommu_enforcing": false,
+        "elf_wx_violations": 0
+      },
+      "fault_probes": {
+        "nx": {
+          "ok": true,
+          "label": 5,
+          "ip": "0x1fffeb8",
+          "addr": "0x1fffeb8",
+          "prefetch": 1
+        },
+        "guard": {
+          "ok": true,
+          "label": 5,
+          "ip": "0x10004ae",
+          "addr": "0x1fdf800",
+          "expect_page": "0x1fdf000"
+        },
+        "wx": {
+          "ok": true,
+          "label": 5,
+          "ip": "0x10009ba",
+          "addr": "0x1000000"
+        },
+        "canary": {
+          "ok": true,
+          "label": 3,
+          "ip": "0x1000b14",
+          "vec": "0x1fffeb0"
+        }
+      }
+    }
+  ]
+}

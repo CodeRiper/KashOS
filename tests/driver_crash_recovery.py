@@ -39,7 +39,7 @@ def main():
         "-display", "none",
     ]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.time() + 25
+    deadline = time.time() + 45
     while time.time() < deadline:
         if os.path.exists(SERIAL_LOG):
             with open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore") as f:

@@ -2374,6 +2374,17 @@ struct vm_attributes {
 typedef struct vm_attributes vm_attributes_t;
 
 static inline uint64_t __attribute__((__const__))
+vm_attributes_get_x86ExecuteNever(vm_attributes_t vm_attributes) {
+    uint64_t ret;
+    ret = (vm_attributes.words[0] & 0x8ull) >> 3;
+    /* Possibly sign extend */
+    if (__builtin_expect(!!(0 && (ret & (1ull << (47)))), 0)) {
+        ret |= 0x0;
+    }
+    return ret;
+}
+
+static inline uint64_t __attribute__((__const__))
 vm_attributes_get_x86PATBit(vm_attributes_t vm_attributes) {
     uint64_t ret;
     ret = (vm_attributes.words[0] & 0x4ull) >> 2;
@@ -2424,7 +2435,7 @@ typedef struct x86_pat_msr x86_pat_msr_t;
 static inline x86_pat_msr_t __attribute__((__const__))
 x86_pat_msr_set_pa4(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x7u >> 0 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x7u >> 0 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1163, __func__); } } while(0);
+    do { if (!((((~0x7u >> 0 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x7u >> 0 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1174, __func__); } } while(0);
     x86_pat_msr.words[1] &= ~0x7u;
     x86_pat_msr.words[1] |= (v32 << 0) & 0x7u;
     return x86_pat_msr;
@@ -2433,7 +2444,7 @@ x86_pat_msr_set_pa4(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
 static inline x86_pat_msr_t __attribute__((__const__))
 x86_pat_msr_set_pa3(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x7000000u >> 24 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x7000000u >> 24 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1172, __func__); } } while(0);
+    do { if (!((((~0x7000000u >> 24 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x7000000u >> 24 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1183, __func__); } } while(0);
     x86_pat_msr.words[0] &= ~0x7000000u;
     x86_pat_msr.words[0] |= (v32 << 24) & 0x7000000u;
     return x86_pat_msr;
@@ -2442,7 +2453,7 @@ x86_pat_msr_set_pa3(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
 static inline x86_pat_msr_t __attribute__((__const__))
 x86_pat_msr_set_pa2(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x70000u >> 16 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x70000u >> 16 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1181, __func__); } } while(0);
+    do { if (!((((~0x70000u >> 16 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x70000u >> 16 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1192, __func__); } } while(0);
     x86_pat_msr.words[0] &= ~0x70000u;
     x86_pat_msr.words[0] |= (v32 << 16) & 0x70000u;
     return x86_pat_msr;
@@ -2451,7 +2462,7 @@ x86_pat_msr_set_pa2(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
 static inline x86_pat_msr_t __attribute__((__const__))
 x86_pat_msr_set_pa1(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x700u >> 8 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x700u >> 8 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1190, __func__); } } while(0);
+    do { if (!((((~0x700u >> 8 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x700u >> 8 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1201, __func__); } } while(0);
     x86_pat_msr.words[0] &= ~0x700u;
     x86_pat_msr.words[0] |= (v32 << 8) & 0x700u;
     return x86_pat_msr;
@@ -2460,7 +2471,7 @@ x86_pat_msr_set_pa1(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
 static inline x86_pat_msr_t __attribute__((__const__))
 x86_pat_msr_set_pa0(x86_pat_msr_t x86_pat_msr, uint32_t v32) {
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x7u >> 0 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x7u >> 0 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1199, __func__); } } while(0);
+    do { if (!((((~0x7u >> 0 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x7u >> 0 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1210, __func__); } } while(0);
     x86_pat_msr.words[0] &= ~0x7u;
     x86_pat_msr.words[0] |= (v32 << 0) & 0x7u;
     return x86_pat_msr;
@@ -2487,7 +2498,7 @@ asid_map_asid_map_none_new(void) {
     asid_map_t asid_map;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)asid_map_asid_map_none & ~0x3ull) == ((1 && ((uint64_t)asid_map_asid_map_none & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)asid_map_asid_map_none & ~0x3ull) == ((1 && ((uint64_t)asid_map_asid_map_none & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1226, __func__); } } while(0);
+    do { if (!(((uint64_t)asid_map_asid_map_none & ~0x3ull) == ((1 && ((uint64_t)asid_map_asid_map_none & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)asid_map_asid_map_none & ~0x3ull) == ((1 && ((uint64_t)asid_map_asid_map_none & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1237, __func__); } } while(0);
 
     asid_map.words[0] = 0
         | ((uint64_t)asid_map_asid_map_none & 0x3ull) << 0;
@@ -2500,8 +2511,8 @@ asid_map_asid_map_vspace_new(uint64_t vspace_root) {
     asid_map_t asid_map;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((vspace_root & ~0xffffffffffffull) == ((1 && (vspace_root & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(vspace_root & ~0xffffffffffffull) == ((1 && (vspace_root & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1239, __func__); } } while(0);
-    do { if (!(((uint64_t)asid_map_asid_map_vspace & ~0x3ull) == ((1 && ((uint64_t)asid_map_asid_map_vspace & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)asid_map_asid_map_vspace & ~0x3ull) == ((1 && ((uint64_t)asid_map_asid_map_vspace & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1240, __func__); } } while(0);
+    do { if (!((vspace_root & ~0xffffffffffffull) == ((1 && (vspace_root & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(vspace_root & ~0xffffffffffffull) == ((1 && (vspace_root & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1250, __func__); } } while(0);
+    do { if (!(((uint64_t)asid_map_asid_map_vspace & ~0x3ull) == ((1 && ((uint64_t)asid_map_asid_map_vspace & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)asid_map_asid_map_vspace & ~0x3ull) == ((1 && ((uint64_t)asid_map_asid_map_vspace & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1251, __func__); } } while(0);
 
     asid_map.words[0] = 0
         | (vspace_root & 0xffffffffffffull) << 16
@@ -2514,7 +2525,7 @@ static inline uint64_t __attribute__((__const__))
 asid_map_asid_map_vspace_get_vspace_root(asid_map_t asid_map) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((asid_map.words[0] >> 0) & 0x3) == asid_map_asid_map_vspace)) { _assert_fail("((asid_map.words[0] >> 0) & 0x3) == asid_map_asid_map_vspace", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1253, __func__); } } while(0);
+    do { if (!(((asid_map.words[0] >> 0) & 0x3) == asid_map_asid_map_vspace)) { _assert_fail("((asid_map.words[0] >> 0) & 0x3) == asid_map_asid_map_vspace", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1264, __func__); } } while(0);
 
     ret = (asid_map.words[0] & 0xffffffffffff0000ull) >> 16;
     /* Possibly sign extend */
@@ -2568,7 +2579,7 @@ cap_null_cap_new(void) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_null_cap & ~0x1full) == ((1 && ((uint64_t)cap_null_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_null_cap & ~0x1full) == ((1 && ((uint64_t)cap_null_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1307, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_null_cap & ~0x1full) == ((1 && ((uint64_t)cap_null_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_null_cap & ~0x1full) == ((1 && ((uint64_t)cap_null_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1318, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_null_cap & 0x1full) << 59;
@@ -2582,11 +2593,11 @@ cap_untyped_cap_new(uint64_t capFreeIndex, uint64_t capIsDevice, uint64_t capBlo
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capFreeIndex & ~0xffffffffffffull) == ((1 && (capFreeIndex & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFreeIndex & ~0xffffffffffffull) == ((1 && (capFreeIndex & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1321, __func__); } } while(0);
-    do { if (!((capIsDevice & ~0x1ull) == ((1 && (capIsDevice & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capIsDevice & ~0x1ull) == ((1 && (capIsDevice & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1322, __func__); } } while(0);
-    do { if (!((capBlockSize & ~0x3full) == ((1 && (capBlockSize & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capBlockSize & ~0x3full) == ((1 && (capBlockSize & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1323, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_untyped_cap & ~0x1full) == ((1 && ((uint64_t)cap_untyped_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_untyped_cap & ~0x1full) == ((1 && ((uint64_t)cap_untyped_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1324, __func__); } } while(0);
-    do { if (!((capPtr & ~0xffffffffffffull) == ((1 && (capPtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPtr & ~0xffffffffffffull) == ((1 && (capPtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1325, __func__); } } while(0);
+    do { if (!((capFreeIndex & ~0xffffffffffffull) == ((1 && (capFreeIndex & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFreeIndex & ~0xffffffffffffull) == ((1 && (capFreeIndex & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1332, __func__); } } while(0);
+    do { if (!((capIsDevice & ~0x1ull) == ((1 && (capIsDevice & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capIsDevice & ~0x1ull) == ((1 && (capIsDevice & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1333, __func__); } } while(0);
+    do { if (!((capBlockSize & ~0x3full) == ((1 && (capBlockSize & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capBlockSize & ~0x3full) == ((1 && (capBlockSize & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1334, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_untyped_cap & ~0x1full) == ((1 && ((uint64_t)cap_untyped_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_untyped_cap & ~0x1full) == ((1 && ((uint64_t)cap_untyped_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1335, __func__); } } while(0);
+    do { if (!((capPtr & ~0xffffffffffffull) == ((1 && (capPtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPtr & ~0xffffffffffffull) == ((1 && (capPtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1336, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_untyped_cap & 0x1full) << 59
@@ -2603,7 +2614,7 @@ static inline uint64_t __attribute__((__const__))
 cap_untyped_cap_get_capFreeIndex(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1342, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1353, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffff0000ull) >> 16;
     /* Possibly sign extend */
@@ -2616,9 +2627,9 @@ cap_untyped_cap_get_capFreeIndex(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_untyped_cap_set_capFreeIndex(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1355, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1366, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xffffffffffff0000ull >> 16 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffff0000ull >> 16 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1357, __func__); } } while(0);
+    do { if (!((((~0xffffffffffff0000ull >> 16 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffff0000ull >> 16 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1368, __func__); } } while(0);
 
     cap.words[1] &= ~0xffffffffffff0000ull;
     cap.words[1] |= (v64 << 16) & 0xffffffffffff0000ull;
@@ -2628,10 +2639,10 @@ cap_untyped_cap_set_capFreeIndex(cap_t cap, uint64_t v64) {
 static inline void
 cap_untyped_cap_ptr_set_capFreeIndex(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1367, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1378, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xffffffffffff0000ull >> 16) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffff0000ull >> 16) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1370, __func__); } } while(0);
+    do { if (!((((~0xffffffffffff0000ull >> 16) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffff0000ull >> 16) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1381, __func__); } } while(0);
 
     cap_ptr->words[1] &= ~0xffffffffffff0000ull;
     cap_ptr->words[1] |= (v64 << 16) & 0xffffffffffff0000ull;
@@ -2641,7 +2652,7 @@ static inline uint64_t __attribute__((__const__))
 cap_untyped_cap_get_capIsDevice(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1380, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1391, __func__); } } while(0);
 
     ret = (cap.words[1] & 0x40ull) >> 6;
     /* Possibly sign extend */
@@ -2655,7 +2666,7 @@ static inline uint64_t __attribute__((__const__))
 cap_untyped_cap_get_capBlockSize(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1394, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1405, __func__); } } while(0);
 
     ret = (cap.words[1] & 0x3full) >> 0;
     /* Possibly sign extend */
@@ -2669,7 +2680,7 @@ static inline uint64_t __attribute__((__const__))
 cap_untyped_cap_get_capPtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1408, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_untyped_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1419, __func__); } } while(0);
 
     ret = (cap.words[0] & 0xffffffffffffull) << 0;
     /* Possibly sign extend */
@@ -2684,12 +2695,12 @@ cap_endpoint_cap_new(uint64_t capEPBadge, uint64_t capCanGrantReply, uint64_t ca
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capCanGrantReply & ~0x1ull) == ((1 && (capCanGrantReply & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCanGrantReply & ~0x1ull) == ((1 && (capCanGrantReply & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1423, __func__); } } while(0);
-    do { if (!((capCanGrant & ~0x1ull) == ((1 && (capCanGrant & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCanGrant & ~0x1ull) == ((1 && (capCanGrant & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1424, __func__); } } while(0);
-    do { if (!((capCanSend & ~0x1ull) == ((1 && (capCanSend & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCanSend & ~0x1ull) == ((1 && (capCanSend & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1425, __func__); } } while(0);
-    do { if (!((capCanReceive & ~0x1ull) == ((1 && (capCanReceive & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCanReceive & ~0x1ull) == ((1 && (capCanReceive & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1426, __func__); } } while(0);
-    do { if (!((capEPPtr & ~0xffffffffffffull) == ((1 && (capEPPtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capEPPtr & ~0xffffffffffffull) == ((1 && (capEPPtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1427, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_endpoint_cap & ~0x1full) == ((1 && ((uint64_t)cap_endpoint_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_endpoint_cap & ~0x1full) == ((1 && ((uint64_t)cap_endpoint_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1428, __func__); } } while(0);
+    do { if (!((capCanGrantReply & ~0x1ull) == ((1 && (capCanGrantReply & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCanGrantReply & ~0x1ull) == ((1 && (capCanGrantReply & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1434, __func__); } } while(0);
+    do { if (!((capCanGrant & ~0x1ull) == ((1 && (capCanGrant & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCanGrant & ~0x1ull) == ((1 && (capCanGrant & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1435, __func__); } } while(0);
+    do { if (!((capCanSend & ~0x1ull) == ((1 && (capCanSend & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCanSend & ~0x1ull) == ((1 && (capCanSend & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1436, __func__); } } while(0);
+    do { if (!((capCanReceive & ~0x1ull) == ((1 && (capCanReceive & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCanReceive & ~0x1ull) == ((1 && (capCanReceive & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1437, __func__); } } while(0);
+    do { if (!((capEPPtr & ~0xffffffffffffull) == ((1 && (capEPPtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capEPPtr & ~0xffffffffffffull) == ((1 && (capEPPtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1438, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_endpoint_cap & ~0x1full) == ((1 && ((uint64_t)cap_endpoint_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_endpoint_cap & ~0x1full) == ((1 && ((uint64_t)cap_endpoint_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1439, __func__); } } while(0);
 
     cap.words[0] = 0
         | (capCanGrantReply & 0x1ull) << 58
@@ -2708,7 +2719,7 @@ static inline uint64_t __attribute__((__const__))
 cap_endpoint_cap_get_capEPBadge(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1447, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1458, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -2721,9 +2732,9 @@ cap_endpoint_cap_get_capEPBadge(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_endpoint_cap_set_capEPBadge(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1460, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1471, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1462, __func__); } } while(0);
+    do { if (!((((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1473, __func__); } } while(0);
 
     cap.words[1] &= ~0xffffffffffffffffull;
     cap.words[1] |= (v64 << 0) & 0xffffffffffffffffull;
@@ -2734,7 +2745,7 @@ static inline uint64_t __attribute__((__const__))
 cap_endpoint_cap_get_capCanGrantReply(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1473, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1484, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x400000000000000ull) >> 58;
     /* Possibly sign extend */
@@ -2747,9 +2758,9 @@ cap_endpoint_cap_get_capCanGrantReply(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_endpoint_cap_set_capCanGrantReply(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1486, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1497, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1488, __func__); } } while(0);
+    do { if (!((((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1499, __func__); } } while(0);
 
     cap.words[0] &= ~0x400000000000000ull;
     cap.words[0] |= (v64 << 58) & 0x400000000000000ull;
@@ -2760,7 +2771,7 @@ static inline uint64_t __attribute__((__const__))
 cap_endpoint_cap_get_capCanGrant(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1499, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1510, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x200000000000000ull) >> 57;
     /* Possibly sign extend */
@@ -2773,9 +2784,9 @@ cap_endpoint_cap_get_capCanGrant(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_endpoint_cap_set_capCanGrant(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1512, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1523, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x200000000000000ull >> 57 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x200000000000000ull >> 57 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1514, __func__); } } while(0);
+    do { if (!((((~0x200000000000000ull >> 57 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x200000000000000ull >> 57 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1525, __func__); } } while(0);
 
     cap.words[0] &= ~0x200000000000000ull;
     cap.words[0] |= (v64 << 57) & 0x200000000000000ull;
@@ -2786,7 +2797,7 @@ static inline uint64_t __attribute__((__const__))
 cap_endpoint_cap_get_capCanReceive(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1525, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1536, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x100000000000000ull) >> 56;
     /* Possibly sign extend */
@@ -2799,9 +2810,9 @@ cap_endpoint_cap_get_capCanReceive(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_endpoint_cap_set_capCanReceive(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1538, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1549, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x100000000000000ull >> 56 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x100000000000000ull >> 56 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1540, __func__); } } while(0);
+    do { if (!((((~0x100000000000000ull >> 56 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x100000000000000ull >> 56 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1551, __func__); } } while(0);
 
     cap.words[0] &= ~0x100000000000000ull;
     cap.words[0] |= (v64 << 56) & 0x100000000000000ull;
@@ -2812,7 +2823,7 @@ static inline uint64_t __attribute__((__const__))
 cap_endpoint_cap_get_capCanSend(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1551, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1562, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x80000000000000ull) >> 55;
     /* Possibly sign extend */
@@ -2825,9 +2836,9 @@ cap_endpoint_cap_get_capCanSend(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_endpoint_cap_set_capCanSend(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1564, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1575, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x80000000000000ull >> 55 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x80000000000000ull >> 55 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1566, __func__); } } while(0);
+    do { if (!((((~0x80000000000000ull >> 55 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x80000000000000ull >> 55 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1577, __func__); } } while(0);
 
     cap.words[0] &= ~0x80000000000000ull;
     cap.words[0] |= (v64 << 55) & 0x80000000000000ull;
@@ -2838,7 +2849,7 @@ static inline uint64_t __attribute__((__const__))
 cap_endpoint_cap_get_capEPPtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1577, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_endpoint_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1588, __func__); } } while(0);
 
     ret = (cap.words[0] & 0xffffffffffffull) << 0;
     /* Possibly sign extend */
@@ -2853,10 +2864,10 @@ cap_notification_cap_new(uint64_t capNtfnBadge, uint64_t capNtfnCanReceive, uint
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_notification_cap & ~0x1full) == ((1 && ((uint64_t)cap_notification_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_notification_cap & ~0x1full) == ((1 && ((uint64_t)cap_notification_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1592, __func__); } } while(0);
-    do { if (!((capNtfnCanReceive & ~0x1ull) == ((1 && (capNtfnCanReceive & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capNtfnCanReceive & ~0x1ull) == ((1 && (capNtfnCanReceive & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1593, __func__); } } while(0);
-    do { if (!((capNtfnCanSend & ~0x1ull) == ((1 && (capNtfnCanSend & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capNtfnCanSend & ~0x1ull) == ((1 && (capNtfnCanSend & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1594, __func__); } } while(0);
-    do { if (!((capNtfnPtr & ~0xffffffffffffull) == ((1 && (capNtfnPtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capNtfnPtr & ~0xffffffffffffull) == ((1 && (capNtfnPtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1595, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_notification_cap & ~0x1full) == ((1 && ((uint64_t)cap_notification_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_notification_cap & ~0x1full) == ((1 && ((uint64_t)cap_notification_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1603, __func__); } } while(0);
+    do { if (!((capNtfnCanReceive & ~0x1ull) == ((1 && (capNtfnCanReceive & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capNtfnCanReceive & ~0x1ull) == ((1 && (capNtfnCanReceive & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1604, __func__); } } while(0);
+    do { if (!((capNtfnCanSend & ~0x1ull) == ((1 && (capNtfnCanSend & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capNtfnCanSend & ~0x1ull) == ((1 && (capNtfnCanSend & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1605, __func__); } } while(0);
+    do { if (!((capNtfnPtr & ~0xffffffffffffull) == ((1 && (capNtfnPtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capNtfnPtr & ~0xffffffffffffull) == ((1 && (capNtfnPtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1606, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_notification_cap & 0x1full) << 59
@@ -2873,7 +2884,7 @@ static inline uint64_t __attribute__((__const__))
 cap_notification_cap_get_capNtfnBadge(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1612, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1623, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -2886,9 +2897,9 @@ cap_notification_cap_get_capNtfnBadge(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_notification_cap_set_capNtfnBadge(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1625, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1636, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1627, __func__); } } while(0);
+    do { if (!((((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1638, __func__); } } while(0);
 
     cap.words[1] &= ~0xffffffffffffffffull;
     cap.words[1] |= (v64 << 0) & 0xffffffffffffffffull;
@@ -2899,7 +2910,7 @@ static inline uint64_t __attribute__((__const__))
 cap_notification_cap_get_capNtfnCanReceive(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1638, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1649, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x400000000000000ull) >> 58;
     /* Possibly sign extend */
@@ -2912,9 +2923,9 @@ cap_notification_cap_get_capNtfnCanReceive(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_notification_cap_set_capNtfnCanReceive(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1651, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1662, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1653, __func__); } } while(0);
+    do { if (!((((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1664, __func__); } } while(0);
 
     cap.words[0] &= ~0x400000000000000ull;
     cap.words[0] |= (v64 << 58) & 0x400000000000000ull;
@@ -2925,7 +2936,7 @@ static inline uint64_t __attribute__((__const__))
 cap_notification_cap_get_capNtfnCanSend(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1664, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1675, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x200000000000000ull) >> 57;
     /* Possibly sign extend */
@@ -2938,9 +2949,9 @@ cap_notification_cap_get_capNtfnCanSend(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_notification_cap_set_capNtfnCanSend(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1677, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1688, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x200000000000000ull >> 57 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x200000000000000ull >> 57 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1679, __func__); } } while(0);
+    do { if (!((((~0x200000000000000ull >> 57 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x200000000000000ull >> 57 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1690, __func__); } } while(0);
 
     cap.words[0] &= ~0x200000000000000ull;
     cap.words[0] |= (v64 << 57) & 0x200000000000000ull;
@@ -2951,7 +2962,7 @@ static inline uint64_t __attribute__((__const__))
 cap_notification_cap_get_capNtfnPtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1690, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_notification_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_notification_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1701, __func__); } } while(0);
 
     ret = (cap.words[0] & 0xffffffffffffull) << 0;
     /* Possibly sign extend */
@@ -2966,9 +2977,9 @@ cap_reply_cap_new(uint64_t capReplyCanGrant, uint64_t capReplyMaster, uint64_t c
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capReplyCanGrant & ~0x1ull) == ((1 && (capReplyCanGrant & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capReplyCanGrant & ~0x1ull) == ((1 && (capReplyCanGrant & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1705, __func__); } } while(0);
-    do { if (!((capReplyMaster & ~0x1ull) == ((1 && (capReplyMaster & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capReplyMaster & ~0x1ull) == ((1 && (capReplyMaster & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1706, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_reply_cap & ~0x1full) == ((1 && ((uint64_t)cap_reply_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_reply_cap & ~0x1full) == ((1 && ((uint64_t)cap_reply_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1707, __func__); } } while(0);
+    do { if (!((capReplyCanGrant & ~0x1ull) == ((1 && (capReplyCanGrant & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capReplyCanGrant & ~0x1ull) == ((1 && (capReplyCanGrant & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1716, __func__); } } while(0);
+    do { if (!((capReplyMaster & ~0x1ull) == ((1 && (capReplyMaster & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capReplyMaster & ~0x1ull) == ((1 && (capReplyMaster & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1717, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_reply_cap & ~0x1full) == ((1 && ((uint64_t)cap_reply_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_reply_cap & ~0x1full) == ((1 && ((uint64_t)cap_reply_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1718, __func__); } } while(0);
 
     cap.words[0] = 0
         | (capReplyCanGrant & 0x1ull) << 1
@@ -2984,7 +2995,7 @@ static inline uint64_t __attribute__((__const__))
 cap_reply_cap_get_capTCBPtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_reply_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_reply_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1723, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_reply_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_reply_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1734, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -2998,7 +3009,7 @@ static inline uint64_t __attribute__((__const__))
 cap_reply_cap_get_capReplyCanGrant(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_reply_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_reply_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1737, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_reply_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_reply_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1748, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x2ull) >> 1;
     /* Possibly sign extend */
@@ -3011,9 +3022,9 @@ cap_reply_cap_get_capReplyCanGrant(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_reply_cap_set_capReplyCanGrant(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_reply_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_reply_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1750, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_reply_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_reply_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1761, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x2ull >> 1 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2ull >> 1 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1752, __func__); } } while(0);
+    do { if (!((((~0x2ull >> 1 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2ull >> 1 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1763, __func__); } } while(0);
 
     cap.words[0] &= ~0x2ull;
     cap.words[0] |= (v64 << 1) & 0x2ull;
@@ -3024,7 +3035,7 @@ static inline uint64_t __attribute__((__const__))
 cap_reply_cap_get_capReplyMaster(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_reply_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_reply_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1763, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_reply_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_reply_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1774, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x1ull) >> 0;
     /* Possibly sign extend */
@@ -3039,10 +3050,10 @@ cap_cnode_cap_new(uint64_t capCNodeRadix, uint64_t capCNodeGuardSize, uint64_t c
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capCNodeRadix & ~0x3full) == ((1 && (capCNodeRadix & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCNodeRadix & ~0x3full) == ((1 && (capCNodeRadix & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1778, __func__); } } while(0);
-    do { if (!((capCNodeGuardSize & ~0x3full) == ((1 && (capCNodeGuardSize & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCNodeGuardSize & ~0x3full) == ((1 && (capCNodeGuardSize & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1779, __func__); } } while(0);
-    do { if (!((capCNodePtr & ~0xfffffffffffeull) == ((1 && (capCNodePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capCNodePtr & ~0xfffffffffffeull) == ((1 && (capCNodePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1780, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_cnode_cap & ~0x1full) == ((1 && ((uint64_t)cap_cnode_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_cnode_cap & ~0x1full) == ((1 && ((uint64_t)cap_cnode_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1781, __func__); } } while(0);
+    do { if (!((capCNodeRadix & ~0x3full) == ((1 && (capCNodeRadix & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCNodeRadix & ~0x3full) == ((1 && (capCNodeRadix & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1789, __func__); } } while(0);
+    do { if (!((capCNodeGuardSize & ~0x3full) == ((1 && (capCNodeGuardSize & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capCNodeGuardSize & ~0x3full) == ((1 && (capCNodeGuardSize & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1790, __func__); } } while(0);
+    do { if (!((capCNodePtr & ~0xfffffffffffeull) == ((1 && (capCNodePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capCNodePtr & ~0xfffffffffffeull) == ((1 && (capCNodePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1791, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_cnode_cap & ~0x1full) == ((1 && ((uint64_t)cap_cnode_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_cnode_cap & ~0x1full) == ((1 && ((uint64_t)cap_cnode_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1792, __func__); } } while(0);
 
     cap.words[0] = 0
         | (capCNodeRadix & 0x3full) << 47
@@ -3059,7 +3070,7 @@ static inline uint64_t __attribute__((__const__))
 cap_cnode_cap_get_capCNodeGuard(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1798, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1809, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -3072,9 +3083,9 @@ cap_cnode_cap_get_capCNodeGuard(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_cnode_cap_set_capCNodeGuard(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1811, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1822, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1813, __func__); } } while(0);
+    do { if (!((((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1824, __func__); } } while(0);
 
     cap.words[1] &= ~0xffffffffffffffffull;
     cap.words[1] |= (v64 << 0) & 0xffffffffffffffffull;
@@ -3085,7 +3096,7 @@ static inline uint64_t __attribute__((__const__))
 cap_cnode_cap_get_capCNodeGuardSize(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1824, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1835, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x7e0000000000000ull) >> 53;
     /* Possibly sign extend */
@@ -3098,9 +3109,9 @@ cap_cnode_cap_get_capCNodeGuardSize(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_cnode_cap_set_capCNodeGuardSize(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1837, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1848, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x7e0000000000000ull >> 53 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x7e0000000000000ull >> 53 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1839, __func__); } } while(0);
+    do { if (!((((~0x7e0000000000000ull >> 53 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x7e0000000000000ull >> 53 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1850, __func__); } } while(0);
 
     cap.words[0] &= ~0x7e0000000000000ull;
     cap.words[0] |= (v64 << 53) & 0x7e0000000000000ull;
@@ -3111,7 +3122,7 @@ static inline uint64_t __attribute__((__const__))
 cap_cnode_cap_get_capCNodeRadix(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1850, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1861, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x1f800000000000ull) >> 47;
     /* Possibly sign extend */
@@ -3125,7 +3136,7 @@ static inline uint64_t __attribute__((__const__))
 cap_cnode_cap_get_capCNodePtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1864, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_cnode_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1875, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x7fffffffffffull) << 1;
     /* Possibly sign extend */
@@ -3140,8 +3151,8 @@ cap_thread_cap_new(uint64_t capTCBPtr) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_thread_cap & ~0x1full) == ((1 && ((uint64_t)cap_thread_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_thread_cap & ~0x1full) == ((1 && ((uint64_t)cap_thread_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1879, __func__); } } while(0);
-    do { if (!((capTCBPtr & ~0xffffffffffffull) == ((1 && (capTCBPtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capTCBPtr & ~0xffffffffffffull) == ((1 && (capTCBPtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1880, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_thread_cap & ~0x1full) == ((1 && ((uint64_t)cap_thread_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_thread_cap & ~0x1full) == ((1 && ((uint64_t)cap_thread_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1890, __func__); } } while(0);
+    do { if (!((capTCBPtr & ~0xffffffffffffull) == ((1 && (capTCBPtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capTCBPtr & ~0xffffffffffffull) == ((1 && (capTCBPtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1891, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_thread_cap & 0x1full) << 59
@@ -3155,7 +3166,7 @@ static inline uint64_t __attribute__((__const__))
 cap_thread_cap_get_capTCBPtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_thread_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_thread_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1894, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_thread_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_thread_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1905, __func__); } } while(0);
 
     ret = (cap.words[0] & 0xffffffffffffull) << 0;
     /* Possibly sign extend */
@@ -3170,7 +3181,7 @@ cap_irq_control_cap_new(void) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_irq_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_irq_control_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_irq_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_irq_control_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1909, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_irq_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_irq_control_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_irq_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_irq_control_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1920, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_irq_control_cap & 0x1full) << 59;
@@ -3184,8 +3195,8 @@ cap_irq_handler_cap_new(uint64_t capIRQ) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capIRQ & ~0xfffull) == ((1 && (capIRQ & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capIRQ & ~0xfffull) == ((1 && (capIRQ & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1923, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_irq_handler_cap & ~0x1full) == ((1 && ((uint64_t)cap_irq_handler_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_irq_handler_cap & ~0x1full) == ((1 && ((uint64_t)cap_irq_handler_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1924, __func__); } } while(0);
+    do { if (!((capIRQ & ~0xfffull) == ((1 && (capIRQ & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capIRQ & ~0xfffull) == ((1 && (capIRQ & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1934, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_irq_handler_cap & ~0x1full) == ((1 && ((uint64_t)cap_irq_handler_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_irq_handler_cap & ~0x1full) == ((1 && ((uint64_t)cap_irq_handler_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1935, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_irq_handler_cap & 0x1full) << 59;
@@ -3199,7 +3210,7 @@ static inline uint64_t __attribute__((__const__))
 cap_irq_handler_cap_get_capIRQ(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_irq_handler_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_irq_handler_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1938, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_irq_handler_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_irq_handler_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1949, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xfffull) >> 0;
     /* Possibly sign extend */
@@ -3214,8 +3225,8 @@ cap_zombie_cap_new(uint64_t capZombieID, uint64_t capZombieType) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_zombie_cap & ~0x1full) == ((1 && ((uint64_t)cap_zombie_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_zombie_cap & ~0x1full) == ((1 && ((uint64_t)cap_zombie_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1953, __func__); } } while(0);
-    do { if (!((capZombieType & ~0x7full) == ((1 && (capZombieType & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capZombieType & ~0x7full) == ((1 && (capZombieType & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1954, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_zombie_cap & ~0x1full) == ((1 && ((uint64_t)cap_zombie_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_zombie_cap & ~0x1full) == ((1 && ((uint64_t)cap_zombie_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1964, __func__); } } while(0);
+    do { if (!((capZombieType & ~0x7full) == ((1 && (capZombieType & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capZombieType & ~0x7full) == ((1 && (capZombieType & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1965, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_zombie_cap & 0x1full) << 59
@@ -3230,7 +3241,7 @@ static inline uint64_t __attribute__((__const__))
 cap_zombie_cap_get_capZombieID(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1969, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1980, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -3243,9 +3254,9 @@ cap_zombie_cap_get_capZombieID(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_zombie_cap_set_capZombieID(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1982, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1993, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1984, __func__); } } while(0);
+    do { if (!((((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffffffffffffffffull >> 0 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1995, __func__); } } while(0);
 
     cap.words[1] &= ~0xffffffffffffffffull;
     cap.words[1] |= (v64 << 0) & 0xffffffffffffffffull;
@@ -3256,7 +3267,7 @@ static inline uint64_t __attribute__((__const__))
 cap_zombie_cap_get_capZombieType(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 1995, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_zombie_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2006, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x7full) >> 0;
     /* Possibly sign extend */
@@ -3271,7 +3282,7 @@ cap_domain_cap_new(void) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_domain_cap & ~0x1full) == ((1 && ((uint64_t)cap_domain_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_domain_cap & ~0x1full) == ((1 && ((uint64_t)cap_domain_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2010, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_domain_cap & ~0x1full) == ((1 && ((uint64_t)cap_domain_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_domain_cap & ~0x1full) == ((1 && ((uint64_t)cap_domain_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2021, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_domain_cap & 0x1full) << 59;
@@ -3285,14 +3296,14 @@ cap_frame_cap_new(uint64_t capFMappedASID, uint64_t capFBasePtr, uint64_t capFSi
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capFMappedASID & ~0xffffull) == ((1 && (capFMappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFMappedASID & ~0xffffull) == ((1 && (capFMappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2024, __func__); } } while(0);
-    do { if (!((capFBasePtr & ~0xffffffffffffull) == ((1 && (capFBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capFBasePtr & ~0xffffffffffffull) == ((1 && (capFBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2025, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_frame_cap & ~0x1full) == ((1 && ((uint64_t)cap_frame_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_frame_cap & ~0x1full) == ((1 && ((uint64_t)cap_frame_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2026, __func__); } } while(0);
-    do { if (!((capFSize & ~0x3ull) == ((1 && (capFSize & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFSize & ~0x3ull) == ((1 && (capFSize & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2027, __func__); } } while(0);
-    do { if (!((capFMapType & ~0x3ull) == ((1 && (capFMapType & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFMapType & ~0x3ull) == ((1 && (capFMapType & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2028, __func__); } } while(0);
-    do { if (!((capFMappedAddress & ~0xffffffffffffull) == ((1 && (capFMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capFMappedAddress & ~0xffffffffffffull) == ((1 && (capFMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2029, __func__); } } while(0);
-    do { if (!((capFVMRights & ~0x3ull) == ((1 && (capFVMRights & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFVMRights & ~0x3ull) == ((1 && (capFVMRights & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2030, __func__); } } while(0);
-    do { if (!((capFIsDevice & ~0x1ull) == ((1 && (capFIsDevice & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFIsDevice & ~0x1ull) == ((1 && (capFIsDevice & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2031, __func__); } } while(0);
+    do { if (!((capFMappedASID & ~0xffffull) == ((1 && (capFMappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFMappedASID & ~0xffffull) == ((1 && (capFMappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2035, __func__); } } while(0);
+    do { if (!((capFBasePtr & ~0xffffffffffffull) == ((1 && (capFBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capFBasePtr & ~0xffffffffffffull) == ((1 && (capFBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2036, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_frame_cap & ~0x1full) == ((1 && ((uint64_t)cap_frame_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_frame_cap & ~0x1full) == ((1 && ((uint64_t)cap_frame_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2037, __func__); } } while(0);
+    do { if (!((capFSize & ~0x3ull) == ((1 && (capFSize & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFSize & ~0x3ull) == ((1 && (capFSize & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2038, __func__); } } while(0);
+    do { if (!((capFMapType & ~0x3ull) == ((1 && (capFMapType & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFMapType & ~0x3ull) == ((1 && (capFMapType & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2039, __func__); } } while(0);
+    do { if (!((capFMappedAddress & ~0xffffffffffffull) == ((1 && (capFMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capFMappedAddress & ~0xffffffffffffull) == ((1 && (capFMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2040, __func__); } } while(0);
+    do { if (!((capFVMRights & ~0x3ull) == ((1 && (capFVMRights & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFVMRights & ~0x3ull) == ((1 && (capFVMRights & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2041, __func__); } } while(0);
+    do { if (!((capFIsDevice & ~0x1ull) == ((1 && (capFIsDevice & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capFIsDevice & ~0x1ull) == ((1 && (capFIsDevice & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2042, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_frame_cap & 0x1full) << 59
@@ -3312,7 +3323,7 @@ static inline uint64_t __attribute__((__const__))
 cap_frame_cap_get_capFMappedASID(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2051, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2062, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffff000000000000ull) >> 48;
     /* Possibly sign extend */
@@ -3325,9 +3336,9 @@ cap_frame_cap_get_capFMappedASID(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_frame_cap_set_capFMappedASID(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2064, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2075, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xffff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2066, __func__); } } while(0);
+    do { if (!((((~0xffff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2077, __func__); } } while(0);
 
     cap.words[1] &= ~0xffff000000000000ull;
     cap.words[1] |= (v64 << 48) & 0xffff000000000000ull;
@@ -3337,10 +3348,10 @@ cap_frame_cap_set_capFMappedASID(cap_t cap, uint64_t v64) {
 static inline void
 cap_frame_cap_ptr_set_capFMappedASID(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2076, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2087, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xffff000000000000ull >> 48) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffff000000000000ull >> 48) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2079, __func__); } } while(0);
+    do { if (!((((~0xffff000000000000ull >> 48) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xffff000000000000ull >> 48) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2090, __func__); } } while(0);
 
     cap_ptr->words[1] &= ~0xffff000000000000ull;
     cap_ptr->words[1] |= (v64 << 48) & 0xffff000000000000ull;
@@ -3350,7 +3361,7 @@ static inline uint64_t __attribute__((__const__))
 cap_frame_cap_get_capFBasePtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2089, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2100, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffull) << 0;
     /* Possibly sign extend */
@@ -3364,7 +3375,7 @@ static inline uint64_t __attribute__((__const__))
 cap_frame_cap_get_capFSize(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2103, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2114, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x600000000000000ull) >> 57;
     /* Possibly sign extend */
@@ -3378,7 +3389,7 @@ static inline uint64_t __attribute__((__const__))
 cap_frame_cap_get_capFMapType(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2117, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2128, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x180000000000000ull) >> 55;
     /* Possibly sign extend */
@@ -3391,9 +3402,9 @@ cap_frame_cap_get_capFMapType(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_frame_cap_set_capFMapType(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2130, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2141, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x180000000000000ull >> 55 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x180000000000000ull >> 55 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2132, __func__); } } while(0);
+    do { if (!((((~0x180000000000000ull >> 55 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x180000000000000ull >> 55 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2143, __func__); } } while(0);
 
     cap.words[0] &= ~0x180000000000000ull;
     cap.words[0] |= (v64 << 55) & 0x180000000000000ull;
@@ -3403,10 +3414,10 @@ cap_frame_cap_set_capFMapType(cap_t cap, uint64_t v64) {
 static inline void
 cap_frame_cap_ptr_set_capFMapType(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2142, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2153, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x180000000000000ull >> 55) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x180000000000000ull >> 55) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2145, __func__); } } while(0);
+    do { if (!((((~0x180000000000000ull >> 55) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x180000000000000ull >> 55) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2156, __func__); } } while(0);
 
     cap_ptr->words[0] &= ~0x180000000000000ull;
     cap_ptr->words[0] |= (v64 << 55) & 0x180000000000000ull;
@@ -3416,7 +3427,7 @@ static inline uint64_t __attribute__((__const__))
 cap_frame_cap_get_capFMappedAddress(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2155, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2166, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x7fffffffffff80ull) >> 7;
     /* Possibly sign extend */
@@ -3429,9 +3440,9 @@ cap_frame_cap_get_capFMappedAddress(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_frame_cap_set_capFMappedAddress(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2168, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2179, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x7fffffffffff80ull >> 7 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x7fffffffffff80ull >> 7 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2170, __func__); } } while(0);
+    do { if (!((((~0x7fffffffffff80ull >> 7 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x7fffffffffff80ull >> 7 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2181, __func__); } } while(0);
 
     cap.words[0] &= ~0x7fffffffffff80ull;
     cap.words[0] |= (v64 << 7) & 0x7fffffffffff80ull;
@@ -3441,10 +3452,10 @@ cap_frame_cap_set_capFMappedAddress(cap_t cap, uint64_t v64) {
 static inline void
 cap_frame_cap_ptr_set_capFMappedAddress(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2180, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2191, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x7fffffffffff80ull >> 7) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x7fffffffffff80ull >> 7) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2183, __func__); } } while(0);
+    do { if (!((((~0x7fffffffffff80ull >> 7) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x7fffffffffff80ull >> 7) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2194, __func__); } } while(0);
 
     cap_ptr->words[0] &= ~0x7fffffffffff80ull;
     cap_ptr->words[0] |= (v64 << 7) & 0x7fffffffffff80ull;
@@ -3454,7 +3465,7 @@ static inline uint64_t __attribute__((__const__))
 cap_frame_cap_get_capFVMRights(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2193, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2204, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x60ull) >> 5;
     /* Possibly sign extend */
@@ -3467,9 +3478,9 @@ cap_frame_cap_get_capFVMRights(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_frame_cap_set_capFVMRights(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2206, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2217, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x60ull >> 5 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x60ull >> 5 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2208, __func__); } } while(0);
+    do { if (!((((~0x60ull >> 5 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x60ull >> 5 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2219, __func__); } } while(0);
 
     cap.words[0] &= ~0x60ull;
     cap.words[0] |= (v64 << 5) & 0x60ull;
@@ -3480,7 +3491,7 @@ static inline uint64_t __attribute__((__const__))
 cap_frame_cap_get_capFIsDevice(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2219, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_frame_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_frame_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2230, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x10ull) >> 4;
     /* Possibly sign extend */
@@ -3495,11 +3506,11 @@ cap_page_table_cap_new(uint64_t capPTMappedASID, uint64_t capPTBasePtr, uint64_t
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capPTMappedASID & ~0xfffull) == ((1 && (capPTMappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPTMappedASID & ~0xfffull) == ((1 && (capPTMappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2234, __func__); } } while(0);
-    do { if (!((capPTBasePtr & ~0xffffffffffffull) == ((1 && (capPTBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPTBasePtr & ~0xffffffffffffull) == ((1 && (capPTBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2235, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_page_table_cap & ~0x1full) == ((1 && ((uint64_t)cap_page_table_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_page_table_cap & ~0x1full) == ((1 && ((uint64_t)cap_page_table_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2236, __func__); } } while(0);
-    do { if (!((capPTIsMapped & ~0x1ull) == ((1 && (capPTIsMapped & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPTIsMapped & ~0x1ull) == ((1 && (capPTIsMapped & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2237, __func__); } } while(0);
-    do { if (!((capPTMappedAddress & ~0xfffffff00000ull) == ((1 && (capPTMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPTMappedAddress & ~0xfffffff00000ull) == ((1 && (capPTMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2238, __func__); } } while(0);
+    do { if (!((capPTMappedASID & ~0xfffull) == ((1 && (capPTMappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPTMappedASID & ~0xfffull) == ((1 && (capPTMappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2245, __func__); } } while(0);
+    do { if (!((capPTBasePtr & ~0xffffffffffffull) == ((1 && (capPTBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPTBasePtr & ~0xffffffffffffull) == ((1 && (capPTBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2246, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_page_table_cap & ~0x1full) == ((1 && ((uint64_t)cap_page_table_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_page_table_cap & ~0x1full) == ((1 && ((uint64_t)cap_page_table_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2247, __func__); } } while(0);
+    do { if (!((capPTIsMapped & ~0x1ull) == ((1 && (capPTIsMapped & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPTIsMapped & ~0x1ull) == ((1 && (capPTIsMapped & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2248, __func__); } } while(0);
+    do { if (!((capPTMappedAddress & ~0xfffffff00000ull) == ((1 && (capPTMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPTMappedAddress & ~0xfffffff00000ull) == ((1 && (capPTMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2249, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_page_table_cap & 0x1full) << 59
@@ -3516,7 +3527,7 @@ static inline uint64_t __attribute__((__const__))
 cap_page_table_cap_get_capPTMappedASID(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2255, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2266, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xfff000000000000ull) >> 48;
     /* Possibly sign extend */
@@ -3529,9 +3540,9 @@ cap_page_table_cap_get_capPTMappedASID(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_page_table_cap_set_capPTMappedASID(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2268, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2279, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2270, __func__); } } while(0);
+    do { if (!((((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2281, __func__); } } while(0);
 
     cap.words[1] &= ~0xfff000000000000ull;
     cap.words[1] |= (v64 << 48) & 0xfff000000000000ull;
@@ -3542,7 +3553,7 @@ static inline uint64_t __attribute__((__const__))
 cap_page_table_cap_get_capPTBasePtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2281, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2292, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffull) << 0;
     /* Possibly sign extend */
@@ -3556,7 +3567,7 @@ static inline uint64_t __attribute__((__const__))
 cap_page_table_cap_get_capPTIsMapped(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2295, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2306, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x2000000000000ull) >> 49;
     /* Possibly sign extend */
@@ -3569,9 +3580,9 @@ cap_page_table_cap_get_capPTIsMapped(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_page_table_cap_set_capPTIsMapped(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2308, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2319, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x2000000000000ull >> 49 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2000000000000ull >> 49 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2310, __func__); } } while(0);
+    do { if (!((((~0x2000000000000ull >> 49 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2000000000000ull >> 49 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2321, __func__); } } while(0);
 
     cap.words[0] &= ~0x2000000000000ull;
     cap.words[0] |= (v64 << 49) & 0x2000000000000ull;
@@ -3581,10 +3592,10 @@ cap_page_table_cap_set_capPTIsMapped(cap_t cap, uint64_t v64) {
 static inline void
 cap_page_table_cap_ptr_set_capPTIsMapped(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2320, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2331, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x2000000000000ull >> 49) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2000000000000ull >> 49) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2323, __func__); } } while(0);
+    do { if (!((((~0x2000000000000ull >> 49) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2000000000000ull >> 49) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2334, __func__); } } while(0);
 
     cap_ptr->words[0] &= ~0x2000000000000ull;
     cap_ptr->words[0] |= (v64 << 49) & 0x2000000000000ull;
@@ -3594,7 +3605,7 @@ static inline uint64_t __attribute__((__const__))
 cap_page_table_cap_get_capPTMappedAddress(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2333, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2344, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x1ffffffe00000ull) >> 1;
     /* Possibly sign extend */
@@ -3607,9 +3618,9 @@ cap_page_table_cap_get_capPTMappedAddress(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_page_table_cap_set_capPTMappedAddress(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2346, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_table_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2357, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x1ffffffe00000ull >> 1 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x1ffffffe00000ull >> 1 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2348, __func__); } } while(0);
+    do { if (!((((~0x1ffffffe00000ull >> 1 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x1ffffffe00000ull >> 1 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2359, __func__); } } while(0);
 
     cap.words[0] &= ~0x1ffffffe00000ull;
     cap.words[0] |= (v64 << 1) & 0x1ffffffe00000ull;
@@ -3621,11 +3632,11 @@ cap_page_directory_cap_new(uint64_t capPDMappedASID, uint64_t capPDBasePtr, uint
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capPDMappedASID & ~0xfffull) == ((1 && (capPDMappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPDMappedASID & ~0xfffull) == ((1 && (capPDMappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2360, __func__); } } while(0);
-    do { if (!((capPDBasePtr & ~0xffffffffffffull) == ((1 && (capPDBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPDBasePtr & ~0xffffffffffffull) == ((1 && (capPDBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2361, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_page_directory_cap & ~0x1full) == ((1 && ((uint64_t)cap_page_directory_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_page_directory_cap & ~0x1full) == ((1 && ((uint64_t)cap_page_directory_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2362, __func__); } } while(0);
-    do { if (!((capPDIsMapped & ~0x1ull) == ((1 && (capPDIsMapped & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPDIsMapped & ~0x1ull) == ((1 && (capPDIsMapped & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2363, __func__); } } while(0);
-    do { if (!((capPDMappedAddress & ~0xffffe0000000ull) == ((1 && (capPDMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPDMappedAddress & ~0xffffe0000000ull) == ((1 && (capPDMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2364, __func__); } } while(0);
+    do { if (!((capPDMappedASID & ~0xfffull) == ((1 && (capPDMappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPDMappedASID & ~0xfffull) == ((1 && (capPDMappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2371, __func__); } } while(0);
+    do { if (!((capPDBasePtr & ~0xffffffffffffull) == ((1 && (capPDBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPDBasePtr & ~0xffffffffffffull) == ((1 && (capPDBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2372, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_page_directory_cap & ~0x1full) == ((1 && ((uint64_t)cap_page_directory_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_page_directory_cap & ~0x1full) == ((1 && ((uint64_t)cap_page_directory_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2373, __func__); } } while(0);
+    do { if (!((capPDIsMapped & ~0x1ull) == ((1 && (capPDIsMapped & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPDIsMapped & ~0x1ull) == ((1 && (capPDIsMapped & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2374, __func__); } } while(0);
+    do { if (!((capPDMappedAddress & ~0xffffe0000000ull) == ((1 && (capPDMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPDMappedAddress & ~0xffffe0000000ull) == ((1 && (capPDMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2375, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_page_directory_cap & 0x1full) << 59
@@ -3642,7 +3653,7 @@ static inline uint64_t __attribute__((__const__))
 cap_page_directory_cap_get_capPDMappedASID(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2381, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2392, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xfff000000000000ull) >> 48;
     /* Possibly sign extend */
@@ -3655,9 +3666,9 @@ cap_page_directory_cap_get_capPDMappedASID(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_page_directory_cap_set_capPDMappedASID(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2394, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2405, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2396, __func__); } } while(0);
+    do { if (!((((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2407, __func__); } } while(0);
 
     cap.words[1] &= ~0xfff000000000000ull;
     cap.words[1] |= (v64 << 48) & 0xfff000000000000ull;
@@ -3668,7 +3679,7 @@ static inline uint64_t __attribute__((__const__))
 cap_page_directory_cap_get_capPDBasePtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2407, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2418, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffull) << 0;
     /* Possibly sign extend */
@@ -3682,7 +3693,7 @@ static inline uint64_t __attribute__((__const__))
 cap_page_directory_cap_get_capPDIsMapped(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2421, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2432, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x2000000000000ull) >> 49;
     /* Possibly sign extend */
@@ -3695,9 +3706,9 @@ cap_page_directory_cap_get_capPDIsMapped(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_page_directory_cap_set_capPDIsMapped(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2434, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2445, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x2000000000000ull >> 49 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2000000000000ull >> 49 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2436, __func__); } } while(0);
+    do { if (!((((~0x2000000000000ull >> 49 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2000000000000ull >> 49 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2447, __func__); } } while(0);
 
     cap.words[0] &= ~0x2000000000000ull;
     cap.words[0] |= (v64 << 49) & 0x2000000000000ull;
@@ -3707,10 +3718,10 @@ cap_page_directory_cap_set_capPDIsMapped(cap_t cap, uint64_t v64) {
 static inline void
 cap_page_directory_cap_ptr_set_capPDIsMapped(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2446, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2457, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x2000000000000ull >> 49) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2000000000000ull >> 49) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2449, __func__); } } while(0);
+    do { if (!((((~0x2000000000000ull >> 49) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x2000000000000ull >> 49) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2460, __func__); } } while(0);
 
     cap_ptr->words[0] &= ~0x2000000000000ull;
     cap_ptr->words[0] |= (v64 << 49) & 0x2000000000000ull;
@@ -3720,7 +3731,7 @@ static inline uint64_t __attribute__((__const__))
 cap_page_directory_cap_get_capPDMappedAddress(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2459, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2470, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x1ffffc0000000ull) >> 1;
     /* Possibly sign extend */
@@ -3733,9 +3744,9 @@ cap_page_directory_cap_get_capPDMappedAddress(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_page_directory_cap_set_capPDMappedAddress(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2472, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_page_directory_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2483, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x1ffffc0000000ull >> 1 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x1ffffc0000000ull >> 1 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2474, __func__); } } while(0);
+    do { if (!((((~0x1ffffc0000000ull >> 1 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x1ffffc0000000ull >> 1 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2485, __func__); } } while(0);
 
     cap.words[0] &= ~0x1ffffc0000000ull;
     cap.words[0] |= (v64 << 1) & 0x1ffffc0000000ull;
@@ -3747,11 +3758,11 @@ cap_pdpt_cap_new(uint64_t capPDPTMappedASID, uint64_t capPDPTBasePtr, uint64_t c
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capPDPTMappedASID & ~0xfffull) == ((1 && (capPDPTMappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPDPTMappedASID & ~0xfffull) == ((1 && (capPDPTMappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2486, __func__); } } while(0);
-    do { if (!((capPDPTBasePtr & ~0xffffffffffffull) == ((1 && (capPDPTBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPDPTBasePtr & ~0xffffffffffffull) == ((1 && (capPDPTBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2487, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_pdpt_cap & ~0x1full) == ((1 && ((uint64_t)cap_pdpt_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_pdpt_cap & ~0x1full) == ((1 && ((uint64_t)cap_pdpt_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2488, __func__); } } while(0);
-    do { if (!((capPDPTIsMapped & ~0x1ull) == ((1 && (capPDPTIsMapped & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPDPTIsMapped & ~0x1ull) == ((1 && (capPDPTIsMapped & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2489, __func__); } } while(0);
-    do { if (!((capPDPTMappedAddress & ~0xffc000000000ull) == ((1 && (capPDPTMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPDPTMappedAddress & ~0xffc000000000ull) == ((1 && (capPDPTMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2490, __func__); } } while(0);
+    do { if (!((capPDPTMappedASID & ~0xfffull) == ((1 && (capPDPTMappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPDPTMappedASID & ~0xfffull) == ((1 && (capPDPTMappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2497, __func__); } } while(0);
+    do { if (!((capPDPTBasePtr & ~0xffffffffffffull) == ((1 && (capPDPTBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPDPTBasePtr & ~0xffffffffffffull) == ((1 && (capPDPTBasePtr & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2498, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_pdpt_cap & ~0x1full) == ((1 && ((uint64_t)cap_pdpt_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_pdpt_cap & ~0x1full) == ((1 && ((uint64_t)cap_pdpt_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2499, __func__); } } while(0);
+    do { if (!((capPDPTIsMapped & ~0x1ull) == ((1 && (capPDPTIsMapped & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPDPTIsMapped & ~0x1ull) == ((1 && (capPDPTIsMapped & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2500, __func__); } } while(0);
+    do { if (!((capPDPTMappedAddress & ~0xffc000000000ull) == ((1 && (capPDPTMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capPDPTMappedAddress & ~0xffc000000000ull) == ((1 && (capPDPTMappedAddress & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2501, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_pdpt_cap & 0x1full) << 59
@@ -3768,7 +3779,7 @@ static inline uint64_t __attribute__((__const__))
 cap_pdpt_cap_get_capPDPTMappedASID(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2507, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2518, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xfff000000000000ull) >> 48;
     /* Possibly sign extend */
@@ -3781,9 +3792,9 @@ cap_pdpt_cap_get_capPDPTMappedASID(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_pdpt_cap_set_capPDPTMappedASID(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2520, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2531, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2522, __func__); } } while(0);
+    do { if (!((((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xfff000000000000ull >> 48 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2533, __func__); } } while(0);
 
     cap.words[1] &= ~0xfff000000000000ull;
     cap.words[1] |= (v64 << 48) & 0xfff000000000000ull;
@@ -3794,7 +3805,7 @@ static inline uint64_t __attribute__((__const__))
 cap_pdpt_cap_get_capPDPTBasePtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2533, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2544, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffull) << 0;
     /* Possibly sign extend */
@@ -3808,7 +3819,7 @@ static inline uint64_t __attribute__((__const__))
 cap_pdpt_cap_get_capPDPTIsMapped(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2547, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2558, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x400000000000000ull) >> 58;
     /* Possibly sign extend */
@@ -3821,9 +3832,9 @@ cap_pdpt_cap_get_capPDPTIsMapped(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_pdpt_cap_set_capPDPTIsMapped(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2560, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2571, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2562, __func__); } } while(0);
+    do { if (!((((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58 ) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2573, __func__); } } while(0);
 
     cap.words[0] &= ~0x400000000000000ull;
     cap.words[0] |= (v64 << 58) & 0x400000000000000ull;
@@ -3833,10 +3844,10 @@ cap_pdpt_cap_set_capPDPTIsMapped(cap_t cap, uint64_t v64) {
 static inline void
 cap_pdpt_cap_ptr_set_capPDPTIsMapped(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2572, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2583, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x400000000000000ull >> 58) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2575, __func__); } } while(0);
+    do { if (!((((~0x400000000000000ull >> 58) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2586, __func__); } } while(0);
 
     cap_ptr->words[0] &= ~0x400000000000000ull;
     cap_ptr->words[0] |= (v64 << 58) & 0x400000000000000ull;
@@ -3846,7 +3857,7 @@ static inline uint64_t __attribute__((__const__))
 cap_pdpt_cap_get_capPDPTMappedAddress(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2585, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2596, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x3ff000000000000ull) >> 10;
     /* Possibly sign extend */
@@ -3859,9 +3870,9 @@ cap_pdpt_cap_get_capPDPTMappedAddress(cap_t cap) {
 static inline cap_t __attribute__((__const__))
 cap_pdpt_cap_set_capPDPTMappedAddress(cap_t cap, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2598, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pdpt_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2609, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x3ff000000000000ull >> 10 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x3ff000000000000ull >> 10 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2600, __func__); } } while(0);
+    do { if (!((((~0x3ff000000000000ull >> 10 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0))) { _assert_fail("(((~0x3ff000000000000ull >> 10 ) | 0xffff000000000000) & v64) == ((1 && (v64 & (1ull << (47)))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2611, __func__); } } while(0);
 
     cap.words[0] &= ~0x3ff000000000000ull;
     cap.words[0] |= (v64 << 10) & 0x3ff000000000000ull;
@@ -3873,9 +3884,9 @@ cap_pml4_cap_new(uint64_t capPML4MappedASID, uint64_t capPML4BasePtr, uint64_t c
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((capPML4MappedASID & ~0xfffull) == ((1 && (capPML4MappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPML4MappedASID & ~0xfffull) == ((1 && (capPML4MappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2612, __func__); } } while(0);
-    do { if (!(((uint64_t)cap_pml4_cap & ~0x1full) == ((1 && ((uint64_t)cap_pml4_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_pml4_cap & ~0x1full) == ((1 && ((uint64_t)cap_pml4_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2613, __func__); } } while(0);
-    do { if (!((capPML4IsMapped & ~0x1ull) == ((1 && (capPML4IsMapped & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPML4IsMapped & ~0x1ull) == ((1 && (capPML4IsMapped & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2614, __func__); } } while(0);
+    do { if (!((capPML4MappedASID & ~0xfffull) == ((1 && (capPML4MappedASID & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPML4MappedASID & ~0xfffull) == ((1 && (capPML4MappedASID & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2623, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_pml4_cap & ~0x1full) == ((1 && ((uint64_t)cap_pml4_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_pml4_cap & ~0x1full) == ((1 && ((uint64_t)cap_pml4_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2624, __func__); } } while(0);
+    do { if (!((capPML4IsMapped & ~0x1ull) == ((1 && (capPML4IsMapped & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capPML4IsMapped & ~0x1ull) == ((1 && (capPML4IsMapped & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2625, __func__); } } while(0);
 
     cap.words[0] = 0
         | (capPML4MappedASID & 0xfffull) << 0
@@ -3891,7 +3902,7 @@ static inline uint64_t __attribute__((__const__))
 cap_pml4_cap_get_capPML4BasePtr(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2630, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2641, __func__); } } while(0);
 
     ret = (cap.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -3905,7 +3916,7 @@ static inline uint64_t __attribute__((__const__))
 cap_pml4_cap_get_capPML4IsMapped(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2644, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2655, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x400000000000000ull) >> 58;
     /* Possibly sign extend */
@@ -3918,10 +3929,10 @@ cap_pml4_cap_get_capPML4IsMapped(cap_t cap) {
 static inline void
 cap_pml4_cap_ptr_set_capPML4IsMapped(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2657, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2668, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x400000000000000ull >> 58) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2660, __func__); } } while(0);
+    do { if (!((((~0x400000000000000ull >> 58) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0x400000000000000ull >> 58) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2671, __func__); } } while(0);
 
     cap_ptr->words[0] &= ~0x400000000000000ull;
     cap_ptr->words[0] |= (v64 << 58) & 0x400000000000000ull;
@@ -3931,7 +3942,7 @@ static inline uint64_t __attribute__((__const__))
 cap_pml4_cap_get_capPML4MappedASID(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2670, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2681, __func__); } } while(0);
 
     ret = (cap.words[0] & 0xfffull) >> 0;
     /* Possibly sign extend */
@@ -3944,10 +3955,10 @@ cap_pml4_cap_get_capPML4MappedASID(cap_t cap) {
 static inline void
 cap_pml4_cap_ptr_set_capPML4MappedASID(cap_t *cap_ptr, uint64_t v64) {
     /* fail if union does not have the expected tag */
-    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2683, __func__); } } while(0);
+    do { if (!(((cap_ptr->words[0] >> 59) & 0x1f) == cap_pml4_cap)) { _assert_fail("((cap_ptr->words[0] >> 59) & 0x1f) == cap_pml4_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2694, __func__); } } while(0);
 
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0xfffull >> 0) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xfffull >> 0) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2686, __func__); } } while(0);
+    do { if (!((((~0xfffull >> 0) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0))) { _assert_fail("(((~0xfffull >> 0) | 0x0) & v64) == ((0 && (v64 & (1ull << (47)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2697, __func__); } } while(0);
 
     cap_ptr->words[0] &= ~0xfffull;
     cap_ptr->words[0] |= (v64 << 0) & 0xfffull;
@@ -3958,7 +3969,7 @@ cap_asid_control_cap_new(void) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_asid_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_asid_control_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_asid_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_asid_control_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2697, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_asid_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_asid_control_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_asid_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_asid_control_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2708, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_asid_control_cap & 0x1full) << 59;
@@ -3972,9 +3983,9 @@ cap_asid_pool_cap_new(uint64_t capASIDBase, uint64_t capASIDPool) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_asid_pool_cap & ~0x1full) == ((1 && ((uint64_t)cap_asid_pool_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_asid_pool_cap & ~0x1full) == ((1 && ((uint64_t)cap_asid_pool_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2711, __func__); } } while(0);
-    do { if (!((capASIDBase & ~0xfffull) == ((1 && (capASIDBase & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capASIDBase & ~0xfffull) == ((1 && (capASIDBase & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2712, __func__); } } while(0);
-    do { if (!((capASIDPool & ~0xfffffffff800ull) == ((1 && (capASIDPool & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capASIDPool & ~0xfffffffff800ull) == ((1 && (capASIDPool & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2713, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_asid_pool_cap & ~0x1full) == ((1 && ((uint64_t)cap_asid_pool_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_asid_pool_cap & ~0x1full) == ((1 && ((uint64_t)cap_asid_pool_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2722, __func__); } } while(0);
+    do { if (!((capASIDBase & ~0xfffull) == ((1 && (capASIDBase & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capASIDBase & ~0xfffull) == ((1 && (capASIDBase & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2723, __func__); } } while(0);
+    do { if (!((capASIDPool & ~0xfffffffff800ull) == ((1 && (capASIDPool & (1ull << 47))) ? 0xffff000000000000 : 0))) { _assert_fail("(capASIDPool & ~0xfffffffff800ull) == ((1 && (capASIDPool & (1ull << 47))) ? 0xffff000000000000 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2724, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_asid_pool_cap & 0x1full) << 59
@@ -3989,7 +4000,7 @@ static inline uint64_t __attribute__((__const__))
 cap_asid_pool_cap_get_capASIDBase(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_asid_pool_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_asid_pool_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2728, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_asid_pool_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_asid_pool_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2739, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x7ff800000000000ull) >> 47;
     /* Possibly sign extend */
@@ -4003,7 +4014,7 @@ static inline uint64_t __attribute__((__const__))
 cap_asid_pool_cap_get_capASIDPool(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_asid_pool_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_asid_pool_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2742, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_asid_pool_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_asid_pool_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2753, __func__); } } while(0);
 
     ret = (cap.words[0] & 0x1fffffffffull) << 11;
     /* Possibly sign extend */
@@ -4018,9 +4029,9 @@ cap_io_port_cap_new(uint64_t capIOPortFirstPort, uint64_t capIOPortLastPort) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_io_port_cap & ~0x1full) == ((1 && ((uint64_t)cap_io_port_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_io_port_cap & ~0x1full) == ((1 && ((uint64_t)cap_io_port_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2757, __func__); } } while(0);
-    do { if (!((capIOPortFirstPort & ~0xffffull) == ((1 && (capIOPortFirstPort & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capIOPortFirstPort & ~0xffffull) == ((1 && (capIOPortFirstPort & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2758, __func__); } } while(0);
-    do { if (!((capIOPortLastPort & ~0xffffull) == ((1 && (capIOPortLastPort & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capIOPortLastPort & ~0xffffull) == ((1 && (capIOPortLastPort & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2759, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_io_port_cap & ~0x1full) == ((1 && ((uint64_t)cap_io_port_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_io_port_cap & ~0x1full) == ((1 && ((uint64_t)cap_io_port_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2768, __func__); } } while(0);
+    do { if (!((capIOPortFirstPort & ~0xffffull) == ((1 && (capIOPortFirstPort & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capIOPortFirstPort & ~0xffffull) == ((1 && (capIOPortFirstPort & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2769, __func__); } } while(0);
+    do { if (!((capIOPortLastPort & ~0xffffull) == ((1 && (capIOPortLastPort & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(capIOPortLastPort & ~0xffffull) == ((1 && (capIOPortLastPort & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2770, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_io_port_cap & 0x1full) << 59
@@ -4035,7 +4046,7 @@ static inline uint64_t __attribute__((__const__))
 cap_io_port_cap_get_capIOPortFirstPort(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_io_port_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_io_port_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2774, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_io_port_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_io_port_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2785, __func__); } } while(0);
 
     ret = (cap.words[0] & 0xffff0000000000ull) >> 40;
     /* Possibly sign extend */
@@ -4049,7 +4060,7 @@ static inline uint64_t __attribute__((__const__))
 cap_io_port_cap_get_capIOPortLastPort(cap_t cap) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_io_port_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_io_port_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2788, __func__); } } while(0);
+    do { if (!(((cap.words[0] >> 59) & 0x1f) == cap_io_port_cap)) { _assert_fail("((cap.words[0] >> 59) & 0x1f) == cap_io_port_cap", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2799, __func__); } } while(0);
 
     ret = (cap.words[0] & 0xffff000000ull) >> 24;
     /* Possibly sign extend */
@@ -4064,7 +4075,7 @@ cap_io_port_control_cap_new(void) {
     cap_t cap;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)cap_io_port_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_io_port_control_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_io_port_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_io_port_control_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2803, __func__); } } while(0);
+    do { if (!(((uint64_t)cap_io_port_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_io_port_control_cap & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)cap_io_port_control_cap & ~0x1full) == ((1 && ((uint64_t)cap_io_port_control_cap & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2814, __func__); } } while(0);
 
     cap.words[0] = 0
         | ((uint64_t)cap_io_port_control_cap & 0x1full) << 59;
@@ -4090,7 +4101,7 @@ gdt_entry_gdt_null_new(void) {
     gdt_entry_t gdt_entry;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)gdt_entry_gdt_null & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_null & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)gdt_entry_gdt_null & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_null & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2829, __func__); } } while(0);
+    do { if (!(((uint64_t)gdt_entry_gdt_null & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_null & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)gdt_entry_gdt_null & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_null & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2840, __func__); } } while(0);
 
     gdt_entry.words[0] = 0
         | ((uint64_t)gdt_entry_gdt_null & 0xfull) << 40;
@@ -4103,18 +4114,18 @@ gdt_entry_gdt_data_new(uint64_t base_high, uint64_t granularity, uint64_t operat
     gdt_entry_t gdt_entry;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((base_high & ~0xffull) == ((1 && (base_high & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_high & ~0xffull) == ((1 && (base_high & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2842, __func__); } } while(0);
-    do { if (!((granularity & ~0x1ull) == ((1 && (granularity & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(granularity & ~0x1ull) == ((1 && (granularity & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2843, __func__); } } while(0);
-    do { if (!((operation_size & ~0x1ull) == ((1 && (operation_size & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(operation_size & ~0x1ull) == ((1 && (operation_size & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2844, __func__); } } while(0);
-    do { if (!((avl & ~0x1ull) == ((1 && (avl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(avl & ~0x1ull) == ((1 && (avl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2845, __func__); } } while(0);
-    do { if (!((seg_limit_high & ~0xfull) == ((1 && (seg_limit_high & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_limit_high & ~0xfull) == ((1 && (seg_limit_high & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2846, __func__); } } while(0);
-    do { if (!((present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2847, __func__); } } while(0);
-    do { if (!((dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2848, __func__); } } while(0);
-    do { if (!((always_1 & ~0x1ull) == ((1 && (always_1 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(always_1 & ~0x1ull) == ((1 && (always_1 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2849, __func__); } } while(0);
-    do { if (!(((uint64_t)gdt_entry_gdt_data & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_data & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)gdt_entry_gdt_data & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_data & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2850, __func__); } } while(0);
-    do { if (!((base_mid & ~0xffull) == ((1 && (base_mid & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_mid & ~0xffull) == ((1 && (base_mid & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2851, __func__); } } while(0);
-    do { if (!((base_low & ~0xffffull) == ((1 && (base_low & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_low & ~0xffffull) == ((1 && (base_low & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2852, __func__); } } while(0);
-    do { if (!((seg_limit_low & ~0xffffull) == ((1 && (seg_limit_low & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_limit_low & ~0xffffull) == ((1 && (seg_limit_low & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2853, __func__); } } while(0);
+    do { if (!((base_high & ~0xffull) == ((1 && (base_high & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_high & ~0xffull) == ((1 && (base_high & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2853, __func__); } } while(0);
+    do { if (!((granularity & ~0x1ull) == ((1 && (granularity & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(granularity & ~0x1ull) == ((1 && (granularity & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2854, __func__); } } while(0);
+    do { if (!((operation_size & ~0x1ull) == ((1 && (operation_size & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(operation_size & ~0x1ull) == ((1 && (operation_size & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2855, __func__); } } while(0);
+    do { if (!((avl & ~0x1ull) == ((1 && (avl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(avl & ~0x1ull) == ((1 && (avl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2856, __func__); } } while(0);
+    do { if (!((seg_limit_high & ~0xfull) == ((1 && (seg_limit_high & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_limit_high & ~0xfull) == ((1 && (seg_limit_high & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2857, __func__); } } while(0);
+    do { if (!((present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2858, __func__); } } while(0);
+    do { if (!((dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2859, __func__); } } while(0);
+    do { if (!((always_1 & ~0x1ull) == ((1 && (always_1 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(always_1 & ~0x1ull) == ((1 && (always_1 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2860, __func__); } } while(0);
+    do { if (!(((uint64_t)gdt_entry_gdt_data & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_data & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)gdt_entry_gdt_data & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_data & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2861, __func__); } } while(0);
+    do { if (!((base_mid & ~0xffull) == ((1 && (base_mid & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_mid & ~0xffull) == ((1 && (base_mid & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2862, __func__); } } while(0);
+    do { if (!((base_low & ~0xffffull) == ((1 && (base_low & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_low & ~0xffffull) == ((1 && (base_low & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2863, __func__); } } while(0);
+    do { if (!((seg_limit_low & ~0xffffull) == ((1 && (seg_limit_low & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_limit_low & ~0xffffull) == ((1 && (seg_limit_low & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2864, __func__); } } while(0);
 
     gdt_entry.words[0] = 0
         | (base_high & 0xffull) << 56
@@ -4138,19 +4149,19 @@ gdt_entry_gdt_code_new(uint64_t base_high, uint64_t granularity, uint64_t operat
     gdt_entry_t gdt_entry;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((base_high & ~0xffull) == ((1 && (base_high & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_high & ~0xffull) == ((1 && (base_high & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2877, __func__); } } while(0);
-    do { if (!((granularity & ~0x1ull) == ((1 && (granularity & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(granularity & ~0x1ull) == ((1 && (granularity & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2878, __func__); } } while(0);
-    do { if (!((operation_size & ~0x1ull) == ((1 && (operation_size & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(operation_size & ~0x1ull) == ((1 && (operation_size & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2879, __func__); } } while(0);
-    do { if (!((long_mode & ~0x1ull) == ((1 && (long_mode & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(long_mode & ~0x1ull) == ((1 && (long_mode & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2880, __func__); } } while(0);
-    do { if (!((avl & ~0x1ull) == ((1 && (avl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(avl & ~0x1ull) == ((1 && (avl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2881, __func__); } } while(0);
-    do { if (!((seg_limit_high & ~0xfull) == ((1 && (seg_limit_high & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_limit_high & ~0xfull) == ((1 && (seg_limit_high & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2882, __func__); } } while(0);
-    do { if (!((present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2883, __func__); } } while(0);
-    do { if (!((dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2884, __func__); } } while(0);
-    do { if (!((always_1 & ~0x1ull) == ((1 && (always_1 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(always_1 & ~0x1ull) == ((1 && (always_1 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2885, __func__); } } while(0);
-    do { if (!(((uint64_t)gdt_entry_gdt_code & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_code & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)gdt_entry_gdt_code & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_code & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2886, __func__); } } while(0);
-    do { if (!((base_mid & ~0xffull) == ((1 && (base_mid & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_mid & ~0xffull) == ((1 && (base_mid & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2887, __func__); } } while(0);
-    do { if (!((base_low & ~0xffffull) == ((1 && (base_low & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_low & ~0xffffull) == ((1 && (base_low & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2888, __func__); } } while(0);
-    do { if (!((seg_limit_low & ~0xffffull) == ((1 && (seg_limit_low & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_limit_low & ~0xffffull) == ((1 && (seg_limit_low & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2889, __func__); } } while(0);
+    do { if (!((base_high & ~0xffull) == ((1 && (base_high & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_high & ~0xffull) == ((1 && (base_high & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2888, __func__); } } while(0);
+    do { if (!((granularity & ~0x1ull) == ((1 && (granularity & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(granularity & ~0x1ull) == ((1 && (granularity & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2889, __func__); } } while(0);
+    do { if (!((operation_size & ~0x1ull) == ((1 && (operation_size & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(operation_size & ~0x1ull) == ((1 && (operation_size & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2890, __func__); } } while(0);
+    do { if (!((long_mode & ~0x1ull) == ((1 && (long_mode & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(long_mode & ~0x1ull) == ((1 && (long_mode & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2891, __func__); } } while(0);
+    do { if (!((avl & ~0x1ull) == ((1 && (avl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(avl & ~0x1ull) == ((1 && (avl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2892, __func__); } } while(0);
+    do { if (!((seg_limit_high & ~0xfull) == ((1 && (seg_limit_high & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_limit_high & ~0xfull) == ((1 && (seg_limit_high & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2893, __func__); } } while(0);
+    do { if (!((present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2894, __func__); } } while(0);
+    do { if (!((dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2895, __func__); } } while(0);
+    do { if (!((always_1 & ~0x1ull) == ((1 && (always_1 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(always_1 & ~0x1ull) == ((1 && (always_1 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2896, __func__); } } while(0);
+    do { if (!(((uint64_t)gdt_entry_gdt_code & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_code & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)gdt_entry_gdt_code & ~0xfull) == ((1 && ((uint64_t)gdt_entry_gdt_code & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2897, __func__); } } while(0);
+    do { if (!((base_mid & ~0xffull) == ((1 && (base_mid & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_mid & ~0xffull) == ((1 && (base_mid & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2898, __func__); } } while(0);
+    do { if (!((base_low & ~0xffffull) == ((1 && (base_low & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(base_low & ~0xffffull) == ((1 && (base_low & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2899, __func__); } } while(0);
+    do { if (!((seg_limit_low & ~0xffffull) == ((1 && (seg_limit_low & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_limit_low & ~0xffffull) == ((1 && (seg_limit_low & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2900, __func__); } } while(0);
 
     gdt_entry.words[0] = 0
         | (base_high & 0xffull) << 56
@@ -4186,14 +4197,14 @@ idt_entry_interrupt_gate_new(uint64_t offset_63_32, uint64_t offset_31_16, uint6
     idt_entry_t idt_entry;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((offset_63_32 & ~0xffffffffull) == ((1 && (offset_63_32 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(offset_63_32 & ~0xffffffffull) == ((1 && (offset_63_32 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2925, __func__); } } while(0);
-    do { if (!((offset_31_16 & ~0xffffull) == ((1 && (offset_31_16 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(offset_31_16 & ~0xffffull) == ((1 && (offset_31_16 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2926, __func__); } } while(0);
-    do { if (!((present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2927, __func__); } } while(0);
-    do { if (!((dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2928, __func__); } } while(0);
-    do { if (!(((uint64_t)idt_entry_interrupt_gate & ~0xfull) == ((1 && ((uint64_t)idt_entry_interrupt_gate & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)idt_entry_interrupt_gate & ~0xfull) == ((1 && ((uint64_t)idt_entry_interrupt_gate & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2929, __func__); } } while(0);
-    do { if (!((ist & ~0x7ull) == ((1 && (ist & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(ist & ~0x7ull) == ((1 && (ist & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2930, __func__); } } while(0);
-    do { if (!((seg_selector & ~0xffffull) == ((1 && (seg_selector & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_selector & ~0xffffull) == ((1 && (seg_selector & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2931, __func__); } } while(0);
-    do { if (!((offset_15_0 & ~0xffffull) == ((1 && (offset_15_0 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(offset_15_0 & ~0xffffull) == ((1 && (offset_15_0 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2932, __func__); } } while(0);
+    do { if (!((offset_63_32 & ~0xffffffffull) == ((1 && (offset_63_32 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(offset_63_32 & ~0xffffffffull) == ((1 && (offset_63_32 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2936, __func__); } } while(0);
+    do { if (!((offset_31_16 & ~0xffffull) == ((1 && (offset_31_16 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(offset_31_16 & ~0xffffull) == ((1 && (offset_31_16 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2937, __func__); } } while(0);
+    do { if (!((present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((1 && (present & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2938, __func__); } } while(0);
+    do { if (!((dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(dpl & ~0x3ull) == ((1 && (dpl & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2939, __func__); } } while(0);
+    do { if (!(((uint64_t)idt_entry_interrupt_gate & ~0xfull) == ((1 && ((uint64_t)idt_entry_interrupt_gate & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)idt_entry_interrupt_gate & ~0xfull) == ((1 && ((uint64_t)idt_entry_interrupt_gate & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2940, __func__); } } while(0);
+    do { if (!((ist & ~0x7ull) == ((1 && (ist & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(ist & ~0x7ull) == ((1 && (ist & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2941, __func__); } } while(0);
+    do { if (!((seg_selector & ~0xffffull) == ((1 && (seg_selector & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(seg_selector & ~0xffffull) == ((1 && (seg_selector & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2942, __func__); } } while(0);
+    do { if (!((offset_15_0 & ~0xffffull) == ((1 && (offset_15_0 & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(offset_15_0 & ~0xffffull) == ((1 && (offset_15_0 & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2943, __func__); } } while(0);
 
     idt_entry.words[0] = 0
         | (offset_31_16 & 0xffffull) << 48
@@ -4232,7 +4243,7 @@ lookup_fault_invalid_root_new(void) {
     lookup_fault_t lookup_fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)lookup_fault_invalid_root & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_invalid_root & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)lookup_fault_invalid_root & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_invalid_root & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2971, __func__); } } while(0);
+    do { if (!(((uint64_t)lookup_fault_invalid_root & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_invalid_root & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)lookup_fault_invalid_root & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_invalid_root & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2982, __func__); } } while(0);
 
     lookup_fault.words[0] = 0
         | ((uint64_t)lookup_fault_invalid_root & 0x3ull) << 0;
@@ -4246,8 +4257,8 @@ lookup_fault_missing_capability_new(uint64_t bitsLeft) {
     lookup_fault_t lookup_fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2985, __func__); } } while(0);
-    do { if (!(((uint64_t)lookup_fault_missing_capability & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_missing_capability & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)lookup_fault_missing_capability & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_missing_capability & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2986, __func__); } } while(0);
+    do { if (!((bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2996, __func__); } } while(0);
+    do { if (!(((uint64_t)lookup_fault_missing_capability & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_missing_capability & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)lookup_fault_missing_capability & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_missing_capability & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 2997, __func__); } } while(0);
 
     lookup_fault.words[0] = 0
         | (bitsLeft & 0x7full) << 2
@@ -4261,7 +4272,7 @@ static inline uint64_t __attribute__((__const__))
 lookup_fault_missing_capability_get_bitsLeft(lookup_fault_t lookup_fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_missing_capability)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_missing_capability", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3000, __func__); } } while(0);
+    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_missing_capability)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_missing_capability", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3011, __func__); } } while(0);
 
     ret = (lookup_fault.words[0] & 0x1fcull) >> 2;
     /* Possibly sign extend */
@@ -4276,9 +4287,9 @@ lookup_fault_depth_mismatch_new(uint64_t bitsFound, uint64_t bitsLeft) {
     lookup_fault_t lookup_fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((bitsFound & ~0x7full) == ((1 && (bitsFound & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsFound & ~0x7full) == ((1 && (bitsFound & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3015, __func__); } } while(0);
-    do { if (!((bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3016, __func__); } } while(0);
-    do { if (!(((uint64_t)lookup_fault_depth_mismatch & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_depth_mismatch & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)lookup_fault_depth_mismatch & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_depth_mismatch & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3017, __func__); } } while(0);
+    do { if (!((bitsFound & ~0x7full) == ((1 && (bitsFound & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsFound & ~0x7full) == ((1 && (bitsFound & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3026, __func__); } } while(0);
+    do { if (!((bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3027, __func__); } } while(0);
+    do { if (!(((uint64_t)lookup_fault_depth_mismatch & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_depth_mismatch & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)lookup_fault_depth_mismatch & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_depth_mismatch & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3028, __func__); } } while(0);
 
     lookup_fault.words[0] = 0
         | (bitsFound & 0x7full) << 9
@@ -4293,7 +4304,7 @@ static inline uint64_t __attribute__((__const__))
 lookup_fault_depth_mismatch_get_bitsFound(lookup_fault_t lookup_fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_depth_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_depth_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3032, __func__); } } while(0);
+    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_depth_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_depth_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3043, __func__); } } while(0);
 
     ret = (lookup_fault.words[0] & 0xfe00ull) >> 9;
     /* Possibly sign extend */
@@ -4307,7 +4318,7 @@ static inline uint64_t __attribute__((__const__))
 lookup_fault_depth_mismatch_get_bitsLeft(lookup_fault_t lookup_fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_depth_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_depth_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3046, __func__); } } while(0);
+    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_depth_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_depth_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3057, __func__); } } while(0);
 
     ret = (lookup_fault.words[0] & 0x1fcull) >> 2;
     /* Possibly sign extend */
@@ -4322,9 +4333,9 @@ lookup_fault_guard_mismatch_new(uint64_t guardFound, uint64_t bitsLeft, uint64_t
     lookup_fault_t lookup_fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3061, __func__); } } while(0);
-    do { if (!((bitsFound & ~0x7full) == ((1 && (bitsFound & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsFound & ~0x7full) == ((1 && (bitsFound & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3062, __func__); } } while(0);
-    do { if (!(((uint64_t)lookup_fault_guard_mismatch & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_guard_mismatch & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)lookup_fault_guard_mismatch & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_guard_mismatch & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3063, __func__); } } while(0);
+    do { if (!((bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsLeft & ~0x7full) == ((1 && (bitsLeft & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3072, __func__); } } while(0);
+    do { if (!((bitsFound & ~0x7full) == ((1 && (bitsFound & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("(bitsFound & ~0x7full) == ((1 && (bitsFound & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3073, __func__); } } while(0);
+    do { if (!(((uint64_t)lookup_fault_guard_mismatch & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_guard_mismatch & (1ull << 47))) ? 0x0 : 0))) { _assert_fail("((uint64_t)lookup_fault_guard_mismatch & ~0x3ull) == ((1 && ((uint64_t)lookup_fault_guard_mismatch & (1ull << 47))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3074, __func__); } } while(0);
 
     lookup_fault.words[0] = 0
         | (bitsLeft & 0x7full) << 9
@@ -4340,7 +4351,7 @@ static inline uint64_t __attribute__((__const__))
 lookup_fault_guard_mismatch_get_guardFound(lookup_fault_t lookup_fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3079, __func__); } } while(0);
+    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3090, __func__); } } while(0);
 
     ret = (lookup_fault.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -4354,7 +4365,7 @@ static inline uint64_t __attribute__((__const__))
 lookup_fault_guard_mismatch_get_bitsLeft(lookup_fault_t lookup_fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3093, __func__); } } while(0);
+    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3104, __func__); } } while(0);
 
     ret = (lookup_fault.words[0] & 0xfe00ull) >> 9;
     /* Possibly sign extend */
@@ -4368,7 +4379,7 @@ static inline uint64_t __attribute__((__const__))
 lookup_fault_guard_mismatch_get_bitsFound(lookup_fault_t lookup_fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3107, __func__); } } while(0);
+    do { if (!(((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch)) { _assert_fail("((lookup_fault.words[0] >> 0) & 0x3) == lookup_fault_guard_mismatch", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3118, __func__); } } while(0);
 
     ret = (lookup_fault.words[0] & 0x1fcull) >> 2;
     /* Possibly sign extend */
@@ -4399,15 +4410,15 @@ pde_pde_pt_new(uint64_t xd, uint64_t pt_base_address, uint64_t accessed, uint64_
     pde_t pde;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3138, __func__); } } while(0);
-    do { if (!((pt_base_address & ~0x7fffffffff000ull) == ((0 && (pt_base_address & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(pt_base_address & ~0x7fffffffff000ull) == ((0 && (pt_base_address & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3139, __func__); } } while(0);
-    do { if (!(((uint64_t)pde_pde_pt & ~0x1ull) == ((0 && ((uint64_t)pde_pde_pt & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)pde_pde_pt & ~0x1ull) == ((0 && ((uint64_t)pde_pde_pt & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3140, __func__); } } while(0);
-    do { if (!((accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3141, __func__); } } while(0);
-    do { if (!((cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3142, __func__); } } while(0);
-    do { if (!((write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3143, __func__); } } while(0);
-    do { if (!((super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3144, __func__); } } while(0);
-    do { if (!((read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3145, __func__); } } while(0);
-    do { if (!((present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3146, __func__); } } while(0);
+    do { if (!((xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3149, __func__); } } while(0);
+    do { if (!((pt_base_address & ~0x7fffffffff000ull) == ((0 && (pt_base_address & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(pt_base_address & ~0x7fffffffff000ull) == ((0 && (pt_base_address & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3150, __func__); } } while(0);
+    do { if (!(((uint64_t)pde_pde_pt & ~0x1ull) == ((0 && ((uint64_t)pde_pde_pt & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)pde_pde_pt & ~0x1ull) == ((0 && ((uint64_t)pde_pde_pt & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3151, __func__); } } while(0);
+    do { if (!((accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3152, __func__); } } while(0);
+    do { if (!((cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3153, __func__); } } while(0);
+    do { if (!((write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3154, __func__); } } while(0);
+    do { if (!((super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3155, __func__); } } while(0);
+    do { if (!((read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3156, __func__); } } while(0);
+    do { if (!((present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3157, __func__); } } while(0);
 
     pde.words[0] = 0
         | (xd & 0x1ull) << 63
@@ -4427,7 +4438,7 @@ static inline uint64_t __attribute__((__pure__))
 pde_pde_pt_ptr_get_pt_base_address(pde_t *pde_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_pt)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_pt", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3166, __func__); } } while(0);
+    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_pt)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_pt", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3177, __func__); } } while(0);
 
     ret = (pde_ptr->words[0] & 0x7fffffffff000ull) << 0;
     /* Possibly sign extend */
@@ -4441,7 +4452,7 @@ static inline uint64_t __attribute__((__pure__))
 pde_pde_pt_ptr_get_present(pde_t *pde_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_pt)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_pt", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3180, __func__); } } while(0);
+    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_pt)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_pt", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3191, __func__); } } while(0);
 
     ret = (pde_ptr->words[0] & 0x1ull) >> 0;
     /* Possibly sign extend */
@@ -4456,18 +4467,18 @@ pde_pde_large_new(uint64_t xd, uint64_t page_base_address, uint64_t pat, uint64_
     pde_t pde;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3195, __func__); } } while(0);
-    do { if (!((page_base_address & ~0x7ffffffe00000ull) == ((0 && (page_base_address & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(page_base_address & ~0x7ffffffe00000ull) == ((0 && (page_base_address & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3196, __func__); } } while(0);
-    do { if (!((pat & ~0x1ull) == ((0 && (pat & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(pat & ~0x1ull) == ((0 && (pat & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3197, __func__); } } while(0);
-    do { if (!((global & ~0x1ull) == ((0 && (global & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(global & ~0x1ull) == ((0 && (global & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3198, __func__); } } while(0);
-    do { if (!(((uint64_t)pde_pde_large & ~0x1ull) == ((0 && ((uint64_t)pde_pde_large & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)pde_pde_large & ~0x1ull) == ((0 && ((uint64_t)pde_pde_large & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3199, __func__); } } while(0);
-    do { if (!((dirty & ~0x1ull) == ((0 && (dirty & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(dirty & ~0x1ull) == ((0 && (dirty & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3200, __func__); } } while(0);
-    do { if (!((accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3201, __func__); } } while(0);
-    do { if (!((cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3202, __func__); } } while(0);
-    do { if (!((write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3203, __func__); } } while(0);
-    do { if (!((super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3204, __func__); } } while(0);
-    do { if (!((read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3205, __func__); } } while(0);
-    do { if (!((present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3206, __func__); } } while(0);
+    do { if (!((xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3206, __func__); } } while(0);
+    do { if (!((page_base_address & ~0x7ffffffe00000ull) == ((0 && (page_base_address & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(page_base_address & ~0x7ffffffe00000ull) == ((0 && (page_base_address & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3207, __func__); } } while(0);
+    do { if (!((pat & ~0x1ull) == ((0 && (pat & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(pat & ~0x1ull) == ((0 && (pat & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3208, __func__); } } while(0);
+    do { if (!((global & ~0x1ull) == ((0 && (global & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(global & ~0x1ull) == ((0 && (global & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3209, __func__); } } while(0);
+    do { if (!(((uint64_t)pde_pde_large & ~0x1ull) == ((0 && ((uint64_t)pde_pde_large & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)pde_pde_large & ~0x1ull) == ((0 && ((uint64_t)pde_pde_large & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3210, __func__); } } while(0);
+    do { if (!((dirty & ~0x1ull) == ((0 && (dirty & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(dirty & ~0x1ull) == ((0 && (dirty & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3211, __func__); } } while(0);
+    do { if (!((accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3212, __func__); } } while(0);
+    do { if (!((cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3213, __func__); } } while(0);
+    do { if (!((write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3214, __func__); } } while(0);
+    do { if (!((super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3215, __func__); } } while(0);
+    do { if (!((read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3216, __func__); } } while(0);
+    do { if (!((present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3217, __func__); } } while(0);
 
     pde.words[0] = 0
         | (xd & 0x1ull) << 63
@@ -4490,7 +4501,7 @@ static inline uint64_t __attribute__((__pure__))
 pde_pde_large_ptr_get_xd(pde_t *pde_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3229, __func__); } } while(0);
+    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3240, __func__); } } while(0);
 
     ret = (pde_ptr->words[0] & 0x8000000000000000ull) >> 63;
     /* Possibly sign extend */
@@ -4504,7 +4515,7 @@ static inline uint64_t __attribute__((__pure__))
 pde_pde_large_ptr_get_page_base_address(pde_t *pde_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3243, __func__); } } while(0);
+    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3254, __func__); } } while(0);
 
     ret = (pde_ptr->words[0] & 0x7ffffffe00000ull) << 0;
     /* Possibly sign extend */
@@ -4518,7 +4529,7 @@ static inline uint64_t __attribute__((__pure__))
 pde_pde_large_ptr_get_cache_disabled(pde_t *pde_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3257, __func__); } } while(0);
+    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3268, __func__); } } while(0);
 
     ret = (pde_ptr->words[0] & 0x10ull) >> 4;
     /* Possibly sign extend */
@@ -4532,7 +4543,7 @@ static inline uint64_t __attribute__((__pure__))
 pde_pde_large_ptr_get_super_user(pde_t *pde_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3271, __func__); } } while(0);
+    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3282, __func__); } } while(0);
 
     ret = (pde_ptr->words[0] & 0x4ull) >> 2;
     /* Possibly sign extend */
@@ -4546,7 +4557,7 @@ static inline uint64_t __attribute__((__pure__))
 pde_pde_large_ptr_get_read_write(pde_t *pde_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3285, __func__); } } while(0);
+    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3296, __func__); } } while(0);
 
     ret = (pde_ptr->words[0] & 0x2ull) >> 1;
     /* Possibly sign extend */
@@ -4560,7 +4571,7 @@ static inline uint64_t __attribute__((__pure__))
 pde_pde_large_ptr_get_present(pde_t *pde_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3299, __func__); } } while(0);
+    do { if (!(((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large)) { _assert_fail("((pde_ptr->words[0] >> 7) & 0x1) == pde_pde_large", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3310, __func__); } } while(0);
 
     ret = (pde_ptr->words[0] & 0x1ull) >> 0;
     /* Possibly sign extend */
@@ -4591,18 +4602,18 @@ pdpte_pdpte_1g_new(uint64_t xd, uint64_t page_base_address, uint64_t pat, uint64
     pdpte_t pdpte;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3330, __func__); } } while(0);
-    do { if (!((page_base_address & ~0x7ffffc0000000ull) == ((0 && (page_base_address & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(page_base_address & ~0x7ffffc0000000ull) == ((0 && (page_base_address & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3331, __func__); } } while(0);
-    do { if (!((pat & ~0x1ull) == ((0 && (pat & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(pat & ~0x1ull) == ((0 && (pat & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3332, __func__); } } while(0);
-    do { if (!((global & ~0x1ull) == ((0 && (global & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(global & ~0x1ull) == ((0 && (global & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3333, __func__); } } while(0);
-    do { if (!(((uint64_t)pdpte_pdpte_1g & ~0x1ull) == ((0 && ((uint64_t)pdpte_pdpte_1g & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)pdpte_pdpte_1g & ~0x1ull) == ((0 && ((uint64_t)pdpte_pdpte_1g & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3334, __func__); } } while(0);
-    do { if (!((dirty & ~0x1ull) == ((0 && (dirty & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(dirty & ~0x1ull) == ((0 && (dirty & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3335, __func__); } } while(0);
-    do { if (!((accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3336, __func__); } } while(0);
-    do { if (!((cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3337, __func__); } } while(0);
-    do { if (!((write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3338, __func__); } } while(0);
-    do { if (!((super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3339, __func__); } } while(0);
-    do { if (!((read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3340, __func__); } } while(0);
-    do { if (!((present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3341, __func__); } } while(0);
+    do { if (!((xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3341, __func__); } } while(0);
+    do { if (!((page_base_address & ~0x7ffffc0000000ull) == ((0 && (page_base_address & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(page_base_address & ~0x7ffffc0000000ull) == ((0 && (page_base_address & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3342, __func__); } } while(0);
+    do { if (!((pat & ~0x1ull) == ((0 && (pat & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(pat & ~0x1ull) == ((0 && (pat & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3343, __func__); } } while(0);
+    do { if (!((global & ~0x1ull) == ((0 && (global & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(global & ~0x1ull) == ((0 && (global & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3344, __func__); } } while(0);
+    do { if (!(((uint64_t)pdpte_pdpte_1g & ~0x1ull) == ((0 && ((uint64_t)pdpte_pdpte_1g & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)pdpte_pdpte_1g & ~0x1ull) == ((0 && ((uint64_t)pdpte_pdpte_1g & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3345, __func__); } } while(0);
+    do { if (!((dirty & ~0x1ull) == ((0 && (dirty & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(dirty & ~0x1ull) == ((0 && (dirty & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3346, __func__); } } while(0);
+    do { if (!((accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3347, __func__); } } while(0);
+    do { if (!((cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3348, __func__); } } while(0);
+    do { if (!((write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3349, __func__); } } while(0);
+    do { if (!((super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3350, __func__); } } while(0);
+    do { if (!((read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3351, __func__); } } while(0);
+    do { if (!((present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3352, __func__); } } while(0);
 
     pdpte.words[0] = 0
         | (xd & 0x1ull) << 63
@@ -4625,7 +4636,7 @@ static inline uint64_t __attribute__((__pure__))
 pdpte_pdpte_1g_ptr_get_xd(pdpte_t *pdpte_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3364, __func__); } } while(0);
+    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3375, __func__); } } while(0);
 
     ret = (pdpte_ptr->words[0] & 0x8000000000000000ull) >> 63;
     /* Possibly sign extend */
@@ -4639,7 +4650,7 @@ static inline uint64_t __attribute__((__pure__))
 pdpte_pdpte_1g_ptr_get_page_base_address(pdpte_t *pdpte_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3378, __func__); } } while(0);
+    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3389, __func__); } } while(0);
 
     ret = (pdpte_ptr->words[0] & 0x7ffffc0000000ull) << 0;
     /* Possibly sign extend */
@@ -4653,7 +4664,7 @@ static inline uint64_t __attribute__((__pure__))
 pdpte_pdpte_1g_ptr_get_cache_disabled(pdpte_t *pdpte_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3392, __func__); } } while(0);
+    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3403, __func__); } } while(0);
 
     ret = (pdpte_ptr->words[0] & 0x10ull) >> 4;
     /* Possibly sign extend */
@@ -4667,7 +4678,7 @@ static inline uint64_t __attribute__((__pure__))
 pdpte_pdpte_1g_ptr_get_super_user(pdpte_t *pdpte_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3406, __func__); } } while(0);
+    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3417, __func__); } } while(0);
 
     ret = (pdpte_ptr->words[0] & 0x4ull) >> 2;
     /* Possibly sign extend */
@@ -4681,7 +4692,7 @@ static inline uint64_t __attribute__((__pure__))
 pdpte_pdpte_1g_ptr_get_read_write(pdpte_t *pdpte_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3420, __func__); } } while(0);
+    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3431, __func__); } } while(0);
 
     ret = (pdpte_ptr->words[0] & 0x2ull) >> 1;
     /* Possibly sign extend */
@@ -4695,7 +4706,7 @@ static inline uint64_t __attribute__((__pure__))
 pdpte_pdpte_1g_ptr_get_present(pdpte_t *pdpte_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3434, __func__); } } while(0);
+    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_1g", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3445, __func__); } } while(0);
 
     ret = (pdpte_ptr->words[0] & 0x1ull) >> 0;
     /* Possibly sign extend */
@@ -4710,15 +4721,15 @@ pdpte_pdpte_pd_new(uint64_t xd, uint64_t pd_base_address, uint64_t accessed, uin
     pdpte_t pdpte;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3449, __func__); } } while(0);
-    do { if (!((pd_base_address & ~0x7fffffffff000ull) == ((0 && (pd_base_address & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(pd_base_address & ~0x7fffffffff000ull) == ((0 && (pd_base_address & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3450, __func__); } } while(0);
-    do { if (!(((uint64_t)pdpte_pdpte_pd & ~0x1ull) == ((0 && ((uint64_t)pdpte_pdpte_pd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)pdpte_pdpte_pd & ~0x1ull) == ((0 && ((uint64_t)pdpte_pdpte_pd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3451, __func__); } } while(0);
-    do { if (!((accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3452, __func__); } } while(0);
-    do { if (!((cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3453, __func__); } } while(0);
-    do { if (!((write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3454, __func__); } } while(0);
-    do { if (!((super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3455, __func__); } } while(0);
-    do { if (!((read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3456, __func__); } } while(0);
-    do { if (!((present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3457, __func__); } } while(0);
+    do { if (!((xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(xd & ~0x1ull) == ((0 && (xd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3460, __func__); } } while(0);
+    do { if (!((pd_base_address & ~0x7fffffffff000ull) == ((0 && (pd_base_address & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(pd_base_address & ~0x7fffffffff000ull) == ((0 && (pd_base_address & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3461, __func__); } } while(0);
+    do { if (!(((uint64_t)pdpte_pdpte_pd & ~0x1ull) == ((0 && ((uint64_t)pdpte_pdpte_pd & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)pdpte_pdpte_pd & ~0x1ull) == ((0 && ((uint64_t)pdpte_pdpte_pd & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3462, __func__); } } while(0);
+    do { if (!((accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(accessed & ~0x1ull) == ((0 && (accessed & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3463, __func__); } } while(0);
+    do { if (!((cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(cache_disabled & ~0x1ull) == ((0 && (cache_disabled & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3464, __func__); } } while(0);
+    do { if (!((write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(write_through & ~0x1ull) == ((0 && (write_through & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3465, __func__); } } while(0);
+    do { if (!((super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(super_user & ~0x1ull) == ((0 && (super_user & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3466, __func__); } } while(0);
+    do { if (!((read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(read_write & ~0x1ull) == ((0 && (read_write & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3467, __func__); } } while(0);
+    do { if (!((present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(present & ~0x1ull) == ((0 && (present & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3468, __func__); } } while(0);
 
     pdpte.words[0] = 0
         | (xd & 0x1ull) << 63
@@ -4738,7 +4749,7 @@ static inline uint64_t __attribute__((__pure__))
 pdpte_pdpte_pd_ptr_get_pd_base_address(pdpte_t *pdpte_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_pd)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_pd", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3477, __func__); } } while(0);
+    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_pd)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_pd", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3488, __func__); } } while(0);
 
     ret = (pdpte_ptr->words[0] & 0x7fffffffff000ull) << 0;
     /* Possibly sign extend */
@@ -4752,7 +4763,7 @@ static inline uint64_t __attribute__((__pure__))
 pdpte_pdpte_pd_ptr_get_present(pdpte_t *pdpte_ptr) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_pd)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_pd", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3491, __func__); } } while(0);
+    do { if (!(((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_pd)) { _assert_fail("((pdpte_ptr->words[0] >> 7) & 0x1) == pdpte_pdpte_pd", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3502, __func__); } } while(0);
 
     ret = (pdpte_ptr->words[0] & 0x1ull) >> 0;
     /* Possibly sign extend */
@@ -4786,7 +4797,7 @@ seL4_Fault_NullFault_new(void) {
     seL4_Fault_t seL4_Fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)seL4_Fault_NullFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_NullFault & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_NullFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_NullFault & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3525, __func__); } } while(0);
+    do { if (!(((uint64_t)seL4_Fault_NullFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_NullFault & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_NullFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_NullFault & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3536, __func__); } } while(0);
 
     seL4_Fault.words[0] = 0
         | ((uint64_t)seL4_Fault_NullFault & 0xfull) << 0;
@@ -4800,8 +4811,8 @@ seL4_Fault_CapFault_new(uint64_t address, uint64_t inReceivePhase) {
     seL4_Fault_t seL4_Fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((inReceivePhase & ~0x1ull) == ((0 && (inReceivePhase & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(inReceivePhase & ~0x1ull) == ((0 && (inReceivePhase & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3539, __func__); } } while(0);
-    do { if (!(((uint64_t)seL4_Fault_CapFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_CapFault & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_CapFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_CapFault & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3540, __func__); } } while(0);
+    do { if (!((inReceivePhase & ~0x1ull) == ((0 && (inReceivePhase & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(inReceivePhase & ~0x1ull) == ((0 && (inReceivePhase & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3550, __func__); } } while(0);
+    do { if (!(((uint64_t)seL4_Fault_CapFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_CapFault & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_CapFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_CapFault & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3551, __func__); } } while(0);
 
     seL4_Fault.words[0] = 0
         | (inReceivePhase & 0x1ull) << 63
@@ -4816,7 +4827,7 @@ static inline uint64_t __attribute__((__const__))
 seL4_Fault_CapFault_get_address(seL4_Fault_t seL4_Fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_CapFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_CapFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3555, __func__); } } while(0);
+    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_CapFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_CapFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3566, __func__); } } while(0);
 
     ret = (seL4_Fault.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -4830,7 +4841,7 @@ static inline uint64_t __attribute__((__const__))
 seL4_Fault_CapFault_get_inReceivePhase(seL4_Fault_t seL4_Fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_CapFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_CapFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3569, __func__); } } while(0);
+    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_CapFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_CapFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3580, __func__); } } while(0);
 
     ret = (seL4_Fault.words[0] & 0x8000000000000000ull) >> 63;
     /* Possibly sign extend */
@@ -4845,7 +4856,7 @@ seL4_Fault_UnknownSyscall_new(uint64_t syscallNumber) {
     seL4_Fault_t seL4_Fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint64_t)seL4_Fault_UnknownSyscall & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_UnknownSyscall & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_UnknownSyscall & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_UnknownSyscall & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3584, __func__); } } while(0);
+    do { if (!(((uint64_t)seL4_Fault_UnknownSyscall & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_UnknownSyscall & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_UnknownSyscall & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_UnknownSyscall & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3595, __func__); } } while(0);
 
     seL4_Fault.words[0] = 0
         | ((uint64_t)seL4_Fault_UnknownSyscall & 0xfull) << 0;
@@ -4859,7 +4870,7 @@ static inline uint64_t __attribute__((__const__))
 seL4_Fault_UnknownSyscall_get_syscallNumber(seL4_Fault_t seL4_Fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UnknownSyscall)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UnknownSyscall", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3598, __func__); } } while(0);
+    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UnknownSyscall)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UnknownSyscall", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3609, __func__); } } while(0);
 
     ret = (seL4_Fault.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -4874,9 +4885,9 @@ seL4_Fault_UserException_new(uint64_t number, uint64_t code) {
     seL4_Fault_t seL4_Fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((number & ~0xffffffffull) == ((0 && (number & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(number & ~0xffffffffull) == ((0 && (number & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3613, __func__); } } while(0);
-    do { if (!((code & ~0xfffffffull) == ((0 && (code & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(code & ~0xfffffffull) == ((0 && (code & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3614, __func__); } } while(0);
-    do { if (!(((uint64_t)seL4_Fault_UserException & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_UserException & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_UserException & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_UserException & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3615, __func__); } } while(0);
+    do { if (!((number & ~0xffffffffull) == ((0 && (number & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(number & ~0xffffffffull) == ((0 && (number & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3624, __func__); } } while(0);
+    do { if (!((code & ~0xfffffffull) == ((0 && (code & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(code & ~0xfffffffull) == ((0 && (code & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3625, __func__); } } while(0);
+    do { if (!(((uint64_t)seL4_Fault_UserException & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_UserException & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_UserException & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_UserException & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3626, __func__); } } while(0);
 
     seL4_Fault.words[0] = 0
         | (number & 0xffffffffull) << 32
@@ -4891,7 +4902,7 @@ static inline uint64_t __attribute__((__const__))
 seL4_Fault_UserException_get_number(seL4_Fault_t seL4_Fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UserException)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UserException", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3630, __func__); } } while(0);
+    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UserException)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UserException", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3641, __func__); } } while(0);
 
     ret = (seL4_Fault.words[0] & 0xffffffff00000000ull) >> 32;
     /* Possibly sign extend */
@@ -4905,7 +4916,7 @@ static inline uint64_t __attribute__((__const__))
 seL4_Fault_UserException_get_code(seL4_Fault_t seL4_Fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UserException)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UserException", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3644, __func__); } } while(0);
+    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UserException)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_UserException", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3655, __func__); } } while(0);
 
     ret = (seL4_Fault.words[0] & 0xfffffff0ull) >> 4;
     /* Possibly sign extend */
@@ -4920,9 +4931,9 @@ seL4_Fault_VMFault_new(uint64_t address, uint64_t FSR, uint64_t instructionFault
     seL4_Fault_t seL4_Fault;
 
     /* fail if user has passed bits that we will override */
-    do { if (!((FSR & ~0x1full) == ((0 && (FSR & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(FSR & ~0x1full) == ((0 && (FSR & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3659, __func__); } } while(0);
-    do { if (!((instructionFault & ~0x1ull) == ((0 && (instructionFault & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(instructionFault & ~0x1ull) == ((0 && (instructionFault & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3660, __func__); } } while(0);
-    do { if (!(((uint64_t)seL4_Fault_VMFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_VMFault & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_VMFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_VMFault & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3661, __func__); } } while(0);
+    do { if (!((FSR & ~0x1full) == ((0 && (FSR & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(FSR & ~0x1full) == ((0 && (FSR & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3670, __func__); } } while(0);
+    do { if (!((instructionFault & ~0x1ull) == ((0 && (instructionFault & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("(instructionFault & ~0x1ull) == ((0 && (instructionFault & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3671, __func__); } } while(0);
+    do { if (!(((uint64_t)seL4_Fault_VMFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_VMFault & (1ull << 50))) ? 0x0 : 0))) { _assert_fail("((uint64_t)seL4_Fault_VMFault & ~0xfull) == ((0 && ((uint64_t)seL4_Fault_VMFault & (1ull << 50))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3672, __func__); } } while(0);
 
     seL4_Fault.words[0] = 0
         | (FSR & 0x1full) << 27
@@ -4938,7 +4949,7 @@ static inline uint64_t __attribute__((__const__))
 seL4_Fault_VMFault_get_address(seL4_Fault_t seL4_Fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3677, __func__); } } while(0);
+    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3688, __func__); } } while(0);
 
     ret = (seL4_Fault.words[1] & 0xffffffffffffffffull) >> 0;
     /* Possibly sign extend */
@@ -4952,7 +4963,7 @@ static inline uint64_t __attribute__((__const__))
 seL4_Fault_VMFault_get_FSR(seL4_Fault_t seL4_Fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3691, __func__); } } while(0);
+    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3702, __func__); } } while(0);
 
     ret = (seL4_Fault.words[0] & 0xf8000000ull) >> 27;
     /* Possibly sign extend */
@@ -4966,7 +4977,7 @@ static inline uint64_t __attribute__((__const__))
 seL4_Fault_VMFault_get_instructionFault(seL4_Fault_t seL4_Fault) {
     uint64_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3705, __func__); } } while(0);
+    do { if (!(((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault)) { _assert_fail("((seL4_Fault.words[0] >> 0) & 0xf) == seL4_Fault_VMFault", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3716, __func__); } } while(0);
 
     ret = (seL4_Fault.words[0] & 0x80000ull) >> 19;
     /* Possibly sign extend */
@@ -4999,7 +5010,7 @@ x86_irq_state_irq_free_new(void) {
     x86_irq_state_t x86_irq_state;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint32_t)x86_irq_state_irq_free & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_free & (1u << 31))) ? 0x0 : 0))) { _assert_fail("((uint32_t)x86_irq_state_irq_free & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_free & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3738, __func__); } } while(0);
+    do { if (!(((uint32_t)x86_irq_state_irq_free & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_free & (1u << 31))) ? 0x0 : 0))) { _assert_fail("((uint32_t)x86_irq_state_irq_free & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_free & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3749, __func__); } } while(0);
 
     x86_irq_state.words[0] = 0;
     x86_irq_state.words[1] = 0
@@ -5013,12 +5024,12 @@ x86_irq_state_irq_ioapic_new(uint32_t id, uint32_t pin, uint32_t level, uint32_t
     x86_irq_state_t x86_irq_state;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint32_t)x86_irq_state_irq_ioapic & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_ioapic & (1u << 31))) ? 0x0 : 0))) { _assert_fail("((uint32_t)x86_irq_state_irq_ioapic & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_ioapic & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3752, __func__); } } while(0);
-    do { if (!((id & ~0x1fu) == ((0 && (id & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(id & ~0x1fu) == ((0 && (id & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3753, __func__); } } while(0);
-    do { if (!((pin & ~0x1fu) == ((0 && (pin & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(pin & ~0x1fu) == ((0 && (pin & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3754, __func__); } } while(0);
-    do { if (!((level & ~0x1u) == ((0 && (level & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(level & ~0x1u) == ((0 && (level & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3755, __func__); } } while(0);
-    do { if (!((polarity_low & ~0x1u) == ((0 && (polarity_low & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(polarity_low & ~0x1u) == ((0 && (polarity_low & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3756, __func__); } } while(0);
-    do { if (!((masked & ~0x1u) == ((0 && (masked & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(masked & ~0x1u) == ((0 && (masked & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3757, __func__); } } while(0);
+    do { if (!(((uint32_t)x86_irq_state_irq_ioapic & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_ioapic & (1u << 31))) ? 0x0 : 0))) { _assert_fail("((uint32_t)x86_irq_state_irq_ioapic & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_ioapic & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3763, __func__); } } while(0);
+    do { if (!((id & ~0x1fu) == ((0 && (id & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(id & ~0x1fu) == ((0 && (id & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3764, __func__); } } while(0);
+    do { if (!((pin & ~0x1fu) == ((0 && (pin & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(pin & ~0x1fu) == ((0 && (pin & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3765, __func__); } } while(0);
+    do { if (!((level & ~0x1u) == ((0 && (level & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(level & ~0x1u) == ((0 && (level & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3766, __func__); } } while(0);
+    do { if (!((polarity_low & ~0x1u) == ((0 && (polarity_low & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(polarity_low & ~0x1u) == ((0 && (polarity_low & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3767, __func__); } } while(0);
+    do { if (!((masked & ~0x1u) == ((0 && (masked & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(masked & ~0x1u) == ((0 && (masked & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3768, __func__); } } while(0);
 
     x86_irq_state.words[0] = 0;
     x86_irq_state.words[1] = 0
@@ -5036,7 +5047,7 @@ static inline uint32_t __attribute__((__const__))
 x86_irq_state_irq_ioapic_get_id(x86_irq_state_t x86_irq_state) {
     uint32_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic)) { _assert_fail("((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3775, __func__); } } while(0);
+    do { if (!(((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic)) { _assert_fail("((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3786, __func__); } } while(0);
 
     ret = (x86_irq_state.words[1] & 0xf800000u) >> 23;
     /* Possibly sign extend */
@@ -5050,7 +5061,7 @@ static inline uint32_t __attribute__((__const__))
 x86_irq_state_irq_ioapic_get_pin(x86_irq_state_t x86_irq_state) {
     uint32_t ret;
     /* fail if union does not have the expected tag */
-    do { if (!(((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic)) { _assert_fail("((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3789, __func__); } } while(0);
+    do { if (!(((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic)) { _assert_fail("((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3800, __func__); } } while(0);
 
     ret = (x86_irq_state.words[1] & 0x7c0000u) >> 18;
     /* Possibly sign extend */
@@ -5063,9 +5074,9 @@ x86_irq_state_irq_ioapic_get_pin(x86_irq_state_t x86_irq_state) {
 static inline x86_irq_state_t __attribute__((__const__))
 x86_irq_state_irq_ioapic_set_masked(x86_irq_state_t x86_irq_state, uint32_t v32) {
     /* fail if union does not have the expected tag */
-    do { if (!(((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic)) { _assert_fail("((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3802, __func__); } } while(0);
+    do { if (!(((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic)) { _assert_fail("((x86_irq_state.words[1] >> 28) & 0xf) == x86_irq_state_irq_ioapic", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3813, __func__); } } while(0);
     /* fail if user has passed bits that we will override */
-    do { if (!((((~0x8000u >> 15 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x8000u >> 15 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3804, __func__); } } while(0);
+    do { if (!((((~0x8000u >> 15 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0))) { _assert_fail("(((~0x8000u >> 15 ) | 0x0) & v32) == ((0 && (v32 & (1u << (31)))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3815, __func__); } } while(0);
 
     x86_irq_state.words[1] &= ~0x8000u;
     x86_irq_state.words[1] |= (v32 << 15) & 0x8000u;
@@ -5077,10 +5088,10 @@ x86_irq_state_irq_msi_new(uint32_t bus, uint32_t dev, uint32_t func, uint32_t ha
     x86_irq_state_t x86_irq_state;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint32_t)x86_irq_state_irq_msi & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_msi & (1u << 31))) ? 0x0 : 0))) { _assert_fail("((uint32_t)x86_irq_state_irq_msi & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_msi & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3816, __func__); } } while(0);
-    do { if (!((bus & ~0xffu) == ((0 && (bus & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(bus & ~0xffu) == ((0 && (bus & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3817, __func__); } } while(0);
-    do { if (!((dev & ~0x1fu) == ((0 && (dev & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(dev & ~0x1fu) == ((0 && (dev & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3818, __func__); } } while(0);
-    do { if (!((func & ~0x7u) == ((0 && (func & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(func & ~0x7u) == ((0 && (func & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3819, __func__); } } while(0);
+    do { if (!(((uint32_t)x86_irq_state_irq_msi & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_msi & (1u << 31))) ? 0x0 : 0))) { _assert_fail("((uint32_t)x86_irq_state_irq_msi & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_msi & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3827, __func__); } } while(0);
+    do { if (!((bus & ~0xffu) == ((0 && (bus & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(bus & ~0xffu) == ((0 && (bus & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3828, __func__); } } while(0);
+    do { if (!((dev & ~0x1fu) == ((0 && (dev & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(dev & ~0x1fu) == ((0 && (dev & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3829, __func__); } } while(0);
+    do { if (!((func & ~0x7u) == ((0 && (func & (1u << 31))) ? 0x0 : 0))) { _assert_fail("(func & ~0x7u) == ((0 && (func & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3830, __func__); } } while(0);
 
     x86_irq_state.words[0] = 0
         | handle << 0;
@@ -5098,7 +5109,7 @@ x86_irq_state_irq_reserved_new(void) {
     x86_irq_state_t x86_irq_state;
 
     /* fail if user has passed bits that we will override */
-    do { if (!(((uint32_t)x86_irq_state_irq_reserved & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_reserved & (1u << 31))) ? 0x0 : 0))) { _assert_fail("((uint32_t)x86_irq_state_irq_reserved & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_reserved & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3837, __func__); } } while(0);
+    do { if (!(((uint32_t)x86_irq_state_irq_reserved & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_reserved & (1u << 31))) ? 0x0 : 0))) { _assert_fail("((uint32_t)x86_irq_state_irq_reserved & ~0xfu) == ((0 && ((uint32_t)x86_irq_state_irq_reserved & (1u << 31))) ? 0x0 : 0)", "C:/Users/Akash.J/Documents/Os Kash Try/build-sel4-test/generated/arch/object/structures_gen.h", 3848, __func__); } } while(0);
 
     x86_irq_state.words[0] = 0;
     x86_irq_state.words[1] = 0
@@ -8592,9 +8603,9 @@ uint32_t __attribute__((__const__)) SuperUserFromVMRights(vm_rights_t vm_rights)
  * implementations for 32-bit and 64-bit.
  */
 
-pte_t __attribute__((__const__)) makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
+pte_t makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
 pte_t __attribute__((__const__)) makeUserPTEInvalid(void);
-pde_t __attribute__((__const__)) makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
+pde_t makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
 pde_t __attribute__((__const__)) makeUserPDEPageTable(paddr_t paddr, vm_attributes_t vm_attr);
 pde_t __attribute__((__const__)) makeUserPDEInvalid(void);
 
@@ -11192,6 +11203,7 @@ typedef enum {
     SEL4_BOOTINFO_HEADER_X86_FRAMEBUFFER = 4,
     SEL4_BOOTINFO_HEADER_X86_TSC_FREQ = 5, /* frequency is in MHz */
     SEL4_BOOTINFO_HEADER_FDT = 6, /* device tree */
+    SEL4_BOOTINFO_HEADER_X86_CPU_PROT = 7, /* CR0, CR4, IA32_EFER (3x uint64_t) */
     /* Add more IDs here, the two elements below must always be at the end. */
     SEL4_BOOTINFO_HEADER_NUM,
     _enum_pad_seL4_BootInfoID = ((1ULL << ((sizeof(long)*8) - 1)) - 1)
@@ -12802,10 +12814,11 @@ static pdpte_t __attribute__((__const__)) makeUserPDPTEInvalid(void)
            );
 }
 
-pde_t __attribute__((__const__)) makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+pde_t makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
 {
+    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(0xC0000080) & (1ul << (11)))) ? 1 : 0;
     return pde_pde_large_new(
-               0, /* xd                   */
+               xd, /* xd                   */
                paddr, /* page_base_address    */
                vm_attributes_get_x86PATBit(vm_attr), /* pat                  */
                0, /* global               */
@@ -12851,10 +12864,11 @@ pde_t __attribute__((__const__)) makeUserPDEInvalid(void)
            );
 }
 
-pte_t __attribute__((__const__)) makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+pte_t makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
 {
+    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(0xC0000080) & (1ul << (11)))) ? 1 : 0;
     return pte_new(
-               0, /* xd                   */
+               xd, /* xd                   */
                paddr, /* page_base_address    */
                0, /* global               */
                vm_attributes_get_x86PATBit(vm_attr), /* pat                  */
@@ -13051,7 +13065,7 @@ static exception_t decodeX64PageDirectoryInvocation(
     if (label == X86PageDirectoryUnmap) {
         if (!isFinalCapability(cte)) {
             current_syscall_error.type = seL4_RevokeFirst;
-            do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PageDirectory: Cannot unmap if more than one cap exist." ">>" "" "\n", 0lu, __func__, 1152, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+            do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PageDirectory: Cannot unmap if more than one cap exist." ">>" "" "\n", 0lu, __func__, 1154, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
             return EXCEPTION_SYSCALL_ERROR;
         }
         setThreadState(ksCurThread, ThreadState_Restart);
@@ -13060,19 +13074,19 @@ static exception_t decodeX64PageDirectoryInvocation(
     }
 
     if (label != X86PageDirectoryMap) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64Directory: Illegal operation." ">>" "" "\n", 0lu, __func__, 1161, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64Directory: Illegal operation." ">>" "" "\n", 0lu, __func__, 1163, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_IllegalOperation;
         return EXCEPTION_SYSCALL_ERROR;
     }
 
     if (length < 2 || current_extra_caps.excaprefs[0] == ((void *)0)) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: Truncated message." ">>" "" "\n", 0lu, __func__, 1167, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: Truncated message." ">>" "" "\n", 0lu, __func__, 1169, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_TruncatedMessage;
         return EXCEPTION_SYSCALL_ERROR;
     }
 
     if (cap_page_directory_cap_get_capPDIsMapped(cap)) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: PD is already mapped to a PML4." ">>" "" "\n", 0lu, __func__, 1173, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: PD is already mapped to a PML4." ">>" "" "\n", 0lu, __func__, 1175, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_InvalidCapability;
         current_syscall_error.invalidCapNumber = 0;
 
@@ -13094,7 +13108,7 @@ static exception_t decodeX64PageDirectoryInvocation(
     asid = cap_get_capMappedASID(vspaceCap);
 
     if (vaddr > 0x7FFFFFFFFFFFul) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: Mapping address too high." ">>" "" "\n", 0lu, __func__, 1195, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: Mapping address too high." ">>" "" "\n", 0lu, __func__, 1197, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_InvalidArgument;
         current_syscall_error.invalidArgumentNumber = 0;
 
@@ -13214,7 +13228,7 @@ static exception_t decodeX64PDPTInvocation(
     if (label == X86PDPTUnmap) {
         if (!isFinalCapability(cte)) {
             current_syscall_error.type = seL4_RevokeFirst;
-            do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PDPT: Cannot unmap if more than one cap exist." ">>" "" "\n", 0lu, __func__, 1315, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+            do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PDPT: Cannot unmap if more than one cap exist." ">>" "" "\n", 0lu, __func__, 1317, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
             return EXCEPTION_SYSCALL_ERROR;
         }
 
@@ -13224,19 +13238,19 @@ static exception_t decodeX64PDPTInvocation(
     }
 
     if (label != X86PDPTMap) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PDPT: Illegal operation." ">>" "" "\n", 0lu, __func__, 1325, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PDPT: Illegal operation." ">>" "" "\n", 0lu, __func__, 1327, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_IllegalOperation;
         return EXCEPTION_SYSCALL_ERROR;
     }
 
     if (length < 2 || current_extra_caps.excaprefs[0] == ((void *)0)) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: Truncated message." ">>" "" "\n", 0lu, __func__, 1331, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: Truncated message." ">>" "" "\n", 0lu, __func__, 1333, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_TruncatedMessage;
         return EXCEPTION_SYSCALL_ERROR;
     }
 
     if (cap_pdpt_cap_get_capPDPTIsMapped(cap)) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: PDPT is already mapped to a PML4." ">>" "" "\n", 0lu, __func__, 1337, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: PDPT is already mapped to a PML4." ">>" "" "\n", 0lu, __func__, 1339, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_InvalidCapability;
         current_syscall_error.invalidCapNumber = 0;
 
@@ -13258,7 +13272,7 @@ static exception_t decodeX64PDPTInvocation(
     asid = cap_get_capMappedASID(vspaceCap);
 
     if (vaddr > 0x7FFFFFFFFFFFul) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: Mapping address too high." ">>" "" "\n", 0lu, __func__, 1359, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: Mapping address too high." ">>" "" "\n", 0lu, __func__, 1361, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_InvalidArgument;
         current_syscall_error.invalidArgumentNumber = 0;
 
@@ -13324,7 +13338,7 @@ exception_t decodeX86ModeMMUInvocation(
         return decodeX64PageDirectoryInvocation(label, length, cte, cap, buffer);
 
     default:
-        _fail("Invalid arch cap type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1425, __func__);
+        _fail("Invalid arch cap type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1427, __func__);
     }
 }
 
@@ -13349,7 +13363,7 @@ bool_t modeUnmapPage(vm_page_size_t page_size, vspace_root_t *vroot, vptr_t vadd
         *pdpte = makeUserPDPTEInvalid();
         return true;
     }
-    _fail("Invalid page type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1450, __func__);
+    _fail("Invalid page type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1452, __func__);
     return false;
 }
 
@@ -13426,7 +13440,7 @@ exception_t decodeX86ModeMapPage(word_t label, vm_page_size_t page_size, cte_t *
             return EXCEPTION_SYSCALL_ERROR;
         }
     }
-    _fail("Invalid Page type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1527, __func__);
+    _fail("Invalid Page type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1529, __func__);
 }
 
 
@@ -15304,6 +15318,7 @@ __attribute__((__section__(".boot.text"))) bool_t init_sys_state(
 
     // room for tsc frequency
     extra_bi_size += sizeof(seL4_BootInfoHeader) + 4;
+    extra_bi_size += sizeof(seL4_BootInfoHeader) + 24;
     word_t extra_bi_size_bits = calculate_extra_bi_size_bits(extra_bi_size);
 
     /* The region of the initial thread is the user image + ipcbuf and boot info */
@@ -15392,6 +15407,19 @@ __attribute__((__section__(".boot.text"))) bool_t init_sys_state(
         extra_bi_offset += 4;
     }
 
+    /* populate measured CR0/CR4/EFER control register block for Ring 3 attestation */
+    {
+        seL4_BootInfoHeader header;
+        header.id = SEL4_BOOTINFO_HEADER_X86_CPU_PROT;
+        header.len = sizeof(header) + 24;
+        *(seL4_BootInfoHeader *)(extra_bi_region.start + extra_bi_offset) = header;
+        extra_bi_offset += sizeof(header);
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset) = (uint64_t)read_cr0();
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 8) = (uint64_t)read_cr4();
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 16) = x86_rdmsr(0xC0000080);
+        extra_bi_offset += 24;
+    }
+
 
 
 
@@ -15476,7 +15504,7 @@ __attribute__((__section__(".boot.text"))) bool_t init_sys_state(
         return false;
     }
     init_core_state(initial);
-# 326 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot.c"
+# 340 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot.c"
     ndks_boot.bi_frame->numIOPTLevels = -1;
 
 
@@ -15522,6 +15550,11 @@ __attribute__((__section__(".boot.text"))) bool_t init_cpu(
     /* enable the Write Protect bit in cr0. This prevents the kernel from writing to
      * read only memory, which we shouldn't do under correct execution */
     write_cr0(read_cr0() | (1ul << (16)) /* Write protection in supervisor mode. */);
+
+    /* enable IA32_EFER.NXE if CPUID 0x80000001 EDX[20] supports hardware NX/XD */
+    if (x86_cpuid_edx(0x80000001, 0) & (1ul << (20))) {
+        x86_wrmsr(0xC0000080, x86_rdmsr(0xC0000080) | (1ul << (11)));
+    }
 
     /* check for SMAP and SMEP and enable */
     cpuid_007h_ebx_t ebx_007;
@@ -15569,7 +15602,21 @@ __attribute__((__section__(".boot.text"))) bool_t init_cpu(
     if (wrap_config_set(0)) {
         enablePMCUser();
     }
-# 426 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot.c"
+# 445 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot.c"
+    {
+        word_t m_cr0 = read_cr0();
+        word_t m_cr4 = read_cr4();
+        uint64_t m_efer = x86_rdmsr(0xC0000080);
+        printf("CPU_PROT: cr0=0x%lx cr4=0x%lx efer=0x%lx nx=%d smep=%d smap=%d umip=%d pcid=%d fsgsbase=%d\n",
+               m_cr0, m_cr4, (word_t)m_efer,
+               (int)((m_efer >> 11) & 1),
+               (int)((m_cr4 >> 20) & 1),
+               (int)((m_cr4 >> 21) & 1),
+               (int)((m_cr4 >> 11) & 1),
+               (int)((m_cr4 >> 17) & 1),
+               (int)((m_cr4 >> 16) & 1));
+    }
+
     return true;
 }
 # 1 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot_sys.c"
@@ -16603,37 +16650,18 @@ __attribute__((__section__(".boot.text"))) bool_t elf_checkFile(Elf_Header_t *el
     uint32_t i;
     word_t phdr_table_size;
 
-    if (max_length < sizeof(Elf_Header_t)) {
-        printf("elf_checkFile: max_length (%lu) < sizeof(Elf_Header_t) (%lu)\n", max_length, sizeof(Elf_Header_t));
-        return false;
-    }
-    if (elfFile->e_ident[0] != '\177' || elfFile->e_ident[1] != 'E' ||
-        elfFile->e_ident[2] != 'L' || elfFile->e_ident[3] != 'F') {
-        printf("elf_checkFile: magic mismatch [%02x %02x %02x %02x] at %p\n",
-               elfFile->e_ident[0], elfFile->e_ident[1], elfFile->e_ident[2], elfFile->e_ident[3], elfFile);
-        return false;
-    }
-    if (elfFile->e_ident[4] != 2) {
-        printf("elf_checkFile: class mismatch: got %d, expected %d\n", elfFile->e_ident[4], 2);
-        return false;
-    }
-    if (elfFile->e_machine != 62 /* AMD x86-64 */) {
-        printf("elf_checkFile: machine mismatch: got %d, expected %d\n", elfFile->e_machine, 62 /* AMD x86-64 */);
-        return false;
-    }
-    if (elfFile->e_type != 2 /* executable file */ && elfFile->e_type != 3 /* shared object / position-independent executable */) {
-        printf("elf_checkFile: type mismatch: got %d\n", elfFile->e_type);
-        return false;
-    }
-    if (elfFile->e_phentsize != sizeof(Elf_Phdr_t) || elfFile->e_phnum == 0) {
-        printf("elf_checkFile: phentsize/phnum mismatch: size=%d (exp %lu), phnum=%d\n",
-               elfFile->e_phentsize, sizeof(Elf_Phdr_t), elfFile->e_phnum);
+    if (max_length < sizeof(Elf_Header_t) ||
+        elfFile->e_ident[0] != '\177' || elfFile->e_ident[1] != 'E' ||
+        elfFile->e_ident[2] != 'L' || elfFile->e_ident[3] != 'F' ||
+        elfFile->e_ident[4] != 2 ||
+        elfFile->e_machine != 62 /* AMD x86-64 */ ||
+        (elfFile->e_type != 2 /* executable file */ && elfFile->e_type != 3 /* shared object / position-independent executable */) ||
+        elfFile->e_phentsize != sizeof(Elf_Phdr_t) || elfFile->e_phnum == 0) {
         return false;
     }
     /* Overflow-safe check that the program table fits within the file. */
     phdr_table_size = elfFile->e_phnum * sizeof(Elf_Phdr_t);
     if (elfFile->e_phoff > max_length || phdr_table_size > max_length - elfFile->e_phoff) {
-        printf("elf_checkFile: phoff overflow\n");
         return false;
     }
     /* Overflow-safe checks that the segments are contained within the
@@ -16646,7 +16674,6 @@ __attribute__((__section__(".boot.text"))) bool_t elf_checkFile(Elf_Header_t *el
         if (phdr[i].p_offset > max_length || phdr[i].p_filesz > phdr[i].p_memsz ||
             phdr[i].p_filesz > max_length - phdr[i].p_offset ||
             phdr[i].p_memsz > ~0UL - phdr[i].p_vaddr) {
-            printf("elf_checkFile: segment %u out of bounds\n", i);
             return false;
         }
     }

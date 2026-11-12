@@ -451,6 +451,60 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                 r1 = 0;
                 r2 = 0;
             }
+            CMD_PROBE_NX => {
+                let mut code_buf = [0xC3u8; 16]; // `ret` instruction placed on NX stack page
+                let ptr = code_buf.as_mut_ptr();
+                // SAFETY: Intentionally tests hardware XD/NX enforcement by branching to NX stack memory.
+                unsafe {
+                    core::ptr::write_volatile(ptr, 0xC3);
+                    let f: extern "C" fn() = core::mem::transmute(ptr as *const u8);
+                    f();
+                }
+                status_lbl = RES_DENIED as usize;
+                r0 = 0xE1;
+                r1 = ptr as usize;
+                r2 = 0;
+            }
+            CMD_PROBE_GUARD => {
+                let guard_addr = a0; // Unmapped guard page below stack
+                // SAFETY: Intentionally dereferences unmapped guard page to verify seL4 VMFault delivery.
+                unsafe {
+                    core::ptr::write_volatile(guard_addr as *mut u64, 0xDEAD_C0DE);
+                }
+                status_lbl = RES_DENIED as usize;
+                r0 = 0xE2;
+                r1 = guard_addr;
+                r2 = 0;
+            }
+            CMD_PROBE_WX => {
+                let text_addr = _start as *const u8 as usize;
+                // SAFETY: Intentionally writes to Read-Only .text page to verify seL4 W^X protection.
+                unsafe {
+                    core::ptr::write_volatile(text_addr as *mut u8, 0x90);
+                }
+                status_lbl = RES_DENIED as usize;
+                r0 = 0xE3;
+                r1 = text_addr;
+                r2 = 0;
+            }
+            CMD_PROBE_CANARY => {
+                let mut cb = [0u8; 8];
+                pd_rt::entropy::fill_hw_entropy(&mut cb, b"m10-canary");
+                let expected = u64::from_le_bytes(cb) | 0x00FF_0000_0000_0001;
+                let mut slot_canary = expected;
+                // SAFETY: Tests stack-slot canary mismatch detection via volatile read/write and traps via ud2.
+                unsafe {
+                    let p = &mut slot_canary as *mut u64;
+                    core::ptr::write_volatile(p, expected ^ 0x5A5A);
+                    if core::ptr::read_volatile(p) != expected {
+                        core::arch::asm!("ud2", options(noreturn));
+                    }
+                }
+                status_lbl = RES_DENIED as usize;
+                r0 = 0xE4;
+                r1 = 0;
+                r2 = 0;
+            }
             _ => {
                 status_lbl = RES_DENIED as usize;
                 r0 = 9;

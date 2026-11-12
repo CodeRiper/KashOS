@@ -141,7 +141,7 @@ def run_boot_smoke_test():
         "netvm restarted & sent IPC 0x4f4b (scrub_nonzero=0",
         "netvm exceeded crash threshold (6/5), permanently quarantined",
         "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS",
-        "[M10] STUB:",
+        "[MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS",
         "[M11] STUB:",
         "[M12] STUB:",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.",

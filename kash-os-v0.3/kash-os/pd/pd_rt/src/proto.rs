@@ -227,3 +227,31 @@ pub const CMD_APP_SEND_DLIST: usize = 33;
 
 pub const DLIST_OP_FILL_RECT: u32 = 2;
 pub const DLIST_OP_TEXT: u32 = 3;
+
+// ---------------------------------------------------------------------------
+// P6 / M10 Hardware Protections, Measured Registers & Fault Probes
+// ---------------------------------------------------------------------------
+
+pub const BADGE_ROOT_TO_UI: usize = 6;
+pub const UI_CMD_SET_HW_STATUS: usize = 10;
+
+pub const CMD_PROBE_NX: usize = 40;
+pub const CMD_PROBE_GUARD: usize = 41;
+pub const CMD_PROBE_WX: usize = 42;
+pub const CMD_PROBE_CANARY: usize = 43;
+
+pub const HW_FLAG_NX: usize = 1 << 0;
+pub const HW_FLAG_WX: usize = 1 << 1;
+pub const HW_FLAG_SMEP: usize = 1 << 2;
+pub const HW_FLAG_SMAP: usize = 1 << 3;
+pub const HW_FLAG_UMIP: usize = 1 << 4;
+pub const HW_FLAG_CET: usize = 1 << 5;
+pub const HW_FLAG_IOMMU_ENFORCING: usize = 1 << 6;
+pub const HW_FLAG_IOMMU_ACPI: usize = 1 << 7;
+pub const HW_FLAG_TPM_ACPI: usize = 1 << 8;
+pub const HW_FLAG_PCID: usize = 1 << 9;
+pub const HW_FLAG_FSGSBASE: usize = 1 << 10;
+pub const HW_FLAG_NX_PROBED: usize = 1 << 11;
+pub const HW_FLAG_GUARD_PROBED: usize = 1 << 12;
+pub const HW_FLAG_WX_PROBED: usize = 1 << 13;
+pub const HW_FLAG_CANARY_PROBED: usize = 1 << 14;

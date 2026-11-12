@@ -138,6 +138,7 @@ BOOT_CODE bool_t init_sys_state(
 
     // room for tsc frequency
     extra_bi_size += sizeof(seL4_BootInfoHeader) + 4;
+    extra_bi_size += sizeof(seL4_BootInfoHeader) + 24;
     word_t extra_bi_size_bits = calculate_extra_bi_size_bits(extra_bi_size);
 
     /* The region of the initial thread is the user image + ipcbuf and boot info */
@@ -224,6 +225,19 @@ BOOT_CODE bool_t init_sys_state(
         extra_bi_offset += sizeof(header);
         *(uint32_t *)(extra_bi_region.start + extra_bi_offset) = tsc_freq;
         extra_bi_offset += 4;
+    }
+
+    /* populate measured CR0/CR4/EFER control register block for Ring 3 attestation */
+    {
+        seL4_BootInfoHeader header;
+        header.id = SEL4_BOOTINFO_HEADER_X86_CPU_PROT;
+        header.len = sizeof(header) + 24;
+        *(seL4_BootInfoHeader *)(extra_bi_region.start + extra_bi_offset) = header;
+        extra_bi_offset += sizeof(header);
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset) = (uint64_t)read_cr0();
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 8) = (uint64_t)read_cr4();
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 16) = x86_rdmsr(IA32_EFER_MSR);
+        extra_bi_offset += 24;
     }
 
 #ifdef CONFIG_KERNEL_MCS
@@ -369,6 +383,11 @@ BOOT_CODE bool_t init_cpu(
      * read only memory, which we shouldn't do under correct execution */
     write_cr0(read_cr0() | CR0_WRITE_PROTECT);
 
+    /* enable IA32_EFER.NXE if CPUID 0x80000001 EDX[20] supports hardware NX/XD */
+    if (x86_cpuid_edx(0x80000001, 0) & BIT(20)) {
+        x86_wrmsr(IA32_EFER_MSR, x86_rdmsr(IA32_EFER_MSR) | BIT(11));
+    }
+
     /* check for SMAP and SMEP and enable */
     cpuid_007h_ebx_t ebx_007;
     ebx_007.words[0] = x86_cpuid_ebx(0x7, 0);
@@ -422,6 +441,20 @@ BOOT_CODE bool_t init_cpu(
         return false;
     }
 #endif
+
+    {
+        word_t m_cr0 = read_cr0();
+        word_t m_cr4 = read_cr4();
+        uint64_t m_efer = x86_rdmsr(IA32_EFER_MSR);
+        printf("CPU_PROT: cr0=0x%lx cr4=0x%lx efer=0x%lx nx=%d smep=%d smap=%d umip=%d pcid=%d fsgsbase=%d\n",
+               m_cr0, m_cr4, (word_t)m_efer,
+               (int)((m_efer >> 11) & 1),
+               (int)((m_cr4 >> 20) & 1),
+               (int)((m_cr4 >> 21) & 1),
+               (int)((m_cr4 >> 11) & 1),
+               (int)((m_cr4 >> 17) & 1),
+               (int)((m_cr4 >> 16) & 1));
+    }
 
     return true;
 }

@@ -19,6 +19,7 @@ use kash_abi::{CellId, Request, TransferKind};
 use kash_ui_core::desktop::{Desktop, Input, MemProfile};
 use kash_ui_core::dlist::{AppDisplayList, DlistOp};
 use kash_ui_core::pointer::{Pointer, Ps2Decoder};
+use kash_ui_core::security::{Feat, HwStatus};
 use kash_ui_core::ui::{AppKind, Key, KeyEv};
 use pd_rt::heap::FreeListAllocator;
 use pd_rt::println;
@@ -440,6 +441,38 @@ fn write_u32(b: &mut [u8], o: usize, v: u32) {
     b[o..o + 4].copy_from_slice(&v.to_le_bytes());
 }
 
+fn hw_status_from_masks(mask: usize, cpuid_mask: usize) -> HwStatus {
+    let feat = |bit: usize| -> Feat {
+        if (mask & bit) != 0 {
+            Feat::On
+        } else if (cpuid_mask & bit) != 0 {
+            Feat::Off
+        } else {
+            Feat::Absent
+        }
+    };
+    HwStatus {
+        source: "Measured from seL4 CR0/CR4/EFER + CPUID + M10 fault probes",
+        nx: feat(HW_FLAG_NX),
+        wx: if (mask & HW_FLAG_WX) != 0 { Feat::On } else { Feat::Off },
+        smep: feat(HW_FLAG_SMEP),
+        smap: feat(HW_FLAG_SMAP),
+        umip: feat(HW_FLAG_UMIP),
+        cet: feat(HW_FLAG_CET),
+        kaslr: Feat::Off,
+        iommu: if (mask & HW_FLAG_IOMMU_ENFORCING) != 0 {
+            Feat::On
+        } else if (mask & HW_FLAG_IOMMU_ACPI) != 0 {
+            Feat::Off
+        } else {
+            Feat::Absent
+        },
+        secure_boot: Feat::Off,
+        measured_boot: if (mask & HW_FLAG_TPM_ACPI) != 0 { Feat::Off } else { Feat::Absent },
+        mte: Feat::Absent,
+    }
+}
+
 struct UiCompositor {
     desktop: Desktop,
     prev_fb: Vec<u32>,
@@ -665,6 +698,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
     let mut kash_desktop_mode = false;
     let mut has_wheel = false;
     let mut pending_dlists: [Option<AppDisplayList>; 3] = [None, None, None];
+    let mut pending_hw: Option<HwStatus> = None;
     let mut comp: Option<Box<UiCompositor>> = None;
     let mut prompt_status;
 
@@ -672,9 +706,14 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                                  fb: &mut Fb,
                                  has_wheel: bool,
                                  pending_dlists: &[Option<AppDisplayList>; 3],
+                                 pending_hw: &Option<HwStatus>,
                                  heap_mib: usize| {
         let already_init = comp.is_some();
         let c = comp.get_or_insert_with(|| UiCompositor::new(fb.w, fb.h, has_wheel, pending_dlists));
+        if let Some(ref hw) = pending_hw {
+            c.desktop.sys.sec.hw = hw.clone();
+            c.desktop.sys.sec.rev += 1;
+        }
         if already_init {
             c.desktop.sys.app_dlists = pending_dlists.clone();
             c.desktop.windows_force_dirty = true;
@@ -729,6 +768,22 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
             continue;
         }
 
+        if badge == BADGE_ROOT_TO_UI {
+            if lbl == UI_CMD_SET_HW_STATUS {
+                let hw = hw_status_from_masks(mr0, mr1);
+                println!(
+                    "[ui-pd] updated live HwStatus from rootserver (mask=0x{:x} cpuid=0x{:x} cr4=0x{:x} efer=0x{:x})",
+                    mr0, mr1, mr2, mr3
+                );
+                if let Some(ref mut c) = comp {
+                    c.desktop.sys.sec.hw = hw.clone();
+                    c.desktop.sys.sec.rev += 1;
+                }
+                pending_hw = Some(hw);
+            }
+            continue;
+        }
+
         if badge == BADGE_KASHFS_TO_UI {
             match mr0 {
                 UI_CMD_UNLOCK_FAIL => {
@@ -750,12 +805,12 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     kash_desktop_mode = true;
                     pass_buf.zeroize();
                     install_primary.zeroize();
-                    activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, heap_2m * 2);
+                    activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, &pending_hw, heap_2m * 2);
                 }
                 UI_CMD_SHOW_DESKTOP => {
                     desktop_active = true;
                     kash_desktop_mode = true;
-                    activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, heap_2m * 2);
+                    activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, &pending_hw, heap_2m * 2);
                 }
                 UI_CMD_BENCH_FRAME => {
                     // SAFETY: Unprivileged _rdtsc instruction measuring compositor frame time.
@@ -853,7 +908,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
             println!("[ui-pd] F8 received (heap={}MiB), activating kash-ui-core desktop...", heap_2m * 2);
             desktop_active = true;
             kash_desktop_mode = true;
-            activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, heap_2m * 2);
+            activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, &pending_hw, heap_2m * 2);
             continue;
         }
 

@@ -2387,10 +2387,11 @@ static pdpte_t CONST makeUserPDPTEInvalid(void)
            );
 }
 
-pde_t CONST makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+pde_t makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
 {
+    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(IA32_EFER_MSR) & BIT(11))) ? 1 : 0;
     return pde_pde_large_new(
-               0,                                              /* xd                   */
+               xd,                                             /* xd                   */
                paddr,                                          /* page_base_address    */
                vm_attributes_get_x86PATBit(vm_attr),          /* pat                  */
                0,                                              /* global               */
@@ -2436,10 +2437,11 @@ pde_t CONST makeUserPDEInvalid(void)
            );
 }
 
-pte_t CONST makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+pte_t makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
 {
+    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(IA32_EFER_MSR) & BIT(11))) ? 1 : 0;
     return pte_new(
-               0,                                              /* xd                   */
+               xd,                                             /* xd                   */
                paddr,                                          /* page_base_address    */
                0,                                              /* global               */
                vm_attributes_get_x86PATBit(vm_attr),          /* pat                  */
@@ -4866,6 +4868,7 @@ BOOT_CODE bool_t init_sys_state(
 
     // room for tsc frequency
     extra_bi_size += sizeof(seL4_BootInfoHeader) + 4;
+    extra_bi_size += sizeof(seL4_BootInfoHeader) + 24;
     word_t extra_bi_size_bits = calculate_extra_bi_size_bits(extra_bi_size);
 
     /* The region of the initial thread is the user image + ipcbuf and boot info */
@@ -4952,6 +4955,19 @@ BOOT_CODE bool_t init_sys_state(
         extra_bi_offset += sizeof(header);
         *(uint32_t *)(extra_bi_region.start + extra_bi_offset) = tsc_freq;
         extra_bi_offset += 4;
+    }
+
+    /* populate measured CR0/CR4/EFER control register block for Ring 3 attestation */
+    {
+        seL4_BootInfoHeader header;
+        header.id = SEL4_BOOTINFO_HEADER_X86_CPU_PROT;
+        header.len = sizeof(header) + 24;
+        *(seL4_BootInfoHeader *)(extra_bi_region.start + extra_bi_offset) = header;
+        extra_bi_offset += sizeof(header);
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset) = (uint64_t)read_cr0();
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 8) = (uint64_t)read_cr4();
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 16) = x86_rdmsr(IA32_EFER_MSR);
+        extra_bi_offset += 24;
     }
 
 #ifdef CONFIG_KERNEL_MCS
@@ -5097,6 +5113,11 @@ BOOT_CODE bool_t init_cpu(
      * read only memory, which we shouldn't do under correct execution */
     write_cr0(read_cr0() | CR0_WRITE_PROTECT);
 
+    /* enable IA32_EFER.NXE if CPUID 0x80000001 EDX[20] supports hardware NX/XD */
+    if (x86_cpuid_edx(0x80000001, 0) & BIT(20)) {
+        x86_wrmsr(IA32_EFER_MSR, x86_rdmsr(IA32_EFER_MSR) | BIT(11));
+    }
+
     /* check for SMAP and SMEP and enable */
     cpuid_007h_ebx_t ebx_007;
     ebx_007.words[0] = x86_cpuid_ebx(0x7, 0);
@@ -5150,6 +5171,20 @@ BOOT_CODE bool_t init_cpu(
         return false;
     }
 #endif
+
+    {
+        word_t m_cr0 = read_cr0();
+        word_t m_cr4 = read_cr4();
+        uint64_t m_efer = x86_rdmsr(IA32_EFER_MSR);
+        printf("CPU_PROT: cr0=0x%lx cr4=0x%lx efer=0x%lx nx=%d smep=%d smap=%d umip=%d pcid=%d fsgsbase=%d\n",
+               m_cr0, m_cr4, (word_t)m_efer,
+               (int)((m_efer >> 11) & 1),
+               (int)((m_cr4 >> 20) & 1),
+               (int)((m_cr4 >> 21) & 1),
+               (int)((m_cr4 >> 11) & 1),
+               (int)((m_cr4 >> 17) & 1),
+               (int)((m_cr4 >> 16) & 1));
+    }
 
     return true;
 }
@@ -6084,37 +6119,18 @@ BOOT_CODE bool_t elf_checkFile(Elf_Header_t *elfFile, word_t max_length)
     uint32_t    i;
     word_t      phdr_table_size;
 
-    if (max_length < sizeof(Elf_Header_t)) {
-        printf("elf_checkFile: max_length (%lu) < sizeof(Elf_Header_t) (%lu)\n", max_length, sizeof(Elf_Header_t));
-        return false;
-    }
-    if (elfFile->e_ident[0] != '\177' || elfFile->e_ident[1] != 'E' ||
-        elfFile->e_ident[2] != 'L'    || elfFile->e_ident[3] != 'F') {
-        printf("elf_checkFile: magic mismatch [%02x %02x %02x %02x] at %p\n",
-               elfFile->e_ident[0], elfFile->e_ident[1], elfFile->e_ident[2], elfFile->e_ident[3], elfFile);
-        return false;
-    }
-    if (elfFile->e_ident[4] != ELF_EXPECTED_CLASS) {
-        printf("elf_checkFile: class mismatch: got %d, expected %d\n", elfFile->e_ident[4], ELF_EXPECTED_CLASS);
-        return false;
-    }
-    if (elfFile->e_machine != ELF_EXPECTED_MACHINE) {
-        printf("elf_checkFile: machine mismatch: got %d, expected %d\n", elfFile->e_machine, ELF_EXPECTED_MACHINE);
-        return false;
-    }
-    if (elfFile->e_type != ET_EXEC && elfFile->e_type != ET_DYN) {
-        printf("elf_checkFile: type mismatch: got %d\n", elfFile->e_type);
-        return false;
-    }
-    if (elfFile->e_phentsize != sizeof(Elf_Phdr_t) || elfFile->e_phnum == 0) {
-        printf("elf_checkFile: phentsize/phnum mismatch: size=%d (exp %lu), phnum=%d\n",
-               elfFile->e_phentsize, sizeof(Elf_Phdr_t), elfFile->e_phnum);
+    if (max_length < sizeof(Elf_Header_t) ||
+        elfFile->e_ident[0] != '\177' || elfFile->e_ident[1] != 'E' ||
+        elfFile->e_ident[2] != 'L'    || elfFile->e_ident[3] != 'F' ||
+        elfFile->e_ident[4] != ELF_EXPECTED_CLASS ||
+        elfFile->e_machine != ELF_EXPECTED_MACHINE ||
+        (elfFile->e_type != ET_EXEC && elfFile->e_type != ET_DYN) ||
+        elfFile->e_phentsize != sizeof(Elf_Phdr_t) || elfFile->e_phnum == 0) {
         return false;
     }
     /* Overflow-safe check that the program table fits within the file. */
     phdr_table_size = elfFile->e_phnum * sizeof(Elf_Phdr_t);
     if (elfFile->e_phoff > max_length || phdr_table_size > max_length - elfFile->e_phoff) {
-        printf("elf_checkFile: phoff overflow\n");
         return false;
     }
     /* Overflow-safe checks that the segments are contained within the
@@ -6127,7 +6143,6 @@ BOOT_CODE bool_t elf_checkFile(Elf_Header_t *elfFile, word_t max_length)
         if (phdr[i].p_offset > max_length || phdr[i].p_filesz > phdr[i].p_memsz ||
             phdr[i].p_filesz > max_length - phdr[i].p_offset ||
             phdr[i].p_memsz > ~0UL - phdr[i].p_vaddr) {
-            printf("elf_checkFile: segment %u out of bounds\n", i);
             return false;
         }
     }

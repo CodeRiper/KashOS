@@ -1110,6 +1110,17 @@ struct vm_attributes {
 typedef struct vm_attributes vm_attributes_t;
 
 static inline uint64_t CONST
+vm_attributes_get_x86ExecuteNever(vm_attributes_t vm_attributes) {
+    uint64_t ret;
+    ret = (vm_attributes.words[0] & 0x8ull) >> 3;
+    /* Possibly sign extend */
+    if (__builtin_expect(!!(0 && (ret & (1ull << (47)))), 0)) {
+        ret |= 0x0;
+    }
+    return ret;
+}
+
+static inline uint64_t CONST
 vm_attributes_get_x86PATBit(vm_attributes_t vm_attributes) {
     uint64_t ret;
     ret = (vm_attributes.words[0] & 0x4ull) >> 2;

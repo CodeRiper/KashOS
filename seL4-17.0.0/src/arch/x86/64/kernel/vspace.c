@@ -900,10 +900,11 @@ static pdpte_t CONST makeUserPDPTEInvalid(void)
            );
 }
 
-pde_t CONST makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+pde_t makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
 {
+    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(IA32_EFER_MSR) & BIT(11))) ? 1 : 0;
     return pde_pde_large_new(
-               0,                                              /* xd                   */
+               xd,                                             /* xd                   */
                paddr,                                          /* page_base_address    */
                vm_attributes_get_x86PATBit(vm_attr),          /* pat                  */
                0,                                              /* global               */
@@ -949,10 +950,11 @@ pde_t CONST makeUserPDEInvalid(void)
            );
 }
 
-pte_t CONST makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+pte_t makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
 {
+    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(IA32_EFER_MSR) & BIT(11))) ? 1 : 0;
     return pte_new(
-               0,                                              /* xd                   */
+               xd,                                             /* xd                   */
                paddr,                                          /* page_base_address    */
                0,                                              /* global               */
                vm_attributes_get_x86PATBit(vm_attr),          /* pat                  */

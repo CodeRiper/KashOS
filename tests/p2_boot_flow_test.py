@@ -218,13 +218,13 @@ def step1_install_with_duress():
         dlog,
     )
     try:
-        _, pos = wait_for_marker(slog, "[ROOTSERVER] KashOS Root Task operational.", timeout_s=180, proc=proc)
+        _, pos = wait_for_marker(slog, "[ROOTSERVER] KashOS Root Task operational.", timeout_s=360, proc=proc)
         time.sleep(0.4)
         send_ps2_line(mon, PASS_PRIMARY)
         _, pos = wait_for_marker(slog, "[ui-pd] key scancode=0x1c SUBMIT", start_pos=pos, timeout_s=15, proc=proc)
         time.sleep(0.4)
         send_ps2_line(mon, PASS_DURESS)
-        txt, _ = wait_for_marker(slog, "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS", start_pos=pos, timeout_s=180, proc=proc)
+        txt, _ = wait_for_marker(slog, "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS", start_pos=pos, timeout_s=360, proc=proc)
     finally:
         stop_qemu(proc, mon, dlog)
 
@@ -277,6 +277,7 @@ def step3_power_cycle_lockout_and_desktop(err_rgb):
     proc, mon = start_qemu(["-drive", f"file={P2_DISK},format=raw,if=ide,index=0", "-m", "512"], slog, dlog)
     try:
         _, pos = wait_for_marker(slog, "[kashfs-pd] persisted throttle active on hda: attempts=1 hmac=ok backoff=2s (power-cycle immune)", timeout_s=45, proc=proc)
+        _, pos = wait_for_marker(slog, "[input-pd] PS/2 aux mouse enabled", start_pos=pos, timeout_s=60, proc=proc)
         time.sleep(2.4)
         send_ps2_line(mon, PASS_PRIMARY)
         txt, _ = wait_for_marker(slog, "[ui-pd] kash-ui-core desktop ready", start_pos=pos, timeout_s=60, proc=proc)

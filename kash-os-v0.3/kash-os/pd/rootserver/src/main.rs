@@ -303,13 +303,20 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         dev_mib, dev_untypeds
     );
 
-    // Parse additional architecture-specific bootinfo headers (Multiboot MMAP, ACPI RSDP, TSC).
+    // Parse additional architecture-specific bootinfo headers (Multiboot MMAP, ACPI RSDP, TSC, CPU_PROT).
     let mut fb_paddr: u64 = 0;
     let mut fb_w: usize = 0;
     let mut fb_h: usize = 0;
     let mut fb_stride_px: usize = 0;
     let mut fb_bpp: u8 = 0;
     let mut tsc_mhz: usize = 2000;
+    let mut rsdt_paddr: u64 = 0;
+    let mut xsdt_paddr: u64 = 0;
+    let mut rsdp_rev: u8 = 0;
+    let mut boot_prot_valid = false;
+    let mut kern_cr0: u64 = 0;
+    let mut kern_cr4: u64 = 0;
+    let mut kern_efer: u64 = 0;
 
     if bi.extra_len > 0 {
         println!("[ROOTSERVER] Extra BootInfo size: {} bytes", bi.extra_len);
@@ -351,11 +358,24 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                                 let oem_str = core::str::from_utf8(&oem[..6]).unwrap_or("UNKNOWN");
                                 let rev = rsdp.revision;
                                 let rsdt_addr = rsdp.rsdt_address;
+                                rsdt_paddr = rsdt_addr as u64;
+                                rsdp_rev = rev;
+                                if rev >= 2 {
+                                    xsdt_paddr = rsdp.xsdt_address;
+                                }
                                 println!(
                                     "[ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: '{}', Rev: {}, RSDT: 0x{:08x}",
                                     oem_str, rev, rsdt_addr
                                 );
                             }
+                        }
+                    }
+                    SEL4_BOOTINFO_HEADER_X86_CPU_PROT => {
+                        if len >= 24 {
+                            kern_cr0 = core::ptr::read_unaligned(data as *const u64);
+                            kern_cr4 = core::ptr::read_unaligned(data.add(8) as *const u64);
+                            kern_efer = core::ptr::read_unaligned(data.add(16) as *const u64);
+                            boot_prot_valid = true;
                         }
                     }
                     SEL4_BOOTINFO_HEADER_X86_TSC_FREQ => {
@@ -738,9 +758,26 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         }
 
         // -----------------------------------------------------------------
-        // Milestone M10: Hardware Protections (STUB)
+        // Milestone M10 (P6): Measured Hardware Protections & Live Probes
         // -----------------------------------------------------------------
-        protections::run_milestone_m10();
+        unsafe {
+            protections::run_milestone_m10(
+                bi,
+                untyped_cap,
+                &cpu,
+                boot_prot_valid,
+                kern_cr0,
+                kern_cr4,
+                kern_efer,
+                rsdt_paddr,
+                xsdt_paddr,
+                rsdp_rev,
+                &p2h,
+                ui_available,
+                &mut dest_slot,
+                ipc,
+            );
+        }
 
         // -----------------------------------------------------------------
         // Milestone M11: Anti-Forensics & OPSEC (STUB)

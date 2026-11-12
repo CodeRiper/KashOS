@@ -98,6 +98,8 @@ pub const SEL4_BOOTINFO_HEADER_X86_MBMMAP: usize = 2;
 pub const SEL4_BOOTINFO_HEADER_X86_ACPI_RSDP: usize = 3;
 pub const SEL4_BOOTINFO_HEADER_X86_FRAMEBUFFER: usize = 4;
 pub const SEL4_BOOTINFO_HEADER_X86_TSC_FREQ: usize = 5;
+pub const SEL4_BOOTINFO_HEADER_FDT: usize = 6;
+pub const SEL4_BOOTINFO_HEADER_X86_CPU_PROT: usize = 7;
 
 /// ACPI 1.0 / 2.0 Root System Description Pointer (RSDP) descriptor.
 #[repr(C, packed)]

@@ -314,9 +314,9 @@ pub unsafe fn run_p5_network(
         g_kerr
     );
 
-    // 6c. Dwell 10 full seconds verifying zero egress TX frames via e1000 TPT register on net-pd
+    // 6c. Dwell >= 10 real seconds (13 calibrated TSC seconds to absorb TCG clock drift) verifying zero TX frames.
     let hz = (tsc_mhz.max(500) as u64) * 1_000_000;
-    let wait_cycles = hz.saturating_mul(10);
+    let wait_cycles = hz.saturating_mul(13);
     let t_start = unsafe { core::arch::x86_64::_rdtsc() };
     while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t_start) < wait_cycles {
         core::hint::spin_loop();

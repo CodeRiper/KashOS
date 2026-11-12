@@ -28,13 +28,17 @@ pub const ROOT_HEAP_VADDR: usize = 0x80_0000_0000;
 pub const ROOT_SCRATCH_VADDR: usize = 0x80_0100_0000;
 pub const ROOT_DMA_VADDR: usize = 0x80_0200_0000;
 pub const ROOT_MMIO_VADDR: usize = 0x80_0300_0000;
+pub const ROOT_ACPI_VADDR: usize = 0x80_0400_0000;
 
 pub const RIGHTS_WRITE_SEND: usize = 1;
 pub const RIGHTS_READ_RECV: usize = 2;
 pub const RIGHTS_RW: usize = 3;
 pub const RIGHTS_ALL: usize = 0xF;
 
-const SEL4_X86_CACHE_DISABLED: usize = 2;
+pub const SEL4_X86_CACHE_DISABLED: usize = 2;
+pub const SEL4_X86_EXECUTE_NEVER: usize = 8;
+
+pub static mut ELF_WX_VIOLATIONS: usize = 0;
 
 static mut ROOT_HIGH_INIT: bool = false;
 static mut ROOT_SCRATCH_MAPPED: bool = false;
@@ -455,7 +459,7 @@ pub unsafe fn ensure_root_high_vspace(
     sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
     sel4_x86_page_directory_map(pd, CAP_INIT_THREAD_VSPACE, ROOT_HIGH_PDPT_VADDR, 0, ipc)?;
 
-    for &pt_vaddr in &[ROOT_SCRATCH_VADDR, ROOT_DMA_VADDR, ROOT_MMIO_VADDR] {
+    for &pt_vaddr in &[ROOT_SCRATCH_VADDR, ROOT_DMA_VADDR, ROOT_MMIO_VADDR, ROOT_ACPI_VADDR] {
         let pt = *dest_slot;
         *dest_slot += 1;
         sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
@@ -521,7 +525,7 @@ pub unsafe fn alloc_and_map_disp_1m(
         let f = *dest_slot;
         *dest_slot += 1;
         sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
-        sel4_x86_page_map(f, pml4, CHILD_HEAP_VADDR + i * 4096, RIGHTS_RW, 0, ipc)?;
+        sel4_x86_page_map(f, pml4, CHILD_HEAP_VADDR + i * 4096, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
         out_frames[i] = f;
     }
     Ok(())
@@ -544,7 +548,7 @@ pub unsafe fn map_root_heap_2m(
             CAP_INIT_THREAD_VSPACE,
             ROOT_HEAP_VADDR + idx * (2 * 1024 * 1024),
             RIGHTS_RW,
-            0,
+            SEL4_X86_EXECUTE_NEVER,
             ipc,
         )?;
     }
@@ -1052,7 +1056,7 @@ pub unsafe fn alloc_and_map_2m_ram_page(
     if !allocated {
         return Err(10); // seL4_NotEnoughMemory
     }
-    sel4_x86_page_map(f, pml4, vaddr, RIGHTS_RW, 0, ipc)
+    sel4_x86_page_map(f, pml4, vaddr, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)
 }
 
 pub unsafe fn spawn_elf_domain(
@@ -1154,6 +1158,24 @@ pub unsafe fn spawn_elf_domain(
 
     let mut mapped_vpages: alloc::vec::Vec<usize> = alloc::vec::Vec::new();
     let mut mapped_root_slots: alloc::vec::Vec<usize> = alloc::vec::Vec::new();
+    let mut mapped_pflags: alloc::vec::Vec<u32> = alloc::vec::Vec::new();
+
+    let elf_wx_attrs = |flags: u32| -> (usize, usize) {
+        let is_exec = (flags & 1) != 0;
+        let is_write = (flags & 2) != 0;
+        if is_exec && is_write {
+            // SAFETY: Single-threaded rootserver loader records W^X segment collision if any.
+            unsafe {
+                ELF_WX_VIOLATIONS += 1;
+            }
+            (RIGHTS_RW, 0)
+        } else if is_exec {
+            (RIGHTS_READ_RECV, 0)
+        } else {
+            let rights = if is_write { RIGHTS_RW } else { RIGHTS_READ_RECV };
+            (rights, SEL4_X86_EXECUTE_NEVER)
+        }
+    };
 
     let page_shared_later = |cur_ph: usize, page: usize| -> Result<bool, usize> {
         for j in (cur_ph + 1)..e_phnum {
@@ -1182,6 +1204,7 @@ pub unsafe fn spawn_elf_domain(
         if p_type != 1 {
             continue; // PT_LOAD only
         }
+        let p_flags = read_u32_le(elf, off + 4).ok_or(108usize)?;
         let p_offset = read_u64_le(elf, off + 8).ok_or(109usize)? as usize;
         let p_vaddr = read_u64_le(elf, off + 16).ok_or(110usize)? as usize;
         let p_filesz = read_u64_le(elf, off + 32).ok_or(111usize)? as usize;
@@ -1207,6 +1230,8 @@ pub unsafe fn spawn_elf_domain(
 
             if let Some(pos) = mapped_vpages.iter().position(|&vp| vp == page) {
                 let frame_slot = mapped_root_slots[pos];
+                mapped_pflags[pos] |= p_flags;
+                let (e_rights, e_attr) = elf_wx_attrs(mapped_pflags[pos]);
                 copy_via_scratch(
                     frame_slot,
                     false,
@@ -1218,7 +1243,7 @@ pub unsafe fn spawn_elf_domain(
                 )?;
                 if !page_shared_later(i, page)? {
                     ensure_pt(page, &mut pt_slots, dest_slot, ipc)?;
-                    sel4_x86_page_map(frame_slot, pml4, page, RIGHTS_ALL, 0, ipc)?;
+                    sel4_x86_page_map(frame_slot, pml4, page, e_rights, e_attr, ipc)?;
                     if ELF_VAULT_NEXT >= 4096 {
                         let vc = *dest_slot;
                         *dest_slot += 1;
@@ -1267,9 +1292,11 @@ pub unsafe fn spawn_elf_domain(
                 )?;
                 mapped_vpages.push(page);
                 mapped_root_slots.push(target_slot);
+                mapped_pflags.push(p_flags);
                 if !shared_later {
+                    let (e_rights, e_attr) = elf_wx_attrs(p_flags);
                     ensure_pt(page, &mut pt_slots, dest_slot, ipc)?;
-                    sel4_x86_page_map(target_slot, pml4, page, RIGHTS_ALL, 0, ipc)?;
+                    sel4_x86_page_map(target_slot, pml4, page, e_rights, e_attr, ipc)?;
                     if ELF_VAULT_NEXT >= 4096 {
                         let vc = *dest_slot;
                         *dest_slot += 1;
@@ -1305,7 +1332,7 @@ pub unsafe fn spawn_elf_domain(
         sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
         ensure_pt(vaddr, &mut pt_slots, dest_slot, ipc)?;
         copy_via_scratch(f, true, 0, &[], untyped_cap, dest_slot, ipc)?;
-        sel4_x86_page_map(f, pml4, vaddr, RIGHTS_RW, 0, ipc)?;
+        sel4_x86_page_map(f, pml4, vaddr, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
     }
 
     // Map Child IPC Buffer frame at CHILD_IPC_BUFFER_VADDR
@@ -1314,7 +1341,7 @@ pub unsafe fn spawn_elf_domain(
     sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, ipc_frame, 1, ipc)?;
     ensure_pt(CHILD_IPC_BUFFER_VADDR, &mut pt_slots, dest_slot, ipc)?;
     copy_via_scratch(ipc_frame, true, 0, &[], untyped_cap, dest_slot, ipc)?;
-    sel4_x86_page_map(ipc_frame, pml4, CHILD_IPC_BUFFER_VADDR, RIGHTS_RW, 0, ipc)?;
+    sel4_x86_page_map(ipc_frame, pml4, CHILD_IPC_BUFFER_VADDR, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
 
     // Optional 2 MiB Heap pages in dedicated [0x4000_0000 .. 0x8000_0000) Page Directory (up to 1 GiB)
     let mut mapped_2m = 0usize;
@@ -1357,7 +1384,7 @@ pub unsafe fn spawn_elf_domain(
             cfg.fb_paddr,
             cfg.fb_bytes,
             RIGHTS_RW,
-            SEL4_X86_CACHE_DISABLED,
+            SEL4_X86_CACHE_DISABLED | SEL4_X86_EXECUTE_NEVER,
             Some(&mut dev_tracker),
             dest_slot,
             ipc,
@@ -1378,7 +1405,7 @@ pub unsafe fn spawn_elf_domain(
             cfg.mmio_paddr,
             cfg.mmio_bytes,
             RIGHTS_RW,
-            SEL4_X86_CACHE_DISABLED,
+            SEL4_X86_CACHE_DISABLED | SEL4_X86_EXECUTE_NEVER,
             Some(&mut dev_tracker),
             dest_slot,
             ipc,
@@ -1395,7 +1422,7 @@ pub unsafe fn spawn_elf_domain(
         sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
         ensure_pt(CHILD_DMA_VADDR + d * 4096, &mut pt_slots, dest_slot, ipc)?;
         copy_via_scratch(f, true, 0, &[], untyped_cap, dest_slot, ipc)?;
-        sel4_x86_page_map(f, pml4, CHILD_DMA_VADDR + d * 4096, RIGHTS_RW, 0, ipc)?;
+        sel4_x86_page_map(f, pml4, CHILD_DMA_VADDR + d * 4096, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
         let dst = cfg.dma_child_slot_base + d;
         sel4_cnode_move(cnode, dst, cnode_bits, CAP_INIT_THREAD_CNODE, f, 64, ipc)?;
         cap_count += 1;
@@ -1442,7 +1469,7 @@ pub unsafe fn spawn_elf_domain(
             ipc,
         )?;
         ensure_pt(sf.vaddr, &mut pt_slots, dest_slot, ipc)?;
-        sel4_x86_page_map(tmp, pml4, sf.vaddr, sf.rights, 0, ipc)?;
+        sel4_x86_page_map(tmp, pml4, sf.vaddr, sf.rights, SEL4_X86_EXECUTE_NEVER, ipc)?;
         sel4_cnode_move(
             cnode,
             sf.child_slot,
@@ -1552,4 +1579,142 @@ pub unsafe fn spawn_elf_domain(
         moved_dev_start,
         moved_dev_count,
     })
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct AcpiSecInfo {
+    pub mapped_ok: bool,
+    pub dmar_present: bool,
+    pub ivrs_present: bool,
+    pub tpm2_present: bool,
+    pub tcpa_present: bool,
+    pub tables_scanned: usize,
+}
+
+/// Map ACPI RSDT/XSDT and SDT headers strictly Read-Only + NX inside rootserver's dedicated
+/// `ROOT_ACPI_VADDR` window to detect DMAR/IVRS/TPM2/TCPA firmware tables, then unmap and delete
+/// temporary frame capabilities so rootserver holds zero device capabilities afterward.
+pub unsafe fn probe_acpi_tables(
+    bi: &BootInfo,
+    untyped_cap: usize,
+    rsdt_paddr: u64,
+    xsdt_paddr: u64,
+    rsdp_rev: u8,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> AcpiSecInfo {
+    let mut out = AcpiSecInfo::default();
+    let root_paddr = if rsdp_rev >= 2 && xsdt_paddr != 0 {
+        xsdt_paddr
+    } else {
+        rsdt_paddr
+    };
+    if root_paddr == 0 {
+        return out;
+    }
+    if ensure_root_high_vspace(untyped_cap, dest_slot, ipc).is_err() {
+        return out;
+    }
+
+    let mut pt_slots = [0usize; 512];
+    pt_slots[(ROOT_ACPI_VADDR >> 21) & 0x1FF] = 1;
+    let mut tracker = DeviceFrameTracker::new();
+    let mut mapped_phys: [u64; 32] = [0; 32];
+    let mut mapped_virt: [usize; 32] = [0; 32];
+    let mut mapped_n = 0usize;
+
+    let mut map_page_ro = |paddr_page: u64| -> Option<usize> {
+        for idx in 0..mapped_n {
+            if mapped_phys[idx] == paddr_page {
+                return Some(mapped_virt[idx]);
+            }
+        }
+        if mapped_n >= 32 {
+            return None;
+        }
+        let va = ROOT_ACPI_VADDR + mapped_n * 4096;
+        if map_device_range_into_vspace(
+            bi,
+            untyped_cap,
+            CAP_INIT_THREAD_VSPACE,
+            &mut pt_slots,
+            va,
+            paddr_page,
+            4096,
+            RIGHTS_READ_RECV,
+            SEL4_X86_EXECUTE_NEVER,
+            Some(&mut tracker),
+            dest_slot,
+            ipc,
+        )
+        .is_err()
+        {
+            return None;
+        }
+        mapped_phys[mapped_n] = paddr_page;
+        mapped_virt[mapped_n] = va;
+        mapped_n += 1;
+        Some(va)
+    };
+
+    let root_page = root_paddr & !0xFFF;
+    let root_off = (root_paddr & 0xFFF) as usize;
+    if let Some(root_va) = map_page_ro(root_page) {
+        if root_off + 36 <= 4096 {
+            let hdr = core::slice::from_raw_parts((root_va + root_off) as *const u8, 4096 - root_off);
+            let is_xsdt = &hdr[0..4] == b"XSDT";
+            let is_rsdt = &hdr[0..4] == b"RSDT";
+            if is_xsdt || is_rsdt {
+                out.mapped_ok = true;
+                let total_len = u32::from_le_bytes([hdr[4], hdr[5], hdr[6], hdr[7]]) as usize;
+                let entry_sz = if is_xsdt { 8usize } else { 4usize };
+                let avail = hdr.len().min(total_len);
+                let mut pos = 36usize;
+                while pos + entry_sz <= avail && out.tables_scanned < 24 {
+                    let tp = if is_xsdt {
+                        u64::from_le_bytes([
+                            hdr[pos],
+                            hdr[pos + 1],
+                            hdr[pos + 2],
+                            hdr[pos + 3],
+                            hdr[pos + 4],
+                            hdr[pos + 5],
+                            hdr[pos + 6],
+                            hdr[pos + 7],
+                        ])
+                    } else {
+                        u32::from_le_bytes([hdr[pos], hdr[pos + 1], hdr[pos + 2], hdr[pos + 3]]) as u64
+                    };
+                    pos += entry_sz;
+                    if tp == 0 {
+                        continue;
+                    }
+                    let tp_page = tp & !0xFFF;
+                    let tp_off = (tp & 0xFFF) as usize;
+                    if tp_off + 4 <= 4096 {
+                        if let Some(tva) = map_page_ro(tp_page) {
+                            let sig = core::slice::from_raw_parts((tva + tp_off) as *const u8, 4);
+                            out.tables_scanned += 1;
+                            if sig == b"DMAR" {
+                                out.dmar_present = true;
+                            } else if sig == b"IVRS" {
+                                out.ivrs_present = true;
+                            } else if sig == b"TPM2" {
+                                out.tpm2_present = true;
+                            } else if sig == b"TCPA" {
+                                out.tcpa_present = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    for i in 0..tracker.count {
+        let s = tracker.slots[i];
+        let _ = sel4_x86_page_unmap(s);
+        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64);
+    }
+    out
 }

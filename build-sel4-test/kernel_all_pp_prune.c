@@ -4571,9 +4571,9 @@ uint32_t __attribute__((__const__)) SuperUserFromVMRights(vm_rights_t vm_rights)
  * implementations for 32-bit and 64-bit.
  */
 
-pte_t __attribute__((__const__)) makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
+pte_t makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
 pte_t __attribute__((__const__)) makeUserPTEInvalid(void);
-pde_t __attribute__((__const__)) makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
+pde_t makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
 pde_t __attribute__((__const__)) makeUserPDEPageTable(paddr_t paddr, vm_attributes_t vm_attr);
 pde_t __attribute__((__const__)) makeUserPDEInvalid(void);
 
@@ -7172,6 +7172,7 @@ typedef enum {
     SEL4_BOOTINFO_HEADER_X86_FRAMEBUFFER = 4,
     SEL4_BOOTINFO_HEADER_X86_TSC_FREQ = 5, /* frequency is in MHz */
     SEL4_BOOTINFO_HEADER_FDT = 6, /* device tree */
+    SEL4_BOOTINFO_HEADER_X86_CPU_PROT = 7, /* CR0, CR4, IA32_EFER (3x uint64_t) */
     /* Add more IDs here, the two elements below must always be at the end. */
     SEL4_BOOTINFO_HEADER_NUM,
     _enum_pad_seL4_BootInfoID = ((1ULL << ((sizeof(long)*8) - 1)) - 1)
@@ -8782,10 +8783,11 @@ static pdpte_t __attribute__((__const__)) makeUserPDPTEInvalid(void)
            );
 }
 
-pde_t __attribute__((__const__)) makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+pde_t makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
 {
+    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(0xC0000080) & (1ul << (11)))) ? 1 : 0;
     return pde_pde_large_new(
-               0, /* xd                   */
+               xd, /* xd                   */
                paddr, /* page_base_address    */
                vm_attributes_get_x86PATBit(vm_attr), /* pat                  */
                0, /* global               */
@@ -8831,10 +8833,11 @@ pde_t __attribute__((__const__)) makeUserPDEInvalid(void)
            );
 }
 
-pte_t __attribute__((__const__)) makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+pte_t makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
 {
+    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(0xC0000080) & (1ul << (11)))) ? 1 : 0;
     return pte_new(
-               0, /* xd                   */
+               xd, /* xd                   */
                paddr, /* page_base_address    */
                0, /* global               */
                vm_attributes_get_x86PATBit(vm_attr), /* pat                  */
@@ -9031,7 +9034,7 @@ static exception_t decodeX64PageDirectoryInvocation(
     if (label == X86PageDirectoryUnmap) {
         if (!isFinalCapability(cte)) {
             current_syscall_error.type = seL4_RevokeFirst;
-            do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PageDirectory: Cannot unmap if more than one cap exist." ">>" "" "\n", 0lu, __func__, 1152, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+            do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PageDirectory: Cannot unmap if more than one cap exist." ">>" "" "\n", 0lu, __func__, 1154, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
             return EXCEPTION_SYSCALL_ERROR;
         }
         setThreadState(ksCurThread, ThreadState_Restart);
@@ -9040,19 +9043,19 @@ static exception_t decodeX64PageDirectoryInvocation(
     }
 
     if (label != X86PageDirectoryMap) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64Directory: Illegal operation." ">>" "" "\n", 0lu, __func__, 1161, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64Directory: Illegal operation." ">>" "" "\n", 0lu, __func__, 1163, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_IllegalOperation;
         return EXCEPTION_SYSCALL_ERROR;
     }
 
     if (length < 2 || current_extra_caps.excaprefs[0] == ((void *)0)) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: Truncated message." ">>" "" "\n", 0lu, __func__, 1167, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: Truncated message." ">>" "" "\n", 0lu, __func__, 1169, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_TruncatedMessage;
         return EXCEPTION_SYSCALL_ERROR;
     }
 
     if (cap_page_directory_cap_get_capPDIsMapped(cap)) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: PD is already mapped to a PML4." ">>" "" "\n", 0lu, __func__, 1173, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: PD is already mapped to a PML4." ">>" "" "\n", 0lu, __func__, 1175, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_InvalidCapability;
         current_syscall_error.invalidCapNumber = 0;
 
@@ -9074,7 +9077,7 @@ static exception_t decodeX64PageDirectoryInvocation(
     asid = cap_get_capMappedASID(vspaceCap);
 
     if (vaddr > 0x7FFFFFFFFFFFul) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: Mapping address too high." ">>" "" "\n", 0lu, __func__, 1195, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PageDirectory: Mapping address too high." ">>" "" "\n", 0lu, __func__, 1197, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_InvalidArgument;
         current_syscall_error.invalidArgumentNumber = 0;
 
@@ -9194,7 +9197,7 @@ static exception_t decodeX64PDPTInvocation(
     if (label == X86PDPTUnmap) {
         if (!isFinalCapability(cte)) {
             current_syscall_error.type = seL4_RevokeFirst;
-            do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PDPT: Cannot unmap if more than one cap exist." ">>" "" "\n", 0lu, __func__, 1315, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+            do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PDPT: Cannot unmap if more than one cap exist." ">>" "" "\n", 0lu, __func__, 1317, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
             return EXCEPTION_SYSCALL_ERROR;
         }
 
@@ -9204,19 +9207,19 @@ static exception_t decodeX64PDPTInvocation(
     }
 
     if (label != X86PDPTMap) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PDPT: Illegal operation." ">>" "" "\n", 0lu, __func__, 1325, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X86PDPT: Illegal operation." ">>" "" "\n", 0lu, __func__, 1327, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_IllegalOperation;
         return EXCEPTION_SYSCALL_ERROR;
     }
 
     if (length < 2 || current_extra_caps.excaprefs[0] == ((void *)0)) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: Truncated message." ">>" "" "\n", 0lu, __func__, 1331, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: Truncated message." ">>" "" "\n", 0lu, __func__, 1333, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_TruncatedMessage;
         return EXCEPTION_SYSCALL_ERROR;
     }
 
     if (cap_pdpt_cap_get_capPDPTIsMapped(cap)) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: PDPT is already mapped to a PML4." ">>" "" "\n", 0lu, __func__, 1337, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: PDPT is already mapped to a PML4." ">>" "" "\n", 0lu, __func__, 1339, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_InvalidCapability;
         current_syscall_error.invalidCapNumber = 0;
 
@@ -9238,7 +9241,7 @@ static exception_t decodeX64PDPTInvocation(
     asid = cap_get_capMappedASID(vspaceCap);
 
     if (vaddr > 0x7FFFFFFFFFFFul) {
-        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: Mapping address too high." ">>" "" "\n", 0lu, __func__, 1359, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
+        do { printf("" "" "<<" "" "" "seL4(CPU %" "lu" ")" "" "" " [%s/%d T%p \"%s\" @%lx]: " "X64PDPT: Mapping address too high." ">>" "" "\n", 0lu, __func__, 1361, ksCurThread, ((debug_tcb_t *)(((cte_t *)((word_t)(ksCurThread)&~((1ul << (11)) - 1ul)))+(tcbArchCNodeEntries)))->tcbName, (word_t)getRestartPC(ksCurThread)); } while (0);
         current_syscall_error.type = seL4_InvalidArgument;
         current_syscall_error.invalidArgumentNumber = 0;
 
@@ -9304,7 +9307,7 @@ exception_t decodeX86ModeMMUInvocation(
         return decodeX64PageDirectoryInvocation(label, length, cte, cap, buffer);
 
     default:
-        _fail("Invalid arch cap type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1425, __func__);
+        _fail("Invalid arch cap type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1427, __func__);
     }
 }
 
@@ -9329,7 +9332,7 @@ bool_t modeUnmapPage(vm_page_size_t page_size, vspace_root_t *vroot, vptr_t vadd
         *pdpte = makeUserPDPTEInvalid();
         return true;
     }
-    _fail("Invalid page type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1450, __func__);
+    _fail("Invalid page type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1452, __func__);
     return false;
 }
 
@@ -9406,7 +9409,7 @@ exception_t decodeX86ModeMapPage(word_t label, vm_page_size_t page_size, cte_t *
             return EXCEPTION_SYSCALL_ERROR;
         }
     }
-    _fail("Invalid Page type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1527, __func__);
+    _fail("Invalid Page type", "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/64/kernel/vspace.c", 1529, __func__);
 }
 
 
@@ -11284,6 +11287,7 @@ __attribute__((__section__(".boot.text"))) bool_t init_sys_state(
 
     // room for tsc frequency
     extra_bi_size += sizeof(seL4_BootInfoHeader) + 4;
+    extra_bi_size += sizeof(seL4_BootInfoHeader) + 24;
     word_t extra_bi_size_bits = calculate_extra_bi_size_bits(extra_bi_size);
 
     /* The region of the initial thread is the user image + ipcbuf and boot info */
@@ -11372,6 +11376,19 @@ __attribute__((__section__(".boot.text"))) bool_t init_sys_state(
         extra_bi_offset += 4;
     }
 
+    /* populate measured CR0/CR4/EFER control register block for Ring 3 attestation */
+    {
+        seL4_BootInfoHeader header;
+        header.id = SEL4_BOOTINFO_HEADER_X86_CPU_PROT;
+        header.len = sizeof(header) + 24;
+        *(seL4_BootInfoHeader *)(extra_bi_region.start + extra_bi_offset) = header;
+        extra_bi_offset += sizeof(header);
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset) = (uint64_t)read_cr0();
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 8) = (uint64_t)read_cr4();
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 16) = x86_rdmsr(0xC0000080);
+        extra_bi_offset += 24;
+    }
+
 
 
 
@@ -11456,7 +11473,7 @@ __attribute__((__section__(".boot.text"))) bool_t init_sys_state(
         return false;
     }
     init_core_state(initial);
-# 326 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot.c"
+# 340 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot.c"
     ndks_boot.bi_frame->numIOPTLevels = -1;
 
 
@@ -11502,6 +11519,11 @@ __attribute__((__section__(".boot.text"))) bool_t init_cpu(
     /* enable the Write Protect bit in cr0. This prevents the kernel from writing to
      * read only memory, which we shouldn't do under correct execution */
     write_cr0(read_cr0() | (1ul << (16)) /* Write protection in supervisor mode. */);
+
+    /* enable IA32_EFER.NXE if CPUID 0x80000001 EDX[20] supports hardware NX/XD */
+    if (x86_cpuid_edx(0x80000001, 0) & (1ul << (20))) {
+        x86_wrmsr(0xC0000080, x86_rdmsr(0xC0000080) | (1ul << (11)));
+    }
 
     /* check for SMAP and SMEP and enable */
     cpuid_007h_ebx_t ebx_007;
@@ -11549,7 +11571,21 @@ __attribute__((__section__(".boot.text"))) bool_t init_cpu(
     if (wrap_config_set(0)) {
         enablePMCUser();
     }
-# 426 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot.c"
+# 445 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot.c"
+    {
+        word_t m_cr0 = read_cr0();
+        word_t m_cr4 = read_cr4();
+        uint64_t m_efer = x86_rdmsr(0xC0000080);
+        printf("CPU_PROT: cr0=0x%lx cr4=0x%lx efer=0x%lx nx=%d smep=%d smap=%d umip=%d pcid=%d fsgsbase=%d\n",
+               m_cr0, m_cr4, (word_t)m_efer,
+               (int)((m_efer >> 11) & 1),
+               (int)((m_cr4 >> 20) & 1),
+               (int)((m_cr4 >> 21) & 1),
+               (int)((m_cr4 >> 11) & 1),
+               (int)((m_cr4 >> 17) & 1),
+               (int)((m_cr4 >> 16) & 1));
+    }
+
     return true;
 }
 # 1 "C:/Users/Akash.J/Documents/Os Kash Try/seL4-17.0.0/src/arch/x86/kernel/boot_sys.c"
@@ -12583,37 +12619,18 @@ __attribute__((__section__(".boot.text"))) bool_t elf_checkFile(Elf_Header_t *el
     uint32_t i;
     word_t phdr_table_size;
 
-    if (max_length < sizeof(Elf_Header_t)) {
-        printf("elf_checkFile: max_length (%lu) < sizeof(Elf_Header_t) (%lu)\n", max_length, sizeof(Elf_Header_t));
-        return false;
-    }
-    if (elfFile->e_ident[0] != '\177' || elfFile->e_ident[1] != 'E' ||
-        elfFile->e_ident[2] != 'L' || elfFile->e_ident[3] != 'F') {
-        printf("elf_checkFile: magic mismatch [%02x %02x %02x %02x] at %p\n",
-               elfFile->e_ident[0], elfFile->e_ident[1], elfFile->e_ident[2], elfFile->e_ident[3], elfFile);
-        return false;
-    }
-    if (elfFile->e_ident[4] != 2) {
-        printf("elf_checkFile: class mismatch: got %d, expected %d\n", elfFile->e_ident[4], 2);
-        return false;
-    }
-    if (elfFile->e_machine != 62 /* AMD x86-64 */) {
-        printf("elf_checkFile: machine mismatch: got %d, expected %d\n", elfFile->e_machine, 62 /* AMD x86-64 */);
-        return false;
-    }
-    if (elfFile->e_type != 2 /* executable file */ && elfFile->e_type != 3 /* shared object / position-independent executable */) {
-        printf("elf_checkFile: type mismatch: got %d\n", elfFile->e_type);
-        return false;
-    }
-    if (elfFile->e_phentsize != sizeof(Elf_Phdr_t) || elfFile->e_phnum == 0) {
-        printf("elf_checkFile: phentsize/phnum mismatch: size=%d (exp %lu), phnum=%d\n",
-               elfFile->e_phentsize, sizeof(Elf_Phdr_t), elfFile->e_phnum);
+    if (max_length < sizeof(Elf_Header_t) ||
+        elfFile->e_ident[0] != '\177' || elfFile->e_ident[1] != 'E' ||
+        elfFile->e_ident[2] != 'L' || elfFile->e_ident[3] != 'F' ||
+        elfFile->e_ident[4] != 2 ||
+        elfFile->e_machine != 62 /* AMD x86-64 */ ||
+        (elfFile->e_type != 2 /* executable file */ && elfFile->e_type != 3 /* shared object / position-independent executable */) ||
+        elfFile->e_phentsize != sizeof(Elf_Phdr_t) || elfFile->e_phnum == 0) {
         return false;
     }
     /* Overflow-safe check that the program table fits within the file. */
     phdr_table_size = elfFile->e_phnum * sizeof(Elf_Phdr_t);
     if (elfFile->e_phoff > max_length || phdr_table_size > max_length - elfFile->e_phoff) {
-        printf("elf_checkFile: phoff overflow\n");
         return false;
     }
     /* Overflow-safe checks that the segments are contained within the
@@ -12626,7 +12643,6 @@ __attribute__((__section__(".boot.text"))) bool_t elf_checkFile(Elf_Header_t *el
         if (phdr[i].p_offset > max_length || phdr[i].p_filesz > phdr[i].p_memsz ||
             phdr[i].p_filesz > max_length - phdr[i].p_offset ||
             phdr[i].p_memsz > ~0UL - phdr[i].p_vaddr) {
-            printf("elf_checkFile: segment %u out of bounds\n", i);
             return false;
         }
     }
