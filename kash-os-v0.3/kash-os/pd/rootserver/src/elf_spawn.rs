@@ -12,7 +12,7 @@ use crate::syscall::{
     OBJ_X86_PAGE_TABLE, OBJ_X86_PDPT,
 };
 
-pub const CHILD_STACK_TOP: usize = 0x1600_000;
+pub const CHILD_STACK_TOP: usize = 0x0200_0000;
 pub const CHILD_STACK_PAGES: usize = 32; // 128 KiB stack (handles Argon2id/KashFS 4K stack frames)
 pub const CHILD_IPC_BUFFER_VADDR: usize = 0x1800_0000;
 pub const CHILD_HEAP_VADDR: usize = 0x4000_0000;
@@ -1016,30 +1016,38 @@ pub unsafe fn alloc_and_map_2m_ram_page(
 ) -> Result<(), usize> {
     let f = *dest_slot;
     *dest_slot += 1;
-    let mut allocated = sel4_untyped_retype(
-        untyped_cap,
-        OBJ_X86_LARGE_PAGE,
-        0,
-        CAP_INIT_THREAD_CNODE,
-        f,
-        1,
-        ipc,
-    )
-    .is_ok();
-    if !allocated {
-        for (i, desc) in bi.untypeds().iter().enumerate() {
-            if desc.is_device_mem() || desc.size_bits < 21 {
-                continue;
-            }
-            let cap = bi.untyped.start + i;
-            if cap == untyped_cap {
-                continue;
-            }
-            if sel4_untyped_retype(cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc).is_ok() {
-                allocated = true;
-                break;
-            }
+    // Prefer secondary >= 2 MiB untypeds first so primary `untyped_cap` stays unfragmented for small kernel objects.
+    static mut EXHAUSTED_2M_MASK: u64 = 0;
+    let mut allocated = false;
+    for (i, desc) in bi.untypeds().iter().enumerate() {
+        if desc.is_device_mem() || desc.size_bits < 21 {
+            continue;
         }
+        if i < 64 && (EXHAUSTED_2M_MASK & (1u64 << i)) != 0 {
+            continue;
+        }
+        let cap = bi.untyped.start + i;
+        if cap == untyped_cap {
+            continue;
+        }
+        if sel4_untyped_retype(cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc).is_ok() {
+            allocated = true;
+            break;
+        } else if i < 64 {
+            EXHAUSTED_2M_MASK |= 1u64 << i;
+        }
+    }
+    if !allocated {
+        allocated = sel4_untyped_retype(
+            untyped_cap,
+            OBJ_X86_LARGE_PAGE,
+            0,
+            CAP_INIT_THREAD_CNODE,
+            f,
+            1,
+            ipc,
+        )
+        .is_ok();
     }
     if !allocated {
         return Err(10); // seL4_NotEnoughMemory
@@ -1129,11 +1137,44 @@ pub unsafe fn spawn_elf_domain(
         Ok(())
     };
 
-    // Track mapped ELF vpages so adjacent segments on different segments never double-map
-    const MAX_ELF_PAGES: usize = 256;
-    let mut mapped_vpages = [0usize; MAX_ELF_PAGES];
-    let mut mapped_frames = [0usize; MAX_ELF_PAGES];
-    let mut num_elf_pages = 0usize;
+    // Track mapped ELF vpages dynamically (large ELFs such as ui-pd with embedded fonts exceed 256 pages).
+    // Frames are vaulted into a dedicated root-only CNode so CAP_INIT_THREAD_CNODE slots are reused!
+    static mut ELF_VAULT_CNODE: usize = 0;
+    static mut ELF_VAULT_NEXT: usize = 0;
+    if ELF_VAULT_CNODE == 0 || ELF_VAULT_NEXT >= 4096 {
+        let vc = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(untyped_cap, OBJ_CNODE, 12, CAP_INIT_THREAD_CNODE, vc, 1, ipc)?;
+        ELF_VAULT_CNODE = vc;
+        ELF_VAULT_NEXT = 0;
+    }
+    let vault_cnode = ELF_VAULT_CNODE;
+    let scratch_retype_slot = *dest_slot;
+    *dest_slot += 1;
+
+    let mut mapped_vpages: alloc::vec::Vec<usize> = alloc::vec::Vec::new();
+    let mut mapped_root_slots: alloc::vec::Vec<usize> = alloc::vec::Vec::new();
+
+    let page_shared_later = |cur_ph: usize, page: usize| -> Result<bool, usize> {
+        for j in (cur_ph + 1)..e_phnum {
+            let off_j = e_phoff + j * e_phentsize;
+            let pt_j = read_u32_le(elf, off_j).ok_or(108usize)?;
+            if pt_j != 1 {
+                continue;
+            }
+            let va_j = read_u64_le(elf, off_j + 16).ok_or(110usize)? as usize;
+            let ms_j = read_u64_le(elf, off_j + 40).ok_or(112usize)? as usize;
+            if ms_j == 0 || va_j >= 0x4000_0000 {
+                continue;
+            }
+            let s_j = va_j & !0xFFF;
+            let e_j = (va_j + ms_j + 0xFFF) & !0xFFF;
+            if page >= s_j && page < e_j {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    };
 
     for i in 0..e_phnum {
         let off = e_phoff + i * e_phentsize;
@@ -1153,28 +1194,6 @@ pub unsafe fn spawn_elf_domain(
         let end_page = (p_vaddr + p_memsz + 0xFFF) & !0xFFF;
         let mut page = start_page;
         while page < end_page {
-            let mut existing_frame = None;
-            for idx in 0..num_elf_pages {
-                if mapped_vpages[idx] == page {
-                    existing_frame = Some(mapped_frames[idx]);
-                    break;
-                }
-            }
-            let (frame, is_new) = if let Some(f) = existing_frame {
-                (f, false)
-            } else {
-                if num_elf_pages >= MAX_ELF_PAGES {
-                    return Err(113);
-                }
-                let f = *dest_slot;
-                *dest_slot += 1;
-                sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
-                mapped_vpages[num_elf_pages] = page;
-                mapped_frames[num_elf_pages] = f;
-                num_elf_pages += 1;
-                (f, true)
-            };
-
             let file_end = p_vaddr + p_filesz;
             let seg_lo = page.max(p_vaddr);
             let seg_hi = (page + 4096).min(file_end);
@@ -1185,24 +1204,97 @@ pub unsafe fn spawn_elf_domain(
             } else {
                 &[]
             };
-            copy_via_scratch(
-                frame,
-                is_new,
-                seg_lo - page,
-                src_slice,
-                untyped_cap,
-                dest_slot,
-                ipc,
-            )?;
+
+            if let Some(pos) = mapped_vpages.iter().position(|&vp| vp == page) {
+                let frame_slot = mapped_root_slots[pos];
+                copy_via_scratch(
+                    frame_slot,
+                    false,
+                    seg_lo - page,
+                    src_slice,
+                    untyped_cap,
+                    dest_slot,
+                    ipc,
+                )?;
+                if !page_shared_later(i, page)? {
+                    ensure_pt(page, &mut pt_slots, dest_slot, ipc)?;
+                    sel4_x86_page_map(frame_slot, pml4, page, RIGHTS_ALL, 0, ipc)?;
+                    if ELF_VAULT_NEXT >= 4096 {
+                        let vc = *dest_slot;
+                        *dest_slot += 1;
+                        sel4_untyped_retype(untyped_cap, OBJ_CNODE, 12, CAP_INIT_THREAD_CNODE, vc, 1, ipc)?;
+                        ELF_VAULT_CNODE = vc;
+                        ELF_VAULT_NEXT = 0;
+                    }
+                    let v_idx = ELF_VAULT_NEXT;
+                    ELF_VAULT_NEXT += 1;
+                    sel4_cnode_move(
+                        ELF_VAULT_CNODE,
+                        v_idx,
+                        12,
+                        CAP_INIT_THREAD_CNODE,
+                        frame_slot,
+                        64,
+                        ipc,
+                    )?;
+                }
+            } else {
+                let shared_later = page_shared_later(i, page)?;
+                let target_slot = if shared_later {
+                    let f = *dest_slot;
+                    *dest_slot += 1;
+                    f
+                } else {
+                    scratch_retype_slot
+                };
+                sel4_untyped_retype(
+                    untyped_cap,
+                    OBJ_X86_4K,
+                    0,
+                    CAP_INIT_THREAD_CNODE,
+                    target_slot,
+                    1,
+                    ipc,
+                )?;
+                copy_via_scratch(
+                    target_slot,
+                    true,
+                    seg_lo - page,
+                    src_slice,
+                    untyped_cap,
+                    dest_slot,
+                    ipc,
+                )?;
+                mapped_vpages.push(page);
+                mapped_root_slots.push(target_slot);
+                if !shared_later {
+                    ensure_pt(page, &mut pt_slots, dest_slot, ipc)?;
+                    sel4_x86_page_map(target_slot, pml4, page, RIGHTS_ALL, 0, ipc)?;
+                    if ELF_VAULT_NEXT >= 4096 {
+                        let vc = *dest_slot;
+                        *dest_slot += 1;
+                        sel4_untyped_retype(untyped_cap, OBJ_CNODE, 12, CAP_INIT_THREAD_CNODE, vc, 1, ipc)?;
+                        ELF_VAULT_CNODE = vc;
+                        ELF_VAULT_NEXT = 0;
+                    }
+                    let v_idx = ELF_VAULT_NEXT;
+                    ELF_VAULT_NEXT += 1;
+                    sel4_cnode_move(
+                        ELF_VAULT_CNODE,
+                        v_idx,
+                        12,
+                        CAP_INIT_THREAD_CNODE,
+                        target_slot,
+                        64,
+                        ipc,
+                    )?;
+                }
+            }
             page += 4096;
         }
     }
-
-    // Now that all segment copies into scratch are done and unmapped, map every ELF page into child PML4
-    for idx in 0..num_elf_pages {
-        ensure_pt(mapped_vpages[idx], &mut pt_slots, dest_slot, ipc)?;
-        sel4_x86_page_map(mapped_frames[idx], pml4, mapped_vpages[idx], RIGHTS_ALL, 0, ipc)?;
-    }
+    let num_elf_pages = mapped_vpages.len();
+    let _ = vault_cnode;
 
     // Map Stack pages [CHILD_STACK_TOP - CHILD_STACK_PAGES*4096 .. CHILD_STACK_TOP)
     let stack_base = CHILD_STACK_TOP - CHILD_STACK_PAGES * 4096;

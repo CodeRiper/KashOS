@@ -24,3 +24,6 @@ panic = "abort"
 opt-level = "z"
 lto = "fat"
 codegen-units = 1
+
+[profile.release.package.kash-ui-core]
+opt-level = 3

@@ -92,12 +92,16 @@ pub unsafe fn run_milestone_m6(
         }
     }
 
+    let ram_mib = pd_rt::proto::unpack_ram_mib(boot_info_word);
+    let ui_heap_2m = if ram_mib == 0 || ram_mib >= 440 { 24 } else { 14 };
+
     let ui_cfg = SpawnConfig {
         name: "ui-pd",
         elf_bytes: UI_PD_ELF,
         cnode_bits: 10,
         caps: &ui_caps,
         shared_frames: &ui_shm,
+        heap_2m_pages: ui_heap_2m,
         fb_paddr,
         fb_bytes,
         priority: 235,
@@ -105,6 +109,8 @@ pub unsafe fn run_milestone_m6(
         arg_rsi: fb_h,
         arg_rdx: fb_stride_px,
         arg_rcx: boot_info_word,
+        fault_ep: ep_ui_ready,
+        fault_badge: 0xFA01,
         ..Default::default()
     };
 

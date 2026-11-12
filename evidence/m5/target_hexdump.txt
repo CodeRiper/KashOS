@@ -37,17 +37,17 @@ Child node '/file':
   0x09fffe70: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00  |................|
 
 === KashFS Opaque Encrypted Header Block LBA 262144 (4096 B, no magic) ===
-  0x08000000: a1 94 26 53 e6 e2 99 25 bd ee ae ae ae 8d 10 97  |..&S...%........|
-  0x08000010: 70 f9 43 18 f0 53 cb 73 2b 0d 46 40 a0 0e 4b 4e  |p.C..S.s+.F@..KN|
-  0x08000020: f8 e8 dc 6b c5 1b dc e3 1f 67 03 32 05 7f 12 86  |...k.....g.2....|
-  0x08000030: 10 42 8c 39 58 f7 57 43 9b c0 63 32 87 57 30 9d  |.B.9X.WC..c2.W0.|
-  0x08000040: b9 b1 94 ea a7 85 4d 9b f1 ad 8f 71 fc 0e e7 9f  |......M....q....|
-  0x08000050: 04 61 36 b9 f9 d1 54 83 2a 5e e4 c4 2a cf 83 9a  |.a6...T.*^..*...|
-  0x08000060: 7e 8d 84 29 2c 4e a0 1c 46 f1 69 17 e3 ad d1 ab  |~..),N..F.i.....|
-  0x08000070: 26 a7 e9 c5 dd e0 c3 c4 86 16 d4 45 7d 9e a1 ff  |&..........E}...|
-  0x08000080: a6 2b 1b 24 ef 40 da 6a b8 cc c6 b0 68 6e 67 38  |.+.$.@.j....hng8|
-  0x08000090: 60 2f df 9a 39 06 e1 ff e6 2d 74 59 74 a0 97 ec  |`/..9....-tYt...|
-Header 4096B Shannon entropy: 7.9552 bits/byte (uniform random ~= 8.0)
+  0x08000000: 76 e4 10 c7 cc 8c 60 48 c9 46 3d 8b 88 7a c7 2c  |v.....`H.F=..z.,|
+  0x08000010: e9 76 55 dd c0 21 16 21 e4 4b 20 72 8c 71 1e 89  |.vU..!.!.K r.q..|
+  0x08000020: dd 29 ba fc 17 a7 78 18 71 88 cd b1 a4 23 8d 56  |.)....x.q....#.V|
+  0x08000030: 9b 90 46 cb 4c 0d ed f7 ee 41 a7 7d 09 7c d8 e2  |..F.L....A.}.|..|
+  0x08000040: 2e b4 71 98 02 36 1c 51 83 ab 8b d7 ae 03 e7 6a  |..q..6.Q.......j|
+  0x08000050: 1d d2 d6 a6 b6 13 39 3e 74 f1 cf 31 16 b5 fb d1  |......9>t..1....|
+  0x08000060: 2a 43 8a fa 1c 09 e3 81 b1 38 95 f6 f3 e2 cd 79  |*C.......8.....y|
+  0x08000070: 37 d0 c7 fd c7 20 b4 58 db 08 6c 5d 3f 52 36 7d  |7.... .X..l]?R6}|
+  0x08000080: d2 06 fe 64 9d 0e 73 f5 6f e1 3c 9b 0c 29 64 de  |...d..s.o.<..)d.|
+  0x08000090: 48 6f 48 52 a2 bc fa 6e 5a d5 42 8e 3e 64 50 a1  |HoHR...nZ.B.>dP.|
+Header 4096B Shannon entropy: 7.9547 bits/byte (uniform random ~= 8.0)
 
 === Plaintext & Key Non-Derivability Scan ===
 Partition 2 size: 33,554,432 bytes (LBA >= 262144).

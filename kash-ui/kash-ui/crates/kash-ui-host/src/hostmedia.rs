@@ -1,8 +1,8 @@
 //! Host-side stand-in for the kernel's media backend: serves files from `crates/preview/media/` (generated test pictures and clips)
-//! through the same `kash_ui::media::MediaBackend` trait the kernel implements over its VFS.
-use kash_ui::icons::FileKind;
-use kash_ui::media::{MediaBackend, Reader};
-use kash_ui::vfs::Node;
+//! through the same `kash_ui_core::media::MediaBackend` trait the kernel implements over its VFS.
+use kash_ui_core::icons::FileKind;
+use kash_ui_core::media::{MediaBackend, Reader};
+use kash_ui_core::vfs::Node;
 use std::io::{Read, Seek, SeekFrom};
 
 pub const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/media");
@@ -27,7 +27,7 @@ impl MediaBackend for HostMedia {
 
 /// The demo tree with the Pictures / Videos folders replaced by what is really on disk (real names and sizes).
 pub fn tree_with_real_media() -> Node {
-    let mut root = kash_ui::vfs::demo_tree();
+    let mut root = kash_ui_core::vfs::demo_tree();
     for folder in ["Pictures", "Videos"] {
         let Some(n) = root.children.iter_mut().find(|c| c.name == folder) else { continue };
         n.children.clear();

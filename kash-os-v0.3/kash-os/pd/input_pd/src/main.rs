@@ -1,15 +1,15 @@
-//! KashOS Isolated PS/2 Input Protection Domain (`input-pd`).
+//! KashOS Isolated PS/2 Keyboard & Aux Mouse Input Protection Domain (`input-pd`).
 //! Holds ONLY `IOPORT_PS2 (0x60..=0x64)` and `EP_INPUT` Send-only capability.
-//! Reads live hardware PS/2 keyboard scancodes in a real polling loop (zero hardcoded keys).
+//! Initializes the 8042 PS/2 auxiliary mouse (`0xA8`, `0xD4/0xF4`, IntelliMouse wheel probe)
+//! and forwards live hardware PS/2 keyboard scancodes and mouse packet bytes to `ui-pd`.
 
 #![no_std]
 #![no_main]
 
 use core::panic::PanicInfo;
 use pd_rt::println;
-use pd_rt::syscall::{
-    message_info_new, sel4_send, sel4_x86_ioport_in8,
-};
+use pd_rt::proto::{INPUT_LBL_KEY, INPUT_LBL_MOUSE_BYTE, INPUT_LBL_MOUSE_CFG};
+use pd_rt::syscall::{message_info_new, sel4_send, sel4_x86_ioport_in8, sel4_x86_ioport_out8};
 
 const EP_INPUT: usize = 1;
 const IOPORT_PS2: usize = 2;
@@ -19,11 +19,45 @@ fn panic(info: &PanicInfo<'_>) -> ! {
     pd_rt::panic_halt("input-pd", info)
 }
 
+unsafe fn ps2_wait_write() {
+    for _ in 0..50_000 {
+        // SAFETY: Caller ensures slot 2 holds IOPORT 0x60..=0x64.
+        if let Ok(st) = unsafe { sel4_x86_ioport_in8(IOPORT_PS2, 0x64) } {
+            if (st & 0x02) == 0 {
+                return;
+            }
+        }
+    }
+}
+
+unsafe fn ps2_wait_read() -> Option<u8> {
+    for _ in 0..80_000 {
+        // SAFETY: Caller ensures slot 2 holds IOPORT 0x60..=0x64.
+        if let Ok(st) = unsafe { sel4_x86_ioport_in8(IOPORT_PS2, 0x64) } {
+            if (st & 0x01) != 0 {
+                return unsafe { sel4_x86_ioport_in8(IOPORT_PS2, 0x60) }.ok();
+            }
+        }
+    }
+    None
+}
+
+unsafe fn ps2_mouse_cmd(cmd: u8) -> u8 {
+    // SAFETY: Caller holds IOPORT 0x60..=0x64.
+    unsafe {
+        ps2_wait_write();
+        let _ = sel4_x86_ioport_out8(IOPORT_PS2, 0x64, 0xD4);
+        ps2_wait_write();
+        let _ = sel4_x86_ioport_out8(IOPORT_PS2, 0x60, cmd);
+        ps2_wait_read().unwrap_or(0)
+    }
+}
+
 #[no_mangle]
 #[link_section = ".text._start"]
 pub extern "C" fn _start() -> ! {
-    // Drain any pre-existing scancode bytes buffered before input-pd took ownership.
-    for _ in 0..32 {
+    // Drain any pre-existing keyboard/aux bytes buffered before input-pd took ownership.
+    for _ in 0..64 {
         // SAFETY: Slot 2 holds IOPort capability 0x60..=0x64.
         match unsafe { sel4_x86_ioport_in8(IOPORT_PS2, 0x64) } {
             Ok(st) if (st & 0x01) != 0 => {
@@ -34,31 +68,90 @@ pub extern "C" fn _start() -> ! {
         }
     }
 
-    println!("[input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)");
+    // Enable 8042 PS/2 auxiliary mouse port (0xA8), enable aux clock, probe wheel ID, enable reporting (0xD4/0xF4).
+    // SAFETY: Slot 2 holds IOPort capability 0x60..=0x64.
+    let (ack_enable, has_wheel) = unsafe {
+        ps2_wait_write();
+        let _ = sel4_x86_ioport_out8(IOPORT_PS2, 0x64, 0xA8);
+        ps2_wait_write();
+        let _ = sel4_x86_ioport_out8(IOPORT_PS2, 0x64, 0x20);
+        let cfg = ps2_wait_read().unwrap_or(0x45);
+        ps2_wait_write();
+        let _ = sel4_x86_ioport_out8(IOPORT_PS2, 0x64, 0x60);
+        ps2_wait_write();
+        let _ = sel4_x86_ioport_out8(IOPORT_PS2, 0x60, cfg & !0x30);
+
+        // Try IntelliMouse sample-rate sequence [0xF3, 200, 0xF3, 100, 0xF3, 80] + Get Device ID (0xF2)
+        for &b in &[0xF3u8, 200, 0xF3, 100, 0xF3, 80] {
+            let _ = ps2_mouse_cmd(b);
+        }
+        let _ = ps2_mouse_cmd(0xF2);
+        let dev_id = ps2_wait_read().unwrap_or(0);
+        let ack = ps2_mouse_cmd(0xF4); // Enable Data Reporting
+        (ack, dev_id == 3)
+    };
+
+    // SAFETY: Slot 1 holds Send capability for `EP_INPUT`.
+    unsafe {
+        sel4_send(
+            EP_INPUT,
+            message_info_new(INPUT_LBL_MOUSE_CFG, 0, 0, 1),
+            has_wheel as usize,
+            0,
+            0,
+            0,
+        );
+    }
+
+    println!(
+        "[input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)"
+    );
+    println!(
+        "[input-pd] PS/2 aux mouse enabled (0xD4/0xF4 ack=0x{:02x}, wheel={})",
+        ack_enable, has_wheel
+    );
 
     loop {
-        for _ in 0..2000 {
+        for _ in 0..1200 {
             core::hint::spin_loop();
         }
-        // SAFETY: Slot 2 holds IOPort capability 0x60..=0x64.
-        if let Ok(status) = unsafe { sel4_x86_ioport_in8(IOPORT_PS2, 0x64) } {
-            if (status & 0x01) != 0 {
-                // SAFETY: OBF set; read raw hardware Set 1 scancode from port 0x60.
-                if let Ok(scancode) = unsafe { sel4_x86_ioport_in8(IOPORT_PS2, 0x60) } {
-                    // Skip AUX mouse data (status bit 5) and zero bytes
-                    if (status & 0x20) == 0 && scancode != 0 {
-                        // SAFETY: Slot 1 holds Send capability for `EP_INPUT`.
-                        unsafe {
-                            sel4_send(
-                                EP_INPUT,
-                                message_info_new(1, 0, 0, 1),
-                                scancode as usize,
-                                0,
-                                0,
-                                0,
-                            );
-                        }
-                    }
+        // Drain up to 8 pending bytes per iteration for responsive mouse packets
+        for _ in 0..8 {
+            // SAFETY: Slot 2 holds IOPort capability 0x60..=0x64.
+            let Ok(status) = (unsafe { sel4_x86_ioport_in8(IOPORT_PS2, 0x64) }) else {
+                break;
+            };
+            if (status & 0x01) == 0 {
+                break;
+            }
+            // SAFETY: OBF set; read raw byte from hardware port 0x60.
+            let Ok(byte) = (unsafe { sel4_x86_ioport_in8(IOPORT_PS2, 0x60) }) else {
+                break;
+            };
+            let is_aux = (status & 0x20) != 0;
+            if is_aux {
+                // SAFETY: Slot 1 holds Send capability for `EP_INPUT`.
+                unsafe {
+                    sel4_send(
+                        EP_INPUT,
+                        message_info_new(INPUT_LBL_MOUSE_BYTE, 0, 0, 1),
+                        byte as usize,
+                        0,
+                        0,
+                        0,
+                    );
+                }
+            } else if byte != 0 {
+                // SAFETY: Slot 1 holds Send capability for `EP_INPUT`.
+                unsafe {
+                    sel4_send(
+                        EP_INPUT,
+                        message_info_new(INPUT_LBL_KEY, 0, 0, 1),
+                        byte as usize,
+                        0,
+                        0,
+                        0,
+                    );
                 }
             }
         }

@@ -446,5 +446,8 @@ impl App for Files {
             }
             if close { self.ctx = None; self.ctx_t.snap(0.0); }
         }
+        if let Some(dl) = cx.sys.app_dlists[1].clone() {
+            crate::dlist::draw_banner(&dl, cx, 224.0, area.h - 42.0, area.w - 238.0);
+        }
     }
 }

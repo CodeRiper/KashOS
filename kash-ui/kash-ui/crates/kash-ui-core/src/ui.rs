@@ -275,6 +275,8 @@ pub struct SysState {
     /// Seconds this desktop session has been running (the time the host fed to `frame`).
     pub ui_secs: f32,
     pub ui_windows: usize,
+    /// Per-app display lists received over IPC (`0 = Terminal`, `1 = Files`, `2 = Settings`).
+    pub app_dlists: [Option<crate::dlist::AppDisplayList>; 3],
     /// Text waiting for the Browser to open in a new tab (`Cmd::OpenUrl`).
     pub web_inbox: Vec<String>,
 }
@@ -402,7 +404,7 @@ impl SysState {
             shell: crate::shell::style::ShellCfg::new(), wm: crate::shell::style::WmCfg::new(),
             web: crate::web::store::WebState::default(), net: crate::web::net::NetHandle::offline(), mem_tier: 1,
             high_contrast: false, reduce_motion: false, bold_text: false, shake_locate: true, clock24: false,
-            wid: crate::shell::widgetkit::WidgetSet::new(), host: None, ui_bytes: 0, ui_secs: 0.0, ui_windows: 0, web_inbox: Vec::new(),
+            wid: crate::shell::widgetkit::WidgetSet::new(), host: None, ui_bytes: 0, ui_secs: 0.0, ui_windows: 0, app_dlists: [None, None, None], web_inbox: Vec::new(),
         }
     }
 }

@@ -19,11 +19,11 @@ unsafe impl GlobalAlloc for Counting {
 #[global_allocator]
 static GLOBAL: Counting = Counting;
 fn mib(b: usize) -> f32 { b as f32 / 1048576.0 }
-use kash_ui::app::*;
-use kash_ui::desktop::*;
-use kash_ui::geom::*;
-use kash_ui::gfx::Canvas;
-use kash_ui::ui::*;
+use kash_ui_core::app::*;
+use kash_ui_core::desktop::*;
+use kash_ui_core::geom::*;
+use kash_ui_core::gfx::Canvas;
+use kash_ui_core::ui::*;
 use std::io::Write;
 
 fn save_png(path: &str, cv: &Canvas) {
@@ -154,7 +154,7 @@ fn sec_steps() -> Vec<Step> {
         MoveTo(700.0, 420.0, 0.3), Scroll(1.2), Wait(1.5), Shot("s07b-app-hardening"),
         Pane(24), Wait(1.6), MoveTo(964.0, 286.0, 0.5), Click, Wait(0.15), Shot("s08-stepper-mid"), Wait(0.6),
         Pane(23), Wait(1.8), MoveTo(703.0, 398.0, 0.5), Click, Wait(0.5), Shot("s09-hardened-mid"), Wait(1.6), Shot("s09b-hardened"),
-        Hook(|d| { use kash_ui::registry::{Perm, PS}; let n = d.sys.unix_secs; let i = d.sys.reg.find_name("Browser").unwrap(); d.sys.reg.set(i, Perm::Camera, PS::Allow, n); d.sys.reg.set(i, Perm::Microphone, PS::Allow, n);
+        Hook(|d| { use kash_ui_core::registry::{Perm, PS}; let n = d.sys.unix_secs; let i = d.sys.reg.find_name("Browser").unwrap(); d.sys.reg.set(i, Perm::Camera, PS::Allow, n); d.sys.reg.set(i, Perm::Microphone, PS::Allow, n);
             d.sys.reg.begin_use("Browser", Perm::Camera, n - 125); d.sys.reg.begin_use("Browser", Perm::Microphone, n - 125); d.sys.reg.end_use("Browser", Perm::Microphone); d.sys.reg.begin_use("Browser", Perm::Microphone, n - 40); d.sys.sec.cfg.cam_off = false; d.sys.sec.cfg.mic_off = true; }),
         Wait(0.5), Shot("s10-indicators"), MoveTo(985.0, 15.0, 0.5), Wait(0.2), Click, Wait(0.7), Shot("s11-privacy-report"),
         Wait(0.4),
@@ -221,9 +221,9 @@ fn ws_steps() -> Vec<Step> {
     let mut v = vec![Wait(1.0)];
     v.extend(open_four());
     v.extend(vec![Shot("a00-four"),
-        Hook(|d| { d.sys.shell.caption = kash_ui::shell::style::CaptionStyle::Harmony; }), Wait(0.6), Shot("a03-cap-harmony"),
-        Hook(|d| { d.sys.shell.caption = kash_ui::shell::style::CaptionStyle::Traffic; }), Wait(0.6), Shot("a04-cap-traffic"),
-        Hook(|d| { d.sys.shell.caption = kash_ui::shell::style::CaptionStyle::Classic; }), Wait(0.4),
+        Hook(|d| { d.sys.shell.caption = kash_ui_core::shell::style::CaptionStyle::Harmony; }), Wait(0.6), Shot("a03-cap-harmony"),
+        Hook(|d| { d.sys.shell.caption = kash_ui_core::shell::style::CaptionStyle::Traffic; }), Wait(0.6), Shot("a04-cap-traffic"),
+        Hook(|d| { d.sys.shell.caption = kash_ui_core::shell::style::CaptionStyle::Classic; }), Wait(0.4),
         // auto-tiling
         PressCh('t', true, false, true), Wait(0.15), Shot("a05-tile-mid"), Wait(0.9), Shot("a06-tile-master"),
         PressCh('t', true, false, true), Wait(1.0), Shot("a07-tile-columns"),
@@ -253,7 +253,7 @@ fn ov_steps() -> Vec<Step> {
         MoveWin(AppKind::Terminal, 0.0, 0.0, 0.5), Wait(0.5), Shot("o02-mission-hover"),
         Type("term"), Wait(0.5), Shot("o05-search"),
         Press(Key::Escape, false), Wait(0.5), Press(Key::Escape, false), Wait(0.8),
-        Hook(|d| d.push_cmd(kash_ui::ui::Cmd::Launchpad)), Wait(1.0), Shot("o06-apps"),
+        Hook(|d| d.push_cmd(kash_ui_core::ui::Cmd::Launchpad)), Wait(1.0), Shot("o06-apps"),
         Press(Key::Escape, false), Wait(0.8),
     ]);
     v
@@ -262,7 +262,7 @@ fn ov_steps() -> Vec<Step> {
 /// Dock folder stacks + the All Files pill (passphrase gate): every state is asserted, not just photographed.
 fn af_steps() -> Vec<Step> {
     use Step::*;
-    use kash_ui::ui::Cmd;
+    use kash_ui_core::ui::Cmd;
     vec![
         Wait(2.6), Shot("g00-dock"),
         // folder stacks
@@ -316,7 +316,7 @@ fn af_steps() -> Vec<Step> {
 
 fn preset_steps() -> Vec<Step> {
     use Step::*;
-    use kash_ui::ui::Cmd;
+    use kash_ui_core::ui::Cmd;
     let mut v = vec![Wait(1.0)];
     v.extend(open_four());
     v.extend(vec![
@@ -340,7 +340,7 @@ fn preset_steps() -> Vec<Step> {
 
 fn sty_steps() -> Vec<Step> {
     use Step::*;
-    use kash_ui::ui::Cmd;
+    use kash_ui_core::ui::Cmd;
     let mut v = vec![Wait(1.0)];
     v.extend(open_four());
     v.extend(vec![
@@ -350,7 +350,7 @@ fn sty_steps() -> Vec<Step> {
         Pane(30), Wait(1.2), Shot("y03-wm-top"),
         Scroll(0.6), Wait(1.3), Shot("y04-wm-mid"),
         Scroll(0.9), Wait(1.3), Shot("y05-wm-bottom"),
-        Hook(|d| { d.apply_preset(1); d.sys.shell.widgets = kash_ui::shell::style::WidgetStyle::Panel; }), Wait(1.0),
+        Hook(|d| { d.apply_preset(1); d.sys.shell.widgets = kash_ui_core::shell::style::WidgetStyle::Panel; }), Wait(1.0),
         Hook(|d| d.push_cmd(Cmd::Widgets)), Wait(1.2), Shot("y10-kash-widget-flyout"),
         Press(Key::Escape, false), Wait(0.6),
         Hook(|d| d.apply_preset(2)), Wait(1.2), Shot("y20-harmony-cards"),
@@ -365,7 +365,7 @@ fn sty_steps() -> Vec<Step> {
 
 fn sens_steps() -> Vec<Step> {
     use Step::*;
-    use kash_ui::ui::Cmd;
+    use kash_ui_core::ui::Cmd;
     let mut v = vec![Wait(1.0)];
     v.extend(open_four());
     v.extend(vec![
@@ -417,30 +417,30 @@ fn usr_steps() -> Vec<Step> {
 
 
 /// What the host really knows about this machine, for the System widget (Linux /proc; the kernel does this job on KashOS).
-fn host_stats_now() -> Option<kash_ui::ui::HostStats> {
+fn host_stats_now() -> Option<kash_ui_core::ui::HostStats> {
     let mi = std::fs::read_to_string("/proc/meminfo").ok()?;
     let get = |k: &str| mi.lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)).and_then(|v| v.parse::<u64>().ok());
     let (tot, av) = (get("MemTotal:")?, get("MemAvailable:")?);
-    Some(kash_ui::ui::HostStats { ram_used_kib: tot.saturating_sub(av), ram_total_kib: tot, cpu_pct: None, battery_pct: None, charging: false })
+    Some(kash_ui_core::ui::HostStats { ram_used_kib: tot.saturating_sub(av), ram_total_kib: tot, cpu_pct: None, battery_pct: None, charging: false })
 }
 
 fn wid_steps() -> Vec<Step> {
     use Step::*;
     vec![Wait(0.6),
-        Hook(|d| { d.apply_preset(1); d.sys.shell.widgets = kash_ui::shell::style::WidgetStyle::Panel; d.set_host_stats(host_stats_now()); d.sys.wid.panel = kash_ui::shell::widgetkit::WKind::ALL.to_vec(); d.push_cmd(kash_ui::ui::Cmd::Widgets); }), Wait(1.0), MoveTo(900.0, 300.0, 0.2), Shot("x00-flyout-top"),
+        Hook(|d| { d.apply_preset(1); d.sys.shell.widgets = kash_ui_core::shell::style::WidgetStyle::Panel; d.set_host_stats(host_stats_now()); d.sys.wid.panel = kash_ui_core::shell::widgetkit::WKind::ALL.to_vec(); d.push_cmd(kash_ui_core::ui::Cmd::Widgets); }), Wait(1.0), MoveTo(900.0, 300.0, 0.2), Shot("x00-flyout-top"),
         MoveTo(200.0, 400.0, 0.2), Scroll(0.85), Wait(1.2), Shot("x01-flyout-a"),
         Scroll(0.85), Wait(1.2), Shot("x02-flyout-b"),
         Scroll(0.85), Wait(1.2), Shot("x03-flyout-c"),
         Scroll(0.85), Wait(1.2), Shot("x04-flyout-d"),
         Scroll(0.85), Wait(1.2), Shot("x05-flyout-e"),
-        Hook(|d| { d.sys.wid.panel = kash_ui::shell::widgetkit::WidgetSet::defaults(false); }), Scroll(-4.0), Wait(1.2),
+        Hook(|d| { d.sys.wid.panel = kash_ui_core::shell::widgetkit::WidgetSet::defaults(false); }), Scroll(-4.0), Wait(1.2),
         MoveTo(388.0, 78.0, 0.3), Click, Wait(0.7), Shot("x06-customize"),
-        MoveTo(36.0, 124.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui::shell::widgetkit::WKind; assert!(!d.sys.wid.panel.contains(&WKind::Calendar) && d.sys.wid.panel.len() == 4, "remove badge: {:?}", d.sys.wid.panel); }), Shot("x07-removed"),
-        MoveTo(205.0, 124.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui::shell::widgetkit::WKind; assert_eq!(d.sys.wid.panel[0], WKind::Privacy, "move later: {:?}", d.sys.wid.panel); }), Shot("x08-moved"),
+        MoveTo(36.0, 124.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui_core::shell::widgetkit::WKind; assert!(!d.sys.wid.panel.contains(&WKind::Calendar) && d.sys.wid.panel.len() == 4, "remove badge: {:?}", d.sys.wid.panel); }), Shot("x07-removed"),
+        MoveTo(205.0, 124.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui_core::shell::widgetkit::WKind; assert_eq!(d.sys.wid.panel[0], WKind::Privacy, "move later: {:?}", d.sys.wid.panel); }), Shot("x08-moved"),
         MoveTo(200.0, 400.0, 0.2), Scroll(1.2), Wait(1.2), Shot("x09-gallery"),
-        MoveTo(407.0, 305.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui::shell::widgetkit::WKind; assert!(d.sys.wid.panel.contains(&WKind::Timer), "add from list: {:?}", d.sys.wid.panel); }),
+        MoveTo(407.0, 305.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui_core::shell::widgetkit::WKind; assert!(d.sys.wid.panel.contains(&WKind::Timer), "add from list: {:?}", d.sys.wid.panel); }),
         MoveTo(388.0, 78.0, 0.3), Click, Wait(0.6), Hook(|d| { assert!(!d.sys.wid.edit, "Done leaves customize mode"); }),
-        Hook(|d| { use kash_ui::shell::widgetkit::WKind; d.sys.wid.panel = vec![WKind::Timer, WKind::Stopwatch, WKind::Todo, WKind::Note, WKind::Search]; }), MoveTo(200.0, 400.0, 0.2), Scroll(-5.0), Wait(1.0), Shot("x09b-lists"),
+        Hook(|d| { use kash_ui_core::shell::widgetkit::WKind; d.sys.wid.panel = vec![WKind::Timer, WKind::Stopwatch, WKind::Todo, WKind::Note, WKind::Search]; }), MoveTo(200.0, 400.0, 0.2), Scroll(-5.0), Wait(1.0), Shot("x09b-lists"),
         MoveTo(184.0, 207.0, 0.3), Click, Wait(0.3), Hook(|d| { assert_eq!(d.sys.wid.timer_len, 600, "10m preset"); }),
         MoveTo(99.0, 244.0, 0.3), Click, Wait(0.3), Hook(|d| { assert!(d.sys.wid.timer_run, "timer started"); }),
         MoveTo(309.0, 244.0, 0.3), Click, Wait(1.6), Hook(|d| { let w = &d.sys.wid; assert!(w.sw_run && w.sw_acc > 1.0 && w.timer_left < 599.0, "ticking: sw {} timer {}", w.sw_acc, w.timer_left); }), Shot("x10-running"),
@@ -450,7 +450,7 @@ fn wid_steps() -> Vec<Step> {
         MoveTo(232.0, 678.0, 0.3), Click, Type("Remember to lock the screen"), Wait(0.4), Shot("x12-note"),
         Hook(|d| { assert_eq!(d.sys.wid.note[0].text, "Remember to lock the screen", "note text"); }),
         Press(Key::Escape, false), Wait(0.2), Press(Key::Escape, false), Wait(0.8),
-        Hook(|d| { use kash_ui::shell::widgetkit::WKind; d.apply_preset(2); d.sys.wid.timer_run = false; d.sys.wid.timer_done = false; d.sys.wid.timer_len = 300; d.sys.wid.timer_left = 300.0; d.sys.wid.sw_run = false; d.sys.wid.sw_acc = 0.0;
+        Hook(|d| { use kash_ui_core::shell::widgetkit::WKind; d.apply_preset(2); d.sys.wid.timer_run = false; d.sys.wid.timer_done = false; d.sys.wid.timer_len = 300; d.sys.wid.timer_left = 300.0; d.sys.wid.sw_run = false; d.sys.wid.sw_acc = 0.0;
             d.sys.wid.cards = vec![WKind::Clock, WKind::Timer, WKind::Stopwatch, WKind::Sensors, WKind::World]; }), MoveTo(700.0, 300.0, 0.3), Wait(1.0), Shot("x13-cards"),
         MoveTo(149.0, 323.0, 0.3), Click, Wait(0.3), Hook(|d| { assert_eq!(d.sys.wid.timer_len, 600, "card 10m preset"); }),
         MoveTo(78.0, 360.0, 0.3), Click, Wait(0.3), Hook(|d| { assert!(d.sys.wid.timer_run, "card timer started"); }),
@@ -458,8 +458,8 @@ fn wid_steps() -> Vec<Step> {
         MoveTo(71.0, 475.0, 0.3), Click, Wait(0.5), Hook(|d| { assert!(d.sys.sec.cfg.cam_off, "camera chip on a card"); }), MoveTo(700.0, 300.0, 0.3), Wait(0.6), Shot("x14-cards-live"),
         Pane(32), Wait(1.6), MoveTo(870.0, 500.0, 0.3), Shot("x15-settings-widgets"),
         Hook(|d| { assert!(d.sys.wid.pane_cards, "pane follows the Cards style"); }),
-        MoveTo(957.0, 388.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui::shell::widgetkit::WKind; assert!(!d.sys.wid.cards.contains(&WKind::Clock), "Settings toggle removes Clock: {:?}", d.sys.wid.cards); }),
-        MoveTo(957.0, 440.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui::shell::widgetkit::WKind; assert!(d.sys.wid.cards.contains(&WKind::Calendar), "Settings toggle adds Calendar: {:?}", d.sys.wid.cards); }), Shot("x16-settings-toggled"),
+        MoveTo(957.0, 388.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui_core::shell::widgetkit::WKind; assert!(!d.sys.wid.cards.contains(&WKind::Clock), "Settings toggle removes Clock: {:?}", d.sys.wid.cards); }),
+        MoveTo(957.0, 440.0, 0.3), Click, Wait(0.6), Hook(|d| { use kash_ui_core::shell::widgetkit::WKind; assert!(d.sys.wid.cards.contains(&WKind::Calendar), "Settings toggle adds Calendar: {:?}", d.sys.wid.cards); }), Shot("x16-settings-toggled"),
         MoveTo(700.0, 400.0, 0.3), Scroll(1.6), Wait(1.4), Shot("x17-settings-bottom"),
     ]
 }
@@ -469,7 +469,7 @@ fn set_steps() -> Vec<Step> {
     use Step::*;
     let mut v = vec![Wait(1.0)];
     v.extend(open_four());
-    for i in 0..kash_ui::apps::settings::PANES.len() {
+    for i in 0..kash_ui_core::apps::settings::PANES.len() {
         let name: &'static str = Box::leak(format!("p{:02}", i).into_boxed_str());
         v.extend(vec![Pane(i), Wait(0.9), MoveTo(870.0, 450.0, 0.2), Shot(name)]);
     }
@@ -483,9 +483,9 @@ fn set_steps() -> Vec<Step> {
         MoveTo(1048.0, 279.0, 0.3), Click, Wait(0.8), MoveTo(1048.0, 333.0, 0.3), Click, Wait(0.8),
         Hook(|d| { assert!(!d.sys.reduce_motion && !d.sys.bold_text, "motion + bold back off"); }),
         Pane(21), Wait(1.0), MoveTo(1048.0, 317.0, 0.3), Click, Wait(0.8),
-        Hook(|d| { assert!(d.sys.clock24 && kash_ui::shell::menubar::clock24(), "24-hour time toggles"); }), Shot("t02-24h"),
+        Hook(|d| { assert!(d.sys.clock24 && kash_ui_core::shell::menubar::clock24(), "24-hour time toggles"); }), Shot("t02-24h"),
         MoveTo(1048.0, 317.0, 0.3), Click, Wait(0.8),
-        Hook(|d| { assert!(!d.sys.clock24 && !kash_ui::shell::menubar::clock24(), "24-hour time back off"); }),
+        Hook(|d| { assert!(!d.sys.clock24 && !kash_ui_core::shell::menubar::clock24(), "24-hour time back off"); }),
         Hook(|d| { d.sys.focus = true; }), Wait(0.3), Hook(|d| { d.sys.focus = false; }), Wait(0.3),
     ]);
     v
@@ -557,7 +557,7 @@ fn mac_steps() -> Vec<Step> {
         Hook(|d| assert_eq!(d.dock_pinned().len() + 1, PINNED_N.load(std::sync::atomic::Ordering::Relaxed), "dragged out = removed from the Dock")),
         // a plain click still opens the app (no accidental drag)
         MoveDockId(AppKind::Files as u32, 0.7), Wait(0.3), Click, Wait(1.4), Hook(|d| assert_eq!(d.files_windows(), 1, "click opens Files")), Shot("m14-click-opens"),
-        Hook(|d| d.push_cmd(kash_ui::ui::Cmd::Quit(AppKind::Files))), Wait(0.8),
+        Hook(|d| d.push_cmd(kash_ui_core::ui::Cmd::Quit(AppKind::Files))), Wait(0.8),
         // menu bar: transparent on a bright and a dark wallpaper, glass, solid, reduce transparency
         MoveTo(640.0, 300.0, 0.3),
         Hook(|d| d.sys.wallpaper = 0), Wait(0.9), Shot("m20-bar-bright"),
@@ -682,9 +682,9 @@ fn dock_steps() -> Vec<Step> {
         Hook(|d| { d.open_app(AppKind::Settings); }), Wait(1.3),
         Pane(8), Wait(1.0), MoveTo(870.0, 450.0, 0.2), Shot("d20-pane"), Scroll(0.9), Wait(1.3), Shot("d21-pane-2"), Scroll(0.9), Wait(1.3), Shot("d22-pane-3"),
         // volume / brightness HUD
-        Hook(|d| d.push_cmd(kash_ui::ui::Cmd::Quit(AppKind::Settings))), Wait(1.0),
-        Hook(|d| d.push_cmd(kash_ui::ui::Cmd::Volume(3))), Wait(0.5), Shot("d30-hud-volume"), Wait(2.4), Shot("d30b-hud-gone"),
-        Hook(|d| d.push_cmd(kash_ui::ui::Cmd::Brightness(-4))), Wait(0.5), Shot("d31-hud-brightness"), Wait(2.4),
+        Hook(|d| d.push_cmd(kash_ui_core::ui::Cmd::Quit(AppKind::Settings))), Wait(1.0),
+        Hook(|d| d.push_cmd(kash_ui_core::ui::Cmd::Volume(3))), Wait(0.5), Shot("d30-hud-volume"), Wait(2.4), Shot("d30b-hud-gone"),
+        Hook(|d| d.push_cmd(kash_ui_core::ui::Cmd::Brightness(-4))), Wait(0.5), Shot("d31-hud-brightness"), Wait(2.4),
         Hook(|d| d.sys.brightness = 1.0), Wait(2.4),
         // popovers grow out of their icon
         Hook(|d| d.sys.stack_view = 1), MoveDockId(104, 0.6), Wait(0.3), Click, Wait(0.1), Shot("d32-morph-early"), Wait(0.08), Shot("d33-morph-mid"), Wait(0.9), Shot("d34-morph-done"),
@@ -703,7 +703,7 @@ fn dock_steps() -> Vec<Step> {
 /// Photos + Videos with real files: library thumbnails, viewer (zoom, rotate, EXIF, GIF, error tile), video playback and the unsupported-codec state.
 fn media_steps() -> Vec<Step> {
     use Step::*;
-    use kash_ui::ui::Cmd;
+    use kash_ui_core::ui::Cmd;
     vec![
         Wait(2.4), Hook(|d| { d.set_media_backend(Box::new(crate::hostmedia::HostMedia)); d.load_fs(crate::hostmedia::tree_with_real_media()); }),
         Hook(|d| d.push_cmd(Cmd::OpenFile(String::from("Pictures/golden-gate.png")))), Wait(0.15), Hook(|d| d.sys.reg.pending.clear()), Wait(0.35), Shot("m00-loading"), Wait(1.6), Hook(|d| assert!(d.window_rect(AppKind::Photos).is_some(), "Photos should be open")), MoveTo(700.0, 300.0, 0.3), Shot("m01-viewer"),
@@ -733,7 +733,7 @@ fn media_steps() -> Vec<Step> {
 fn web_steps() -> Vec<Step> {
     use Step::*;
     vec![Wait(0.8),
-        Hook(|d| { d.set_net(Box::new(kash_ui::web::net::DemoNet::default())); d.open_app(AppKind::Browser); }), Wait(1.2), MoveTo(700.0, 500.0, 0.3), Shot("w00-start"),
+        Hook(|d| { d.set_net(Box::new(kash_ui_core::web::net::DemoNet::default())); d.open_app(AppKind::Browser); }), Wait(1.2), MoveTo(700.0, 500.0, 0.3), Shot("w00-start"),
         Type("rust kernel dev"), Wait(0.4), Shot("w01-typing"),
         Press(Key::Enter, false), Wait(0.12), Shot("w02-loading"), Wait(1.0), MoveTo(700.0, 600.0, 0.3), Shot("w03-results"),
         MoveTo(250.0, 267.0, 0.4), Wait(0.3), Shot("w04-link-hover"), Click, Wait(1.2), MoveTo(700.0, 500.0, 0.3), Shot("w05-article"),
@@ -750,7 +750,7 @@ fn web_steps() -> Vec<Step> {
         PressCh('l', true, false, false), Wait(0.2), Type("kash://sensors"), Press(Key::Enter, false), Wait(0.5), Shot("w16-sensors"),
         MoveTo(325.0, 304.0, 0.3), Click, Wait(0.6), Shot("w17-camera-prompt"),
         MoveTo(731.0, 441.0, 0.4), Click, Wait(0.8), Shot("w18-camera-allowed"),
-        Hook(|d| d.push_cmd(kash_ui::ui::Cmd::BlockSensors)), Wait(1.0), Shot("w19-killed"),
+        Hook(|d| d.push_cmd(kash_ui_core::ui::Cmd::BlockSensors)), Wait(1.0), Shot("w19-killed"),
         MoveTo(340.0, 345.0, 0.3), Click, Wait(0.6), Shot("w20-mic-blocked"),
         MoveTo(899.0, 77.0, 0.3), Click, Wait(0.5), Shot("w21-menu"), Press(Key::Escape, false), Wait(0.3),
         MoveTo(339.0, 77.0, 0.3), Click, Wait(0.5), Shot("w22-info"), Press(Key::Escape, false), Wait(0.3),
@@ -779,7 +779,7 @@ fn shake_steps() -> Vec<Step> {
 
 fn drag_steps() -> Vec<Step> {
     use Step::*;
-    use kash_ui::ui::Cmd;
+    use kash_ui_core::ui::Cmd;
     let mut v = vec![Wait(1.0)];
     v.extend(open_four());
     v.extend(vec![
@@ -964,7 +964,7 @@ fn run_dockshot(w: i32, h: i32) {
 fn ms_now() -> f32 { use std::sync::OnceLock; static T0: OnceLock<std::time::Instant> = OnceLock::new(); T0.get_or_init(std::time::Instant::now).elapsed().as_secs_f32() * 1000.0 }
 
 fn run_logo() {
-    use kash_ui::icons::*; use kash_ui::text::*; use kash_ui::gfx::*; use kash_ui::color::Color; use kash_ui::geom::Rect;
+    use kash_ui_core::icons::*; use kash_ui_core::text::*; use kash_ui_core::gfx::*; use kash_ui_core::color::Color; use kash_ui_core::geom::Rect;
     let mut f = Fonts::new();
     // 1) hero badges
     for (name, dark) in [("kashos-logo-light.png", false), ("kashos-logo-dark.png", true)] {
@@ -1043,7 +1043,7 @@ fn run_mem(w: i32, h: i32) {
     let rep = |label: &str| { let c = CUR.load(Ordering::Relaxed) - base; let p = PEAK.load(Ordering::Relaxed) - base; println!("{:<44} now {:>6.1} MiB   peak {:>6.1} MiB", label, mib(c), mib(p)); };
     {
         let b0 = CUR.load(Ordering::Relaxed);
-        let f = kash_ui::text::Fonts::new();
+        let f = kash_ui_core::text::Fonts::new();
         println!("Fonts::new() alone                           {:>6.1} MiB", mib(CUR.load(Ordering::Relaxed) - b0));
         let b1 = CUR.load(Ordering::Relaxed);
         let c = Canvas::new(w, h);
@@ -1058,8 +1058,8 @@ fn run_mem(w: i32, h: i32) {
     rep("+ Music, Photos, Browser, Messages, Calc, Activity");
     d.toggle_mission_control(); step(&mut d, 90); rep("overview open (10 windows)");
     d.toggle_mission_control(); step(&mut d, 60);
-    d.apply_preset(1); step(&mut d, 60); d.push_cmd(kash_ui::ui::Cmd::Launchpad); step(&mut d, 60); rep("Kash style + Launchpad");
-    d.push_cmd(kash_ui::ui::Cmd::Launchpad); step(&mut d, 60); d.apply_preset(2); step(&mut d, 60); d.toggle_mission_control(); step(&mut d, 60); rep("Harmony style + Mission Control");
+    d.apply_preset(1); step(&mut d, 60); d.push_cmd(kash_ui_core::ui::Cmd::Launchpad); step(&mut d, 60); rep("Kash style + Launchpad");
+    d.push_cmd(kash_ui_core::ui::Cmd::Launchpad); step(&mut d, 60); d.apply_preset(2); step(&mut d, 60); d.toggle_mission_control(); step(&mut d, 60); rep("Harmony style + Mission Control");
     d.toggle_mission_control(); step(&mut d, 60); d.apply_preset(0); step(&mut d, 60);
     for p in 0..31usize { d.sys.settings_pane_request = Some(p); d.open_app(AppKind::Settings); step(&mut d, 12); }
     rep("every Settings pane visited");
@@ -1091,8 +1091,8 @@ fn main() {
             let bytes = std::fs::read(path).unwrap();
             let base = CUR.load(Ordering::Relaxed); PEAK.store(base, Ordering::Relaxed);
             let t = std::time::Instant::now();
-            let o = kash_ui::media::DecodeOpts { max_dim: md, ..kash_ui::media::DecodeOpts::view() };
-            match kash_ui::media::decode_image(&bytes, &o) {
+            let o = kash_ui_core::media::DecodeOpts { max_dim: md, ..kash_ui_core::media::DecodeOpts::view() };
+            match kash_ui_core::media::decode_image(&bytes, &o) {
                 Ok(p) => {
                     let ms = t.elapsed().as_secs_f32() * 1000.0; let peak = PEAK.load(Ordering::Relaxed) - base;
                     println!("{}: {} {}x{} -> {}x{}  frames {}  orient {}  {:.0} ms  peak heap {:.1} MiB (file {:.1} MiB)", path, p.format, p.src_w, p.src_h, p.w, p.h, p.frames.len(), p.orientation, ms, mib(peak), mib(bytes.len()));

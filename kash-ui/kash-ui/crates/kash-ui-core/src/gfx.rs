@@ -54,6 +54,35 @@ pub fn rrect_sd(px: f32, py: f32, cx: f32, cy: f32, hw: f32, hh: f32, r: f32) ->
 pub fn squircle_sd(px: f32, py: f32, cx: f32, cy: f32, hw: f32, hh: f32, n: f32) -> f32 {
     let nx = fabs(px - cx) / hw;
     let ny = fabs(py - cy) / hh;
+    if (n - 5.0).abs() < 1e-4 {
+        let nx2 = nx * nx;
+        let ny2 = ny * ny;
+        let ax = nx2 * nx2;
+        let ay = ny2 * ny2;
+        let s = ax * nx + ay * ny;
+        if s < 0.0185 {
+            // f < 0.45 since 0.45^5 = 0.0184528
+            let f = powf(s, 0.2);
+            return -(1.0 - f) * hw.min(hh);
+        }
+        let f = if s <= 2.5 {
+            let mut x = if s >= 0.35 { 0.8 + 0.2 * s } else { 0.42 + s };
+            for _ in 0..4 {
+                let x2 = x * x;
+                let x4 = x2 * x2;
+                x = 0.8 * x + 0.2 * s / x4;
+            }
+            x
+        } else {
+            powf(s, 0.2)
+        };
+        let f2 = f * f;
+        let fp = 1.0 / (f2 * f2);
+        let gx = fp * ax / hw;
+        let gy = fp * ay / hh;
+        let g = sqrt(gx * gx + gy * gy).max(1e-6);
+        return (f - 1.0) / g;
+    }
     let ax = powf(nx, n - 1.0);
     let ay = powf(ny, n - 1.0);
     let f = powf(ax * nx + ay * ny, 1.0 / n);

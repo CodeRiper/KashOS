@@ -1,11 +1,11 @@
 [package]
-name = "preview"
+name = "kash-ui-host"
 version = "0.1.0"
 edition = "2021"
-description = "Host preview + headless renderer for kash-ui (not part of the kernel)"
+description = "Host preview + headless renderer for kash-ui-core (not part of the kernel)"
 
 [[bin]]
-name = "preview"
+name = "kash-ui-host"
 path = "src/main.rs"
 
 [features]
@@ -13,6 +13,6 @@ default = []
 window = ["minifb"]
 
 [dependencies]
-kash-ui = { path = "../kash-ui" }
+kash-ui-core = { path = "../kash-ui-core" }
 minifb = { version = "0.27", optional = true }
 png = "0.17"

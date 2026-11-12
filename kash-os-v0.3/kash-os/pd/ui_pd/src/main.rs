@@ -8,15 +8,28 @@
 
 mod font;
 
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec;
+use alloc::vec::Vec;
 use core::fmt::Write;
 use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
 use kash_abi::{CellId, Request, TransferKind};
+use kash_ui_core::desktop::{Desktop, Input, MemProfile};
+use kash_ui_core::dlist::{AppDisplayList, DlistOp};
+use kash_ui_core::pointer::{Pointer, Ps2Decoder};
+use kash_ui_core::ui::{AppKind, Key, KeyEv};
 use pd_rt::heap::FreeListAllocator;
 use pd_rt::println;
 use pd_rt::proto::*;
-use pd_rt::syscall::{message_info_label, message_info_new, sel4_call, sel4_recv, sel4_send};
+use pd_rt::syscall::{
+    message_info_label, message_info_new, sel4_call, sel4_recv, sel4_send, IpcBuffer,
+    IPC_BUFFER_VADDR,
+};
 use zeroize::{Zeroize, Zeroizing};
+
+extern crate alloc;
 
 #[global_allocator]
 static ALLOC: FreeListAllocator = FreeListAllocator::new();
@@ -427,6 +440,112 @@ fn write_u32(b: &mut [u8], o: usize, v: u32) {
     b[o..o + 4].copy_from_slice(&v.to_le_bytes());
 }
 
+struct UiCompositor {
+    desktop: Desktop,
+    prev_fb: Vec<u32>,
+    ps2_dec: Ps2Decoder,
+    ptr: Pointer,
+    sim_time: f32,
+    last_win_count: usize,
+}
+
+impl UiCompositor {
+    fn new(
+        w: usize,
+        h: usize,
+        has_wheel: bool,
+        pending_dlists: &[Option<AppDisplayList>; 3],
+    ) -> Box<Self> {
+        let mut desktop = Desktop::with_profile(w as i32, h as i32, false, MemProfile::Low);
+        desktop.sys.app_dlists = pending_dlists.clone();
+        desktop.windows_force_dirty = true;
+        let ptr = Pointer::new(w as i32, h as i32);
+        let mut comp = Box::new(Self {
+            desktop,
+            prev_fb: vec![0xFFFF_FFFFu32; w * h],
+            ps2_dec: Ps2Decoder::new(has_wheel),
+            ptr,
+            sim_time: 0.0,
+            last_win_count: 0,
+        });
+        comp.step_frames(&[], 0.05, 1);
+        comp
+    }
+
+    fn step_frames(&mut self, mut keys: &[KeyEv], dt: f32, n: usize) {
+        for _ in 0..n {
+            let kvec = if !keys.is_empty() {
+                let v = keys.to_vec();
+                keys = &[];
+                v
+            } else {
+                Vec::new()
+            };
+            self.sim_time += dt;
+            let inp = self.ptr.take_input(kvec, dt, None);
+            self.desktop.frame(&inp);
+            let wc = self.desktop.window_count();
+            if wc > self.last_win_count {
+                self.last_win_count = wc;
+                if let Some(wr) = self.desktop.window_rect(AppKind::Terminal) {
+                    println!(
+                        "[ui-pd] window opened kind=Terminal rect=({},{},{},{})",
+                        wr.x as i32, wr.y as i32, wr.w as i32, wr.h as i32
+                    );
+                }
+            }
+        }
+    }
+
+    /// Compare RAM backbuffer `desktop.screen.px` against `prev_fb` and blit only dirty spans to GOP MMIO.
+    fn dirty_blit(&mut self, fb: &mut Fb) -> (usize, usize) {
+        let w = fb.w.min(self.desktop.screen.w as usize);
+        let h = fb.h.min(self.desktop.screen.h as usize);
+        let mut spans = 0usize;
+        let mut dirty_px = 0usize;
+        let px_src = &self.desktop.screen.px;
+        let prev = &mut self.prev_fb;
+
+        for y in 0..h {
+            let row = y * (self.desktop.screen.w as usize);
+            let fb_row = y * fb.stride_px;
+            let mut in_span = false;
+            for x in 0..w {
+                let c = px_src[row + x] & 0x00FF_FFFF;
+                if prev[row + x] != c {
+                    prev[row + x] = c;
+                    // SAFETY: `fb_row + x < fb.stride_px * fb.h` within GOP MMIO aperture at FB_VADDR.
+                    unsafe { fb.ptr.add(fb_row + x).write_volatile(c) };
+                    dirty_px += 1;
+                    if !in_span {
+                        spans += 1;
+                        in_span = true;
+                    }
+                } else {
+                    in_span = false;
+                }
+            }
+        }
+        (spans, dirty_px)
+    }
+}
+
+fn decode_key_ev(sc: u8, shift: bool) -> Option<KeyEv> {
+    if sc == 0x1C {
+        return Some(KeyEv { key: Key::Enter, ch: '\n', ctrl: false, shift, alt: false });
+    }
+    if sc == 0x0E {
+        return Some(KeyEv { key: Key::Backspace, ch: '\x08', ctrl: false, shift, alt: false });
+    }
+    if sc == 0x39 {
+        return Some(KeyEv { key: Key::Space, ch: ' ', ctrl: false, shift, alt: false });
+    }
+    if let Some(ch) = decode_scancode_set1(sc, shift) {
+        return Some(KeyEv { key: Key::Char, ch: ch as char, ctrl: false, shift, alt: false });
+    }
+    None
+}
+
 #[no_mangle]
 #[link_section = ".text._start"]
 pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_info_word: usize) -> ! {
@@ -440,6 +559,13 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
     let ram_mib = unpack_ram_mib(boot_info_word);
     let tsc_mhz = unpack_tsc_mhz(boot_info_word).max(1000);
     let ram_disp = if ram_mib > 0 { ram_mib } else { 512 };
+    let heap_2m = if ram_disp >= 440 { 24usize } else { 14usize };
+    // SAFETY: Rootserver mapped `heap_2m` x 2 MiB RAM pages at CHILD_HEAP_VADDR (0x4000_0000).
+    unsafe {
+        ALLOC.init(0x4000_0000, heap_2m * 2 * 1024 * 1024);
+    }
+    // SAFETY: `IPC_BUFFER_VADDR` mapped RW and configured via `sel4_tcb_configure`.
+    let ipc = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };
     let surf_ptrs: [*const u32; 3] = [
         CELL_SURFACE_VADDR as *const u32,
         (CELL_SURFACE_VADDR + 0x1_0000) as *const u32,
@@ -536,11 +662,72 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
     let mut key_events = 0usize;
     let mut verifying = false;
     let mut desktop_active = false;
+    let mut kash_desktop_mode = false;
+    let mut has_wheel = false;
+    let mut pending_dlists: [Option<AppDisplayList>; 3] = [None, None, None];
+    let mut comp: Option<Box<UiCompositor>> = None;
     let mut prompt_status;
 
+    let activate_kash_desktop = |comp: &mut Option<Box<UiCompositor>>,
+                                 fb: &mut Fb,
+                                 has_wheel: bool,
+                                 pending_dlists: &[Option<AppDisplayList>; 3],
+                                 heap_mib: usize| {
+        let already_init = comp.is_some();
+        let c = comp.get_or_insert_with(|| UiCompositor::new(fb.w, fb.h, has_wheel, pending_dlists));
+        if already_init {
+            c.desktop.sys.app_dlists = pending_dlists.clone();
+            c.desktop.windows_force_dirty = true;
+            c.step_frames(&[], 0.05, 1);
+        }
+        let (spans, px) = c.dirty_blit(fb);
+        let tp = c.desktop.dock_icon_center(AppKind::Terminal);
+        println!(
+            "[ui-pd] kash-ui-core desktop ready ({}x{}, heap={}MiB, dirty-rect blit spans={} px={}, dock_terminal=({},{}))",
+            fb.w, fb.h, heap_mib, spans, px, tp.x as i32, tp.y as i32
+        );
+    };
+
     loop {
-        // SAFETY: Slot 1 holds Receive cap for `EP_UI` (badge=1 input-pd, badge=5 kashfs-pd).
-        let (badge, _info, mr0, mr1, mr2, _mr3) = unsafe { sel4_recv(EP_UI) };
+        // SAFETY: Slot 1 holds Receive cap for `EP_UI` (badge=1 input-pd, badge=5 kashfs-pd, badge=10..=12 app cells).
+        let (badge, info, mr0, mr1, mr2, mr3) = unsafe { sel4_recv(EP_UI) };
+        let lbl = message_info_label(info);
+
+        if badge == BADGE_APP_TERMINAL || badge == BADGE_APP_FILES || badge == BADGE_APP_SETTINGS {
+            if lbl == UI_CMD_DLIST_SUBMIT {
+                let slot = (badge - BADGE_APP_TERMINAL).min(2);
+                let seq = mr0 as u32;
+                let bg_rgb = mr1 as u32;
+                let txt_rgb = mr2 as u32;
+                let tlen = mr3.min(56);
+                let mut text_bytes = [0u8; 56];
+                for w_i in 0..7 {
+                    let b = ipc.msg[4 + w_i].to_le_bytes();
+                    text_bytes[w_i * 8..(w_i + 1) * 8].copy_from_slice(&b);
+                }
+                let txt = core::str::from_utf8(&text_bytes[..tlen]).unwrap_or("");
+                let dl = AppDisplayList {
+                    badge: badge as u32,
+                    seq,
+                    ops: vec![
+                        DlistOp::FillRect { x: 0.0, y: 0.0, w: 560.0, h: 28.0, rgb: bg_rgb },
+                        DlistOp::Text { x: 10.0, y: 18.0, rgb: txt_rgb, text: String::from(txt) },
+                    ],
+                };
+                pending_dlists[slot] = Some(dl);
+                if let Some(ref mut c) = comp {
+                    c.desktop.sys.app_dlists = pending_dlists.clone();
+                    c.desktop.windows_force_dirty = true;
+                    c.step_frames(&[], 0.05, 1);
+                    c.dirty_blit(&mut fb);
+                }
+                println!(
+                    "[ui-pd] received display-list from app badge={} slot={} seq={} ops=2 (FillRect+Text)",
+                    badge, slot, seq
+                );
+            }
+            continue;
+        }
 
         if badge == BADGE_KASHFS_TO_UI {
             match mr0 {
@@ -560,9 +747,15 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     println!("[ui-pd] desktop start requested by kashfs-pd badge=5 (checked)");
                     verifying = false;
                     desktop_active = true;
+                    kash_desktop_mode = true;
                     pass_buf.zeroize();
                     install_primary.zeroize();
-                    draw_desktop_screen(&mut fb, meta, mr1, mr2);
+                    activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, heap_2m * 2);
+                }
+                UI_CMD_SHOW_DESKTOP => {
+                    desktop_active = true;
+                    kash_desktop_mode = true;
+                    activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, heap_2m * 2);
                 }
                 UI_CMD_BENCH_FRAME => {
                     // SAFETY: Unprivileged _rdtsc instruction measuring compositor frame time.
@@ -604,6 +797,44 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
             continue;
         }
 
+        if lbl == INPUT_LBL_MOUSE_CFG {
+            has_wheel = mr0 != 0;
+            if let Some(ref mut c) = comp {
+                c.ps2_dec.set_wheel(has_wheel);
+            }
+            continue;
+        }
+
+        if lbl == INPUT_LBL_MOUSE_BYTE {
+            if let Some(ref mut c) = comp {
+                if kash_desktop_mode {
+                    if let Some(pkt) = c.ps2_dec.push((mr0 & 0xFF) as u8) {
+                        let old_l = c.ptr.left;
+                        let old_r = c.ptr.right;
+                        let old_x = c.ptr.x as i32;
+                        let old_y = c.ptr.y as i32;
+                        c.ptr.feed(&pkt, &c.desktop.sys);
+                        let nx = c.ptr.x as i32;
+                        let ny = c.ptr.y as i32;
+                        if (nx, ny) != (old_x, old_y) || c.ptr.left != old_l || c.ptr.right != old_r {
+                            println!(
+                                "[ui-pd] cursor x={} y={} l={} r={}",
+                                nx, ny, c.ptr.left as u8, c.ptr.right as u8
+                            );
+                        }
+                        let btn_changed = old_l != c.ptr.left || old_r != c.ptr.right;
+                        let n_frames = if btn_changed && !c.ptr.left { 5 } else { 1 };
+                        c.step_frames(&[], 0.05, n_frames);
+                        let (spans, px) = c.dirty_blit(&mut fb);
+                        if btn_changed {
+                            println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+
         let sc = (mr0 & 0xFF) as u8;
         if sc == 0x2A || sc == 0x36 {
             shift_down = true;
@@ -617,9 +848,19 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
             continue;
         }
 
+        // Hardware PS/2 F8 (0x42): enter/show real kash-ui-core desktop compositor
+        if sc == 0x42 {
+            println!("[ui-pd] F8 received (heap={}MiB), activating kash-ui-core desktop...", heap_2m * 2);
+            desktop_active = true;
+            kash_desktop_mode = true;
+            activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, heap_2m * 2);
+            continue;
+        }
+
         // Hardware PS/2 F9 (0x43): render 3-cell trusted compositor view from Read-Only surfaces
         if sc == 0x43 {
             desktop_active = true;
+            kash_desktop_mode = false;
             draw_cell_windows(&mut fb, surf_ptrs);
             continue;
         }
@@ -656,6 +897,20 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         0,
                         0,
                     );
+                }
+            }
+            continue;
+        }
+
+        if kash_desktop_mode {
+            if let Some(ref mut c) = comp {
+                if let Some(kev) = decode_key_ev(sc, shift_down) {
+                    let n_frames = if sc == 0x1C { 2 } else { 1 };
+                    c.step_frames(&[kev], 0.05, n_frames);
+                    let (spans, px) = c.dirty_blit(&mut fb);
+                    if sc == 0x1C {
+                        println!("[ui-pd] key submit blit spans={} px={}", spans, px);
+                    }
                 }
             }
             continue;

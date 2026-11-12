@@ -79,7 +79,7 @@ def main():
 
     elf_size = os.path.getsize(out_elf)
     print(f"SUCCESS: Compiled {out_elf} ({elf_size} bytes)")
-    assert elf_size < (0x01100000 - 0x01000000), f"rootserver.elf ({elf_size} B) exceeds 1 MiB BIOS module slot!"
+    assert elf_size < (0x03000000 - 0x02000000), f"rootserver.elf ({elf_size} B) exceeds 16 MiB BIOS module slot!"
 
     with open(out_elf, "rb") as f:
         elf = ELFFile(f)

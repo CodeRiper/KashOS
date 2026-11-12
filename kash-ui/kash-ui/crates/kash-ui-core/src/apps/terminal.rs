@@ -51,6 +51,7 @@ impl Terminal {
                 let ebx: u32;
                 let edx: u32;
                 let ecx: u32;
+                // SAFETY: Unprivileged CPUID leaf 0 reads CPU vendor string.
                 unsafe {
                     core::arch::asm!(
                         "push rbx",
@@ -122,7 +123,7 @@ impl Terminal {
                 self.say("     / /\\ \\      Assurance: Tier 1 (DMA unprotected, Native Cells)", Style::Normal);
                 self.say("    / /  \\ \\     CPU: GenuineIntel x86_64", Style::Normal);
                 self.say("   / /    \\ \\    Memory: 449 MiB usable / 512 MiB total", Style::Normal);
-                self.say("  /_/      \\_\\   Protections: NX=ON, SMEP=ON, SMAP=ON, Canary=ON", Style::Normal);
+                self.say(&format!("  /_/      \\_\\   Protections: NX={}, SMEP={}, SMAP={}", cx.sys.sec.hw.nx.label(), cx.sys.sec.hw.smep.label(), cx.sys.sec.hw.smap.label()), Style::Normal);
                 self.say("                 Firewall: Default-Deny, WireGuard tunnel active", Style::Ok);
             }
             "installer" => { self.say("Launching KashOS Bare-Metal Hardware Installer...", Style::Ok); cx.cmds.push(Cmd::Open(AppKind::Installer)); },
@@ -194,5 +195,8 @@ impl App for Terminal {
         cx.glass_style(Rect::new(0.0, 0.0, area.w, 40.0), &st);
         let t = self.title();
         cx.text_in(Rect::new(0.0, 0.0, area.w, 40.0), &t, 13.0, Weight::Medium, Color::rgba(235, 238, 245, 190), Align::Center);
+        if let Some(dl) = cx.sys.app_dlists[0].clone() {
+            crate::dlist::draw_banner(&dl, cx, 14.0, area.h - 42.0, area.w - 28.0);
+        }
     }
 }

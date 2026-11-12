@@ -1,7 +1,7 @@
-use kash_ui::color::*; use kash_ui::geom::*; use kash_ui::gfx::*; use kash_ui::glass::*; use kash_ui::icons::*; use kash_ui::text::*; use kash_ui::ui::AppKind; use kash_ui::theme::*;
+use kash_ui_core::color::*; use kash_ui_core::geom::*; use kash_ui_core::gfx::*; use kash_ui_core::glass::*; use kash_ui_core::icons::*; use kash_ui_core::text::*; use kash_ui_core::ui::AppKind; use kash_ui_core::theme::*;
 pub fn run() {
     let mut cv = Canvas::new(1280, 800);
-    kash_ui::wallpaper::paint(&mut cv, 0);
+    kash_ui_core::wallpaper::paint(&mut cv, 0);
     let mut sc = GlassScratch::default();
     let th = Theme::new();
     macro_rules! t { ($name:expr, $n:expr, $body:block) => {{ let t0 = std::time::Instant::now(); for _ in 0..$n { $body } println!("{:<42} {:>8.3} ms", $name, t0.elapsed().as_secs_f32() * 1000.0 / $n as f32); }}; }

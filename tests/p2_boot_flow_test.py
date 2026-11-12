@@ -279,7 +279,7 @@ def step3_power_cycle_lockout_and_desktop(err_rgb):
         _, pos = wait_for_marker(slog, "[kashfs-pd] persisted throttle active on hda: attempts=1 hmac=ok backoff=2s (power-cycle immune)", timeout_s=45, proc=proc)
         time.sleep(2.4)
         send_ps2_line(mon, PASS_PRIMARY)
-        txt, _ = wait_for_marker(slog, "[ui-pd] desktop start requested by kashfs-pd badge=5 (checked)", start_pos=pos, timeout_s=60, proc=proc)
+        txt, _ = wait_for_marker(slog, "[ui-pd] kash-ui-core desktop ready", start_pos=pos, timeout_s=60, proc=proc)
         time.sleep(0.5)
         _w2, _h2, desk_rgb = capture_png(mon, "desktop")
     finally:

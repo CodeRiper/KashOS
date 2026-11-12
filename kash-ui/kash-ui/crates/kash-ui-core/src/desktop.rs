@@ -352,20 +352,7 @@ impl Desktop {
         d.sys.screen = Rect::new(0.0, 0.0, w as f32, h as f32);
         d.sys.mem_tier = match mem { MemProfile::Low => 0, MemProfile::Balanced => 1, MemProfile::High => 2 };
 
-        // Apply Verified Hardened Security Posture (GrapheneOS + Qubes Level)
-        crate::security::apply_preset(&mut d.sys, 1);
-        d.sys.sec.hw.source = "Microkernel Core v17.0.0 (Formal Verification Active)";
-        d.sys.sec.hw.nx = crate::security::Feat::On;
-        d.sys.sec.hw.wx = crate::security::Feat::On;
-        d.sys.sec.hw.smep = crate::security::Feat::On;
-        d.sys.sec.hw.smap = crate::security::Feat::On;
-        d.sys.sec.hw.umip = crate::security::Feat::On;
-        d.sys.sec.hw.kaslr = crate::security::Feat::On;
-        d.sys.sec.hw.iommu = crate::security::Feat::On;
-        d.sys.sec.hw.secure_boot = crate::security::Feat::On;
-        d.sys.duress_pass = alloc::string::String::from("duress_nuke_vault");
-        d.sys.sec.pin = alloc::string::String::from("948271");
-        d.sys.sec.cfg.mem_tag = 1;
+        d.sys.sec.hw = crate::security::HwStatus::unmeasured();
         d.sys.sec.cfg.wx = true;
         d.sys.sec.cfg.kaslr = true;
         d.sys.sec.cfg.stack_prot = true;

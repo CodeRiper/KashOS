@@ -56,8 +56,11 @@ pub struct HwStatus {
     pub iommu: Feat, pub secure_boot: Feat, pub measured_boot: Feat, pub mte: Feat,
 }
 impl HwStatus {
+    pub fn unmeasured() -> HwStatus {
+        HwStatus { source: "Not measured — awaiting hardware/kernel probe", nx: Feat::Absent, wx: Feat::Absent, smep: Feat::Absent, smap: Feat::Absent, umip: Feat::Absent, cet: Feat::Absent, kaslr: Feat::Absent, iommu: Feat::Absent, secure_boot: Feat::Absent, measured_boot: Feat::Absent, mte: Feat::Absent }
+    }
     pub fn demo() -> HwStatus {
-        HwStatus { source: "Demo values — the kernel has not reported yet", nx: Feat::On, wx: Feat::On, smep: Feat::On, smap: Feat::On, umip: Feat::Absent, cet: Feat::Absent, kaslr: Feat::On, iommu: Feat::On, secure_boot: Feat::Off, measured_boot: Feat::Absent, mte: Feat::Absent }
+        HwStatus { source: "Not measured — awaiting hardware/kernel probe", nx: Feat::Absent, wx: Feat::Absent, smep: Feat::Absent, smap: Feat::Absent, umip: Feat::Absent, cet: Feat::Absent, kaslr: Feat::Absent, iommu: Feat::Absent, secure_boot: Feat::Absent, measured_boot: Feat::Absent, mte: Feat::Absent }
     }
     pub fn rows(&self) -> [(&'static str, &'static str, Feat); 11] {
         [

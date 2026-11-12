@@ -76,9 +76,30 @@ endpoints = { input = "recv" }
 elf = "ui_pd"
 prio = 235
 cnode_bits = 10
-heap_2m = 1
+heap_2m = 24
 framebuffer = true
-endpoints = { input = "call", ui = "recv" }
+endpoints = { input = "recv", ui = "recv", app_dlist = "recv" }
+
+[pd.app_terminal]
+elf = "cell_pd"
+prio = 228
+cnode_bits = 8
+heap_2m = 0
+endpoints = { ui = "send" }
+
+[pd.app_files]
+elf = "cell_pd"
+prio = 228
+cnode_bits = 8
+heap_2m = 0
+endpoints = { ui = "send" }
+
+[pd.app_settings]
+elf = "cell_pd"
+prio = 228
+cnode_bits = 8
+heap_2m = 0
+endpoints = { ui = "send" }
 
 [cell.personal]
 zone = 1

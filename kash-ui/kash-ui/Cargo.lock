@@ -285,12 +285,21 @@ dependencies = [
 ]
 
 [[package]]
-name = "kash-ui"
+name = "kash-ui-core"
 version = "0.1.0"
 dependencies = [
  "fontdue",
  "libm",
  "ttf-parser",
+]
+
+[[package]]
+name = "kash-ui-host"
+version = "0.1.0"
+dependencies = [
+ "kash-ui-core",
+ "minifb",
+ "png",
 ]
 
 [[package]]
@@ -458,15 +467,6 @@ dependencies = [
  "fdeflate",
  "flate2",
  "miniz_oxide 0.8.9",
-]
-
-[[package]]
-name = "preview"
-version = "0.1.0"
-dependencies = [
- "kash-ui",
- "minifb",
- "png",
 ]
 
 [[package]]

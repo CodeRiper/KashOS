@@ -207,6 +207,9 @@ impl App for Settings {
         self.sb_total = y + self.sb_scroll.y;
         self.sb_scroll.bar(cx, "sbscroll", Rect::new(0.0, 90.0, SB_W - 3.0, area.h - 98.0));
         cx.cv.pop_clip();
+        if let Some(dl) = cx.sys.app_dlists[2].clone() {
+            crate::dlist::draw_banner(&dl, cx, SB_W + 14.0, area.h - 42.0, area.w - SB_W - 28.0);
+        }
     }
 }
 

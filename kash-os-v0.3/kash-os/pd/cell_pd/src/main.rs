@@ -405,6 +405,35 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                 r1 = 0;
                 r2 = 0;
             }
+            CMD_APP_SEND_DLIST => {
+                let (label_bytes, txt_rgb): (&[u8], usize) = match role_badge {
+                    BADGE_APP_TERMINAL => (b"[terminal-app badge=10] dlist IPC: 0 fb caps", 0x38BDF8),
+                    BADGE_APP_FILES => (b"[files-app badge=11] dlist IPC: 0 fb caps", 0x30D158),
+                    _ => (b"[settings-app badge=12] dlist IPC: 0 fb caps", 0xFF9F0A),
+                };
+                let tlen = label_bytes.len().min(56);
+                let mut raw = [0u8; 56];
+                raw[..tlen].copy_from_slice(&label_bytes[..tlen]);
+                for w_i in 0..7 {
+                    let b = &raw[w_i * 8..(w_i + 1) * 8];
+                    ipc.msg[4 + w_i] = usize::from_le_bytes([b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7]]);
+                }
+                // SAFETY: Slot 5 (`SLOT_CELL_UI`) holds badged Send cap to `EP_UI`.
+                unsafe {
+                    sel4_send(
+                        SLOT_CELL_UI,
+                        message_info_new(UI_CMD_DLIST_SUBMIT, 0, 0, 11),
+                        a0.max(1), // sequence
+                        0x1E293B,  // FillRect bg RGB
+                        txt_rgb,   // Text RGB
+                        tlen,      // UTF-8 byte length
+                    );
+                }
+                status_lbl = RES_OK as usize;
+                r0 = tlen;
+                r1 = 0;
+                r2 = 0;
+            }
             CMD_CELL_TRY_ALLOW_SELF => {
                 // SAFETY: Slot 3 (`SLOT_CELL_GW`) holds cell's ONLY network cap (to gateway-pd).
                 let (_rd, inf, m0, _, _, _) = unsafe {

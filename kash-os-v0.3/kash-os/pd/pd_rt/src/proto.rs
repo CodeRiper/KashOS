@@ -206,3 +206,24 @@ pub const CMD_CELL_TOUCH_DISP: usize = 32;
 
 pub const OP_KFS_DISP_WRITE: u32 = 0x0046;
 pub const OP_KFS_DISP_WIPE: u32 = 0x0047;
+
+// ---------------------------------------------------------------------------
+// P4 Real kash-ui-core Desktop Compositor, PS/2 Mouse & Display-List App Cells
+// ---------------------------------------------------------------------------
+
+pub const INPUT_LBL_KEY: usize = 1;
+pub const INPUT_LBL_MOUSE_BYTE: usize = 2;
+pub const INPUT_LBL_MOUSE_CFG: usize = 3;
+
+pub const UI_CMD_SHOW_DESKTOP: usize = 8;
+pub const UI_CMD_DLIST_SUBMIT: usize = 9;
+
+pub const BADGE_APP_TERMINAL: usize = 10;
+pub const BADGE_APP_FILES: usize = 11;
+pub const BADGE_APP_SETTINGS: usize = 12;
+
+pub const SLOT_CELL_UI: usize = 5;
+pub const CMD_APP_SEND_DLIST: usize = 33;
+
+pub const DLIST_OP_FILL_RECT: u32 = 2;
+pub const DLIST_OP_TEXT: u32 = 3;

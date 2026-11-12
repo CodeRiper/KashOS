@@ -28,3 +28,4 @@ pub mod pointer;
 pub mod wm;
 pub mod shell;
 pub mod desktop;
+pub mod dlist;

@@ -18,7 +18,8 @@ import sys
 
 SCAN_DIRS = [
     os.path.join("kash-os-uefi", "src"),
-    os.path.join("kash-ui (2)", "kash-ui", "crates", "kash-ui", "src"),
+    os.path.join("kash-ui", "kash-ui", "crates", "kash-ui-core", "src"),
+    os.path.join("kash-ui", "kash-ui", "crates", "kash-ui-host", "src"),
     os.path.join("kash-os-v0.3", "kash-os", "crates"),
     os.path.join("kash-os-v0.3", "kash-os", "pd"),
     "tests",
@@ -126,8 +127,8 @@ def check_code_files(root):
             continue
 
         is_host_crates = scan_dir.endswith(os.path.join("kash-os", "crates")) or scan_dir.endswith(
-            os.path.join("kash-ui", "src")
-        )
+            os.path.join("kash-ui-core", "src")
+        ) or scan_dir.endswith(os.path.join("kash-ui-host", "src"))
 
         for dirpath, _dirnames, filenames in os.walk(abs_scan_dir):
             if "testdata" in dirpath.lower() or "__pycache__" in dirpath.lower():

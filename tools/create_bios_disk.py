@@ -115,8 +115,8 @@ def main():
         print(f"Segment {i}: Phys 0x{seg['paddr']:08X}, LBA {current_lba}..{current_lba + sec_count - 1} ({sec_count} sectors, zero: {zero_fill} B)")
         current_lba += sec_count
 
-    # Module 0: Rootserver ELF at 0x01000000
-    mod0_paddr = 0x01000000
+    # Module 0: Rootserver ELF at 0x02000000 (clear of seL4 kernel relocation below 0x01800000)
+    mod0_paddr = 0x02000000
     mod0_pad = (SECTOR_SIZE - (len(rootserver_data) % SECTOR_SIZE)) % SECTOR_SIZE
     mod0_padded = rootserver_data + b"\x00" * mod0_pad
     mod0_sectors = len(mod0_padded) // SECTOR_SIZE
@@ -131,8 +131,8 @@ def main():
     print(f"Module 0 (rootserver.elf): Phys 0x{mod0_paddr:08X}..0x{mod0_end:08X}, LBA {current_lba}..{current_lba + mod0_sectors - 1} ({mod0_sectors} sectors)")
     current_lba += mod0_sectors
 
-    # Module 1: Storage ELF at 0x01100000
-    mod1_paddr = 0x01100000
+    # Module 1: Storage ELF at 0x03000000 (clear of Module 0 up to 16 MiB)
+    mod1_paddr = 0x03000000
     mod1_pad = (SECTOR_SIZE - (len(storage_data) % SECTOR_SIZE)) % SECTOR_SIZE
     mod1_padded = storage_data + b"\x00" * mod1_pad
     mod1_sectors = len(mod1_padded) // SECTOR_SIZE

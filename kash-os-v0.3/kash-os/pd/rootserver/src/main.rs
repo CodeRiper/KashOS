@@ -28,6 +28,7 @@ mod elf_spawn;
 mod m4_ipc;
 mod manifest;
 mod opsec;
+mod p4_desktop;
 mod p5_net;
 mod hwprobe;
 mod protections;
@@ -723,6 +724,13 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         };
 
         // -----------------------------------------------------------------
+        // Phase P4: kash-ui-core Desktop, PS/2 Mouse & Display-List App Cells
+        // -----------------------------------------------------------------
+        unsafe {
+            p4_desktop::run_milestone_p4(bi, untyped_cap, &p2h, ui_available, &mut dest_slot, ipc);
+        }
+
+        // -----------------------------------------------------------------
         // Milestone M9: Real Driver Domain Fault Recovery
         // -----------------------------------------------------------------
         unsafe {
@@ -747,8 +755,13 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");
 
         loop {
-            let (_b, _info, evt, _, _, _) = unsafe { sel4_recv(p2h.ep_ui_ready) };
-            if evt == pd_rt::proto::UI_EVT_GESTURE_CLIPBOARD {
+            let (b, info, mr0, mr1, mr2, mr3) = unsafe { sel4_recv(p2h.ep_ui_ready) };
+            if b == 0xFA01 {
+                println!(
+                    "[rootserver] ui-pd FAULT! info=0x{:x} mr0=0x{:x} mr1=0x{:x} mr2=0x{:x} mr3=0x{:x}",
+                    info, mr0, mr1, mr2, mr3
+                );
+            } else if mr0 == pd_rt::proto::UI_EVT_GESTURE_CLIPBOARD {
                 if let Some(ref ctx) = m8_ctx {
                     unsafe { cells::complete_gesture_clipboard(ctx, ipc) };
                 }

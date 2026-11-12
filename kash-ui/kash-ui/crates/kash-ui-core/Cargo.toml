@@ -1,8 +1,8 @@
 [package]
-name = "kash-ui"
+name = "kash-ui-core"
 version = "0.1.0"
 edition = "2021"
-description = "Kash UI — desktop UI for KashOS: no_std software-rendered Liquid-Glass shell (dock, menu bar, Files, Settings)"
+description = "Kash UI Core — no_std (+alloc) Liquid-Glass compositor, widgets, layout, fonts, and apps"
 license = "MIT"
 
 [dependencies]
