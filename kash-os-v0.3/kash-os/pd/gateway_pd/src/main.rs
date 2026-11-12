@@ -1,28 +1,45 @@
 //! KashOS Unprivileged Network & WireGuard Privacy Gateway PD (`gateway-pd`).
 //! Holds ZERO PCI IOPorts, ZERO e1000 MMIO frames, ZERO DMA frames!
 //! Communicates exclusively via `EP_FRAME_TX` (slot 1) + shared 4 KiB IPC frame (0x3400_0000)
-//! with `net-pd`, performing hardware-seeded MAC generation, DHCP (without Opt 12/61),
-//! ARP, Noise_IKpsk2 handshake + Type 4 AEAD ping/pong, and fail-closed killswitch gating.
+//! with `net-pd`, running `kash-wg` (`Noise_IKpsk2`) + `smoltcp` (`Medium::Ip` IPv4/UDP/TCP/DNS
+//! inside tunnel, IPv6/mDNS disabled), salted per-network MAC derivation, and kernel-badge
+//! default-deny cell firewalling.
 
 #![no_std]
 #![no_main]
 
+extern crate alloc;
+
+use alloc::collections::VecDeque;
+use alloc::vec;
+use alloc::vec::Vec;
 use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
 use pd_rt::entropy::{fill_hw_entropy, has_rdrand};
 use pd_rt::heap::FreeListAllocator;
 use pd_rt::println;
 use pd_rt::proto::*;
-use pd_rt::syscall::{message_info_label, message_info_new, sel4_call, sel4_recv, sel4_reply};
+use pd_rt::syscall::{
+    message_info_label, message_info_new, sel4_call, sel4_recv, sel4_reply, IpcBuffer,
+    IPC_BUFFER_VADDR,
+};
+use smoltcp::iface::{Config, Interface, SocketHandle, SocketSet};
+use smoltcp::phy::{Device, DeviceCapabilities, Medium, RxToken, TxToken};
+use smoltcp::socket::{dns, tcp};
+use smoltcp::time::Instant as SmolInstant;
+use smoltcp::wire::{DnsQueryType, HardwareAddress, IpAddress, IpCidr, IpEndpoint, Ipv4Address};
 
 #[global_allocator]
 static ALLOC: FreeListAllocator = FreeListAllocator::new();
-static mut GW_HEAP: [u8; 65536] = [0; 65536];
+static mut GW_HEAP: [u8; 262_144] = [0; 262_144];
 
 const EP_FRAME_TX: usize = 1;
 const EP_GW_CTL: usize = 2;
 const SHARED_FRAME_VADDR: usize = 0x3400_0000;
 const WG_PORT: u16 = 51820;
+
+const TUNNEL_CLIENT_IP: [u8; 4] = [10, 77, 0, 2];
+const TUNNEL_SERVER_IP: [u8; 4] = [10, 77, 0, 1];
 
 const PEER_STATIC_PUB: [u8; 32] = [
     0x91, 0xcf, 0xe1, 0x9b, 0xbc, 0x00, 0x64, 0x8f,
@@ -63,8 +80,16 @@ unsafe fn net_call(op: u32, len: u32, mac: Option<&[u8; 6]>) -> (u32, usize, usi
     }
     compiler_fence(Ordering::SeqCst);
     // SAFETY: EP_FRAME_TX (slot 1) holds badged Call capability to net-pd.
-    let (_d, rinfo, r0, r1, r2, r3) =
-        unsafe { sel4_call(EP_FRAME_TX, message_info_new(op as usize, 0, 0, 2), op as usize, len as usize, 0, 0) };
+    let (_d, rinfo, r0, r1, r2, r3) = unsafe {
+        sel4_call(
+            EP_FRAME_TX,
+            message_info_new(op as usize, 0, 0, 2),
+            op as usize,
+            len as usize,
+            0,
+            0,
+        )
+    };
     compiler_fence(Ordering::SeqCst);
     (message_info_label(rinfo) as u32, r0, r1, r2, r3)
 }
@@ -103,16 +128,23 @@ impl GatewayPolicy {
         st == NET_STATUS_OK
     }
 
+    unsafe fn poll_rx_once(&self, out: &mut [u8; 2048], wait_ms_hint: u32) -> Option<usize> {
+        // SAFETY: Calls net-pd over EP_FRAME_TX.
+        let (st, rx_len, _, _, _) = unsafe { net_call(NET_OP_POLL_RX, wait_ms_hint, None) };
+        if st == NET_STATUS_OK && rx_len > 0 && rx_len <= 2048 {
+            let shm = shared_mut();
+            out[..rx_len].copy_from_slice(&shm[NET_DATA_OFFSET..NET_DATA_OFFSET + rx_len]);
+            return Some(rx_len);
+        }
+        None
+    }
+
     unsafe fn poll_rx(&self, out: &mut [u8; 2048], max_tsc_wait: u64) -> Option<usize> {
         // SAFETY: Unprivileged _rdtsc loop bounded by max_tsc_wait.
         let start = unsafe { core::arch::x86_64::_rdtsc() };
         loop {
-            // SAFETY: Calls net-pd over EP_FRAME_TX.
-            let (st, rx_len, _, _, _) = unsafe { net_call(NET_OP_POLL_RX, 0, None) };
-            if st == NET_STATUS_OK && rx_len > 0 && rx_len <= 2048 {
-                let shm = shared_mut();
-                out[..rx_len].copy_from_slice(&shm[NET_DATA_OFFSET..NET_DATA_OFFSET + rx_len]);
-                return Some(rx_len);
+            if let Some(n) = unsafe { self.poll_rx_once(out, 0) } {
+                return Some(n);
             }
             // SAFETY: Unprivileged _rdtsc read.
             if unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(start) >= max_tsc_wait {
@@ -121,6 +153,20 @@ impl GatewayPolicy {
             core::hint::spin_loop();
         }
     }
+}
+
+fn derive_network_mac(boot_secret: &[u8; 32], net_id: &[u8]) -> ([u8; 6], u64) {
+    let mut h = blake3::Hasher::new_keyed(boot_secret);
+    h.update(b"kashos/p5/per-net-mac-v1");
+    h.update(net_id);
+    let out = h.finalize();
+    let bytes = out.as_bytes();
+    let mut mac = [bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5]];
+    mac[0] = (mac[0] & 0xFC) | 0x02; // unicast + locally administered bit
+    let digest_tag = u64::from_le_bytes([
+        bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
+    ]);
+    (mac, digest_tag)
 }
 
 fn ip_checksum(data: &[u8]) -> u16 {
@@ -187,8 +233,8 @@ fn build_udp_ipv4_frame(
     ip[0] = 0x45;
     ip[2..4].copy_from_slice(&(ip_len as u16).to_be_bytes());
     ip[4..6].copy_from_slice(&ip_id.to_be_bytes());
-    ip[6..8].copy_from_slice(&0x4000u16.to_be_bytes());
-    ip[8] = 64;
+    ip[6..8].copy_from_slice(&0x4000u16.to_be_bytes()); // DF set, normalized
+    ip[8] = 64; // normalized TTL=64
     ip[9] = 17;
     ip[12..16].copy_from_slice(&src_ip);
     ip[16..20].copy_from_slice(&dst_ip);
@@ -333,61 +379,35 @@ fn build_arp_request(out: &mut [u8], src_mac: &[u8; 6], src_ip: [u8; 4], target_
     42
 }
 
-unsafe fn run_m7_gateway_flow() -> bool {
-    println!("\n-----------------------------------------------------------------");
-    println!("  KashOS Milestone M7: Unprivileged gateway-pd -> net-pd IPC");
-    println!("-----------------------------------------------------------------");
+struct LinkSession {
+    mac: [u8; 6],
+    gw_mac: [u8; 6],
+    offered_ip: [u8; 4],
+    gw_ip: [u8; 4],
+    nic_status: usize,
+    tx_paddr: usize,
+    wg_sess: kash_wg::Session,
+}
 
-    // 1. Ask net-pd to probe PCI bus 0 via its own IOPort 0xCF8..=0xCFF cap
-    // SAFETY: IPC call to net-pd over EP_FRAME_TX.
-    let (pst, id_word, bdf_word, bar0, bar1) = unsafe { net_call(NET_OP_PROBE, 0, None) };
-    if pst != NET_STATUS_OK {
-        println!("[network] NIC not detected on PCI bus 0");
-        println!("[MILESTONE M7] Network and privacy gateway: FAIL");
-        return false;
-    }
-    let vid = ((id_word >> 16) & 0xFFFF) as u16;
-    let did = (id_word & 0xFFFF) as u16;
-    let bus = ((bdf_word >> 16) & 0xFF) as u8;
-    let dev = ((bdf_word >> 8) & 0xFF) as u8;
-    let func = (bdf_word & 0xFF) as u8;
-    println!(
-        "[network] NIC probe: e1000 ({:04x}:{:04x}) detected on PCI {:02x}:{:02x}.{} BAR0=0x{:08x} BAR1=0x{:08x}",
-        vid, did, bus, dev, func, bar0, bar1
-    );
-
-    // 2. Per-boot hardware-seeded randomized MAC
-    let mut entropy = [0u8; 32];
-    fill_hw_entropy(&mut entropy, b"kashos-boot-mac-v1");
-    let ent_src = if has_rdrand() { "rdrand+rdtsc+jitter" } else { "rdtsc+jitter" };
-    let mut mac = [0u8; 6];
-    mac.copy_from_slice(&entropy[0..6]);
-    mac[0] = (mac[0] & 0xFE) | 0x02;
-    println!(
-        "[network] random MAC per boot: {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} (source={})",
-        mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], ent_src
-    );
-
-    // 3. Instruct net-pd to initialize e1000 BAR0 MMIO + 64x4K DMA ring with our MAC
+unsafe fn bring_up_link_and_wg(
+    mac: [u8; 6],
+    entropy: &[u8; 32],
+    gw: &mut GatewayPolicy,
+    quiet: bool,
+) -> Option<LinkSession> {
     // SAFETY: IPC call to net-pd over EP_FRAME_TX.
     let (ist, nic_status, tx_paddr, _, _) = unsafe { net_call(NET_OP_INIT_NIC, 0, Some(&mac)) };
     if ist != NET_STATUS_OK {
-        println!("[network] net-pd e1000 init failed (status={})", ist);
-        println!("[MILESTONE M7] Network and privacy gateway: FAIL");
-        return false;
+        if !quiet {
+            println!("[network] net-pd e1000 init failed (status={})", ist);
+        }
+        return None;
     }
-
-    let mut gw = GatewayPolicy {
-        tunnel_active: true,
-        dropped_non_wg: 0,
-        dropped_killswitch: 0,
-    };
 
     let mut tx_frame = [0u8; 1536];
     let mut rx_frame = [0u8; 2048];
     let mut dhcp_buf = [0u8; 320];
 
-    // 4. DHCP DISCOVER / OFFER / REQUEST / ACK (without Option 12 Hostname)
     let xid = u32::from_le_bytes([entropy[6], entropy[7], entropy[8], entropy[9]]) | 1;
     let dlen = build_dhcp_payload(&mut dhcp_buf, 1, xid, &mac, None, None);
     let f_len = build_udp_ipv4_frame(
@@ -409,11 +429,9 @@ unsafe fn run_m7_gateway_flow() -> bool {
     let mut got_offer = false;
 
     for _attempt in 0..3 {
-        // SAFETY: IPC TX/RX through net-pd.
         if !unsafe { gw.send_frame(PacketKind::DhcpBoot, &tx_frame[..f_len]) } {
             break;
         }
-        // SAFETY: Unprivileged _rdtsc loop bounded at 6B cycles.
         let phase_start = unsafe { core::arch::x86_64::_rdtsc() };
         while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(phase_start) < 6_000_000_000 {
             if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
@@ -433,212 +451,254 @@ unsafe fn run_m7_gateway_flow() -> bool {
             break;
         }
     }
+    if !got_offer {
+        return None;
+    }
 
+    let r_dlen = build_dhcp_payload(&mut dhcp_buf, 3, xid, &mac, Some(offered_ip), Some(srv_ip));
+    let rf_len = build_udp_ipv4_frame(
+        &mut tx_frame,
+        &mac,
+        &[0xFF; 6],
+        [0, 0, 0, 0],
+        [255, 255, 255, 255],
+        68,
+        67,
+        2,
+        &dhcp_buf[..r_dlen],
+    );
     let mut dhcp_ack_ok = false;
-    if got_offer {
-        let r_dlen = build_dhcp_payload(&mut dhcp_buf, 3, xid, &mac, Some(offered_ip), Some(srv_ip));
-        let rf_len = build_udp_ipv4_frame(
-            &mut tx_frame,
-            &mac,
-            &[0xFF; 6],
-            [0, 0, 0, 0],
-            [255, 255, 255, 255],
-            68,
-            67,
-            2,
-            &dhcp_buf[..r_dlen],
-        );
-        // SAFETY: IPC TX/RX through net-pd.
-        if unsafe { gw.send_frame(PacketKind::DhcpBoot, &tx_frame[..rf_len]) } {
-            let phase_start = unsafe { core::arch::x86_64::_rdtsc() };
-            while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(phase_start) < 6_000_000_000 {
-                if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
-                    if let Some((_si, _di, 67, 68, bootp)) = parse_udp_ipv4(&rx_frame[..rlen]) {
-                        if let Some((5, yi, rtr, _srv, mask)) = parse_dhcp_reply(bootp, xid, &mac) {
-                            offered_ip = yi;
-                            gw_ip = rtr;
-                            mask_ip = mask;
-                            dhcp_ack_ok = true;
-                            break;
-                        }
+    if unsafe { gw.send_frame(PacketKind::DhcpBoot, &tx_frame[..rf_len]) } {
+        let phase_start = unsafe { core::arch::x86_64::_rdtsc() };
+        while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(phase_start) < 6_000_000_000 {
+            if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
+                if let Some((_si, _di, 67, 68, bootp)) = parse_udp_ipv4(&rx_frame[..rlen]) {
+                    if let Some((5, yi, rtr, _srv, mask)) = parse_dhcp_reply(bootp, xid, &mac) {
+                        offered_ip = yi;
+                        gw_ip = rtr;
+                        mask_ip = mask;
+                        dhcp_ack_ok = true;
+                        break;
                     }
                 }
             }
         }
     }
-
-    if dhcp_ack_ok {
+    if !dhcp_ack_ok {
+        return None;
+    }
+    if !quiet {
         println!(
             "[network] DHCP ACK ip={}.{}.{}.{} gw={}.{}.{}.{} mask={}.{}.{}.{} (hostname_opt=absent)",
             offered_ip[0], offered_ip[1], offered_ip[2], offered_ip[3],
             gw_ip[0], gw_ip[1], gw_ip[2], gw_ip[3],
             mask_ip[0], mask_ip[1], mask_ip[2], mask_ip[3],
         );
-    } else {
-        println!("[network] DHCP failed (got_offer={})", got_offer);
     }
 
-    // 5. ARP resolve gateway
     let mut gw_mac = [0u8; 6];
     let mut arp_ok = false;
-    if dhcp_ack_ok {
-        let arp_len = build_arp_request(&mut tx_frame, &mac, offered_ip, gw_ip);
-        for _attempt in 0..3 {
-            // SAFETY: IPC TX/RX through net-pd.
-            if !unsafe { gw.send_frame(PacketKind::Arp, &tx_frame[..arp_len]) } {
-                break;
-            }
-            let phase_start = unsafe { core::arch::x86_64::_rdtsc() };
-            while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(phase_start) < 4_000_000_000 {
-                if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
-                    if rlen >= 42
-                        && u16::from_be_bytes([rx_frame[12], rx_frame[13]]) == 0x0806
-                        && u16::from_be_bytes([rx_frame[20], rx_frame[21]]) == 2
-                        && rx_frame[28..32] == gw_ip
-                    {
-                        gw_mac.copy_from_slice(&rx_frame[22..28]);
-                        arp_ok = true;
-                        break;
-                    }
+    let arp_len = build_arp_request(&mut tx_frame, &mac, offered_ip, gw_ip);
+    for _attempt in 0..3 {
+        if !unsafe { gw.send_frame(PacketKind::Arp, &tx_frame[..arp_len]) } {
+            break;
+        }
+        let phase_start = unsafe { core::arch::x86_64::_rdtsc() };
+        while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(phase_start) < 4_000_000_000 {
+            if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
+                if rlen >= 42
+                    && u16::from_be_bytes([rx_frame[12], rx_frame[13]]) == 0x0806
+                    && u16::from_be_bytes([rx_frame[20], rx_frame[21]]) == 2
+                    && rx_frame[28..32] == gw_ip
+                {
+                    gw_mac.copy_from_slice(&rx_frame[22..28]);
+                    arp_ok = true;
+                    break;
                 }
-            }
-            if arp_ok {
-                break;
             }
         }
         if arp_ok {
-            println!(
-                "[network] ARP resolved {}.{}.{}.{} -> {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
-                gw_ip[0], gw_ip[1], gw_ip[2], gw_ip[3],
-                gw_mac[0], gw_mac[1], gw_mac[2], gw_mac[3], gw_mac[4], gw_mac[5],
-            );
-        } else {
-            println!("[network] ARP timeout for gateway");
+            break;
         }
     }
+    if !arp_ok {
+        return None;
+    }
+    if !quiet {
+        println!(
+            "[network] ARP resolved {}.{}.{}.{} -> {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}",
+            gw_ip[0], gw_ip[1], gw_ip[2], gw_ip[3],
+            gw_mac[0], gw_mac[1], gw_mac[2], gw_mac[3], gw_mac[4], gw_mac[5],
+        );
+    }
 
-    // 6. WireGuard Noise_IKpsk2 handshake + encrypted Type 4 ping/pong
-    let mut wg_ok = false;
-    let mut wg_tx_pkts = 0usize;
-    if arp_ok {
-        let mut local_static_priv = [0u8; 32];
-        let mut local_eph_priv = [0u8; 32];
-        fill_hw_entropy(&mut local_static_priv, b"kashos-wg-static-v1");
-        fill_hw_entropy(&mut local_eph_priv, b"kashos-wg-eph-v1");
-        let sender_idx = u32::from_le_bytes([entropy[10], entropy[11], entropy[12], entropy[13]]) | 1;
-        let mut tai64n = [0u8; 12];
-        tai64n[0] = 0x40;
-        tai64n[4..12].copy_from_slice(&entropy[16..24]);
+    let mut local_static_priv = [0u8; 32];
+    let mut local_eph_priv = [0u8; 32];
+    fill_hw_entropy(&mut local_static_priv, b"kashos-wg-static-v1");
+    fill_hw_entropy(&mut local_eph_priv, b"kashos-wg-eph-v1");
+    let sender_idx = u32::from_le_bytes([entropy[10], entropy[11], entropy[12], entropy[13]]) | 1;
+    let mut tai64n = [0u8; 12];
+    tai64n[0] = 0x40;
+    tai64n[4..12].copy_from_slice(&entropy[16..24]);
 
-        let mut type1 = [0u8; kash_wg::WG_TYPE1_LEN];
-        if let Ok(hs) = kash_wg::InitiatorHandshake::initiate(
-            &local_static_priv,
-            &local_eph_priv,
-            &PEER_STATIC_PUB,
-            sender_idx,
-            &tai64n,
-            &mut type1,
-        ) {
-            let w1_len = build_udp_ipv4_frame(
-                &mut tx_frame,
-                &mac,
-                &gw_mac,
-                offered_ip,
-                gw_ip,
-                WG_PORT,
-                WG_PORT,
-                3,
-                &type1,
-            );
-            // SAFETY: IPC TX/RX through net-pd.
-            if unsafe { gw.send_frame(PacketKind::WireGuard, &tx_frame[..w1_len]) } {
-                wg_tx_pkts += 1;
-                let mut hs_opt = Some(hs);
-                let mut sess_opt = None;
-                let phase_start = unsafe { core::arch::x86_64::_rdtsc() };
-                while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(phase_start) < 6_000_000_000 {
-                    if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
-                        if let Some((si, _di, sport, WG_PORT, payload)) = parse_udp_ipv4(&rx_frame[..rlen]) {
-                            if si == gw_ip && sport == WG_PORT && payload.len() >= kash_wg::WG_TYPE2_LEN && payload[0] == 2 {
-                                if let Some(h) = hs_opt.take() {
-                                    sess_opt = h.finish(&local_static_priv, &TUNNEL_PSK, &payload[..kash_wg::WG_TYPE2_LEN]).ok();
-                                }
-                                break;
-                            }
-                        }
+    let mut type1 = [0u8; kash_wg::WG_TYPE1_LEN];
+    let hs = kash_wg::InitiatorHandshake::initiate(
+        &local_static_priv,
+        &local_eph_priv,
+        &PEER_STATIC_PUB,
+        sender_idx,
+        &tai64n,
+        &mut type1,
+    )
+    .ok()?;
+    let w1_len = build_udp_ipv4_frame(
+        &mut tx_frame,
+        &mac,
+        &gw_mac,
+        offered_ip,
+        gw_ip,
+        WG_PORT,
+        WG_PORT,
+        3,
+        &type1,
+    );
+    if !unsafe { gw.send_frame(PacketKind::WireGuard, &tx_frame[..w1_len]) } {
+        return None;
+    }
+    let mut hs_opt = Some(hs);
+    let mut sess_opt = None;
+    let phase_start = unsafe { core::arch::x86_64::_rdtsc() };
+    while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(phase_start) < 6_000_000_000 {
+        if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
+            if let Some((si, _di, sport, WG_PORT, payload)) = parse_udp_ipv4(&rx_frame[..rlen]) {
+                if si == gw_ip && sport == WG_PORT && payload.len() >= kash_wg::WG_TYPE2_LEN && payload[0] == 2 {
+                    if let Some(h) = hs_opt.take() {
+                        sess_opt = h
+                            .finish(&local_static_priv, &TUNNEL_PSK, &payload[..kash_wg::WG_TYPE2_LEN])
+                            .ok();
                     }
+                    break;
                 }
+            }
+        }
+    }
+    let wg_sess = sess_opt?;
+    Some(LinkSession {
+        mac,
+        gw_mac,
+        offered_ip,
+        gw_ip,
+        nic_status,
+        tx_paddr,
+        wg_sess,
+    })
+}
 
-                if let Some(mut sess) = sess_opt {
-                    let ping = b"KASH-WG-PING-M7";
-                    let mut type4_tx = [0u8; 128];
-                    if let Ok(t4_len) = sess.encrypt_packet(ping, &mut type4_tx) {
-                        let w4_len = build_udp_ipv4_frame(
-                            &mut tx_frame,
-                            &mac,
-                            &gw_mac,
-                            offered_ip,
-                            gw_ip,
-                            WG_PORT,
-                            WG_PORT,
-                            4,
-                            &type4_tx[..t4_len],
-                        );
-                        // SAFETY: IPC TX/RX through net-pd.
-                        if unsafe { gw.send_frame(PacketKind::WireGuard, &tx_frame[..w4_len]) } {
-                            wg_tx_pkts += 1;
-                            let mut pt_out = [0u8; 128];
-                            let p2_start = unsafe { core::arch::x86_64::_rdtsc() };
-                            while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(p2_start) < 6_000_000_000 {
-                                if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
-                                    if let Some((si, _di, sport, WG_PORT, payload)) = parse_udp_ipv4(&rx_frame[..rlen]) {
-                                        if si == gw_ip && sport == WG_PORT && !payload.is_empty() && payload[0] == 4 {
-                                            if let Ok(pt_len) = sess.decrypt_packet(payload, &mut pt_out) {
-                                                if &pt_out[..pt_len] == b"KASH-WG-PONG:KASH-WG-PING-M7" {
-                                                    wg_ok = true;
-                                                    println!(
-                                                        "[network] WireGuard Noise_IKpsk2 handshake + Type4 AEAD verified (init_idx=0x{:08x} resp_idx=0x{:08x} rx_pong='KASH-WG-PONG:KASH-WG-PING-M7')",
-                                                        sess.local_index, sess.remote_index
-                                                    );
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                    }
+unsafe fn run_m7_gateway_flow() -> bool {
+    println!("\n-----------------------------------------------------------------");
+    println!("  KashOS Milestone M7: Unprivileged gateway-pd -> net-pd IPC");
+    println!("-----------------------------------------------------------------");
+
+    let (pst, id_word, bdf_word, bar0, bar1) = unsafe { net_call(NET_OP_PROBE, 0, None) };
+    if pst != NET_STATUS_OK {
+        println!("[network] NIC not detected on PCI bus 0");
+        println!("[MILESTONE M7] Network and privacy gateway: FAIL");
+        return false;
+    }
+    println!(
+        "[network] NIC probe: e1000 ({:04x}:{:04x}) detected on PCI {:02x}:{:02x}.{} BAR0=0x{:08x} BAR1=0x{:08x}",
+        ((id_word >> 16) & 0xFFFF) as u16,
+        (id_word & 0xFFFF) as u16,
+        ((bdf_word >> 16) & 0xFF) as u8,
+        ((bdf_word >> 8) & 0xFF) as u8,
+        (bdf_word & 0xFF) as u8,
+        bar0,
+        bar1
+    );
+
+    let mut entropy = [0u8; 32];
+    fill_hw_entropy(&mut entropy, b"kashos-boot-mac-v1");
+    let ent_src = if has_rdrand() { "rdrand+rdtsc+jitter" } else { "rdtsc+jitter" };
+    let mut mac = [0u8; 6];
+    mac.copy_from_slice(&entropy[0..6]);
+    mac[0] = (mac[0] & 0xFE) | 0x02;
+    println!(
+        "[network] random MAC per boot: {:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} (source={})",
+        mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], ent_src
+    );
+
+    let mut gw = GatewayPolicy {
+        tunnel_active: true,
+        dropped_non_wg: 0,
+        dropped_killswitch: 0,
+    };
+
+    let Some(mut link) = (unsafe { bring_up_link_and_wg(mac, &entropy, &mut gw, false) }) else {
+        println!("[network] WireGuard handshake timeout (no Type2 response from peer)");
+        println!("[MILESTONE M7] Network and privacy gateway: FAIL");
+        return false;
+    };
+
+    let mut wg_ok = false;
+    let mut wg_tx_pkts = 1usize; // Type 1 already sent
+    let mut tx_frame = [0u8; 1536];
+    let mut rx_frame = [0u8; 2048];
+    let ping = b"KASH-WG-PING-M7";
+    let mut type4_tx = [0u8; 128];
+    if let Ok(t4_len) = link.wg_sess.encrypt_packet(ping, &mut type4_tx) {
+        let w4_len = build_udp_ipv4_frame(
+            &mut tx_frame,
+            &link.mac,
+            &link.gw_mac,
+            link.offered_ip,
+            link.gw_ip,
+            WG_PORT,
+            WG_PORT,
+            4,
+            &type4_tx[..t4_len],
+        );
+        if unsafe { gw.send_frame(PacketKind::WireGuard, &tx_frame[..w4_len]) } {
+            wg_tx_pkts += 1;
+            let mut pt_out = [0u8; 128];
+            let p2_start = unsafe { core::arch::x86_64::_rdtsc() };
+            while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(p2_start) < 6_000_000_000 {
+                if let Some(rlen) = unsafe { gw.poll_rx(&mut rx_frame, 200_000_000) } {
+                    if let Some((si, _di, sport, WG_PORT, payload)) = parse_udp_ipv4(&rx_frame[..rlen]) {
+                        if si == link.gw_ip && sport == WG_PORT && !payload.is_empty() && payload[0] == 4 {
+                            if let Ok(pt_len) = link.wg_sess.decrypt_packet(payload, &mut pt_out) {
+                                if &pt_out[..pt_len] == b"KASH-WG-PONG:KASH-WG-PING-M7" {
+                                    wg_ok = true;
+                                    println!(
+                                        "[network] WireGuard Noise_IKpsk2 handshake + Type4 AEAD verified (init_idx=0x{:08x} resp_idx=0x{:08x} rx_pong='KASH-WG-PONG:KASH-WG-PING-M7')",
+                                        link.wg_sess.local_index, link.wg_sess.remote_index
+                                    );
+                                    break;
                                 }
                             }
                         }
                     }
-                } else {
-                    println!("[network] WireGuard handshake timeout (no Type2 response from peer)");
                 }
             }
         }
     }
 
-    // 7. Reject plaintext & verify hardware e1000 TPT=0 killswitch via net-pd IPC
-    // SAFETY: IPC stats read on net-pd.
     let (_st1, tpt_after_wg, _, _, _) = unsafe { net_call(NET_OP_GET_STATS, 0, None) };
-    // SAFETY: Blocked in GatewayPolicy.
     let tx_plain = unsafe { gw.send_frame(PacketKind::PlaintextForbidden, b"DNS_PLAINTEXT_QUERY") };
     gw.tunnel_active = false;
-    // SAFETY: Blocked by killswitch.
     let tx_ks0 = unsafe { gw.send_frame(PacketKind::WireGuard, b"BLOCKED_AFTER_KILLSWITCH_0") };
     let tx_ks1 = unsafe { gw.send_frame(PacketKind::WireGuard, b"BLOCKED_AFTER_KILLSWITCH_1") };
-    // SAFETY: IPC stats read on net-pd.
     let (_st2, tpt_after_ks, _, tx_tail, rx_packets) = unsafe { net_call(NET_OP_GET_STATS, 0, None) };
 
     println!(
         "[network] e1000 DMA TX/RX (paddr=0x{:x}, status=0x{:08x}): wg_tx={} tpt_up={} tx_tail={} rx_pkts={} tpt_killswitch={}",
-        tx_paddr,
-        nic_status,
+        link.tx_paddr,
+        link.nic_status,
         wg_tx_pkts,
         tpt_after_wg,
         tx_tail,
         rx_packets,
         tpt_after_ks
     );
-
     if !tx_plain && !tx_ks0 && !tx_ks1 && tpt_after_ks == 0 {
         println!(
             "[network] killswitch enforced: dropped_non_wg={} dropped_killswitch={} (e1000 TPT=0)",
@@ -646,10 +706,8 @@ unsafe fn run_m7_gateway_flow() -> bool {
         );
     }
 
-    let mac_valid = (mac[0] & 0x02) != 0 && (mac[0] & 0x01) == 0;
-    let ok = mac_valid
-        && dhcp_ack_ok
-        && arp_ok
+    let ok = (mac[0] & 0x02) != 0
+        && (mac[0] & 0x01) == 0
         && wg_ok
         && wg_tx_pkts == 2
         && !tx_plain
@@ -664,26 +722,440 @@ unsafe fn run_m7_gateway_flow() -> bool {
     ok
 }
 
+// ---------------------------------------------------------------------------
+// Phase P5: Real `smoltcp v0.14.0` IPv4/UDP/TCP/DNS-over-WireGuard Device
+// ---------------------------------------------------------------------------
+
+struct WgRxToken(Vec<u8>);
+impl RxToken for WgRxToken {
+    fn consume<R, F>(self, f: F) -> R
+    where
+        F: FnOnce(&[u8]) -> R,
+    {
+        f(&self.0)
+    }
+}
+
+struct WgTxToken<'a>(&'a mut TunnelDevice);
+impl<'a> TxToken for WgTxToken<'a> {
+    fn consume<R, F>(self, len: usize, f: F) -> R
+    where
+        F: FnOnce(&mut [u8]) -> R,
+    {
+        let mut buf = vec![0u8; len];
+        let r = f(&mut buf);
+        self.0.send_inner_ip(&buf);
+        r
+    }
+}
+
+struct TunnelDevice {
+    gw: GatewayPolicy,
+    link: LinkSession,
+    ip_id: u16,
+    rx_queue: VecDeque<Vec<u8>>,
+}
+
+impl TunnelDevice {
+    fn send_inner_ip(&mut self, ip_pkt: &[u8]) {
+        if !self.gw.tunnel_active || ip_pkt.len() > 1420 {
+            self.gw.dropped_killswitch += 1;
+            return;
+        }
+        let mut type4 = [0u8; 1500];
+        if let Ok(tlen) = self.link.wg_sess.encrypt_packet(ip_pkt, &mut type4) {
+            let mut eth = [0u8; 1536];
+            self.ip_id = self.ip_id.wrapping_add(1);
+            let elen = build_udp_ipv4_frame(
+                &mut eth,
+                &self.link.mac,
+                &self.link.gw_mac,
+                self.link.offered_ip,
+                self.link.gw_ip,
+                WG_PORT,
+                WG_PORT,
+                self.ip_id,
+                &type4[..tlen],
+            );
+            // SAFETY: Sends encrypted WireGuard Type 4 packet over EP_FRAME_TX -> net-pd.
+            let _ = unsafe { self.gw.send_frame(PacketKind::WireGuard, &eth[..elen]) };
+        }
+    }
+
+    fn pump_rx(&mut self) {
+        let mut rx_frame = [0u8; 2048];
+        let mut pt = [0u8; 1600];
+        for _ in 0..4 {
+            // SAFETY: Short non-blocking 3M cycle (~1ms) RX poll on net-pd.
+            let Some(rlen) = (unsafe { self.gw.poll_rx_once(&mut rx_frame, 3) }) else {
+                break;
+            };
+            if let Some((si, _di, sport, WG_PORT, payload)) = parse_udp_ipv4(&rx_frame[..rlen]) {
+                if si == self.link.gw_ip && sport == WG_PORT && !payload.is_empty() && payload[0] == 4 {
+                    if let Ok(pt_len) = self.link.wg_sess.decrypt_packet(payload, &mut pt) {
+                        if pt_len >= 20 && (pt[0] >> 4) == 4 {
+                            self.rx_queue.push_back(pt[..pt_len].to_vec());
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Device for TunnelDevice {
+    type RxToken<'a> = WgRxToken where Self: 'a;
+    type TxToken<'a> = WgTxToken<'a> where Self: 'a;
+
+    fn receive(&mut self, _timestamp: SmolInstant) -> Option<(Self::RxToken<'_>, Self::TxToken<'_>)> {
+        let pkt = self.rx_queue.pop_front()?;
+        Some((WgRxToken(pkt), WgTxToken(self)))
+    }
+
+    fn transmit(&mut self, _timestamp: SmolInstant) -> Option<Self::TxToken<'_>> {
+        if !self.gw.tunnel_active {
+            None
+        } else {
+            Some(WgTxToken(self))
+        }
+    }
+
+    fn capabilities(&self) -> DeviceCapabilities {
+        let mut caps = DeviceCapabilities::default();
+        caps.medium = Medium::Ip;
+        caps.max_transmission_unit = 1420;
+        caps
+    }
+}
+
+struct P5TunnelState {
+    dev: TunnelDevice,
+    iface: Interface,
+    sockets: SocketSet<'static>,
+    dns_handle: SocketHandle,
+    tcp_handle: SocketHandle,
+    local_port: u16,
+    t0_tsc: u64,
+    allowed_badges: [usize; 8],
+    allowed_count: usize,
+}
+
+impl P5TunnelState {
+    fn is_badge_allowed(&self, badge: usize) -> bool {
+        self.allowed_badges[..self.allowed_count].contains(&badge)
+    }
+
+    fn allow_badge(&mut self, badge: usize) {
+        if !self.is_badge_allowed(badge) && self.allowed_count < self.allowed_badges.len() {
+            self.allowed_badges[self.allowed_count] = badge;
+            self.allowed_count += 1;
+        }
+    }
+
+    fn now_instant(&self) -> SmolInstant {
+        // SAFETY: Unprivileged _rdtsc instruction (~2.5 GHz nominal).
+        let dt_ms = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(self.t0_tsc) / 2_000_000;
+        SmolInstant::from_millis(dt_ms as i64)
+    }
+
+    fn dns_lookup_wg(&mut self, name: &str, timeout_tsc: u64) -> Option<[u8; 4]> {
+        let qh = {
+            let dns_sock = self.sockets.get_mut::<dns::Socket>(self.dns_handle);
+            dns_sock
+                .start_query(self.iface.context(), name, DnsQueryType::A)
+                .ok()?
+        };
+        let start = unsafe { core::arch::x86_64::_rdtsc() };
+        loop {
+            self.dev.pump_rx();
+            let now = self.now_instant();
+            self.iface.poll(now, &mut self.dev, &mut self.sockets);
+            let dns_sock = self.sockets.get_mut::<dns::Socket>(self.dns_handle);
+            match dns_sock.get_query_result(qh) {
+                Ok(addrs) => {
+                    for a in addrs.iter() {
+                        let IpAddress::Ipv4(v4) = *a;
+                        return Some(v4.octets());
+                    }
+                    return None;
+                }
+                Err(dns::GetQueryResultError::Pending) => {}
+                Err(_) => return None,
+            }
+            if unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(start) >= timeout_tsc {
+                return None;
+            }
+        }
+    }
+
+    fn http_get(&mut self, dst_ip: [u8; 4], port: u16, path: &str, body_out: &mut [u8]) -> Option<usize> {
+        self.local_port = self.local_port.wrapping_add(1);
+        if self.local_port < 49152 {
+            self.local_port = 49152;
+        }
+        let lport = self.local_port;
+        {
+            let sock = self.sockets.get_mut::<tcp::Socket>(self.tcp_handle);
+            sock.abort();
+            sock.set_hop_limit(Some(64)); // Normalized TTL=64
+            sock.connect(
+                self.iface.context(),
+                IpEndpoint::new(IpAddress::Ipv4(Ipv4Address::from_octets(dst_ip)), port),
+                lport,
+            )
+            .ok()?;
+        }
+
+        let mut req_sent = false;
+        let mut resp_buf = Vec::new();
+        let start = unsafe { core::arch::x86_64::_rdtsc() };
+        while unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(start) < 8_000_000_000 {
+            self.dev.pump_rx();
+            let now = self.now_instant();
+            self.iface.poll(now, &mut self.dev, &mut self.sockets);
+
+            let sock = self.sockets.get_mut::<tcp::Socket>(self.tcp_handle);
+            if !req_sent && sock.can_send() {
+                let req = alloc::format!(
+                    "GET {} HTTP/1.1\r\nHost: wg.kashos.test:{}\r\nConnection: close\r\n\r\n",
+                    path, port
+                );
+                let _ = sock.send_slice(req.as_bytes());
+                req_sent = true;
+            }
+            if sock.can_recv() {
+                let _ = sock.recv(|data| {
+                    resp_buf.extend_from_slice(data);
+                    (data.len(), ())
+                });
+            }
+            if !sock.is_active() || (!sock.may_recv() && req_sent && !resp_buf.is_empty()) {
+                break;
+            }
+        }
+        let header_end = resp_buf.windows(4).position(|w| w == b"\r\n\r\n")?;
+        if !resp_buf[..header_end].starts_with(b"HTTP/1.1 200") {
+            return None;
+        }
+        let body = &resp_buf[header_end + 4..];
+        let n = body.len().min(body_out.len());
+        body_out[..n].copy_from_slice(&body[..n]);
+        Some(n)
+    }
+}
+
+unsafe fn init_p5_state() -> Option<P5TunnelState> {
+    // Re-probe PCI device on freshly restarted net-pd-v1 before INIT_NIC
+    let (pst, _, _, _, _) = unsafe { net_call(NET_OP_PROBE, 0, None) };
+    if pst != NET_STATUS_OK {
+        return None;
+    }
+    let mut boot_secret = [0u8; 32];
+    fill_hw_entropy(&mut boot_secret, b"kashos-p5-boot-secret-v1");
+    let (mac_a, hash_a) = derive_network_mac(&boot_secret, b"corp-wifi-alpha");
+    let (mac_b, hash_b) = derive_network_mac(&boot_secret, b"cafe-wifi-beta");
+    println!(
+        "[gateway-pd] per-network MAC: hash_a=0x{:08x} mac_a={:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} != hash_b=0x{:08x} mac_b={:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x} (net_id never logged)",
+        hash_a as u32, mac_a[0], mac_a[1], mac_a[2], mac_a[3], mac_a[4], mac_a[5],
+        hash_b as u32, mac_b[0], mac_b[1], mac_b[2], mac_b[3], mac_b[4], mac_b[5]
+    );
+    if mac_a == mac_b {
+        return None;
+    }
+
+    let mut gw = GatewayPolicy {
+        tunnel_active: true,
+        dropped_non_wg: 0,
+        dropped_killswitch: 0,
+    };
+    let Some(link) = (unsafe { bring_up_link_and_wg(mac_a, &boot_secret, &mut gw, true) }) else {
+        return None;
+    };
+
+    let mut dev = TunnelDevice {
+        gw,
+        link,
+        ip_id: 100,
+        rx_queue: VecDeque::new(),
+    };
+    let t0_tsc = unsafe { core::arch::x86_64::_rdtsc() };
+    let mut iface = Interface::new(Config::new(HardwareAddress::Ip), &mut dev, SmolInstant::ZERO);
+    iface.update_ip_addrs(|addrs| {
+        let _ = addrs.push(IpCidr::new(
+            IpAddress::Ipv4(Ipv4Address::from_octets(TUNNEL_CLIENT_IP)),
+            24,
+        ));
+    });
+
+    let mut sockets = SocketSet::new(vec![]);
+    let dns_servers = &[IpAddress::Ipv4(Ipv4Address::from_octets(TUNNEL_SERVER_IP))];
+    let dns_sock = dns::Socket::new(dns_servers, vec![]);
+    let dns_handle = sockets.add(dns_sock);
+    let tcp_sock = tcp::Socket::new(
+        tcp::SocketBuffer::new(vec![0; 4096]),
+        tcp::SocketBuffer::new(vec![0; 4096]),
+    );
+    let tcp_handle = sockets.add(tcp_sock);
+
+    let mut st = P5TunnelState {
+        dev,
+        iface,
+        sockets,
+        dns_handle,
+        tcp_handle,
+        local_port: 49152,
+        t0_tsc,
+        allowed_badges: [0; 8],
+        allowed_count: 0,
+    };
+
+    // Probe DNS (`wg.kashos.test`) with ~1.2s bound so offline/M7 runs skip P5 cleanly
+    let probe = st.dns_lookup_wg("wg.kashos.test", 3_000_000_000)?;
+    if probe != TUNNEL_SERVER_IP {
+        return None;
+    }
+    println!(
+        "[gateway-pd] P5 WireGuard + smoltcp(10.77.0.2/24) tunnel online (dns wg.kashos.test -> {}.{}.{}.{})",
+        probe[0], probe[1], probe[2], probe[3]
+    );
+    Some(st)
+}
+
+fn write_words_to_ipc(ipc: &mut IpcBuffer, data: &[u8]) -> usize {
+    let n = data.len().min(48);
+    for i in 0..6 {
+        let mut w = [0u8; 8];
+        for b in 0..8 {
+            if i * 8 + b < n {
+                w[b] = data[i * 8 + b];
+            }
+        }
+        ipc.msg[4 + i] = usize::from_le_bytes(w);
+    }
+    n
+}
+
 #[no_mangle]
 #[link_section = ".text._start"]
 pub extern "C" fn _start() -> ! {
-    // SAFETY: GW_HEAP is static 64 KiB BSS owned exclusively by gateway-pd.
+    // SAFETY: GW_HEAP is 256 KiB BSS owned exclusively by gateway-pd.
     unsafe {
-        ALLOC.init(core::ptr::addr_of_mut!(GW_HEAP) as usize, 65536);
+        ALLOC.init(core::ptr::addr_of_mut!(GW_HEAP) as usize, 262_144);
     }
+    let ipc = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };
     println!("[gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)");
+
+    let mut p5_state: Option<P5TunnelState> = None;
+
     loop {
         // SAFETY: Slot 2 holds EP_GW_CTL Receive cap.
-        let (_badge, _info, cmd, _, _, _) = unsafe { sel4_recv(EP_GW_CTL) };
-        let ok = if cmd == 1 {
-            // SAFETY: Runs M7 privacy gateway flow strictly over IPC to net-pd.
-            unsafe { run_m7_gateway_flow() }
-        } else {
-            false
+        let (badge, _info, cmd, a0, _a1, _a2) = unsafe { sel4_recv(EP_GW_CTL) };
+        let is_sup = badge == 0 || badge == BADGE_SUP_TO_GW;
+
+        let (r_lbl, r0, r1, r2, extra_words) = match cmd {
+            GW_OP_M7_RUN => {
+                if !is_sup {
+                    (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
+                } else {
+                    let ok = unsafe { run_m7_gateway_flow() };
+                    (if ok { 0 } else { 1 }, ok as usize, 0, 0, 0)
+                }
+            }
+            GW_OP_P5_TUNNEL_INIT => {
+                if !is_sup {
+                    (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
+                } else {
+                    p5_state = unsafe { init_p5_state() };
+                    if p5_state.is_some() {
+                        (NET_STATUS_OK as usize, 1, 0, 0, 0)
+                    } else {
+                        (NET_STATUS_NO_NIC as usize, 0, 0, 0, 0)
+                    }
+                }
+            }
+            GW_OP_ALLOW_CELL => {
+                if !is_sup {
+                    println!(
+                        "[gateway-pd] DENIED self-escalation GW_OP_ALLOW_CELL from cell badge=0x{:x}",
+                        badge
+                    );
+                    (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
+                } else if let Some(ref mut st) = p5_state {
+                    st.allow_badge(a0);
+                    println!("[gateway-pd] firewall allow-list granted badge=0x{:x} (via UI/supervisor gesture)", a0);
+                    (NET_STATUS_OK as usize, 1, 0, 0, 0)
+                } else {
+                    (NET_STATUS_ERR_IO as usize, 0, 0, 0, 0)
+                }
+            }
+            GW_OP_CELL_DNS => {
+                if let Some(ref mut st) = p5_state {
+                    if !is_sup && !st.is_badge_allowed(badge) {
+                        println!("[gateway-pd] cell badge=0x{:x} DNS -> DENIED (default-deny firewall)", badge);
+                        (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
+                    } else if let Some(ip) = st.dns_lookup_wg("wg.kashos.test", 4_000_000_000) {
+                        let ip32 = u32::from_be_bytes(ip) as usize;
+                        println!(
+                            "[gateway-pd] cell badge=0x{:x} DNS wg.kashos.test -> {}.{}.{}.{} via WG tunnel",
+                            badge, ip[0], ip[1], ip[2], ip[3]
+                        );
+                        (NET_STATUS_OK as usize, ip32, 0, 0, 0)
+                    } else {
+                        (NET_STATUS_ERR_IO as usize, 0, 0, 0, 0)
+                    }
+                } else {
+                    (NET_STATUS_ERR_IO as usize, 0, 0, 0, 0)
+                }
+            }
+            GW_OP_CELL_HTTP_GET => {
+                if let Some(ref mut st) = p5_state {
+                    if !is_sup && !st.is_badge_allowed(badge) {
+                        println!("[gateway-pd] cell badge=0x{:x} HTTP GET -> DENIED (default-deny firewall)", badge);
+                        (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
+                    } else {
+                        let path = if a0 == 1 { "/time" } else { "/hello" };
+                        let mut body = [0u8; 64];
+                        if let Some(blen) = st.http_get(TUNNEL_SERVER_IP, 8080, path, &mut body) {
+                            let packed = write_words_to_ipc(ipc, &body[..blen]);
+                            println!(
+                                "[gateway-pd] cell badge=0x{:x} GET http://wg.kashos.test:8080{} -> 200 ({} B) via tunnel",
+                                badge, path, blen
+                            );
+                            (NET_STATUS_OK as usize, 200, blen, packed, 6)
+                        } else {
+                            (NET_STATUS_ERR_IO as usize, 0, 0, 0, 0)
+                        }
+                    }
+                } else {
+                    (NET_STATUS_ERR_IO as usize, 0, 0, 0, 0)
+                }
+            }
+            GW_OP_KS_PREPARE => {
+                if !is_sup {
+                    (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
+                } else {
+                    if let Some(ref mut st) = p5_state {
+                        st.dev.gw.tunnel_active = false;
+                    }
+                    let (_st, tpt_before, _, _, _) = unsafe { net_call(NET_OP_GET_STATS, 0, None) };
+                    (NET_STATUS_OK as usize, tpt_before, 0, 0, 0)
+                }
+            }
+            GW_OP_TRY_TX_AFTER_KS => {
+                if !is_sup {
+                    (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
+                } else {
+                    // Attempting net_call after EP_FRAME_TX (slot 1) was CNodeDelete'd returns seL4_InvalidCapability
+                    let (st, _, _, _, _) = unsafe { net_call(NET_OP_TX_FRAME, 64, None) };
+                    (NET_STATUS_DENIED as usize, st as usize, 0, 0, 0)
+                }
+            }
+            _ => (NET_STATUS_DENIED as usize, 0, 0, 0, 0),
         };
+
         // SAFETY: Valid kernel reply slot.
         unsafe {
-            sel4_reply(message_info_new(if ok { 0 } else { 1 }, 0, 0, 1), ok as usize, 0, 0, 0);
+            sel4_reply(message_info_new(r_lbl, 0, 0, 4 + extra_words), r0, r1, r2, 0);
         }
     }
 }

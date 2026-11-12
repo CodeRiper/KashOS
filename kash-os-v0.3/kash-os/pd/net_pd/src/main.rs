@@ -422,6 +422,25 @@ pub extern "C" fn _start(has_mmio: usize, boot_gen: usize) -> ! {
             }
             continue;
         }
+        if badge == BADGE_NET_SUPERVISOR && req_label == NET_OP_GET_STATS {
+            let tpt = if nic.has_mmio {
+                // SAFETY: Reads hardware e1000 TPT register via BAR0 MMIO.
+                unsafe { mmio_read(E1000_REG_TPT) as usize }
+            } else {
+                0
+            };
+            // SAFETY: Valid reply slot.
+            unsafe {
+                sel4_reply(
+                    message_info_new(NET_STATUS_OK as usize, 0, 0, 3),
+                    tpt,
+                    nic.rx_packets as usize,
+                    nic.tx_tail,
+                    0,
+                );
+            }
+            continue;
+        }
         if req_label == NET_OP_TEST_FAULT {
             if badge == BADGE_NET_SUPERVISOR {
                 trigger_real_de_fault();
@@ -492,9 +511,14 @@ pub extern "C" fn _start(has_mmio: usize, boot_gen: usize) -> ! {
                 }
             }
             NET_OP_POLL_RX => {
+                let wait_cycles = if len > 0 {
+                    (len as u64).min(500) * 1_000_000
+                } else {
+                    200_000_000
+                };
                 // SAFETY: Polls e1000 DMA RX ring into shared buffer.
                 if let Some(rx_len) =
-                    unsafe { nic.poll_rx(&mut shared[NET_DATA_OFFSET..NET_DATA_OFFSET + NET_MAX_FRAME_LEN], 200_000_000) }
+                    unsafe { nic.poll_rx(&mut shared[NET_DATA_OFFSET..NET_DATA_OFFSET + NET_MAX_FRAME_LEN], wait_cycles) }
                 {
                     write_u32(shared, 8, rx_len as u32);
                     r0 = rx_len;

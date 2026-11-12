@@ -28,6 +28,7 @@ mod elf_spawn;
 mod m4_ipc;
 mod manifest;
 mod opsec;
+mod p5_net;
 mod hwprobe;
 mod protections;
 mod refmon;

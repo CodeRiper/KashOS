@@ -284,6 +284,73 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                 r1 = m1;
                 r2 = m2;
             }
+            CMD_CELL_DNS => {
+                // SAFETY: Slot 3 (`SLOT_CELL_GW`) holds cell's ONLY network cap (to gateway-pd).
+                let (_rd, inf, m0, _, _, _) = unsafe {
+                    sel4_call(
+                        SLOT_CELL_GW,
+                        message_info_new(GW_OP_CELL_DNS, 0, 0, 1),
+                        GW_OP_CELL_DNS,
+                        0,
+                        0,
+                        0,
+                    )
+                };
+                status_lbl = message_info_label(inf);
+                r0 = m0;
+                r1 = 0;
+                r2 = 0;
+            }
+            CMD_CELL_HTTP_GET => {
+                for slot in &mut ipc.msg[4..10] {
+                    *slot = 0;
+                }
+                // SAFETY: Slot 3 (`SLOT_CELL_GW`) holds cell's ONLY network cap (to gateway-pd).
+                let (_rd, inf, m0, m1, _m2, _) = unsafe {
+                    sel4_call(
+                        SLOT_CELL_GW,
+                        message_info_new(GW_OP_CELL_HTTP_GET, 0, 0, 2),
+                        GW_OP_CELL_HTTP_GET,
+                        a0,
+                        0,
+                        0,
+                    )
+                };
+                status_lbl = message_info_label(inf);
+                r0 = m0;
+                r1 = m1;
+                r2 = ipc.msg[4];
+                // Preserve body words in ipc.msg[4..10] on reply to coordinator
+                // SAFETY: Slot 2 holds `EP_COORD`.
+                unsafe {
+                    sel4_send(
+                        EP_COORD,
+                        message_info_new(status_lbl, 0, 0, 10),
+                        r0,
+                        r1,
+                        r2,
+                        0,
+                    );
+                }
+                continue;
+            }
+            CMD_CELL_TRY_ALLOW_SELF => {
+                // SAFETY: Slot 3 (`SLOT_CELL_GW`) holds cell's ONLY network cap (to gateway-pd).
+                let (_rd, inf, m0, _, _, _) = unsafe {
+                    sel4_call(
+                        SLOT_CELL_GW,
+                        message_info_new(GW_OP_ALLOW_CELL, 0, 0, 2),
+                        GW_OP_ALLOW_CELL,
+                        role_badge,
+                        0,
+                        0,
+                    )
+                };
+                status_lbl = message_info_label(inf);
+                r0 = m0;
+                r1 = 0;
+                r2 = 0;
+            }
             _ => {
                 status_lbl = RES_DENIED as usize;
                 r0 = 9;

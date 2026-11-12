@@ -448,7 +448,8 @@ pub unsafe fn run_p1_drivers_and_ui(
             ipc,
         )
     };
-    if gw_dom.is_ok() {
+    if let Ok(ref gd) = gw_dom {
+        let _ = gd;
         // SAFETY: Invokes gateway-pd to run M7 network flow via net-pd IPC.
         let _ = unsafe { sel4_syscall(ep_gw_ctl, message_info_new(1, 0, 0, 1), 1, 0, 0, 0) };
     } else {
@@ -715,5 +716,29 @@ pub unsafe fn run_p1_drivers_and_ui(
             "[MILESTONE P1] Unprivileged drivers & rootserver least-privilege: FAIL (deny={} gp={} sr={} nr={} io={} dev={})",
             cell_deny_ok, neg_ioport_ok, storage_restart_ok, net_restart_ok, leaked_io, leaked_dev
         );
+    }
+
+    // -----------------------------------------------------------------
+    // 5. Phase P5: Per-Cell WireGuard+smoltcp, Firewall & Cap-Revoke KS
+    // -----------------------------------------------------------------
+    if bar0_paddr != 0 {
+        if let Ok(ref gd) = gw_dom {
+            // SAFETY: Runs P5 per-cell tunnel & capability-revoke killswitch after P1 audit.
+            unsafe {
+                crate::p5_net::run_p5_network(
+                    bi,
+                    untyped_cap,
+                    ep_gw_ctl,
+                    ep_frame_tx,
+                    gd,
+                    ep_driver_fault,
+                    tsc_mhz,
+                    dest_slot,
+                    ipc,
+                );
+            }
+        }
+    } else {
+        println!("[MILESTONE P5] NIC absent -> NOT-RUN");
     }
 }

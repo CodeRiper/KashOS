@@ -7,3 +7,14 @@ publish = false
 [dependencies]
 pd_rt = { path = "../pd_rt" }
 kash-wg = { path = "../../crates/kash-wg" }
+blake3 = { version = "1.8.2", default-features = false }
+smoltcp = { version = "0.14.0", default-features = false, features = [
+    "alloc",
+    "medium-ip",
+    "proto-ipv4",
+    "proto-dns",
+    "socket-tcp",
+    "socket-udp",
+    "socket-dns",
+    "socket-tcp-reno",
+] }

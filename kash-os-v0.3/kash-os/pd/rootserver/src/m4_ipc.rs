@@ -24,7 +24,7 @@ static KASHFS_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/kashfs_pd.stripped");
 static REFMON_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/refmon_pd.stripped");
-static CELL_PD_ELF: &[u8] =
+pub static CELL_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/cell_pd.stripped");
 
 #[inline]

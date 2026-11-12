@@ -159,3 +159,26 @@ pub const fn unpack_has_hda_vol(w: usize) -> bool {
 pub const fn unpack_has_hdb_target(w: usize) -> bool {
     ((w >> 34) & 1) != 0
 }
+
+// ---------------------------------------------------------------------------
+// P5 Network & Per-Cell Tunnel IPC (cells -> gateway-pd -> net-pd)
+// ---------------------------------------------------------------------------
+
+pub const BADGE_SUP_TO_GW: usize = 0xAA10;
+pub const BADGE_CELL_WORK_NET: usize = 0xC003;
+pub const BADGE_CELL_UNTRUSTED_NET: usize = 0xC004;
+
+pub const GW_OP_M7_RUN: usize = 1;
+pub const GW_OP_P5_TUNNEL_INIT: usize = 2;
+pub const GW_OP_ALLOW_CELL: usize = 3;
+pub const GW_OP_CELL_DNS: usize = 4;
+pub const GW_OP_CELL_HTTP_GET: usize = 5;
+pub const GW_OP_NET_MAC_TEST: usize = 6;
+pub const GW_OP_KS_PREPARE: usize = 7;
+pub const GW_OP_TRY_TX_AFTER_KS: usize = 8;
+
+pub const CMD_CELL_DNS: usize = 20;
+pub const CMD_CELL_HTTP_GET: usize = 21;
+pub const CMD_CELL_TRY_ALLOW_SELF: usize = 22;
+
+pub const SLOT_CELL_GW: usize = 3;
