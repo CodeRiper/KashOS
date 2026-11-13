@@ -780,9 +780,19 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         }
 
         // -----------------------------------------------------------------
-        // Milestone M11: Anti-Forensics & OPSEC (STUB)
+        // Milestone M11 (P7): Anti-Forensics & OPSEC
         // -----------------------------------------------------------------
-        opsec::run_milestone_m11();
+        unsafe {
+            opsec::run_milestone_m11(
+                bi,
+                untyped_cap,
+                &p2h,
+                ram_mib,
+                tsc_mhz,
+                &mut dest_slot,
+                ipc,
+            );
+        }
 
         // -----------------------------------------------------------------
         // Milestone M12: Usable Applications (STUB)

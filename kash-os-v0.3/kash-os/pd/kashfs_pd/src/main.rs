@@ -439,6 +439,9 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
     let mut kash: Kash<SharedMemDev, CpuEntropyRng> = Kash::new();
     let mut backing_dev: Option<SharedMemDev> = None;
     let mut disp_dev: Option<SharedMemDev> = None;
+    let mut active_fs: Option<Fs<AtaPartDev, CpuEntropyRng>> = None;
+    let mut session_key = Zeroizing::new([0u8; 32]);
+    let mut session_unlocked = false;
     let mut disp_key = Zeroizing::new([0u8; 32]);
     let mut last_secret = [0u8; 64];
     let mut last_secret_len = 0usize;
@@ -477,6 +480,53 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                             );
                         }
                     }
+                }
+                // SAFETY: Slot 1 holds EP_KASHFS Receive cap.
+                (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+                continue;
+            }
+            if label == OP_PANIC_LOCK {
+                // SAFETY: Unprivileged _rdtsc instruction timing synchronous panic lock & zeroization.
+                let t0 = unsafe { core::arch::x86_64::_rdtsc() };
+                for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
+                    kash.lock(z);
+                }
+                active_fs = None;
+                backing_dev = None;
+                disp_dev = None;
+                session_unlocked = false;
+                last_secret_len = 0;
+                // SAFETY: Owned buffers + mapped 4 KiB shared passphrase frame.
+                let mut nz = unsafe {
+                    zeroize_and_verify(session_key.as_mut_ptr(), 32)
+                        + zeroize_and_verify(disp_key.as_mut_ptr(), 32)
+                        + zeroize_and_verify(last_secret.as_mut_ptr(), 64)
+                        + zeroize_and_verify(shm_pass_mut().as_mut_ptr(), 4096)
+                };
+                session_key.zeroize();
+                disp_key.zeroize();
+                last_secret.zeroize();
+                for &b in session_key.iter().chain(disp_key.iter()).chain(last_secret.iter()) {
+                    if b != 0 {
+                        nz += 1;
+                    }
+                }
+                let cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t0);
+                let wipe_us = (cycles / (tsc_mhz.max(500) as u64)).max(1) as usize;
+                println!(
+                    "[kashfs-pd] PANIC LOCK: zones + session keys zeroized ({} nonzero, {} us)",
+                    nz, wipe_us
+                );
+                // SAFETY: Valid EP_UI Send cap (badge=5) notifying ui-pd of completed key wipe.
+                unsafe {
+                    sel4_send(
+                        EP_UI,
+                        message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                        UI_CMD_PANIC_LOCKED,
+                        wipe_us,
+                        nz,
+                        0,
+                    );
                 }
                 // SAFETY: Slot 1 holds EP_KASHFS Receive cap.
                 (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
@@ -722,6 +772,9 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                                 "[kashfs-pd] unlock OK -> zone personal mounted; passphrase frame readback: {} nonzero bytes of 4096",
                                 shm_nonzero
                             );
+                            fill_hw_entropy(&mut *session_key, b"kashos-session-mount");
+                            active_fs = Some(fs);
+                            session_unlocked = true;
                             // SAFETY: Notify ui-pd via badge=5 (BADGE_KASHFS_TO_UI) to start desktop.
                             unsafe {
                                 sel4_send(
@@ -760,6 +813,8 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     }
                 } else {
                     // No persistent disk volume (live RAM session / M6 boot)
+                    fill_hw_entropy(&mut *session_key, b"kashos-session-live");
+                    session_unlocked = true;
                     pass.zeroize();
                     duress.zeroize();
                     println!(

@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "phase": "P7",
+  "milestone": "M11",
+  "pre_boot_sha256": "73809e584d79c2503e4fddf355682e17d045a0cda0d360d51aa22ffdb8d5e84e",
+  "post_session_sha256": "73809e584d79c2503e4fddf355682e17d045a0cda0d360d51aa22ffdb8d5e84e",
+  "stateless_disk_writes": 0,
+  "ram_scrub": {
+    "size_mib": 16,
+    "duration_ms": 39,
+    "throughput_mb_s": 410,
+    "readback_nonzero_bytes": 0,
+    "verifier_domain": "opsec-verifier",
+    "verifier_role": 80,
+    "cross_domain_verified": true
+  },
+  "panic_key_wipe": {
+    "duration_us": 7689,
+    "duration_ms": 7.689,
+    "keys_zeroized_nonzero_bytes": 0,
+    "f12_hotkey_tested": true,
+    "ui_locked_verified": true
+  },
+  "anti_forensics": {
+    "swap": "disabled",
+    "crash_dumps": "disabled",
+    "telemetry": "disabled",
+    "metadata_timestamps": "coarse_only",
+    "persistent_throttle_lba": 2040,
+    "persistent_throttle_verified": true,
+    "duress_header_randomized": true
+  }
+}

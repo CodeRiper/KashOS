@@ -505,6 +505,24 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                 r1 = 0;
                 r2 = 0;
             }
+            CMD_OPSEC_READBACK => {
+                let pages_2m = a0.min(64);
+                let total_bytes = pages_2m * 2 * 1024 * 1024;
+                let total_words = total_bytes / 8;
+                let ptr = OPSEC_READBACK_VADDR as *const u64;
+                let mut nz_bytes = 0usize;
+                for idx in 0..total_words {
+                    // SAFETY: Rootserver mapped `pages_2m` x 2 MiB freed RAM frames RW at `OPSEC_READBACK_VADDR` before invoking `CMD_OPSEC_READBACK`.
+                    let w = unsafe { core::ptr::read_volatile(ptr.add(idx)) };
+                    if w != 0 {
+                        nz_bytes += 8 - (w.count_zeros() as usize / 8).min(7);
+                    }
+                }
+                status_lbl = RES_OK as usize;
+                r0 = total_bytes;
+                r1 = nz_bytes;
+                r2 = pages_2m;
+            }
             _ => {
                 status_lbl = RES_DENIED as usize;
                 r0 = 9;

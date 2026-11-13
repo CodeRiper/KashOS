@@ -142,7 +142,7 @@ def run_boot_smoke_test():
         "netvm exceeded crash threshold (6/5), permanently quarantined",
         "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS",
         "[MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS",
-        "[M11] STUB:",
+        "[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS",
         "[M12] STUB:",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.",
     ]
@@ -159,7 +159,7 @@ def run_boot_smoke_test():
         print("ASSERTION FAILURE: Missing QEMU filter-dump PCAP!")
         sys.exit(1)
 
-    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M8/M9; honest NOT-RUN on absent M5 target disk; honest M10/M11/M12 stubs).")
+    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M8/M9/M10/M11; honest NOT-RUN on absent M5 target disk; honest M12 stub).")
 
 
 if __name__ == "__main__":

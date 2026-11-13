@@ -842,6 +842,25 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     desktop_active = true;
                     draw_cell_windows(&mut fb, surf_ptrs);
                 }
+                UI_CMD_PANIC_LOCKED => {
+                    desktop_active = false;
+                    kash_desktop_mode = false;
+                    verifying = false;
+                    prompt_status = PromptStatus::Waiting;
+                    draw_prompt_box(&mut fb, meta, install_stage, 0, 0x58, prompt_status);
+                    let wipe_us = mr1;
+                    let nz = mr2;
+                    let ms_whole = wipe_us / 1000;
+                    let ms_tenth = (wipe_us % 1000) / 100;
+                    println!(
+                        "[opsec] panic hotkey -> zone keys zeroized in {}.{} ms, ui locked",
+                        ms_whole, ms_tenth
+                    );
+                    println!(
+                        "[ui-pd] panic hotkey -> zone keys zeroized in {}.{} ms ({} nonzero), ui locked",
+                        ms_whole, ms_tenth, nz
+                    );
+                }
                 _ => {}
             }
             continue;
@@ -953,6 +972,23 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         0,
                     );
                 }
+            }
+            continue;
+        }
+
+        // Hardware PS/2 F12 (0x58): panic / lock hotkey -> invoke kashfs-pd OP_PANIC_LOCK
+        if sc == 0x58 {
+            println!("[ui-pd] F12 panic/lock hotkey pressed -> invoking kashfs-pd OP_PANIC_LOCK...");
+            // SAFETY: Slot 3 holds badged EP_KASHFS Send cap (BADGE_UI_TO_KASHFS).
+            unsafe {
+                sel4_send(
+                    EP_KASHFS,
+                    message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1),
+                    1,
+                    0,
+                    0,
+                    0,
+                );
             }
             continue;
         }

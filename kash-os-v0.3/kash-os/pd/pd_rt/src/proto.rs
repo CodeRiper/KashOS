@@ -63,6 +63,7 @@ pub const BLK_OP_FLUSH: u32 = 4;
 pub const BLK_OP_INFO: u32 = 5;
 pub const BLK_OP_PING: u32 = 6;
 pub const BLK_OP_TEST_FAULT: u32 = 7;
+pub const BLK_OP_STATS: u32 = 8;
 
 pub const BLK_STATUS_OK: u32 = 0;
 pub const BLK_STATUS_ERR_IO: u32 = 1;
@@ -120,6 +121,7 @@ pub const UI_CMD_INSTALL_DONE: usize = 4; // mr1 = ok (1/0)
 /// Opcodes sent from `ui-pd` (`BADGE_UI_TO_KASHFS = 0xAA03`) -> `EP_KASHFS`:
 pub const OP_UNLOCK_VOLUME: u32 = 0x0110;
 pub const OP_QUERY_BOOT_STATE: u32 = 0x0111;
+pub const OP_PANIC_LOCK: u32 = 0x0112;
 
 /// Persistent unlock throttle sector inside GPT unused alignment gap (LBA 34..2047).
 pub const THROTTLE_LBA: u64 = 2040;
@@ -255,3 +257,12 @@ pub const HW_FLAG_NX_PROBED: usize = 1 << 11;
 pub const HW_FLAG_GUARD_PROBED: usize = 1 << 12;
 pub const HW_FLAG_WX_PROBED: usize = 1 << 13;
 pub const HW_FLAG_CANARY_PROBED: usize = 1 << 14;
+
+// ---------------------------------------------------------------------------
+// P7 / M11 Anti-Forensics, Panic/Lock Hotkey & Multi-Domain Scrub Readback
+// ---------------------------------------------------------------------------
+
+pub const UI_CMD_PANIC_LOCKED: usize = 11; // mr1 = kfs_wipe_us, mr2 = key_nonzero
+pub const CMD_OPSEC_READBACK: usize = 44; // mr1 = count_2m_pages
+pub const OPSEC_READBACK_VADDR: usize = 0x0800_0000;
+pub const ROOT_OPSEC_VADDR: usize = 0x80_0800_0000;

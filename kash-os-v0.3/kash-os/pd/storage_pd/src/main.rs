@@ -281,6 +281,8 @@ pub extern "C" fn _start(boot_gen: usize) -> ! {
 
     // SAFETY: rootserver mapped shared 4 KiB IPC frame RW at SHARED_FRAME_VADDR.
     let shared = unsafe { core::slice::from_raw_parts_mut(SHARED_FRAME_VADDR as *mut u8, 4096) };
+    let mut read_ops: usize = 0;
+    let mut write_ops: usize = 0;
 
     loop {
         // SAFETY: Slot 1 holds EP_BLOCK Receive capability.
@@ -309,11 +311,18 @@ pub extern "C" fn _start(boot_gen: usize) -> ! {
             continue;
         };
 
-        // Fast-path ping / test_fault without needing shared frame decode
+        // Fast-path ping / stats / test_fault without needing shared frame decode
         if req_label == BLK_OP_PING {
             // SAFETY: Valid kernel reply slot.
             unsafe {
                 sel4_reply(message_info_new(0, 0, 0, 2), 0x4F4B, boot_gen, 0, 0);
+            }
+            continue;
+        }
+        if req_label == BLK_OP_STATS as u32 {
+            // SAFETY: Valid kernel reply slot returning cumulative ATA read/write op counts.
+            unsafe {
+                sel4_reply(message_info_new(BLK_STATUS_OK as usize, 0, 0, 2), read_ops, write_ops, 0, 0);
             }
             continue;
         }
@@ -407,6 +416,7 @@ pub extern "C" fn _start(boot_gen: usize) -> ! {
                     // SAFETY: SHARED_FRAME_VADDR has 4096 bytes; BLK_DATA_OFFSET + 7*512 <= 3648 < 4096.
                     match unsafe { ata_read_sectors(is_slave, lba, count, &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]) } {
                         Ok(()) => {
+                            read_ops = read_ops.saturating_add(1);
                             reply_r0 = bytes;
                             BLK_STATUS_OK
                         }
@@ -422,6 +432,7 @@ pub extern "C" fn _start(boot_gen: usize) -> ! {
                     // SAFETY: SHARED_FRAME_VADDR has 4096 bytes.
                     match unsafe { ata_write_sectors(is_slave, lba, count, &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]) } {
                         Ok(()) => {
+                            write_ops = write_ops.saturating_add(1);
                             reply_r0 = bytes;
                             BLK_STATUS_OK
                         }
