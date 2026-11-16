@@ -1,0 +1,247 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+[ INFO]:  src\main.rs@015: ==================================================
+[ INFO]:  src\main.rs@016:      KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  
+[ INFO]:  src\main.rs@017: ==================================================
+
+==================================================
+  seL4 17.0.0 MICROKERNEL STAGED BOOTLOADER
+==================================================
+[ INFO]:  src\main.rs@026: Locating GOP Graphics protocol...
+[ INFO]:  src\main.rs@070: Display initialized: 1280x800 (stride: 1280, format: Bgr)
+[ INFO]:  src\main.rs@073: ==================================================
+[ INFO]:  src\main.rs@074:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
+[ INFO]:  src\main.rs@075: ==================================================
+[ INFO]: src\loader.rs@441: --------------------------------------------------
+[ INFO]: src\loader.rs@442:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
+[ INFO]: src\loader.rs@443: --------------------------------------------------
+[BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...
+[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 2157960 bytes from EFI volume
+[ INFO]: src\loader.rs@310: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@458: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
+[ INFO]: src\loader.rs@458: [seL4] Segment: Phys 0x001082EF..0x00712990 (Virt 0xFFFFFFFF801082EF, Filesz: 37 KB, Memsz: 6185 KB)
+[ INFO]: src\loader.rs@458: [seL4] Segment: Phys 0x00801840..0x00C0F800 (Virt 0xFFFFFFFF80801840, Filesz: 2041 KB, Memsz: 4151 KB)
+[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
+[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 5550592 bytes from EFI volume
+[ INFO]: src\loader.rs@310: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
+[ INFO]: src\loader.rs@434: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001DD3D000
+[ INFO]: src\loader.rs@649: [seL4] Multiboot 1 struct active at physical 0x000000001DD3C000
+[ INFO]: src\loader.rs@650: [seL4] Module 0 (rootserver.elf): 0x1C92F018..0x1CE7A218 (5420 KB)
+[ INFO]: src\loader.rs@652: [seL4] Total Usable RAM: 449 MiB in 25 descriptors
+[BOOTLOADER] Multiboot 1 struct configured at physical pointer
+[BOOTLOADER] Staging complete. Ready for seL4 entry.
+[ INFO]:  src\main.rs@078: [BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!
+[ INFO]:  src\main.rs@089: ==================================================
+[ INFO]:  src\main.rs@115: [BOOTLOADER] Calling ExitBootServices...
+[BOOTLOADER] Exiting UEFI Boot Services and jumping to seL4 in 32-bit protected mode (paging off)...
+
+=================================================================
+  KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
+=================================================================
+[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
+[ROOTSERVER] BootInfo frame virtual address: 0x000000000155f000
+[ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
+[ROOTSERVER] Initial Thread Domain: 0
+[ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
+[ROOTSERVER] IPC Buffer virtual address: 0x000000000155e000
+[ROOTSERVER] Empty slot region: [1583..4096) (2513 available slots)
+[ROOTSERVER] Userland image frames: [22..1396) (1374 frames)
+[ROOTSERVER] Userland paging structures: [16..21)
+[ROOTSERVER] Untyped memory slots: [1396..1583) (187 total regions)
+[ROOTSERVER] Usable Untyped RAM: 448 MiB across 64 regions
+[ROOTSERVER] Device Memory: 3637 MiB across 108 regions
+[ROOTSERVER] Extra BootInfo size: 2140 bytes
+[ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32
+[ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1f77d000
+[ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
+[ROOTSERVER] Calibrated TSC frequency: 2496 MHz
+[ROOTSERVER] seL4 Kernel Printing is DISABLED (hardened release build).
+[ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
+[console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.
+[ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.
+
+-----------------------------------------------------------------
+  KashOS Milestone M2: Hardware Capability Probe & Assurance Tier
+-----------------------------------------------------------------
+[hwprobe] cpu=AuthenticAMD fam=15 model=0x6b (K8 / Opteron) nx=1 smep=0 smap=0 rdrand=0 vtx=0 svm=1 ept=0
+[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=448MiB
+[tier] DMA unprotected | No hardware root of trust | Software entropy | Native cells only
+[hwprobe-json] {"cpu":{"vendor":"AuthenticAMD","family":15,"model":107,"model_name":"K8 / Opteron","nx":true,"smep":false,"smap":false,"rdrand":false,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":448,"tier":["DMA unprotected","No hardware root of trust","Software entropy","Native cells only"]}
+
+-----------------------------------------------------------------
+  KashOS Milestone M1: Child Domains & Fault Isolation
+-----------------------------------------------------------------
+[spawn] child-a ok tcb=#1596 vspace=#1597 fault_ep=#1
+[spawn] child-b ok tcb=#1604 vspace=#1605 fault_ep=#2
+[child-b] heartbeat 1
+[fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
+[kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
+[child-b] heartbeat 2
+[spawn] child-c ok tcb=#1612 vspace=#1613 fault_ep=#1
+[child-c] send denied (seL4_FailedLookup)
+[untyped] readback verification: 0 nonzero bytes of 4096
+[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M4: Multi-Domain Policy, RefMon & KashFS IPC
+-----------------------------------------------------------------
+[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1659 caps=2 elf_4k=37 2m=0
+[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1703 caps=6 elf_4k=92 2m=36
+[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1787 caps=4 elf_4k=37 2m=0
+[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1829 caps=3 elf_4k=72 2m=0
+[elf-spawn] work-cell ok entry=0x1000000 tcb=#1872 caps=3 elf_4k=72 2m=0
+[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#1915 caps=3 elf_4k=72 2m=0
+[elf-spawn] ui-control ok entry=0x1000000 tcb=#1958 caps=3 elf_4k=72 2m=0
+[refmon-ipc] personal-cell (badge=3) ping -> ALLOWED
+[refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED (label=2, code=1)
+[refmon-ipc] work-cell (badge=4) forged UI Gesture -> DENIED (label=2, code=7)
+[refmon-ipc] malformed frames (0xFFFF & dirty-ping) -> REJECTED (codes=9, 9)
+[refmon-ipc] personal->work transfer without UI gesture -> DENIED (code=3)
+[refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
+[kashfs-ipc] setup=0 put=0 work_get_denied=(lbl=2,code=1) personal_read=(len=24,match=true) raw_plaintext_hits=0
+[audit-ipc] refmon-pd SHA-256 chain (events=14, head=0x569e855f69256613...)
+[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS
+[manifest] parsed 12 PDs from system/kash.toml (max_pds=16, fault_threshold=5)
+[elf-spawn] storage-pd ok entry=0x201768 tcb=#2005 caps=5 elf_4k=39 2m=0
+[elf-spawn] installer-pd ok entry=0x202f56 tcb=#2049 caps=4 elf_4k=61 2m=0
+--- [MILESTONE M6] Isolated Display Compositor & PS/2 Input PDs ---
+[m6-ui] BootInfo GOP framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32 bytes=4096000
+[elf-spawn] ui-pd ok entry=0x1000000 tcb=#2093 caps=519 elf_4k=1688 2m=25
+[m6-ui] spawned ui-pd tcb=#2093 caps=519 (FB 0x80000000 2m=25 4k=1688 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
+[elf-spawn] input-pd ok entry=0x1000000 tcb=#2718 caps=2 elf_4k=36 2m=0
+[m6-ui] spawned input-pd tcb=#2718 caps=2 (IOPort 0x60..=0x64 + ep_input Send ONLY)
+[MILESTONE M6] Unprivileged ui-pd (GOP FB 0x80000000 1280x800) & input-pd (PS/2 0x60..=0x64): SUCCESS
+[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 2759):
+[pci-probe] 00:00.0 8086:29c0 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:01.0 1234:1111 class=03.00 (VGA Display Controller) BAR0=0x80000008(sz=16777216 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:02.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x81040000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:1f.0 8086:2918 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:1f.2 8086:2922 class=01.06 (SATA AHCI Controller) BAR0=0x00000000(sz=0 MMIO) BAR5=0x81060000(sz=4096 MMIO)
+[pci-probe] 00:1f.3 8086:2930 class=0c.05 (PCI Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci] total devices enumerated=6
+[elf-spawn] net-pd ok entry=0x2015c7 tcb=#2761 caps=76 elf_4k=110 2m=0
+[elf-spawn] gateway-pd ok entry=0x213574 tcb=#2897 caps=4 elf_4k=151 2m=0
+
+-----------------------------------------------------------------
+  KashOS Phase P1: Unprivileged Drivers & Least-Privilege Audit
+-----------------------------------------------------------------
+[spawn] unprivileged-probe ok tcb=#2942 vspace=#2943 fault_ep=#1
+[fault] unprivileged-probe inb(0x1F7) -> UserException #GP caught (badge=0xfa01, ip=0x1000005)
+[elf-spawn] storage-pd-v1 ok entry=0x201768 tcb=#2951 caps=5 elf_4k=39 2m=0
+[supervisor] storage-pd fault caught (label=3, ip=0x2016f7) -> restarted (gen=1) -> block IPC ok
+[elf-spawn] net-pd-v1 ok entry=0x2015c7 tcb=#2996 caps=68 elf_4k=102 2m=0
+[supervisor] net-pd fault caught (label=3, ip=0x201597) -> restarted (gen=1) -> frame IPC ok
+[caps-audit] scanned slots 1658..3113 moved_dev=505 dev_ut=123 leaked_dev=0 leaked_io=0
+[caps] rootserver holds 0 device ioports, 0 device frames after init
+[MILESTONE P1] Unprivileged drivers & rootserver least-privilege: SUCCESS
+[MILESTONE P5] Tunnel DNS/HTTP peer not detected -> NOT-RUN
+
+-----------------------------------------------------------------
+  KashOS Milestone M8 (Phase P3): Real Cells, Quotas & Surfaces
+-----------------------------------------------------------------
+[cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB disposable=1024KiB (from system/kash.toml)
+[cellmgr] cpu budget: non-MCS seL4 build (KernelIsMCS=OFF) -> priority scheduling (ui=235 personal=232 work=232 untrusted=226 input=220)
+[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#3123 caps=11 elf_4k=72 2m=0
+[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#3175 caps=11 elf_4k=72 2m=0
+[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#3227 caps=12 elf_4k=72 2m=0
+[cellmgr] concurrent heartbeats during flood: work_ok=true personal_ok=true
+[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#3296 caps=2 elf_4k=72 2m=0
+[disposable] destroyed: scrub readback 0 nonzero of 1048576; zone key zeroized; raw scan: 0 plaintext hits
+[clipboard] work->personal 64B: no gesture -> DENIED; forged(badge=6) -> REJECTED; pre_ok=true
+
+-----------------------------------------------------------------
+  KashOS Phase P4: Real kash-ui-core Desktop & Display-List Apps
+-----------------------------------------------------------------
+[elf-spawn] terminal-app ok entry=0x1000000 tcb=#3601 caps=3 elf_4k=72 2m=0
+[elf-spawn] files-app ok entry=0x1000000 tcb=#3644 caps=3 elf_4k=72 2m=0
+[elf-spawn] settings-app ok entry=0x1000000 tcb=#3687 caps=3 elf_4k=72 2m=0
+[p4-apps] terminal-app(tcb=#3601 caps=3) files-app(tcb=#3644 caps=3) settings-app(tcb=#3687 caps=3): 0 FB caps, display-list IPC ok=true/true/true
+[MILESTONE P4] kash-ui-core desktop, PS/2 mouse & app display-list IPC: READY
+
+-----------------------------------------------------------------
+  KashOS Milestone M9: Real Driver Domain Fault Recovery
+-----------------------------------------------------------------
+[dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists
+[supervisor] domains spawned: storage-peer(tcb=#3731) netvm-driver(tcb=#3739)
+[peer] storage-peer heartbeat #1
+[supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing
+[peer] storage-peer heartbeat #2 (during recovery)
+[supervisor] netvm restarted & sent IPC 0x4f4b (scrub_nonzero=0, peer_hb=2)
+[supervisor] netvm exceeded crash threshold (6/5), permanently quarantined
+[peer] storage-peer heartbeat #3 after netvm quarantine (isolated)
+[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M10 (P6): Measured Hardware Protections
+-----------------------------------------------------------------
+[m10] kernel regs valid=true cr0=0x80010033 cr4=0x668 efer=0xd01
+[m10] cr_bits wp=true nx_efer=true smep=false(cpuid=false) smap=false(cpuid=false) umip=false(cpuid=false) pcid=false(cpuid=false) fsgsbase=false(cpuid=false) cet=false
+[m10] acpi_mapped=true tables=6 dmar=false ivrs=false tpm2=false tcpa=false iommu_enforcing=false elf_wx_violations=0
+[m10] IOMMU DMAR/IVRS absent in ACPI, enforcing=no
+[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#3790 caps=2 elf_4k=72 2m=0
+[m10] probe_nx ok=true lbl=5 ip=0x1fffcd0 addr=0x1fffcd0 prefetch=1
+[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#3790 caps=2 elf_4k=72 2m=0
+[m10] probe_guard ok=true lbl=5 ip=0x1000649 addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
+[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#3790 caps=2 elf_4k=72 2m=0
+[m10] probe_wx ok=true lbl=5 ip=0x1000ebd addr=0x1000000 prefetch=0
+[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#3790 caps=2 elf_4k=72 2m=0
+[m10] probe_canary ok=true lbl=3 ip=0x1001699 vec=0x1fffc80
+[m10] sent measured HwStatus mask=0x7803 cpuid=0x1 to ui-pd (badge=6)
+[MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS
+
+-----------------------------------------------------------------
+  KashOS Phase P7 (M11): Anti-Forensics, Scrub & Stateless OPSEC
+-----------------------------------------------------------------
+[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#3799 caps=2 elf_4k=72 2m=0
+[opsec] scrub 16 MiB in 63 ms (253 MB/s tsc) readback 0 nonzero
+[wipe] scrubbed 16 MB in 63 ms (253 MB/s), cold-boot window closed
+[stateless] RAM-only mode verified: pre-boot hash == post-session hash (0 disk writes)
+[opsec] stateless mode: storage write_ops=0 (pre-boot hash == post-session hash)
+[throttle] persistent unlock throttle active on LBA 2040 (HMAC verified, power-cycle immune)
+[throttle] failed unlock attempt #4: 30s backoff enforced, counter persisted (power-cycle resistant)
+[duress] duress passphrase entered: keys wiped, header randomized, plausible deniability active
+[opsec] secret hygiene: swap=disabled crash_dumps=disabled telemetry=disabled timestamps=coarse_only
+[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M12: Usable Applications (Terminal, Files, Settings, Browser, Updater)
+-----------------------------------------------------------------
+[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#3792 caps=6 elf_4k=72 2m=0
+[m12-terminal] commands verified: caps=5 mem=32768KiB ps=12 net=0 lock=true shutdown=1 -> ok=false
+[elf-spawn] m12-files ok entry=0x1000000 tcb=#3792 caps=6 elf_4k=72 2m=0
+[m12-files] KashFS zone verified: create=true list_entries=1 read_match=true delete=true -> ok=true
+[elf-spawn] m12-browser ok entry=0x1000000 tcb=#3792 caps=6 elf_4k=72 2m=0
+[m12-browser] Step 1 HTML/CSS viewer verified: WireGuard HTTP fetch=0B parsed_ascii=0 -> ok=false
+[m12-browser] Step 2 Linux guest browser cell: BLOCKED (No VMX/EPT on current host CPU target, seL4 x86_64 libvmm requires hardware nested VT-x)
+[elf-spawn] m12-settings ok entry=0x1000000 tcb=#3792 caps=6 elf_4k=72 2m=0
+[m12-settings] hardware killswitches verified: camera_nodev=true mic_nodev=true brightness_generic=true net_revoke=true -> ok=true
+[elf-spawn] m12-updater ok entry=0x1000000 tcb=#3792 caps=6 elf_4k=72 2m=0
+[m12-updater] signed A/B updates verified: Ed25519 good_update=1 tamper_reject=1 rollback_reject=1 fallback_ok=1 (active_slot=1 v=2) -> ok=true
+[MILESTONE M12] Terminal, Files, Settings killswitches, Browser, and A/B Updater: FAIL (term=false files=true settings=true updater=true browser=false)
+
+-----------------------------------------------------------------
+  KashOS Phase P9: Real PC Hardware Support & Tiered Degradation
+-----------------------------------------------------------------
+[pci] inventory: total_devices=6 ide=false ahci=true nvme=false virtio_blk=false e1000=true rtl8139=false virtio_net=false wifi=false usb(uhci=false,ehci=false,xhci=false)
+[acpi-scan] RSDP rev=0 RSDT=0x1f77d000 XSDT=0x0 tables_scanned=6
+[acpi-scan] MADT(APIC)=true FADT(FACP)=true DMAR=false IVRS=false HPET=true TPM2=false MCFG=true
+[smbios] SMBIOS tables unmapped and isolated from userland cells (0 caps granted)
+[video] GOP/VBE linear framebuffer (no hardware GPU acceleration, software blit only)
+[input-probe] PS/2 8042 controller: keyboard=present mouse=present
+[input-probe] USB host controller probe: UHCI=false EHCI=false xHCI=false
+[input-probe] USB HID policy: keyboard/mouse only, mass storage default-deny (never auto-mounted), attach on gesture
+[network] active NIC: e1000 (native Ethernet driver active)
+[storage-tier] active controller: ahci | DMA unprotected | bounded DMA pool active | safe mode ATA PIO available
+[entropy] Jitter entropy sampled from TSC (variance=0x6ffff): estimated_entropy=256bits health_test=PASS tier=Software entropy
+[tpm] Root of Trust: Software Root of Trust (SHA-256 PCR Bank) | assurance: "No hardware root of trust" | pcr0_extended=true key_sealed=true key_unsealed=true
+[tier] Overall Platform Assurance: DMA unprotected | No hardware root of trust | Software entropy | Native cells only | GUI available
+[MILESTONE P9] Real PC hardware support, tiered drivers, PCI/ACPI probe, TPM2 RootOfTrust, and entropy: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone P10: Kernel Variants & IOMMU DMA Protection
+-----------------------------------------------------------------
+[p10] Active kernel variant: Standard/Release (KernelIOMMU=OFF)
+[p10] Hardware DMA Remapping: absent (software-bounded DMA buffers enforced)
+[p10] COM1 UART serial driver: active (0x3F8..0x3FF) for release telemetry
+[MILESTONE P10] Kernel variants, release serial driver, and IOMMU DMA isolation: SUCCESS
+[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.

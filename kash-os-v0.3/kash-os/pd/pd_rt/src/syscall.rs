@@ -18,6 +18,34 @@ pub const INVOCATION_CNODE_MINT: usize = 21;
 pub const INVOCATION_X86_PDPT_MAP: usize = 33;
 pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
 pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
+
+static mut IOMMU_ACTIVE: bool = false;
+
+pub fn set_iommu_enabled(enabled: bool) {
+    unsafe {
+        IOMMU_ACTIVE = enabled;
+    }
+}
+
+pub fn is_iommu_enabled() -> bool {
+    unsafe { IOMMU_ACTIVE }
+}
+
+#[inline(always)]
+pub fn inv_ioport_in8() -> usize { if is_iommu_enabled() { 48 } else { 45 } }
+#[inline(always)]
+pub fn inv_ioport_in16() -> usize { if is_iommu_enabled() { 49 } else { 46 } }
+#[inline(always)]
+pub fn inv_ioport_in32() -> usize { if is_iommu_enabled() { 50 } else { 47 } }
+#[inline(always)]
+pub fn inv_ioport_out8() -> usize { if is_iommu_enabled() { 51 } else { 48 } }
+#[inline(always)]
+pub fn inv_ioport_out16() -> usize { if is_iommu_enabled() { 52 } else { 49 } }
+#[inline(always)]
+pub fn inv_ioport_out32() -> usize { if is_iommu_enabled() { 53 } else { 50 } }
+#[inline(always)]
+pub fn inv_page_get_address() -> usize { if is_iommu_enabled() { 44 } else { 41 } }
+
 pub const INVOCATION_X86_PAGE_MAP: usize = 39;
 pub const INVOCATION_X86_PAGE_UNMAP: usize = 40;
 pub const INVOCATION_X86_PAGE_GET_ADDRESS: usize = 41;
@@ -330,11 +358,19 @@ pub unsafe fn sel4_reply(info: usize, mr0: usize, mr1: usize, mr2: usize, mr3: u
 /// # Safety
 /// Caller must hold IOPort cap covering `port`.
 pub unsafe fn sel4_x86_ioport_in8(ioport_cap: usize, port: u16) -> Result<u8, usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_IN8, 0, 0, 1);
-    // SAFETY: Invokes kernel IOPort cap.
+    let inv = inv_ioport_in8();
+    let info = message_info_new(inv, 0, 0, 1);
     let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(ioport_cap, info, port as usize, 0, 0, 0) };
     if message_info_label(ret_info) == 0 {
-        Ok((mr0 & 0xFF) as u8)
+        return Ok((mr0 & 0xFF) as u8);
+    }
+    // Auto-detect IOMMU: if standard invocation failed on first try, probe alternate
+    let alt_inv = if inv == 45 { 48 } else { 45 };
+    let info_alt = message_info_new(alt_inv, 0, 0, 1);
+    let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
+    if message_info_label(ret_info_alt) == 0 {
+        set_iommu_enabled(alt_inv == 48);
+        Ok((mr0_alt & 0xFF) as u8)
     } else {
         Err(mr0)
     }
@@ -345,11 +381,19 @@ pub unsafe fn sel4_x86_ioport_in8(ioport_cap: usize, port: u16) -> Result<u8, us
 /// # Safety
 /// Caller must hold IOPort cap covering `port`.
 pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_OUT8, 0, 0, 2);
-    // SAFETY: Invokes kernel IOPort cap.
+    let inv = inv_ioport_out8();
+    let info = message_info_new(inv, 0, 0, 2);
     let (_dest, ret_info, mr0, _, _, _) =
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
+        return Ok(());
+    }
+    let alt_inv = if inv == 48 { 51 } else { 48 };
+    let info_alt = message_info_new(alt_inv, 0, 0, 2);
+    let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
+        unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
+    if message_info_label(ret_info_alt) == 0 {
+        set_iommu_enabled(alt_inv == 51);
         Ok(())
     } else {
         Err(mr0)
@@ -361,11 +405,18 @@ pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Res
 /// # Safety
 /// Caller must hold IOPort cap covering `port..=port+1`.
 pub unsafe fn sel4_x86_ioport_in16(ioport_cap: usize, port: u16) -> Result<u16, usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_IN16, 0, 0, 1);
-    // SAFETY: Invokes kernel IOPort cap.
+    let inv = inv_ioport_in16();
+    let info = message_info_new(inv, 0, 0, 1);
     let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(ioport_cap, info, port as usize, 0, 0, 0) };
     if message_info_label(ret_info) == 0 {
-        Ok((mr0 & 0xFFFF) as u16)
+        return Ok((mr0 & 0xFFFF) as u16);
+    }
+    let alt_inv = if inv == 46 { 49 } else { 46 };
+    let info_alt = message_info_new(alt_inv, 0, 0, 1);
+    let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
+    if message_info_label(ret_info_alt) == 0 {
+        set_iommu_enabled(alt_inv == 49);
+        Ok((mr0_alt & 0xFFFF) as u16)
     } else {
         Err(mr0)
     }
@@ -376,11 +427,19 @@ pub unsafe fn sel4_x86_ioport_in16(ioport_cap: usize, port: u16) -> Result<u16, 
 /// # Safety
 /// Caller must hold IOPort cap covering `port..=port+1`.
 pub unsafe fn sel4_x86_ioport_out16(ioport_cap: usize, port: u16, val: u16) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_OUT16, 0, 0, 2);
-    // SAFETY: Invokes kernel IOPort cap.
+    let inv = inv_ioport_out16();
+    let info = message_info_new(inv, 0, 0, 2);
     let (_dest, ret_info, mr0, _, _, _) =
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
+        return Ok(());
+    }
+    let alt_inv = if inv == 49 { 52 } else { 49 };
+    let info_alt = message_info_new(alt_inv, 0, 0, 2);
+    let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
+        unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
+    if message_info_label(ret_info_alt) == 0 {
+        set_iommu_enabled(alt_inv == 52);
         Ok(())
     } else {
         Err(mr0)
@@ -392,11 +451,18 @@ pub unsafe fn sel4_x86_ioport_out16(ioport_cap: usize, port: u16, val: u16) -> R
 /// # Safety
 /// Caller must hold IOPort cap covering `port..=port+3`.
 pub unsafe fn sel4_x86_ioport_in32(ioport_cap: usize, port: u16) -> Result<u32, usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_IN32, 0, 0, 1);
-    // SAFETY: Invokes kernel IOPort cap.
+    let inv = inv_ioport_in32();
+    let info = message_info_new(inv, 0, 0, 1);
     let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(ioport_cap, info, port as usize, 0, 0, 0) };
     if message_info_label(ret_info) == 0 {
-        Ok(mr0 as u32)
+        return Ok(mr0 as u32);
+    }
+    let alt_inv = if inv == 47 { 50 } else { 47 };
+    let info_alt = message_info_new(alt_inv, 0, 0, 1);
+    let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
+    if message_info_label(ret_info_alt) == 0 {
+        set_iommu_enabled(alt_inv == 50);
+        Ok(mr0_alt as u32)
     } else {
         Err(mr0)
     }
@@ -407,11 +473,19 @@ pub unsafe fn sel4_x86_ioport_in32(ioport_cap: usize, port: u16) -> Result<u32, 
 /// # Safety
 /// Caller must hold IOPort cap covering `port..=port+3`.
 pub unsafe fn sel4_x86_ioport_out32(ioport_cap: usize, port: u16, val: u32) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_OUT32, 0, 0, 2);
-    // SAFETY: Invokes kernel IOPort cap.
+    let inv = inv_ioport_out32();
+    let info = message_info_new(inv, 0, 0, 2);
     let (_dest, ret_info, mr0, _, _, _) =
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
+        return Ok(());
+    }
+    let alt_inv = if inv == 50 { 53 } else { 50 };
+    let info_alt = message_info_new(alt_inv, 0, 0, 2);
+    let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
+        unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
+    if message_info_label(ret_info_alt) == 0 {
+        set_iommu_enabled(alt_inv == 53);
         Ok(())
     } else {
         Err(mr0)
@@ -423,8 +497,8 @@ pub unsafe fn sel4_x86_ioport_out32(ioport_cap: usize, port: u16, val: u32) -> R
 /// # Safety
 /// `page_cap` must be a valid CPtr to an X86 4K or LargePage capability.
 pub unsafe fn sel4_x86_page_get_address(page_cap: usize) -> Result<usize, usize> {
-    let info = message_info_new(INVOCATION_X86_PAGE_GET_ADDRESS, 0, 0, 0);
-    // SAFETY: Invokes X86PageGetAddress kernel method; returns paddr in mr0 on success.
+    let inv = inv_page_get_address();
+    let info = message_info_new(inv, 0, 0, 0);
     let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(page_cap, info, 0, 0, 0, 0) };
     if message_info_label(ret_info) == 0 {
         Ok(mr0)

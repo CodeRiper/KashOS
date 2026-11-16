@@ -26,6 +26,18 @@ pub const CHILD_DMA_VADDR: usize = 0x3800_0000;
 pub const ROOT_HIGH_PDPT_VADDR: usize = 0x80_0000_0000;
 pub const ROOT_HEAP_VADDR: usize = 0x80_0000_0000;
 pub const ROOT_SCRATCH_VADDR: usize = 0x80_0100_0000;
+
+static mut KERNEL_PRINTING_ENABLED: bool = false;
+
+pub fn set_kernel_printing_enabled(enabled: bool) {
+    unsafe {
+        KERNEL_PRINTING_ENABLED = enabled;
+    }
+}
+
+pub fn is_kernel_printing_enabled() -> bool {
+    unsafe { KERNEL_PRINTING_ENABLED }
+}
 pub const ROOT_DMA_VADDR: usize = 0x80_0200_0000;
 pub const ROOT_MMIO_VADDR: usize = 0x80_0300_0000;
 pub const ROOT_ACPI_VADDR: usize = 0x80_0400_0000;
@@ -1340,7 +1352,9 @@ pub unsafe fn spawn_elf_domain(
     *dest_slot += 1;
     sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, ipc_frame, 1, ipc)?;
     ensure_pt(CHILD_IPC_BUFFER_VADDR, &mut pt_slots, dest_slot, ipc)?;
-    copy_via_scratch(ipc_frame, true, 0, &[], untyped_cap, dest_slot, ipc)?;
+    let print_val: usize = if is_kernel_printing_enabled() { 1 } else { 0 };
+    let print_bytes = print_val.to_ne_bytes();
+    copy_via_scratch(ipc_frame, true, 968, &print_bytes, untyped_cap, dest_slot, ipc)?;
     sel4_x86_page_map(ipc_frame, pml4, CHILD_IPC_BUFFER_VADDR, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
 
     // Optional 2 MiB Heap pages in dedicated [0x4000_0000 .. 0x8000_0000) Page Directory (up to 1 GiB)

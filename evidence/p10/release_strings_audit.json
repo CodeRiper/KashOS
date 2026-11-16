@@ -1,0 +1,12 @@
+{
+  "debug": {
+    "assertion": 2,
+    "DEBUG": 1,
+    "CPU_PROT:": 1
+  },
+  "release": {
+    "assertion": 0,
+    "DEBUG": 0,
+    "CPU_PROT:": 0
+  }
+}

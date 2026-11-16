@@ -1,0 +1,32 @@
+{
+  "debug": {
+    "path": "build-sel4-debug/kernel.elf",
+    "size_bytes": 2857568,
+    "sha256": "59d5799bd96d36385ca1e73d3f0fcb3fca0a3f3e79886509a58c992aeb16b4e6",
+    "cmake_options": {
+      "KernelDebugBuild": "ON",
+      "KernelPrinting": "ON",
+      "KernelIOMMU": "OFF"
+    }
+  },
+  "release": {
+    "path": "build-sel4-release/kernel.elf",
+    "size_bytes": 2157960,
+    "sha256": "026927376594586d7ae7cfda0c0a8032246014958f03d27fcb8a90f19c6ec3fc",
+    "cmake_options": {
+      "KernelDebugBuild": "OFF",
+      "KernelPrinting": "OFF",
+      "KernelIOMMU": "OFF"
+    }
+  },
+  "iommu": {
+    "path": "build-sel4-iommu/kernel.elf",
+    "size_bytes": 2903168,
+    "sha256": "a44d15ec20e9866d0bd96781ffb3ed58336d997ce8cb9c307c184655123850cf",
+    "cmake_options": {
+      "KernelDebugBuild": "ON",
+      "KernelPrinting": "ON",
+      "KernelIOMMU": "ON"
+    }
+  }
+}

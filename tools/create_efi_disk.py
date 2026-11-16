@@ -2,7 +2,7 @@ import struct
 import os
 import sys
 
-def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
+def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128, kernel_path=None, rootsrv_path=None):
     if not os.path.exists(efi_file_path):
         raise FileNotFoundError(f"EFI file not found: {efi_file_path}")
 
@@ -14,15 +14,15 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
 
     # Read extra files if present
     def read_file_opt(path):
-        if os.path.exists(path):
+        if path and os.path.exists(path):
             with open(path, "rb") as f:
                 d = f.read()
             print(f"Read {len(d)} bytes from {path}")
             return d
         return None
 
-    kernel_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/kernel.elf")) or read_file_opt(os.path.abspath("assets/kernel.elf"))
-    rootsrv_data = read_file_opt(os.path.abspath("esp/EFI/BOOT/rootserver.elf")) or read_file_opt(os.path.abspath("esp/EFI/BOOT/rootsrv.elf"))
+    kernel_data = read_file_opt(kernel_path) or read_file_opt(os.path.abspath("esp/EFI/BOOT/kernel.elf")) or read_file_opt(os.path.abspath("assets/kernel.elf"))
+    rootsrv_data = read_file_opt(rootsrv_path) or read_file_opt(os.path.abspath("esp/EFI/BOOT/rootserver.elf")) or read_file_opt(os.path.abspath("esp/EFI/BOOT/rootsrv.elf"))
     cellmgr_data = None
     storage_data = None
     startup_data = b"\\EFI\\BOOT\\BOOTX64.EFI\r\n"
@@ -246,4 +246,12 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128):
 if __name__ == "__main__":
     efi_src = os.path.abspath("esp/EFI/BOOT/BOOTX64.EFI")
     out_img = os.path.abspath("kashos-uefi.img")
-    create_fat32_esp_image(efi_src, out_img, total_size_mb=128)
+    k_path = None
+    r_path = None
+    if len(sys.argv) > 1:
+        out_img = os.path.abspath(sys.argv[1])
+    if len(sys.argv) > 2:
+        k_path = os.path.abspath(sys.argv[2])
+    if len(sys.argv) > 3:
+        r_path = os.path.abspath(sys.argv[3])
+    create_fat32_esp_image(efi_src, out_img, total_size_mb=128, kernel_path=k_path, rootsrv_path=r_path)

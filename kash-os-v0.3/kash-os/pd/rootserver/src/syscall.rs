@@ -19,17 +19,80 @@ pub const INVOCATION_CNODE_MOVE: usize = 22;
 pub const INVOCATION_X86_PDPT_MAP: usize = 33;
 pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
 pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
-pub const INVOCATION_X86_PAGE_MAP: usize = 39;
-pub const INVOCATION_X86_PAGE_UNMAP: usize = 40;
-pub const INVOCATION_X86_PAGE_GET_ADDRESS: usize = 41;
-pub const INVOCATION_X86_ASID_POOL_ASSIGN: usize = 43;
-pub const INVOCATION_X86_IOPORT_CONTROL_ISSUE: usize = 44;
-pub const INVOCATION_X86_IOPORT_IN8: usize = 45;
-pub const INVOCATION_X86_IOPORT_IN16: usize = 46;
-pub const INVOCATION_X86_IOPORT_IN32: usize = 47;
-pub const INVOCATION_X86_IOPORT_OUT8: usize = 48;
-pub const INVOCATION_X86_IOPORT_OUT16: usize = 49;
-pub const INVOCATION_X86_IOPORT_OUT32: usize = 50;
+
+// Dynamic invocation labels depending on whether seL4 was compiled with CONFIG_IOMMU
+static mut IOMMU_ACTIVE: bool = false;
+
+pub fn set_iommu_enabled(enabled: bool) {
+    unsafe {
+        IOMMU_ACTIVE = enabled;
+    }
+}
+
+pub fn is_iommu_enabled() -> bool {
+    unsafe { IOMMU_ACTIVE }
+}
+
+#[inline(always)]
+pub fn inv_x86_page_map() -> usize {
+    if is_iommu_enabled() { 41 } else { 39 }
+}
+
+#[inline(always)]
+pub fn inv_x86_page_unmap() -> usize {
+    if is_iommu_enabled() { 42 } else { 40 }
+}
+
+#[inline(always)]
+pub fn inv_x86_page_get_address() -> usize {
+    if is_iommu_enabled() { 44 } else { 41 }
+}
+
+#[inline(always)]
+pub fn inv_x86_asid_pool_assign() -> usize {
+    if is_iommu_enabled() { 46 } else { 43 }
+}
+
+#[inline(always)]
+pub fn inv_x86_ioport_control_issue() -> usize {
+    if is_iommu_enabled() { 47 } else { 44 }
+}
+
+#[inline(always)]
+pub fn inv_x86_ioport_in8() -> usize {
+    if is_iommu_enabled() { 48 } else { 45 }
+}
+
+#[inline(always)]
+pub fn inv_x86_ioport_in16() -> usize {
+    if is_iommu_enabled() { 49 } else { 46 }
+}
+
+#[inline(always)]
+pub fn inv_x86_ioport_in32() -> usize {
+    if is_iommu_enabled() { 50 } else { 47 }
+}
+
+#[inline(always)]
+pub fn inv_x86_ioport_out8() -> usize {
+    if is_iommu_enabled() { 51 } else { 48 }
+}
+
+#[inline(always)]
+pub fn inv_x86_ioport_out16() -> usize {
+    if is_iommu_enabled() { 52 } else { 49 }
+}
+
+#[inline(always)]
+pub fn inv_x86_ioport_out32() -> usize {
+    if is_iommu_enabled() { 53 } else { 50 }
+}
+
+pub const INVOCATION_X86_IO_PAGE_TABLE_MAP: usize = 39;
+pub const INVOCATION_X86_IO_PAGE_TABLE_UNMAP: usize = 40;
+pub const INVOCATION_X86_PAGE_MAP_IO: usize = 43;
+
+pub const OBJ_X86_IO_PAGE_TABLE: usize = 11;
 
 /// Fault tags from seL4 types_gen.h.
 pub const FAULT_NULL_FAULT: usize = 0;
@@ -442,7 +505,7 @@ pub unsafe fn sel4_asid_pool_assign(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = vspace;
-    let info = message_info_new(INVOCATION_X86_ASID_POOL_ASSIGN, 0, 1, 0);
+    let info = message_info_new(inv_x86_asid_pool_assign(), 0, 1, 0);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(asid_pool, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
@@ -636,7 +699,7 @@ pub unsafe fn sel4_x86_page_map(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = vspace;
-    let info = message_info_new(INVOCATION_X86_PAGE_MAP, 0, 1, 3);
+    let info = message_info_new(inv_x86_page_map(), 0, 1, 3);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, vaddr, rights, attr, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
@@ -647,7 +710,7 @@ pub unsafe fn sel4_x86_page_map(
 
 /// Unmap a page frame from its VSpace.
 pub unsafe fn sel4_x86_page_unmap(frame: usize) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_X86_PAGE_UNMAP, 0, 0, 0);
+    let info = message_info_new(inv_x86_page_unmap(), 0, 0, 0);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
@@ -658,7 +721,7 @@ pub unsafe fn sel4_x86_page_unmap(frame: usize) -> Result<(), usize> {
 
 /// Query the physical RAM address backing a 4 KiB frame capability.
 pub unsafe fn sel4_x86_page_get_address(frame: usize) -> Result<usize, usize> {
-    let info = message_info_new(INVOCATION_X86_PAGE_GET_ADDRESS, 0, 0, 0);
+    let info = message_info_new(inv_x86_page_get_address(), 0, 0, 0);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(mr0)
@@ -700,7 +763,7 @@ pub unsafe fn sel4_x86_ioport_control_issue(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = root_cnode;
-    let info = message_info_new(INVOCATION_X86_IOPORT_CONTROL_ISSUE, 0, 1, 4);
+    let info = message_info_new(inv_x86_ioport_control_issue(), 0, 1, 4);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         ioport_control,
         info,
@@ -721,7 +784,7 @@ pub unsafe fn sel4_x86_ioport_in8(
     ioport_cap: usize,
     port: u16,
 ) -> Result<u8, usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_IN8, 0, 0, 1);
+    let info = message_info_new(inv_x86_ioport_in8(), 0, 0, 1);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         ioport_cap,
         info,
@@ -743,7 +806,7 @@ pub unsafe fn sel4_x86_ioport_out8(
     port: u16,
     val: u8,
 ) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_OUT8, 0, 0, 2);
+    let info = message_info_new(inv_x86_ioport_out8(), 0, 0, 2);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         ioport_cap,
         info,
@@ -764,7 +827,7 @@ pub unsafe fn sel4_x86_ioport_in16(
     ioport_cap: usize,
     port: u16,
 ) -> Result<u16, usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_IN16, 0, 0, 1);
+    let info = message_info_new(inv_x86_ioport_in16(), 0, 0, 1);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         ioport_cap,
         info,
@@ -786,7 +849,7 @@ pub unsafe fn sel4_x86_ioport_out16(
     port: u16,
     val: u16,
 ) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_OUT16, 0, 0, 2);
+    let info = message_info_new(inv_x86_ioport_out16(), 0, 0, 2);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         ioport_cap,
         info,
@@ -807,7 +870,7 @@ pub unsafe fn sel4_x86_ioport_in32(
     ioport_cap: usize,
     port: u16,
 ) -> Result<u32, usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_IN32, 0, 0, 1);
+    let info = message_info_new(inv_x86_ioport_in32(), 0, 0, 1);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         ioport_cap,
         info,
@@ -829,7 +892,7 @@ pub unsafe fn sel4_x86_ioport_out32(
     port: u16,
     val: u32,
 ) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_X86_IOPORT_OUT32, 0, 0, 2);
+    let info = message_info_new(inv_x86_ioport_out32(), 0, 0, 2);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         ioport_cap,
         info,
@@ -843,4 +906,68 @@ pub unsafe fn sel4_x86_ioport_out32(
     } else {
         Err(mr0)
     }
+}
+
+/// Map an IO Page Table into an IOSpace capability at `ioaddr`.
+pub unsafe fn sel4_x86_io_page_table_map(
+    io_page_table: usize,
+    iospace: usize,
+    ioaddr: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = iospace;
+    let info = message_info_new(INVOCATION_X86_IO_PAGE_TABLE_MAP, 0, 1, 1);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(io_page_table, info, ioaddr, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Map a 4 KiB RAM frame into an IOSpace capability at `ioaddr` with permissions `rights`.
+pub unsafe fn sel4_x86_page_map_io(
+    frame: usize,
+    iospace: usize,
+    rights: usize,
+    ioaddr: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = iospace;
+    let info = message_info_new(INVOCATION_X86_PAGE_MAP_IO, 0, 1, 2);
+    let (_dest, ret_info, _mr0, _, _, _) = sel4_syscall(frame, info, rights, ioaddr, 0, 0);
+    let label = message_info_label(ret_info);
+    if label == 0 {
+        Ok(())
+    } else {
+        Err(label)
+    }
+}
+
+/// Derive a PCI-device-specific IOSpace capability from master IOSpace.
+pub unsafe fn mint_device_iospace(
+    master_iospace: usize,
+    domain_id: u16,
+    pci_bus: u8,
+    pci_dev: u8,
+    pci_fun: u8,
+    dest_cnode: usize,
+    dest_slot: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let cap_data = ((domain_id as usize) << 16)
+        | ((pci_bus as usize) << 8)
+        | ((pci_dev as usize) << 3)
+        | (pci_fun as usize);
+    sel4_cnode_mint(
+        dest_cnode,
+        dest_slot,
+        64,
+        CAP_INIT_THREAD_CNODE,
+        master_iospace,
+        64,
+        7,
+        cap_data,
+        ipc,
+    )
 }

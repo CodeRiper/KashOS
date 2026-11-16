@@ -1,22 +1,43 @@
-//! Console output for KashOS seL4 Root Task via seL4_SysDebugPutChar.
+//! Console output for KashOS seL4 Root Task via COM1 UART IOPort capability (and debug put-char fallback).
 
 use core::fmt::{self, Write};
 
 #[no_mangle]
 static mut CONSOLE_SAVED_RSP: usize = 0;
 
-/// Emit a single character to the seL4 microkernel debug serial console.
+static mut COM1_IOPORT_CAP: usize = 0;
+
+/// Register the dedicated COM1 IOPort capability (ports 0x3F8..=0x3FF)
+/// so that user-visible output is emitted directly to hardware COM1 UART
+/// without relying on seL4 debug syscalls (required for release builds).
+pub fn register_com1_ioport(cap: usize) {
+    unsafe {
+        COM1_IOPORT_CAP = cap;
+    }
+}
+
+pub fn has_com1_ioport() -> bool {
+    unsafe { COM1_IOPORT_CAP != 0 }
+}
+
+/// Emit a single character to the serial console.
 #[inline(never)]
 pub fn putc(c: u8) {
     if c == b'\n' {
         putc(b'\r');
     }
-    // SAFETY: seL4_SysDebugPutChar (-9) is an official seL4 debug syscall.
-    // rsp is saved to CONSOLE_SAVED_RSP using rip-relative addressing and r11.
-    // seL4 clears rsp on sysretq; we restore rsp from CONSOLE_SAVED_RSP.
-    // All scratch registers clobbered by syscall/sysret are declared to rustc.
-    // Callee-saved registers (rbx, rbp, r12-r15) are strictly preserved.
     unsafe {
+        if COM1_IOPORT_CAP != 0 {
+            // Write directly to COM1 Data Register (0x3F8) via seL4 IOPort capability
+            let _ = crate::syscall::sel4_x86_ioport_out8(COM1_IOPORT_CAP, 0x3F8, c);
+            return;
+        }
+        // Fallback to seL4 debug put-char if available (debug kernel build)
+        // SAFETY: seL4_SysDebugPutChar (-9) is an official seL4 debug syscall.
+        // rsp is saved to CONSOLE_SAVED_RSP using rip-relative addressing and r11.
+        // seL4 clears rsp on sysretq; we restore rsp from CONSOLE_SAVED_RSP.
+        // All scratch registers clobbered by syscall/sysret are declared to rustc.
+        // Callee-saved registers (rbx, rbp, r12-r15) are strictly preserved.
         core::arch::asm!(
             "lea r11, [rip + CONSOLE_SAVED_RSP]",
             "mov [r11], rsp",

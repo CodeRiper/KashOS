@@ -138,7 +138,7 @@ BOOT_CODE bool_t init_sys_state(
 
     // room for tsc frequency
     extra_bi_size += sizeof(seL4_BootInfoHeader) + 4;
-    extra_bi_size += sizeof(seL4_BootInfoHeader) + 24;
+    extra_bi_size += sizeof(seL4_BootInfoHeader) + 32;
     word_t extra_bi_size_bits = calculate_extra_bi_size_bits(extra_bi_size);
 
     /* The region of the initial thread is the user image + ipcbuf and boot info */
@@ -231,13 +231,21 @@ BOOT_CODE bool_t init_sys_state(
     {
         seL4_BootInfoHeader header;
         header.id = SEL4_BOOTINFO_HEADER_X86_CPU_PROT;
-        header.len = sizeof(header) + 24;
+        header.len = sizeof(header) + 32;
         *(seL4_BootInfoHeader *)(extra_bi_region.start + extra_bi_offset) = header;
         extra_bi_offset += sizeof(header);
         *(uint64_t *)(extra_bi_region.start + extra_bi_offset) = (uint64_t)read_cr0();
         *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 8) = (uint64_t)read_cr4();
         *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 16) = x86_rdmsr(IA32_EFER_MSR);
-        extra_bi_offset += 24;
+        uint64_t kern_flags = 0;
+#ifdef CONFIG_PRINTING
+        kern_flags |= 1ULL;
+#endif
+#ifdef CONFIG_DEBUG_BUILD
+        kern_flags |= 2ULL;
+#endif
+        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 24) = kern_flags;
+        extra_bi_offset += 32;
     }
 
 #ifdef CONFIG_KERNEL_MCS
@@ -442,6 +450,7 @@ BOOT_CODE bool_t init_cpu(
     }
 #endif
 
+#ifdef CONFIG_PRINTING
     {
         word_t m_cr0 = read_cr0();
         word_t m_cr4 = read_cr4();
@@ -455,6 +464,7 @@ BOOT_CODE bool_t init_cpu(
                (int)((m_cr4 >> 17) & 1),
                (int)((m_cr4 >> 16) & 1));
     }
+#endif
 
     return true;
 }

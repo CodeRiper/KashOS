@@ -1,0 +1,1000 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+[ INFO]:  src\main.rs@015: ==================================================
+[ INFO]:  src\main.rs@016:      KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  
+[ INFO]:  src\main.rs@017: ==================================================
+
+==================================================
+  seL4 17.0.0 MICROKERNEL STAGED BOOTLOADER
+==================================================
+[ INFO]:  src\main.rs@026: Locating GOP Graphics protocol...
+[ INFO]:  src\main.rs@070: Display initialized: 1280x800 (stride: 1280, format: Bgr)
+[ INFO]:  src\main.rs@073: ==================================================
+[ INFO]:  src\main.rs@074:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
+[ INFO]:  src\main.rs@075: ==================================================
+[ INFO]: src\loader.rs@441: --------------------------------------------------
+[ INFO]: src\loader.rs@442:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
+[ INFO]: src\loader.rs@443: --------------------------------------------------
+[BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...
+[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 2903168 bytes from EFI volume
+[ INFO]: src\loader.rs@310: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@458: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
+[ INFO]: src\loader.rs@458: [seL4] Segment: Phys 0x001082EF..0x007150C0 (Virt 0xFFFFFFFF801082EF, Filesz: 46 KB, Memsz: 6195 KB)
+[ INFO]: src\loader.rs@458: [seL4] Segment: Phys 0x00801D70..0x00C11800 (Virt 0xFFFFFFFF80801D70, Filesz: 2040 KB, Memsz: 4158 KB)
+[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
+[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 5550592 bytes from EFI volume
+[ INFO]: src\loader.rs@310: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
+[ INFO]: src\loader.rs@434: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001DD3D000
+[ INFO]: src\loader.rs@649: [seL4] Multiboot 1 struct active at physical 0x000000001DD3C000
+[ INFO]: src\loader.rs@650: [seL4] Module 0 (rootserver.elf): 0x1C92F018..0x1CE7A218 (5420 KB)
+[ INFO]: src\loader.rs@652: [seL4] Total Usable RAM: 449 MiB in 25 descriptors
+[BOOTLOADER] Multiboot 1 struct configured at physical pointer
+[BOOTLOADER] Staging complete. Ready for seL4 entry.
+[ INFO]:  src\main.rs@078: [BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!
+[ INFO]:  src\main.rs@089: ==================================================
+[ INFO]:  src\main.rs@115: [BOOTLOADER] Calling ExitBootServices...
+[BOOTLOADER] Exiting UEFI Boot Services and jumping to seL4 in 32-bit protected mode (paging off)...
+Boot config: debug_port = 0x3f8
+Boot config: disable_iommu = false
+Detected 1 boot module(s):
+  module #0: start=0x1c92f018 end=0x1ce7a218 size=0x54b200 name='rootserver.elf'
+Parsing GRUB physical memory map
+	Physical Memory Region from 0 size a0000 type 1
+	Physical Memory Region from 100000 size 700000 type 1
+Adding physical memory region 0x100000-0x800000
+	Physical Memory Region from 800000 size 8000 type 2
+	Physical Memory Region from 808000 size 3000 type 1
+Adding physical memory region 0x808000-0x80b000
+	Physical Memory Region from 80b000 size 1000 type 2
+	Physical Memory Region from 80c000 size 5000 type 1
+Adding physical memory region 0x80c000-0x811000
+	Physical Memory Region from 811000 size f6f000 type 2
+	Physical Memory Region from 1780000 size 1a3ec000 type 1
+Adding physical memory region 0x1780000-0x1bb6c000
+	Physical Memory Region from 1bb6c000 size 20000 type 2
+	Physical Memory Region from 1bb8c000 size da3000 type 1
+Adding physical memory region 0x1bb8c000-0x1c92f000
+	Physical Memory Region from 1c92f000 size 801000 type 2
+	Physical Memory Region from 1d130000 size 401000 type 1
+Adding physical memory region 0x1d130000-0x1d531000
+	Physical Memory Region from 1d531000 size 401000 type 2
+	Physical Memory Region from 1d932000 size 3f6000 type 1
+Adding physical memory region 0x1d932000-0x1dd28000
+	Physical Memory Region from 1dd28000 size 19000 type 2
+	Physical Memory Region from 1dd41000 size e000 type 1
+Adding physical memory region 0x1dd41000-0x1dd4f000
+	Physical Memory Region from 1dd4f000 size 774000 type 2
+	Physical Memory Region from 1e4c3000 size c000 type 1
+Adding physical memory region 0x1e4c3000-0x1e4cf000
+	Physical Memory Region from 1e4cf000 size 129e000 type 2
+	Physical Memory Region from 1f76d000 size 12000 type 3
+	Physical Memory Region from 1f77f000 size 681000 type 2
+	Physical Memory Region from 1fe00000 size 46000 type 1
+Adding physical memory region 0x1fe00000-0x1fe46000
+	Physical Memory Region from 1fe46000 size 1ba000 type 2
+	Physical Memory Region from e0000000 size 10000000 type 2
+	Physical Memory Region from fd00000000 size 300000000 type 2
+Got VBE info in multiboot. Current video mode is 16664
+ACPI: Using RSDP passed in config_table: paddr=0x1f77e000
+Warning: Your kernel was not compiled for the current microarchitecture.
+SKIM window for mitigating Meltdown (https://www.meltdownattack.com) not necessary for AMD and performance is being needlessly affected, consider disabling
+Kernel loaded to: start=0x100000 end=0xc12000 size=0xb12000 entry=0x1002a3
+ACPI: RSDT paddr=0x1f77d000
+ACPI: RSDT vaddr=0x1f77d000
+ACPI: FADT paddr=0x1f779000
+ACPI: FADT vaddr=0x1f779000
+ACPI: FADT flags=0x84a5
+ACPI: DMAR paddr=0x1f775000
+ACPI: DMAR vaddr=0x1f775000
+ACPI: IOMMU host address width: 48
+ACPI: 1 IOMMUs detected
+ACPI: MADT paddr=0x1f778000
+ACPI: MADT vaddr=0x1f778000
+ACPI: MADT apic_addr=0xfee00000
+ACPI: MADT flags=0x1
+ACPI: MADT_APIC apic_id=0x0
+ACPI: MADT_IOAPIC ioapic_id=0 ioapic_addr=0xfec00000 gsib=0
+ACPI: MADT_ISO bus=0 source=0 gsi=0x002 flags=0x0
+ACPI: MADT_ISO bus=0 source=5 gsi=0x005 flags=0xd
+ACPI: MADT_ISO bus=0 source=9 gsi=0x009 flags=0xd
+ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
+ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
+ACPI: 1 CPU(s) detected
+ELF-loading userland images from boot modules:
+size=0x55e000 v_entry=0x1000000 v_start=0x1000000 v_end=0x155e000 p_start=0x1ce7b000 p_end=0x1d3d9000
+Moving loaded userland images to final location: from=0x1ce7b000 to=0xc12000 size=0x55e000
+Starting node #0 with APIC ID 0
+Mapping kernel window is done
+CPU_PROT: cr0=0x80010033 cr4=0x668 efer=0xd01 nx=1 smep=0 smap=0 umip=0 pcid=0 fsgsbase=0
+IOMMU 0x0: 16-bit domain IDs supported
+IOMMU: Using 3 page-table levels (max. supported: 4)
+Available phys memory regions: 10
+  [100000..800000)
+  [808000..80b000)
+  [80c000..811000)
+  [1780000..1bb6c000)
+  [1bb8c000..1c92f000)
+  [1d130000..1d531000)
+  [1d932000..1dd28000)
+  [1dd41000..1dd4f000)
+  [1e4c3000..1e4cf000)
+  [1fe00000..1fe46000)
+Reserved virt address space regions: 1
+  [ffffff8000100000..ffffff8001170000)
+IOMMU: Create VTD context table for PCI bus 0x0 (pptr=0xffffff801dc0b000)
+IOMMU: Create VTD context table for PCI bus 0x1 (pptr=0xffffff801dc0c000)
+IOMMU: Create VTD context table for PCI bus 0x2 (pptr=0xffffff801dc0d000)
+IOMMU: Create VTD context table for PCI bus 0x3 (pptr=0xffffff801dc0e000)
+IOMMU: Create VTD context table for PCI bus 0x4 (pptr=0xffffff801dc0f000)
+IOMMU: Create VTD context table for PCI bus 0x5 (pptr=0xffffff801dc10000)
+IOMMU: Create VTD context table for PCI bus 0x6 (pptr=0xffffff801dc11000)
+IOMMU: Create VTD context table for PCI bus 0x7 (pptr=0xffffff801dc12000)
+IOMMU: Create VTD context table for PCI bus 0x8 (pptr=0xffffff801dc13000)
+IOMMU: Create VTD context table for PCI bus 0x9 (pptr=0xffffff801dc14000)
+IOMMU: Create VTD context table for PCI bus 0xa (pptr=0xffffff801dc15000)
+IOMMU: Create VTD context table for PCI bus 0xb (pptr=0xffffff801dc16000)
+IOMMU: Create VTD context table for PCI bus 0xc (pptr=0xffffff801dc17000)
+IOMMU: Create VTD context table for PCI bus 0xd (pptr=0xffffff801dc18000)
+IOMMU: Create VTD context table for PCI bus 0xe (pptr=0xffffff801dc19000)
+IOMMU: Create VTD context table for PCI bus 0xf (pptr=0xffffff801dc1a000)
+IOMMU: Create VTD context table for PCI bus 0x10 (pptr=0xffffff801dc1b000)
+IOMMU: Create VTD context table for PCI bus 0x11 (pptr=0xffffff801dc1c000)
+IOMMU: Create VTD context table for PCI bus 0x12 (pptr=0xffffff801dc1d000)
+IOMMU: Create VTD context table for PCI bus 0x13 (pptr=0xffffff801dc1e000)
+IOMMU: Create VTD context table for PCI bus 0x14 (pptr=0xffffff801dc1f000)
+IOMMU: Create VTD context table for PCI bus 0x15 (pptr=0xffffff801dc20000)
+IOMMU: Create VTD context table for PCI bus 0x16 (pptr=0xffffff801dc21000)
+IOMMU: Create VTD context table for PCI bus 0x17 (pptr=0xffffff801dc22000)
+IOMMU: Create VTD context table for PCI bus 0x18 (pptr=0xffffff801dc23000)
+IOMMU: Create VTD context table for PCI bus 0x19 (pptr=0xffffff801dc24000)
+IOMMU: Create VTD context table for PCI bus 0x1a (pptr=0xffffff801dc25000)
+IOMMU: Create VTD context table for PCI bus 0x1b (pptr=0xffffff801dc26000)
+IOMMU: Create VTD context table for PCI bus 0x1c (pptr=0xffffff801dc27000)
+IOMMU: Create VTD context table for PCI bus 0x1d (pptr=0xffffff801dc28000)
+IOMMU: Create VTD context table for PCI bus 0x1e (pptr=0xffffff801dc29000)
+IOMMU: Create VTD context table for PCI bus 0x1f (pptr=0xffffff801dc2a000)
+IOMMU: Create VTD context table for PCI bus 0x20 (pptr=0xffffff801dc2b000)
+IOMMU: Create VTD context table for PCI bus 0x21 (pptr=0xffffff801dc2c000)
+IOMMU: Create VTD context table for PCI bus 0x22 (pptr=0xffffff801dc2d000)
+IOMMU: Create VTD context table for PCI bus 0x23 (pptr=0xffffff801dc2e000)
+IOMMU: Create VTD context table for PCI bus 0x24 (pptr=0xffffff801dc2f000)
+IOMMU: Create VTD context table for PCI bus 0x25 (pptr=0xffffff801dc30000)
+IOMMU: Create VTD context table for PCI bus 0x26 (pptr=0xffffff801dc31000)
+IOMMU: Create VTD context table for PCI bus 0x27 (pptr=0xffffff801dc32000)
+IOMMU: Create VTD context table for PCI bus 0x28 (pptr=0xffffff801dc33000)
+IOMMU: Create VTD context table for PCI bus 0x29 (pptr=0xffffff801dc34000)
+IOMMU: Create VTD context table for PCI bus 0x2a (pptr=0xffffff801dc35000)
+IOMMU: Create VTD context table for PCI bus 0x2b (pptr=0xffffff801dc36000)
+IOMMU: Create VTD context table for PCI bus 0x2c (pptr=0xffffff801dc37000)
+IOMMU: Create VTD context table for PCI bus 0x2d (pptr=0xffffff801dc38000)
+IOMMU: Create VTD context table for PCI bus 0x2e (pptr=0xffffff801dc39000)
+IOMMU: Create VTD context table for PCI bus 0x2f (pptr=0xffffff801dc3a000)
+IOMMU: Create VTD context table for PCI bus 0x30 (pptr=0xffffff801dc3b000)
+IOMMU: Create VTD context table for PCI bus 0x31 (pptr=0xffffff801dc3c000)
+IOMMU: Create VTD context table for PCI bus 0x32 (pptr=0xffffff801dc3d000)
+IOMMU: Create VTD context table for PCI bus 0x33 (pptr=0xffffff801dc3e000)
+IOMMU: Create VTD context table for PCI bus 0x34 (pptr=0xffffff801dc3f000)
+IOMMU: Create VTD context table for PCI bus 0x35 (pptr=0xffffff801dc40000)
+IOMMU: Create VTD context table for PCI bus 0x36 (pptr=0xffffff801dc41000)
+IOMMU: Create VTD context table for PCI bus 0x37 (pptr=0xffffff801dc42000)
+IOMMU: Create VTD context table for PCI bus 0x38 (pptr=0xffffff801dc43000)
+IOMMU: Create VTD context table for PCI bus 0x39 (pptr=0xffffff801dc44000)
+IOMMU: Create VTD context table for PCI bus 0x3a (pptr=0xffffff801dc45000)
+IOMMU: Create VTD context table for PCI bus 0x3b (pptr=0xffffff801dc46000)
+IOMMU: Create VTD context table for PCI bus 0x3c (pptr=0xffffff801dc47000)
+IOMMU: Create VTD context table for PCI bus 0x3d (pptr=0xffffff801dc48000)
+IOMMU: Create VTD context table for PCI bus 0x3e (pptr=0xffffff801dc49000)
+IOMMU: Create VTD context table for PCI bus 0x3f (pptr=0xffffff801dc4a000)
+IOMMU: Create VTD context table for PCI bus 0x40 (pptr=0xffffff801dc4b000)
+IOMMU: Create VTD context table for PCI bus 0x41 (pptr=0xffffff801dc4c000)
+IOMMU: Create VTD context table for PCI bus 0x42 (pptr=0xffffff801dc4d000)
+IOMMU: Create VTD context table for PCI bus 0x43 (pptr=0xffffff801dc4e000)
+IOMMU: Create VTD context table for PCI bus 0x44 (pptr=0xffffff801dc4f000)
+IOMMU: Create VTD context table for PCI bus 0x45 (pptr=0xffffff801dc50000)
+IOMMU: Create VTD context table for PCI bus 0x46 (pptr=0xffffff801dc51000)
+IOMMU: Create VTD context table for PCI bus 0x47 (pptr=0xffffff801dc52000)
+IOMMU: Create VTD context table for PCI bus 0x48 (pptr=0xffffff801dc53000)
+IOMMU: Create VTD context table for PCI bus 0x49 (pptr=0xffffff801dc54000)
+IOMMU: Create VTD context table for PCI bus 0x4a (pptr=0xffffff801dc55000)
+IOMMU: Create VTD context table for PCI bus 0x4b (pptr=0xffffff801dc56000)
+IOMMU: Create VTD context table for PCI bus 0x4c (pptr=0xffffff801dc57000)
+IOMMU: Create VTD context table for PCI bus 0x4d (pptr=0xffffff801dc58000)
+IOMMU: Create VTD context table for PCI bus 0x4e (pptr=0xffffff801dc59000)
+IOMMU: Create VTD context table for PCI bus 0x4f (pptr=0xffffff801dc5a000)
+IOMMU: Create VTD context table for PCI bus 0x50 (pptr=0xffffff801dc5b000)
+IOMMU: Create VTD context table for PCI bus 0x51 (pptr=0xffffff801dc5c000)
+IOMMU: Create VTD context table for PCI bus 0x52 (pptr=0xffffff801dc5d000)
+IOMMU: Create VTD context table for PCI bus 0x53 (pptr=0xffffff801dc5e000)
+IOMMU: Create VTD context table for PCI bus 0x54 (pptr=0xffffff801dc5f000)
+IOMMU: Create VTD context table for PCI bus 0x55 (pptr=0xffffff801dc60000)
+IOMMU: Create VTD context table for PCI bus 0x56 (pptr=0xffffff801dc61000)
+IOMMU: Create VTD context table for PCI bus 0x57 (pptr=0xffffff801dc62000)
+IOMMU: Create VTD context table for PCI bus 0x58 (pptr=0xffffff801dc63000)
+IOMMU: Create VTD context table for PCI bus 0x59 (pptr=0xffffff801dc64000)
+IOMMU: Create VTD context table for PCI bus 0x5a (pptr=0xffffff801dc65000)
+IOMMU: Create VTD context table for PCI bus 0x5b (pptr=0xffffff801dc66000)
+IOMMU: Create VTD context table for PCI bus 0x5c (pptr=0xffffff801dc67000)
+IOMMU: Create VTD context table for PCI bus 0x5d (pptr=0xffffff801dc68000)
+IOMMU: Create VTD context table for PCI bus 0x5e (pptr=0xffffff801dc69000)
+IOMMU: Create VTD context table for PCI bus 0x5f (pptr=0xffffff801dc6a000)
+IOMMU: Create VTD context table for PCI bus 0x60 (pptr=0xffffff801dc6b000)
+IOMMU: Create VTD context table for PCI bus 0x61 (pptr=0xffffff801dc6c000)
+IOMMU: Create VTD context table for PCI bus 0x62 (pptr=0xffffff801dc6d000)
+IOMMU: Create VTD context table for PCI bus 0x63 (pptr=0xffffff801dc6e000)
+IOMMU: Create VTD context table for PCI bus 0x64 (pptr=0xffffff801dc6f000)
+IOMMU: Create VTD context table for PCI bus 0x65 (pptr=0xffffff801dc70000)
+IOMMU: Create VTD context table for PCI bus 0x66 (pptr=0xffffff801dc71000)
+IOMMU: Create VTD context table for PCI bus 0x67 (pptr=0xffffff801dc72000)
+IOMMU: Create VTD context table for PCI bus 0x68 (pptr=0xffffff801dc73000)
+IOMMU: Create VTD context table for PCI bus 0x69 (pptr=0xffffff801dc74000)
+IOMMU: Create VTD context table for PCI bus 0x6a (pptr=0xffffff801dc75000)
+IOMMU: Create VTD context table for PCI bus 0x6b (pptr=0xffffff801dc76000)
+IOMMU: Create VTD context table for PCI bus 0x6c (pptr=0xffffff801dc77000)
+IOMMU: Create VTD context table for PCI bus 0x6d (pptr=0xffffff801dc78000)
+IOMMU: Create VTD context table for PCI bus 0x6e (pptr=0xffffff801dc79000)
+IOMMU: Create VTD context table for PCI bus 0x6f (pptr=0xffffff801dc7a000)
+IOMMU: Create VTD context table for PCI bus 0x70 (pptr=0xffffff801dc7b000)
+IOMMU: Create VTD context table for PCI bus 0x71 (pptr=0xffffff801dc7c000)
+IOMMU: Create VTD context table for PCI bus 0x72 (pptr=0xffffff801dc7d000)
+IOMMU: Create VTD context table for PCI bus 0x73 (pptr=0xffffff801dc7e000)
+IOMMU: Create VTD context table for PCI bus 0x74 (pptr=0xffffff801dc7f000)
+IOMMU: Create VTD context table for PCI bus 0x75 (pptr=0xffffff801dc80000)
+IOMMU: Create VTD context table for PCI bus 0x76 (pptr=0xffffff801dc81000)
+IOMMU: Create VTD context table for PCI bus 0x77 (pptr=0xffffff801dc82000)
+IOMMU: Create VTD context table for PCI bus 0x78 (pptr=0xffffff801dc83000)
+IOMMU: Create VTD context table for PCI bus 0x79 (pptr=0xffffff801dc84000)
+IOMMU: Create VTD context table for PCI bus 0x7a (pptr=0xffffff801dc85000)
+IOMMU: Create VTD context table for PCI bus 0x7b (pptr=0xffffff801dc86000)
+IOMMU: Create VTD context table for PCI bus 0x7c (pptr=0xffffff801dc87000)
+IOMMU: Create VTD context table for PCI bus 0x7d (pptr=0xffffff801dc88000)
+IOMMU: Create VTD context table for PCI bus 0x7e (pptr=0xffffff801dc89000)
+IOMMU: Create VTD context table for PCI bus 0x7f (pptr=0xffffff801dc8a000)
+IOMMU: Create VTD context table for PCI bus 0x80 (pptr=0xffffff801dc8b000)
+IOMMU: Create VTD context table for PCI bus 0x81 (pptr=0xffffff801dc8c000)
+IOMMU: Create VTD context table for PCI bus 0x82 (pptr=0xffffff801dc8d000)
+IOMMU: Create VTD context table for PCI bus 0x83 (pptr=0xffffff801dc8e000)
+IOMMU: Create VTD context table for PCI bus 0x84 (pptr=0xffffff801dc8f000)
+IOMMU: Create VTD context table for PCI bus 0x85 (pptr=0xffffff801dc90000)
+IOMMU: Create VTD context table for PCI bus 0x86 (pptr=0xffffff801dc91000)
+IOMMU: Create VTD context table for PCI bus 0x87 (pptr=0xffffff801dc92000)
+IOMMU: Create VTD context table for PCI bus 0x88 (pptr=0xffffff801dc93000)
+IOMMU: Create VTD context table for PCI bus 0x89 (pptr=0xffffff801dc94000)
+IOMMU: Create VTD context table for PCI bus 0x8a (pptr=0xffffff801dc95000)
+IOMMU: Create VTD context table for PCI bus 0x8b (pptr=0xffffff801dc96000)
+IOMMU: Create VTD context table for PCI bus 0x8c (pptr=0xffffff801dc97000)
+IOMMU: Create VTD context table for PCI bus 0x8d (pptr=0xffffff801dc98000)
+IOMMU: Create VTD context table for PCI bus 0x8e (pptr=0xffffff801dc99000)
+IOMMU: Create VTD context table for PCI bus 0x8f (pptr=0xffffff801dc9a000)
+IOMMU: Create VTD context table for PCI bus 0x90 (pptr=0xffffff801dc9b000)
+IOMMU: Create VTD context table for PCI bus 0x91 (pptr=0xffffff801dc9c000)
+IOMMU: Create VTD context table for PCI bus 0x92 (pptr=0xffffff801dc9d000)
+IOMMU: Create VTD context table for PCI bus 0x93 (pptr=0xffffff801dc9e000)
+IOMMU: Create VTD context table for PCI bus 0x94 (pptr=0xffffff801dc9f000)
+IOMMU: Create VTD context table for PCI bus 0x95 (pptr=0xffffff801dca0000)
+IOMMU: Create VTD context table for PCI bus 0x96 (pptr=0xffffff801dca1000)
+IOMMU: Create VTD context table for PCI bus 0x97 (pptr=0xffffff801dca2000)
+IOMMU: Create VTD context table for PCI bus 0x98 (pptr=0xffffff801dca3000)
+IOMMU: Create VTD context table for PCI bus 0x99 (pptr=0xffffff801dca4000)
+IOMMU: Create VTD context table for PCI bus 0x9a (pptr=0xffffff801dca5000)
+IOMMU: Create VTD context table for PCI bus 0x9b (pptr=0xffffff801dca6000)
+IOMMU: Create VTD context table for PCI bus 0x9c (pptr=0xffffff801dca7000)
+IOMMU: Create VTD context table for PCI bus 0x9d (pptr=0xffffff801dca8000)
+IOMMU: Create VTD context table for PCI bus 0x9e (pptr=0xffffff801dca9000)
+IOMMU: Create VTD context table for PCI bus 0x9f (pptr=0xffffff801dcaa000)
+IOMMU: Create VTD context table for PCI bus 0xa0 (pptr=0xffffff801dcab000)
+IOMMU: Create VTD context table for PCI bus 0xa1 (pptr=0xffffff801dcac000)
+IOMMU: Create VTD context table for PCI bus 0xa2 (pptr=0xffffff801dcad000)
+IOMMU: Create VTD context table for PCI bus 0xa3 (pptr=0xffffff801dcae000)
+IOMMU: Create VTD context table for PCI bus 0xa4 (pptr=0xffffff801dcaf000)
+IOMMU: Create VTD context table for PCI bus 0xa5 (pptr=0xffffff801dcb0000)
+IOMMU: Create VTD context table for PCI bus 0xa6 (pptr=0xffffff801dcb1000)
+IOMMU: Create VTD context table for PCI bus 0xa7 (pptr=0xffffff801dcb2000)
+IOMMU: Create VTD context table for PCI bus 0xa8 (pptr=0xffffff801dcb3000)
+IOMMU: Create VTD context table for PCI bus 0xa9 (pptr=0xffffff801dcb4000)
+IOMMU: Create VTD context table for PCI bus 0xaa (pptr=0xffffff801dcb5000)
+IOMMU: Create VTD context table for PCI bus 0xab (pptr=0xffffff801dcb6000)
+IOMMU: Create VTD context table for PCI bus 0xac (pptr=0xffffff801dcb7000)
+IOMMU: Create VTD context table for PCI bus 0xad (pptr=0xffffff801dcb8000)
+IOMMU: Create VTD context table for PCI bus 0xae (pptr=0xffffff801dcb9000)
+IOMMU: Create VTD context table for PCI bus 0xaf (pptr=0xffffff801dcba000)
+IOMMU: Create VTD context table for PCI bus 0xb0 (pptr=0xffffff801dcbb000)
+IOMMU: Create VTD context table for PCI bus 0xb1 (pptr=0xffffff801dcbc000)
+IOMMU: Create VTD context table for PCI bus 0xb2 (pptr=0xffffff801dcbd000)
+IOMMU: Create VTD context table for PCI bus 0xb3 (pptr=0xffffff801dcbe000)
+IOMMU: Create VTD context table for PCI bus 0xb4 (pptr=0xffffff801dcbf000)
+IOMMU: Create VTD context table for PCI bus 0xb5 (pptr=0xffffff801dcc0000)
+IOMMU: Create VTD context table for PCI bus 0xb6 (pptr=0xffffff801dcc1000)
+IOMMU: Create VTD context table for PCI bus 0xb7 (pptr=0xffffff801dcc2000)
+IOMMU: Create VTD context table for PCI bus 0xb8 (pptr=0xffffff801dcc3000)
+IOMMU: Create VTD context table for PCI bus 0xb9 (pptr=0xffffff801dcc4000)
+IOMMU: Create VTD context table for PCI bus 0xba (pptr=0xffffff801dcc5000)
+IOMMU: Create VTD context table for PCI bus 0xbb (pptr=0xffffff801dcc6000)
+IOMMU: Create VTD context table for PCI bus 0xbc (pptr=0xffffff801dcc7000)
+IOMMU: Create VTD context table for PCI bus 0xbd (pptr=0xffffff801dcc8000)
+IOMMU: Create VTD context table for PCI bus 0xbe (pptr=0xffffff801dcc9000)
+IOMMU: Create VTD context table for PCI bus 0xbf (pptr=0xffffff801dcca000)
+IOMMU: Create VTD context table for PCI bus 0xc0 (pptr=0xffffff801dccb000)
+IOMMU: Create VTD context table for PCI bus 0xc1 (pptr=0xffffff801dccc000)
+IOMMU: Create VTD context table for PCI bus 0xc2 (pptr=0xffffff801dccd000)
+IOMMU: Create VTD context table for PCI bus 0xc3 (pptr=0xffffff801dcce000)
+IOMMU: Create VTD context table for PCI bus 0xc4 (pptr=0xffffff801dccf000)
+IOMMU: Create VTD context table for PCI bus 0xc5 (pptr=0xffffff801dcd0000)
+IOMMU: Create VTD context table for PCI bus 0xc6 (pptr=0xffffff801dcd1000)
+IOMMU: Create VTD context table for PCI bus 0xc7 (pptr=0xffffff801dcd2000)
+IOMMU: Create VTD context table for PCI bus 0xc8 (pptr=0xffffff801dcd3000)
+IOMMU: Create VTD context table for PCI bus 0xc9 (pptr=0xffffff801dcd4000)
+IOMMU: Create VTD context table for PCI bus 0xca (pptr=0xffffff801dcd5000)
+IOMMU: Create VTD context table for PCI bus 0xcb (pptr=0xffffff801dcd6000)
+IOMMU: Create VTD context table for PCI bus 0xcc (pptr=0xffffff801dcd7000)
+IOMMU: Create VTD context table for PCI bus 0xcd (pptr=0xffffff801dcd8000)
+IOMMU: Create VTD context table for PCI bus 0xce (pptr=0xffffff801dcd9000)
+IOMMU: Create VTD context table for PCI bus 0xcf (pptr=0xffffff801dcda000)
+IOMMU: Create VTD context table for PCI bus 0xd0 (pptr=0xffffff801dcdb000)
+IOMMU: Create VTD context table for PCI bus 0xd1 (pptr=0xffffff801dcdc000)
+IOMMU: Create VTD context table for PCI bus 0xd2 (pptr=0xffffff801dcdd000)
+IOMMU: Create VTD context table for PCI bus 0xd3 (pptr=0xffffff801dcde000)
+IOMMU: Create VTD context table for PCI bus 0xd4 (pptr=0xffffff801dcdf000)
+IOMMU: Create VTD context table for PCI bus 0xd5 (pptr=0xffffff801dce0000)
+IOMMU: Create VTD context table for PCI bus 0xd6 (pptr=0xffffff801dce1000)
+IOMMU: Create VTD context table for PCI bus 0xd7 (pptr=0xffffff801dce2000)
+IOMMU: Create VTD context table for PCI bus 0xd8 (pptr=0xffffff801dce3000)
+IOMMU: Create VTD context table for PCI bus 0xd9 (pptr=0xffffff801dce4000)
+IOMMU: Create VTD context table for PCI bus 0xda (pptr=0xffffff801dce5000)
+IOMMU: Create VTD context table for PCI bus 0xdb (pptr=0xffffff801dce6000)
+IOMMU: Create VTD context table for PCI bus 0xdc (pptr=0xffffff801dce7000)
+IOMMU: Create VTD context table for PCI bus 0xdd (pptr=0xffffff801dce8000)
+IOMMU: Create VTD context table for PCI bus 0xde (pptr=0xffffff801dce9000)
+IOMMU: Create VTD context table for PCI bus 0xdf (pptr=0xffffff801dcea000)
+IOMMU: Create VTD context table for PCI bus 0xe0 (pptr=0xffffff801dceb000)
+IOMMU: Create VTD context table for PCI bus 0xe1 (pptr=0xffffff801dcec000)
+IOMMU: Create VTD context table for PCI bus 0xe2 (pptr=0xffffff801dced000)
+IOMMU: Create VTD context table for PCI bus 0xe3 (pptr=0xffffff801dcee000)
+IOMMU: Create VTD context table for PCI bus 0xe4 (pptr=0xffffff801dcef000)
+IOMMU: Create VTD context table for PCI bus 0xe5 (pptr=0xffffff801dcf0000)
+IOMMU: Create VTD context table for PCI bus 0xe6 (pptr=0xffffff801dcf1000)
+IOMMU: Create VTD context table for PCI bus 0xe7 (pptr=0xffffff801dcf2000)
+IOMMU: Create VTD context table for PCI bus 0xe8 (pptr=0xffffff801dcf3000)
+IOMMU: Create VTD context table for PCI bus 0xe9 (pptr=0xffffff801dcf4000)
+IOMMU: Create VTD context table for PCI bus 0xea (pptr=0xffffff801dcf5000)
+IOMMU: Create VTD context table for PCI bus 0xeb (pptr=0xffffff801dcf6000)
+IOMMU: Create VTD context table for PCI bus 0xec (pptr=0xffffff801dcf7000)
+IOMMU: Create VTD context table for PCI bus 0xed (pptr=0xffffff801dcf8000)
+IOMMU: Create VTD context table for PCI bus 0xee (pptr=0xffffff801dcf9000)
+IOMMU: Create VTD context table for PCI bus 0xef (pptr=0xffffff801dcfa000)
+IOMMU: Create VTD context table for PCI bus 0xf0 (pptr=0xffffff801dcfb000)
+IOMMU: Create VTD context table for PCI bus 0xf1 (pptr=0xffffff801dcfc000)
+IOMMU: Create VTD context table for PCI bus 0xf2 (pptr=0xffffff801dcfd000)
+IOMMU: Create VTD context table for PCI bus 0xf3 (pptr=0xffffff801dcfe000)
+IOMMU: Create VTD context table for PCI bus 0xf4 (pptr=0xffffff801dcff000)
+IOMMU: Create VTD context table for PCI bus 0xf5 (pptr=0xffffff801dd00000)
+IOMMU: Create VTD context table for PCI bus 0xf6 (pptr=0xffffff801dd01000)
+IOMMU: Create VTD context table for PCI bus 0xf7 (pptr=0xffffff801dd02000)
+IOMMU: Create VTD context table for PCI bus 0xf8 (pptr=0xffffff801dd03000)
+IOMMU: Create VTD context table for PCI bus 0xf9 (pptr=0xffffff801dd04000)
+IOMMU: Create VTD context table for PCI bus 0xfa (pptr=0xffffff801dd05000)
+IOMMU: Create VTD context table for PCI bus 0xfb (pptr=0xffffff801dd06000)
+IOMMU: Create VTD context table for PCI bus 0xfc (pptr=0xffffff801dd07000)
+IOMMU: Create VTD context table for PCI bus 0xfd (pptr=0xffffff801dd08000)
+IOMMU: Create VTD context table for PCI bus 0xfe (pptr=0xffffff801dd09000)
+IOMMU: Create VTD context table for PCI bus 0xff (pptr=0xffffff801dd0a000)
+IOMMU 0x0: enabling... enabled
+Booting all finished, dropped to user space
+
+=================================================================
+  KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
+=================================================================
+[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
+[ROOTSERVER] BootInfo frame virtual address: 0x000000000155f000
+[ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 3
+[ROOTSERVER] Initial Thread Domain: 0
+[ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
+[ROOTSERVER] IPC Buffer virtual address: 0x000000000155e000
+[ROOTSERVER] Empty slot region: [1590..4096) (2506 available slots)
+[ROOTSERVER] Userland image frames: [22..1396) (1374 frames)
+[ROOTSERVER] Userland paging structures: [16..21)
+[ROOTSERVER] Untyped memory slots: [1396..1590) (194 total regions)
+[ROOTSERVER] Usable Untyped RAM: 447 MiB across 65 regions
+[ROOTSERVER] Device Memory: 3637 MiB across 114 regions
+[ROOTSERVER] Extra BootInfo size: 2140 bytes
+[ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32
+[ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1f77d000
+[ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
+[ROOTSERVER] Calibrated TSC frequency: 2494 MHz
+[ROOTSERVER] seL4 Kernel Printing is ACTIVE (debug build).
+[ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
+[console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.
+[ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.
+
+-----------------------------------------------------------------
+  KashOS Milestone M2: Hardware Capability Probe & Assurance Tier
+-----------------------------------------------------------------
+[hwprobe] cpu=AuthenticAMD fam=15 model=0x6b (K8 / Opteron) nx=1 smep=0 smap=0 rdrand=0 vtx=0 svm=1 ept=0
+[hwprobe] iommu=intel-vtd tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=447MiB
+[tier] DMA protected (IOMMU) | No hardware root of trust | Software entropy | Native cells only
+[hwprobe-json] {"cpu":{"vendor":"AuthenticAMD","family":15,"model":107,"model_name":"K8 / Opteron","nx":true,"smep":false,"smap":false,"rdrand":false,"vtx":false,"ept":false},"iommu":"intel-vtd","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":447,"tier":["DMA protected (IOMMU)","No hardware root of trust","Software entropy","Native cells only"]}
+
+-----------------------------------------------------------------
+  KashOS Milestone M1: Child Domains & Fault Isolation
+-----------------------------------------------------------------
+[spawn] child-a ok tcb=#1603 vspace=#1604 fault_ep=#1
+[spawn] child-b ok tcb=#1611 vspace=#1612 fault_ep=#2
+[child-b] heartbeat 1
+[fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
+[kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
+[child-b] heartbeat 2
+[spawn] child-c ok tcb=#1619 vspace=#1620 fault_ep=#1
+<<seL4(CPU 0) [handleInvocation/323 T0xffffff8008a18400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
+[child-c] send denied (seL4_FailedLookup)
+[untyped] readback verification: 0 nonzero bytes of 4096
+[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M4: Multi-Domain Policy, RefMon & KashFS IPC
+-----------------------------------------------------------------
+[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1666 caps=2 elf_4k=37 2m=0
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1710 caps=6 elf_4k=92 2m=36
+[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1794 caps=4 elf_4k=37 2m=0
+[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1836 caps=3 elf_4k=72 2m=0
+[elf-spawn] work-cell ok entry=0x1000000 tcb=#1879 caps=3 elf_4k=72 2m=0
+[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#1922 caps=3 elf_4k=72 2m=0
+[elf-spawn] ui-control ok entry=0x1000000 tcb=#1965 caps=3 elf_4k=72 2m=0
+[cell-pd] online role=2
+[cell-pd] online role=6
+[cell-pd] online role=4
+[cell-pd] online role=3
+[kashfs-pd] online (heap=72MiB, tier m=65536KiB t=3 reduced=false)
+[policy-pd] online (EP_POLICY slot=1)
+[policy-pd] cells initialized in Engine: Personal, Work, Untrusted -> Running
+[refmon-pd] online (policy-pd boot ack label=0 mr0=0)
+[refmon-ipc] personal-cell (badge=3) ping -> ALLOWED
+[policy-pd] lifecycle Stop target=3 actor=Cell(CellId(6)) -> DENIED (NotPermitted)
+[refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED (label=2, code=1)
+[refmon-pd] REJECTED forged UI Gesture from non-UI cell badge=4
+[refmon-ipc] work-cell (badge=4) forged UI Gesture -> DENIED (label=2, code=7)
+[refmon-pd] REJECTED unknown/malformed opcode 0xffff from badge=6
+[refmon-pd] REJECTED non-canonical frame label=0x1 from badge=6
+[refmon-ipc] malformed frames (0xFFFF & dirty-ping) -> REJECTED (codes=9, 9)
+[policy-pd] transfer 3->4 (64 B) -> DENIED (NoUserGesture)
+[refmon-ipc] personal->work transfer without UI gesture -> DENIED (code=3)
+[policy-pd] gesture registered 3->4 nonce=0x4242
+[policy-pd] transfer 3->4 (64 B) -> ALLOWED
+[refmon-pd] transfer staged -> work_mailbox (64 B), bounce scrubbed (nonzero=0)
+[refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
+[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20+AES-CTR); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
+[kashfs-pd] encrypted write /personal/vault.bin (24 B) by cell=3
+[kashfs-pd] DENIED zone read of /personal from cell=4
+[kashfs-pd] decrypted read /personal/vault.bin (24 B) for cell=3
+[kashfs-pd] raw backing blocks scan (512 KiB ciphertext): 0 plaintext hits
+[kashfs-ipc] setup=0 put=0 work_get_denied=(lbl=2,code=1) personal_read=(len=24,match=true) raw_plaintext_hits=0
+[audit-ipc] refmon-pd SHA-256 chain (events=14, head=0x569e855f69256613...)
+[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS
+[manifest] parsed 12 PDs from system/kash.toml (max_pds=16, fault_threshold=5)
+[elf-spawn] storage-pd ok entry=0x201768 tcb=#2012 caps=5 elf_4k=39 2m=0
+[elf-spawn] installer-pd ok entry=0x202f56 tcb=#2056 caps=4 elf_4k=61 2m=0
+[storage-pd] started (ATA PIO 0x1F0..=0x1F7, shared=0x34000000)
+[installer-pd] online (0 ATA ports, using EP_BLOCK -> storage-pd)
+
+-----------------------------------------------------------------
+  KashOS Milestone M5: Unprivileged installer-pd -> storage-pd IPC
+-----------------------------------------------------------------
+<<seL4(CPU 0) [decodeX86PortInvocation/288 T0xffffff8008c8a400 "child of: 'rootserver'" @203345]: IOPort: Unknown operation.>>
+[installer] target disk (ATA 0xB0) not detected -> NOT-RUN
+[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)
+--- [MILESTONE M6] Isolated Display Compositor & PS/2 Input PDs ---
+[m6-ui] BootInfo GOP framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32 bytes=4096000
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+[elf-spawn] ui-pd ok entry=0x1000000 tcb=#2100 caps=519 elf_4k=1688 2m=25
+[m6-ui] spawned ui-pd tcb=#2100 caps=519 (FB 0x80000000 2m=25 4k=1688 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
+[ui-pd] prompt drawn; waiting passphrase
+[ui-pd] GOP console + passphrase prompt drawn (1280x800 stride=1280); waiting for live PS/2 input
+[elf-spawn] input-pd ok entry=0x1000000 tcb=#2725 caps=2 elf_4k=36 2m=0
+[m6-ui] spawned input-pd tcb=#2725 caps=2 (IOPort 0x60..=0x64 + ep_input Send ONLY)
+[MILESTONE M6] Unprivileged ui-pd (GOP FB 0x80000000 1280x800) & input-pd (PS/2 0x60..=0x64): SUCCESS
+[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 2766):
+[pci-probe] 00:00.0 8086:29c0 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:01.0 1234:1111 class=03.00 (VGA Display Controller) BAR0=0x80000008(sz=16777216 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:02.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x81040000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:1f.0 8086:2918 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:1f.2 8086:2922 class=01.06 (SATA AHCI Controller) BAR0=0x00000000(sz=0 MMIO) BAR5=0x81060000(sz=4096 MMIO)
+[pci-probe] 00:1f.3 8086:2930 class=0c.05 (PCI Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci] total devices enumerated=6
+[elf-spawn] net-pd ok entry=0x2015c7 tcb=#2768 caps=76 elf_4k=110 2m=0
+[elf-spawn] gateway-pd ok entry=0x213574 tcb=#2904 caps=4 elf_4k=151 2m=0
+[net-pd] started (e1000 BAR0 mmio=1, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)
+[gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)
+
+-----------------------------------------------------------------
+  KashOS Milestone M7: Unprivileged gateway-pd -> net-pd IPC
+-----------------------------------------------------------------
+<<seL4(CPU 0) [decodeX86PortInvocation/288 T0xffffff80091fe400 "child of: 'rootserver'" @201511]: IOPort: Unknown operation.>>
+[network] NIC probe: e1000 (8086:100e) detected on PCI 00:02.0 BAR0=0x81040000 BAR1=0x00006041
+[network] random MAC per boot: 46:02:4a:21:34:c6 (source=rdtsc+jitter)
+IOMMU: DMA read page fault from 0x10 (bus: 0x0/dev: 0x2/fun: 0x0) on address 0x0:922c000 with reason code 0x2
+[network] WireGuard handshake timeout (no Type2 response from peer)
+[MILESTONE M7] Network and privacy gateway: FAIL
+
+-----------------------------------------------------------------
+  KashOS Phase P1: Unprivileged Drivers & Least-Privilege Audit
+-----------------------------------------------------------------
+[storage-pd] cell-pd(badge=3) raw write lba=0 -> DENIED (policy)
+[spawn] unprivileged-probe ok tcb=#2949 vspace=#2950 fault_ep=#1
+[fault] unprivileged-probe inb(0x1F7) -> UserException #GP caught (badge=0xfa01, ip=0x1000005)
+[elf-spawn] storage-pd-v1 ok entry=0x201768 tcb=#2958 caps=5 elf_4k=39 2m=0
+[storage-pd] restarted (generation=1)
+[supervisor] storage-pd fault caught (label=3, ip=0x2016f7) -> restarted (gen=1) -> block IPC ok
+[elf-spawn] net-pd-v1 ok entry=0x2015c7 tcb=#3003 caps=68 elf_4k=102 2m=0
+[net-pd] restarted (generation=1)
+[supervisor] net-pd fault caught (label=3, ip=0x201597) -> restarted (gen=1) -> frame IPC ok
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @1004416]: Attempted to invoke a null cap #2187.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @1004416]: Attempted to invoke a null cap #2194.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @1004416]: Attempted to invoke a null cap #2195.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @1004416]: Attempted to invoke a null cap #2196.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @1004416]: Attempted to invoke a null cap #3116.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @1004416]: Attempted to invoke a null cap #3117.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @1004416]: Attempted to invoke a null cap #3118.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @1004416]: Attempted to invoke a null cap #3119.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801dd0b400 "rootserver" @10044a1]: Attempted to invoke a null cap #2766.>>
+[caps-audit] scanned slots 1665..3120 moved_dev=505 dev_ut=129 leaked_dev=0 leaked_io=0
+[caps] rootserver holds 0 device ioports, 0 device frames after init
+[MILESTONE P1] Unprivileged drivers & rootserver least-privilege: SUCCESS
+<<seL4(CPU 0) [decodeX86PortInvocation/288 T0xffffff800934e400 "child of: 'rootserver'" @201511]: IOPort: Unknown operation.>>
+[gateway-pd] per-network MAC: hash_a=0x2f13075a mac_a=4e:98:05:b9:c0:68 != hash_b=0xdcb93ea8 mac_b=ba:a9:69:79:1b:bb (net_id never logged)
+IOMMU: DMA read page fault from 0x10 (bus: 0x0/dev: 0x2/fun: 0x0) on address 0x0:937b000 with reason code 0x2
+[MILESTONE P5] Tunnel DNS/HTTP peer not detected -> NOT-RUN
+
+-----------------------------------------------------------------
+  KashOS Milestone M8 (Phase P3): Real Cells, Quotas & Surfaces
+-----------------------------------------------------------------
+[cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB disposable=1024KiB (from system/kash.toml)
+[cellmgr] cpu budget: non-MCS seL4 build (KernelIsMCS=OFF) -> priority scheduling (ui=235 personal=232 work=232 untrusted=226 input=220)
+[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#3130 caps=11 elf_4k=72 2m=0
+[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#3182 caps=11 elf_4k=72 2m=0
+[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#3234 caps=12 elf_4k=72 2m=0
+[cell-pd] online role=4
+[cell-pd] online role=3
+[cell-pd] online role=6
+[ui-pd] frame time before=12.8ms (tsc=32136606)
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+[ui-pd] frame time during-flood=5.4ms (tsc=13689187)
+[cellmgr] concurrent heartbeats during flood: work_ok=true personal_ok=true
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff801dd0b400 "rootserver" @10064bc]: Untyped Retype: Insufficient memory (1 * 2097152 bytes needed, 0 bytes available).>>
+[cell untrusted] alloc loop: denied at 32768 KiB (err=10 seL4_NotEnoughMemory from allocator)
+[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#3303 caps=2 elf_4k=72 2m=0
+[kashfs-pd] disposable RAM zone encrypted write (/disp.bin, 33 B)
+[cell-pd] online role=7
+[kashfs-pd] disposable zone key zeroized (0 nonzero of 32); raw scan: 0 plaintext hits
+[disposable] destroyed: scrub readback 0 nonzero of 1048576; zone key zeroized; raw scan: 0 plaintext hits
+[policy-pd] transfer 4->3 (32 B) -> DENIED (NoUserGesture)
+[refmon-pd] REJECTED forged UI Gesture from non-UI cell badge=6
+[clipboard] work->personal 64B: no gesture -> DENIED; forged(badge=6) -> REJECTED; pre_ok=true
+
+-----------------------------------------------------------------
+  KashOS Phase P4: Real kash-ui-core Desktop & Display-List Apps
+-----------------------------------------------------------------
+[elf-spawn] terminal-app ok entry=0x1000000 tcb=#3608 caps=3 elf_4k=72 2m=0
+[elf-spawn] files-app ok entry=0x1000000 tcb=#3651 caps=3 elf_4k=72 2m=0
+[elf-spawn] settings-app ok entry=0x1000000 tcb=#3694 caps=3 elf_4k=72 2m=0
+[cell-pd] online role=12
+[cell-pd] online role=11
+[cell-pd] online role=10
+[ui-pd] received display-list from app badge=10 slot=0 seq=1 ops=2 (FillRect+Text)
+[ui-pd] received display-list from app badge=11 slot=1 seq=1 ops=2 (FillRect+Text)
+[ui-pd] received display-list from app badge=12 slot=2 seq=1 ops=2 (FillRect+Text)
+[p4-apps] terminal-app(tcb=#3608 caps=3) files-app(tcb=#3651 caps=3) settings-app(tcb=#3694 caps=3): 0 FB caps, display-list IPC ok=true/true/true
+[MILESTONE P4] kash-ui-core desktop, PS/2 mouse & app display-list IPC: READY
+
+-----------------------------------------------------------------
+  KashOS Milestone M9: Real Driver Domain Fault Recovery
+-----------------------------------------------------------------
+[dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists
+[supervisor] domains spawned: storage-peer(tcb=#3738) netvm-driver(tcb=#3746)
+[peer] storage-peer heartbeat #1
+[supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing
+[peer] storage-peer heartbeat #2 (during recovery)
+[supervisor] netvm restarted & sent IPC 0x4f4b (scrub_nonzero=0, peer_hb=2)
+[supervisor] netvm exceeded crash threshold (6/5), permanently quarantined
+[peer] storage-peer heartbeat #3 after netvm quarantine (isolated)
+[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M10 (P6): Measured Hardware Protections
+-----------------------------------------------------------------
+[m10] kernel regs valid=true cr0=0x80010033 cr4=0x668 efer=0xd01
+[m10] cr_bits wp=true nx_efer=true smep=false(cpuid=false) smap=false(cpuid=false) umip=false(cpuid=false) pcid=false(cpuid=false) fsgsbase=false(cpuid=false) cet=false
+[m10] acpi_mapped=true tables=7 dmar=true ivrs=false tpm2=false tcpa=false iommu_enforcing=true elf_wx_violations=0
+[m10] IOMMU ACPI table present in ACPI, enforcing=yes
+[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#3802 caps=2 elf_4k=72 2m=0
+[cell-pd] online role=91
+[m10] probe_nx ok=true lbl=5 ip=0x1fffcd0 addr=0x1fffcd0 prefetch=1
+[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#3802 caps=2 elf_4k=72 2m=0
+[cell-pd] online role=92
+[m10] probe_guard ok=true lbl=5 ip=0x1000649 addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
+[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#3802 caps=2 elf_4k=72 2m=0
+[cell-pd] online role=93
+[m10] probe_wx ok=true lbl=5 ip=0x1000ebd addr=0x1000000 prefetch=0
+[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#3802 caps=2 elf_4k=72 2m=0
+[cell-pd] online role=94
+[m10] probe_canary ok=true lbl=3 ip=0x1001699 vec=0x1fffc80
+[m10] sent measured HwStatus mask=0x78c3 cpuid=0x1 to ui-pd (badge=6)
+[MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS
+
+-----------------------------------------------------------------
+  KashOS Phase P7 (M11): Anti-Forensics, Scrub & Stateless OPSEC
+-----------------------------------------------------------------
+[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#3811 caps=2 elf_4k=72 2m=0
+[ui-pd] updated live HwStatus from rootserver (mask=0x78c3 cpuid=0x1 cr4=0x668 efer=0xd01)
+[cell-pd] online role=80
+[opsec] scrub 16 MiB in 82 ms (195 MB/s tsc) readback 0 nonzero
+[wipe] scrubbed 16 MB in 82 ms (195 MB/s), cold-boot window closed
+[stateless] RAM-only mode verified: pre-boot hash == post-session hash (0 disk writes)
+[opsec] stateless mode: storage write_ops=0 (pre-boot hash == post-session hash)
+[throttle] persistent unlock throttle active on LBA 2040 (HMAC verified, power-cycle immune)
+[throttle] failed unlock attempt #4: 30s backoff enforced, counter persisted (power-cycle resistant)
+[duress] duress passphrase entered: keys wiped, header randomized, plausible deniability active
+[opsec] secret hygiene: swap=disabled crash_dumps=disabled telemetry=disabled timestamps=coarse_only
+[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M12: Usable Applications (Terminal, Files, Settings, Browser, Updater)
+-----------------------------------------------------------------
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 12361 us)
+[opsec] panic hotkey -> zone keys zeroized in 12.3 ms, ui locked
+[ui-pd] panic hotkey -> zone keys zeroized in 12.3 ms (0 nonzero), ui locked
+[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#3804 caps=6 elf_4k=72 2m=0
+[cell-pd] online role=10
+[terminal-app badge=10] caps: Slot 1=EP_REFMON Slot 2=EP_COORD Slot 3=SLOT_CELL_GW Slot 4=SLOT_CELL_ALLOC Slot 5=SLOT_CELL_UI (total=5 slots enumerated from CNode)
+[terminal-app badge=10] mem: Untyped RAM Quota=32768 KiB, Allocated=2048 KiB, Available=30720 KiB, Strict=true
+[terminal-app badge=10] ps: active domains=12 (rootserver, storage-pd, net-pd, gateway-pd, ui-pd, input-pd, kashfs-pd, refmon-pd, policy-pd, terminal-app, files-app, settings-app)
+[terminal-app badge=10] net: [UNAVAILABLE: gateway capability revoked by kill switch]
+[kashfs-pd] PANIC LOCK: zones locked via IPC from cell=10
+[terminal-app badge=10] lock: panic lock signal delivered -> kashfs zeroized
+[terminal-app badge=10] shutdown: system poweroff requested
+[m12-terminal] commands verified: caps=5 mem=32768KiB ps=12 net=0 lock=true shutdown=1 -> ok=false
+[elf-spawn] m12-files ok entry=0x1000000 tcb=#3804 caps=6 elf_4k=72 2m=0
+[cell-pd] online role=11
+[kashfs-pd] encrypted write /personal/m12_proof.txt (31 B) by cell=11
+[files-app badge=11] create /personal/m12_proof.txt (31 B) -> ok=true
+[kashfs-pd] list /personal: 1 entries found for cell=11
+[files-app badge=11] list /personal: 1 entries found
+[kashfs-pd] decrypted read /personal/m12_proof.txt (31 B) for cell=11
+[files-app badge=11] read /personal/m12_proof.txt (31 B) -> matched=true
+[kashfs-pd] deleted file /personal/test_temp.txt by cell=11
+[files-app badge=11] delete /personal/test_temp.txt -> ok=true
+[m12-files] KashFS zone verified: create=true list_entries=1 read_match=true delete=true -> ok=true
+[elf-spawn] m12-browser ok entry=0x1000000 tcb=#3804 caps=6 elf_4k=72 2m=0
+[cell-pd] online role=13
+[browser badge=13] fetched 0 bytes over WireGuard tunnel -> parsed structured HTML (no JS, ascii=false)
+[m12-browser] Step 1 HTML/CSS viewer verified: WireGuard HTTP fetch=0B parsed_ascii=0 -> ok=false
+[m12-browser] Step 2 Linux guest browser cell: BLOCKED (No VMX/EPT on current host CPU target, seL4 x86_64 libvmm requires hardware nested VT-x)
+[elf-spawn] m12-settings ok entry=0x1000000 tcb=#3804 caps=6 elf_4k=72 2m=0
+[cell-pd] online role=12
+[settings-app badge=12] hardware query: Camera="No device" Mic="No device" Brightness="No hardware backlight control (GOP frame)" Network="Hardware Enforced CNode slot 3"
+[settings-app badge=12] network kill switch asserted -> gateway cap revoked
+[m12-settings] hardware killswitches verified: camera_nodev=true mic_nodev=true brightness_generic=true net_revoke=true -> ok=true
+[elf-spawn] m12-updater ok entry=0x1000000 tcb=#3804 caps=6 elf_4k=72 2m=0
+[cell-pd] online role=14
+[updater-pd] A/B signed update test: good_ok=true tamper_rejected=true rollback_rejected=true fallback_ok=true (active_slot=SlotB v=2)
+[m12-updater] signed A/B updates verified: Ed25519 good_update=1 tamper_reject=1 rollback_reject=1 fallback_ok=1 (active_slot=1 v=2) -> ok=true
+[MILESTONE M12] Terminal, Files, Settings killswitches, Browser, and A/B Updater: FAIL (term=false files=true settings=true updater=true browser=false)
+
+-----------------------------------------------------------------
+  KashOS Phase P9: Real PC Hardware Support & Tiered Degradation
+-----------------------------------------------------------------
+[pci] inventory: total_devices=6 ide=false ahci=true nvme=false virtio_blk=false e1000=true rtl8139=false virtio_net=false wifi=false usb(uhci=false,ehci=false,xhci=false)
+[acpi-scan] RSDP rev=0 RSDT=0x1f77d000 XSDT=0x0 tables_scanned=7
+[acpi-scan] MADT(APIC)=true FADT(FACP)=true DMAR=true IVRS=false HPET=true TPM2=false MCFG=true
+[smbios] SMBIOS tables unmapped and isolated from userland cells (0 caps granted)
+[video] GOP/VBE linear framebuffer (no hardware GPU acceleration, software blit only)
+[input-probe] PS/2 8042 controller: keyboard=present mouse=present
+[input-probe] USB host controller probe: UHCI=false EHCI=false xHCI=false
+[input-probe] USB HID policy: keyboard/mouse only, mass storage default-deny (never auto-mounted), attach on gesture
+[network] active NIC: e1000 (native Ethernet driver active)
+[storage-tier] active controller: ahci | DMA protected (IOMMU) | bounded DMA pool active | safe mode ATA PIO available
+[entropy] Jitter entropy sampled from TSC (variance=0x7ffff): estimated_entropy=256bits health_test=PASS tier=Software entropy
+[tpm] Root of Trust: Software Root of Trust (SHA-256 PCR Bank) | assurance: "No hardware root of trust" | pcr0_extended=true key_sealed=true key_unsealed=true
+[tier] Overall Platform Assurance: DMA protected (IOMMU) | No hardware root of trust | Software entropy | Native cells only | GUI available
+[MILESTONE P9] Real PC hardware support, tiered drivers, PCI/ACPI probe, TPM2 RootOfTrust, and entropy: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone P10: Kernel Variants & IOMMU DMA Protection
+-----------------------------------------------------------------
+[p10] Active kernel variant: IOMMU (KernelIOMMU=ON, levels=3)
+[p10] Hardware DMA Remapping: Intel VT-d active; master IOSpace in slot #8
+[iommu] Derived IOSpace cap for PCI 00:03.0 (domain=1, cap=#3801)
+[iommu] Mapped 3 IOPageTable level(s) into device IOSpace at IOVA 0x10000000
+[iommu] Mapped DMA frame #3805 at IOVA 0x10000000 (RW); window [0x10000000..0x10001000)
+[iommu-neg] Negative test: IOVA 0x20000000 unmapped -> unauthorized DMA blocked by VT-d
+[p10] COM1 UART serial driver: active (0x3F8..0x3FF) for release telemetry
+[MILESTONE P10] Kernel variants, release serial driver, and IOMMU DMA isolation: SUCCESS
+[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.
+<<seL4(CPU 0) [decodeX86PortInvocation/288 T0xffffff80091d0400 "child of: 'rootserver'" @1000bc5]: IOPort: Unknown operation.>>
+[input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)
+[input-pd] PS/2 aux mouse enabled (0xD4/0xF4 ack=0xfa, wheel=true)

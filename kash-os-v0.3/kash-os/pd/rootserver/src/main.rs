@@ -31,6 +31,7 @@ mod opsec;
 mod p4_desktop;
 mod p5_net;
 mod p9_hardware;
+mod p10_iommu;
 mod hwprobe;
 mod protections;
 mod refmon;
@@ -240,26 +241,47 @@ pub unsafe fn spawn_child_domain(
 /// The Rust entry point for the seL4 Initial Thread.
 #[no_mangle]
 pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
-    println!("\n=================================================================");
-    println!("  KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)");
-    println!("=================================================================");
-
     // Fail-closed sanity check: bootinfo pointer must be non-null and page-aligned.
     if bi_addr == 0 || (bi_addr & 0xFFF) != 0 {
-        println!("[FATAL] Invalid seL4_BootInfo pointer received: 0x{:016x}", bi_addr);
         loop { core::hint::spin_loop(); }
     }
 
     // SAFETY: bi_addr is passed by seL4 in RDI and points to a mapped 4 KiB frame
     // containing the valid seL4_BootInfo structure.
     let bi = unsafe { &*(bi_addr as *const BootInfo) };
+    let ipc = unsafe { &mut *bi.ipc_buffer };
+
+    let iopt_levels = if bi.num_iopt_levels == usize::MAX { 0 } else { bi.num_iopt_levels };
+    let has_iommu = iopt_levels > 0;
+    crate::syscall::set_iommu_enabled(has_iommu);
+
+    // Register COM1 serial capability (0x3F8..=0x3FF) immediately so that all
+    // user-visible output works in release builds without relying on seL4 debug syscalls.
+    let mut root_dest_slot = bi.empty.start;
+    let com1_cap = root_dest_slot;
+    root_dest_slot += 1;
+    if unsafe {
+        crate::syscall::sel4_x86_ioport_control_issue(
+            crate::syscall::CAP_IO_PORT_CONTROL,
+            0x3F8,
+            0x3FF,
+            crate::syscall::CAP_INIT_THREAD_CNODE,
+            com1_cap,
+            64,
+            ipc,
+        )
+    }.is_ok() {
+        crate::console::register_com1_ioport(com1_cap);
+    }
+
+    println!("\n=================================================================");
+    println!("  KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)");
+    println!("=================================================================");
 
     if let Err(err) = bi.validate() {
         println!("[FATAL] seL4_BootInfo frame validation failed: {}", err);
         loop { core::hint::spin_loop(); }
     }
-
-    let iopt_levels = if bi.num_iopt_levels == usize::MAX { 0 } else { bi.num_iopt_levels };
     println!("[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).");
     println!("[ROOTSERVER] BootInfo frame virtual address: 0x{:016x}", bi_addr);
     println!("[ROOTSERVER] Node ID: {} | Num Nodes: {} | IOPT Levels: {}", bi.node_id, bi.num_nodes, iopt_levels);
@@ -318,6 +340,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     let mut kern_cr0: u64 = 0;
     let mut kern_cr4: u64 = 0;
     let mut kern_efer: u64 = 0;
+    let mut kernel_printing = false;
 
     if bi.extra_len > 0 {
         println!("[ROOTSERVER] Extra BootInfo size: {} bytes", bi.extra_len);
@@ -376,6 +399,10 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                             kern_cr0 = core::ptr::read_unaligned(data as *const u64);
                             kern_cr4 = core::ptr::read_unaligned(data.add(8) as *const u64);
                             kern_efer = core::ptr::read_unaligned(data.add(16) as *const u64);
+                            if len >= 32 {
+                                let kern_flags = core::ptr::read_unaligned(data.add(24) as *const u64);
+                                kernel_printing = (kern_flags & 1) != 0;
+                            }
                             boot_prot_valid = true;
                         }
                     }
@@ -399,6 +426,13 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         }
     }
 
+    crate::elf_spawn::set_kernel_printing_enabled(kernel_printing);
+    if kernel_printing {
+        println!("[ROOTSERVER] seL4 Kernel Printing is ACTIVE (debug build).");
+    } else {
+        println!("[ROOTSERVER] seL4 Kernel Printing is DISABLED (hardened release build).");
+    }
+
     // Verify IPC Buffer read/write capability.
     let ipc = unsafe { &mut *bi.ipc_buffer };
     let test_magic = 0x53454C345F4B4153; // "SEL4_KAS"
@@ -408,6 +442,8 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     } else {
         println!("[ROOTSERVER] IPC Buffer memory test: FAILED");
     }
+
+    println!("[console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.");
 
     if bi.init_thread_cnode_size_bits >= 10 && !bi.untyped.is_empty() {
         println!("[ROOTSERVER] seL4 Microkernel BootInfo parsing SUCCESS.");
@@ -442,13 +478,15 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         if cpu.has_ept { 1 } else { 0 },
     );
 
-    let dma_status = "DMA unprotected";
+    let dma_status = if has_iommu { "DMA protected (IOMMU)" } else { "DMA unprotected" };
     let trust_status = "No hardware root of trust";
     let entropy_status = if cpu.has_rdrand { "Hardware entropy" } else { "Software entropy" };
     let cell_status = if cpu.has_vtx { "Native+VM cells" } else { "Native cells only" };
+    let iommu_status = if has_iommu { "intel-vtd" } else { "absent" };
 
     println!(
-        "[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram={}MiB",
+        "[hwprobe] iommu={} tpm=absent secureboot=unverified fb=gop 1280x800x32 ram={}MiB",
+        iommu_status,
         ram_mib
     );
     println!(
@@ -457,7 +495,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     );
 
     println!(
-        "[hwprobe-json] {{\"cpu\":{{\"vendor\":\"{}\",\"family\":{},\"model\":{},\"model_name\":\"{}\",\"nx\":{},\"smep\":{},\"smap\":{},\"rdrand\":{},\"vtx\":{},\"ept\":{}}},\"iommu\":\"absent\",\"tpm\":\"absent\",\"secureboot\":\"unverified\",\"fb\":\"gop 1280x800x32\",\"ram_mib\":{},\"tier\":[\"{}\",\"{}\",\"{}\",\"{}\"]}}",
+        "[hwprobe-json] {{\"cpu\":{{\"vendor\":\"{}\",\"family\":{},\"model\":{},\"model_name\":\"{}\",\"nx\":{},\"smep\":{},\"smap\":{},\"rdrand\":{},\"vtx\":{},\"ept\":{}}},\"iommu\":\"{}\",\"tpm\":\"absent\",\"secureboot\":\"unverified\",\"fb\":\"gop 1280x800x32\",\"ram_mib\":{},\"tier\":[\"{}\",\"{}\",\"{}\",\"{}\"]}}",
         vendor_display,
         cpu.family,
         cpu.model,
@@ -468,6 +506,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         cpu.has_rdrand,
         cpu.has_vtx,
         cpu.has_ept,
+        iommu_status,
         ram_mib,
         dma_status,
         trust_status,
@@ -494,7 +533,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
     if let Some(idx) = chosen_untyped_idx {
         let untyped_cap = bi.untyped.start + idx;
-        let mut dest_slot = bi.empty.start;
+        let mut dest_slot = root_dest_slot;
 
         unwrap_or_halt!(
             unsafe { elf_spawn::ensure_root_high_vspace(untyped_cap, &mut dest_slot, ipc) },
@@ -816,6 +855,17 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 rsdt_paddr,
                 xsdt_paddr,
                 &cpu,
+            );
+        }
+
+        // Phase P10: Kernel Build Variants, Release Serial Driver, & IOMMU DMA Isolation
+        // -----------------------------------------------------------------
+        unsafe {
+            p10_iommu::run_phase_p10(
+                bi,
+                untyped_cap,
+                &mut dest_slot,
+                ipc,
             );
         }
 

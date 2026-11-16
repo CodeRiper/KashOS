@@ -4,6 +4,16 @@ target/
 build-sel4-test/CMakeFiles/
 build-sel4-test/CMakeTmp/
 
+build-sel4-debug/*
+!build-sel4-debug/kernel.elf
+!build-sel4-debug/kernel32.elf
+build-sel4-release/*
+!build-sel4-release/kernel.elf
+!build-sel4-release/kernel32.elf
+build-sel4-iommu/*
+!build-sel4-iommu/kernel.elf
+!build-sel4-iommu/kernel32.elf
+
 # Large disk images and virtual machines
 *.vdi
 *.img

@@ -7,6 +7,13 @@ struct DebugConsole;
 
 impl Write for DebugConsole {
     fn write_str(&mut self, s: &str) -> fmt::Result {
+        // SAFETY: Check if debug printing is permitted via IPC buffer user_data flag.
+        // In hardened release builds (KernelPrinting=OFF), SysDebugPutChar is not present
+        // in the microkernel and will trigger an UnknownSyscall fault; user_data=0 suppresses it.
+        let ipc = unsafe { &*(crate::syscall::IPC_BUFFER_VADDR as *const crate::syscall::IpcBuffer) };
+        if ipc.user_data != 1 {
+            return Ok(());
+        }
         for &b in s.as_bytes() {
             if b == b'\n' {
                 crate::syscall::sel4_debug_put_char(b'\r');
