@@ -16,8 +16,8 @@ Follow every step, record observed serial and display output, and log observatio
    - Video: VGA/VBE legacy framebuffer or UEFI GOP display.
 
 2. **Flash USB Installer:**
-   - **Linux / macOS:** `sudo ./tools/make_usb.sh kashos-uefi.img /dev/sdX`
-   - **Windows:** `.\tools\make_usb.ps1 -ImagePath kashos-uefi.img -DiskNumber <N>`
+   - **Linux / macOS:** `sudo ./tools/make_usb.sh kashos-usb.img /dev/sdX` (or `kashos-uefi.img`)
+   - **Windows:** `.\tools\make_usb.ps1 -ImagePath kashos-usb.img -DiskNumber <N>` (or `kashos-uefi.img`)
 
 ---
 

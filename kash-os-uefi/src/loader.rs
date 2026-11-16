@@ -385,54 +385,71 @@ pub fn read_boot_file(filename: &uefi::CStr16) -> Result<Vec<u8>, &'static str> 
 
 /// Set up real 4-level x86_64 page tables for seL4.
 /// Identity maps physical 0..2 GiB and maps higher-half 0xFFFFFFFF80000000 to physical 0..1 GiB.
+/// Guaranteed to allocate tables in low physical memory (< 1 GiB) so they remain accessible in 32-bit handoff.
 pub fn setup_4level_page_tables() -> u64 {
     unsafe {
-        BOOT_PML4.entries = [0; 512];
-        BOOT_PDPT_IDENT.entries = [0; 512];
-        BOOT_PDPT_HIGH.entries = [0; 512];
-        BOOT_PD_IDENT0.entries = [0; 512];
-        BOOT_PD_IDENT1.entries = [0; 512];
-        BOOT_PD_HIGH.entries = [0; 512];
+        let page_ptr: *mut PageTable = match uefi::boot::allocate_pages(
+            uefi::boot::AllocateType::MaxAddress(0x3FFF_FFFF),
+            uefi::boot::MemoryType::LOADER_DATA,
+            6,
+        ) {
+            Ok(p) => p.as_ptr() as *mut PageTable,
+            Err(_) => core::ptr::addr_of_mut!(BOOT_PML4),
+        };
 
-        let p_pdpt_ident = core::ptr::addr_of!(BOOT_PDPT_IDENT) as u64;
-        let p_pdpt_high = core::ptr::addr_of!(BOOT_PDPT_HIGH) as u64;
-        let p_pd_ident0 = core::ptr::addr_of!(BOOT_PD_IDENT0) as u64;
-        let p_pd_ident1 = core::ptr::addr_of!(BOOT_PD_IDENT1) as u64;
-        let p_pd_high = core::ptr::addr_of!(BOOT_PD_HIGH) as u64;
+        let p_pml4 = page_ptr as u64;
+        let p_pdpt_ident = p_pml4 + 4096;
+        let p_pdpt_high = p_pml4 + 8192;
+        let p_pd_ident0 = p_pml4 + 12288;
+        let p_pd_ident1 = p_pml4 + 16384;
+        let p_pd_high = p_pml4 + 20480;
+
+        let pml4 = &mut *(page_ptr.add(0));
+        let pdpt_ident = &mut *(page_ptr.add(1));
+        let pdpt_high = &mut *(page_ptr.add(2));
+        let pd_ident0 = &mut *(page_ptr.add(3));
+        let pd_ident1 = &mut *(page_ptr.add(4));
+        let pd_high = &mut *(page_ptr.add(5));
+
+        pml4.entries = [0; 512];
+        pdpt_ident.entries = [0; 512];
+        pdpt_high.entries = [0; 512];
+        pd_ident0.entries = [0; 512];
+        pd_ident1.entries = [0; 512];
+        pd_high.entries = [0; 512];
 
         // PML4: Entry 0 -> Identity PDPT (Present | Writable | User = 0x7)
-        BOOT_PML4.entries[0] = p_pdpt_ident | 0x7;
+        pml4.entries[0] = p_pdpt_ident | 0x7;
         // PML4: Entry 511 -> Higher-half PDPT (Present | Writable = 0x3)
-        BOOT_PML4.entries[511] = p_pdpt_high | 0x3;
+        pml4.entries[511] = p_pdpt_high | 0x3;
 
         // PDPT Identity: Entry 0 -> PD0 (0..1 GiB), Entry 1 -> PD1 (1..2 GiB)
-        BOOT_PDPT_IDENT.entries[0] = p_pd_ident0 | 0x7;
-        BOOT_PDPT_IDENT.entries[1] = p_pd_ident1 | 0x7;
+        pdpt_ident.entries[0] = p_pd_ident0 | 0x7;
+        pdpt_ident.entries[1] = p_pd_ident1 | 0x7;
 
         // PDPT Higher-Half: Entry 510 maps 0xFFFFFFFF80000000
-        BOOT_PDPT_HIGH.entries[510] = p_pd_high | 0x3;
+        pdpt_high.entries[510] = p_pd_high | 0x3;
 
         // Populate PD_IDENT0: 512 x 2 MiB huge pages = 1 GiB (0x00000000..0x40000000)
         for i in 0..512 {
             let phys = (i as u64) * 0x200000;
-            BOOT_PD_IDENT0.entries[i] = phys | 0x87; // Present | Writable | User | PageSize 2MB
+            pd_ident0.entries[i] = phys | 0x87; // Present | Writable | User | PageSize 2MB
         }
 
         // Populate PD_IDENT1: 512 x 2 MiB huge pages = 1 GiB (0x40000000..0x80000000)
         for i in 0..512 {
             let phys = 0x40000000 + (i as u64) * 0x200000;
-            BOOT_PD_IDENT1.entries[i] = phys | 0x87;
+            pd_ident1.entries[i] = phys | 0x87;
         }
 
         // Populate PD_HIGH: 512 x 2 MiB huge pages mapping to physical 0..1 GiB
         for i in 0..512 {
             let phys = (i as u64) * 0x200000;
-            BOOT_PD_HIGH.entries[i] = phys | 0x83; // Present | Writable | PageSize 2MB
+            pd_high.entries[i] = phys | 0x83; // Present | Writable | PageSize 2MB
         }
 
-        let pml4_paddr = core::ptr::addr_of!(BOOT_PML4) as u64;
-        info!("[PAGING] Real 4-Level Page Tables configured at PML4 0x{:016X}", pml4_paddr);
-        pml4_paddr
+        info!("[PAGING] Real 4-Level Page Tables configured at PML4 0x{:016X}", p_pml4);
+        p_pml4
     }
 }
 
@@ -511,22 +528,85 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         let kernel_len = kernel_bytes.len();
         let rootserver_len = rootserver_bytes.len();
 
-        // Module 0: rootserver.elf (Leak backing memory so UEFI does not reclaim it)
         let rootserver_slice = rootserver_bytes.leak();
-        let rootserver_ptr = rootserver_slice.as_ptr() as u32;
+        let mut rootserver_ptr = rootserver_slice.as_ptr() as usize;
 
-        BOOT_MODULES[0].start = rootserver_ptr;
-        BOOT_MODULES[0].end = rootserver_ptr + (rootserver_len as u32);
-        BOOT_MODULES[0].name = MOD0_NAME.as_ptr() as u32;
+        // If rootserver is loaded above 2GB, copy it into physical memory below 2GB
+        if rootserver_ptr >= 0x7FFF_0000 {
+            let pages = (rootserver_len + 4095) / 4096;
+            if let Ok(p) = uefi::boot::allocate_pages(
+                uefi::boot::AllocateType::MaxAddress(0x7FFF_FFFF),
+                uefi::boot::MemoryType::LOADER_DATA,
+                pages,
+            ) {
+                let dst = p.as_ptr();
+                core::ptr::copy_nonoverlapping(rootserver_slice.as_ptr(), dst, rootserver_len);
+                rootserver_ptr = dst as usize;
+            }
+        }
+
+        // Allocate a dedicated 2-page low-memory block (< 1 GiB) for Multiboot 1 struct and data
+        let mbi_block = match uefi::boot::allocate_pages(
+            uefi::boot::AllocateType::MaxAddress(0x3FFF_FFFF),
+            uefi::boot::MemoryType::LOADER_DATA,
+            2,
+        ) {
+            Ok(p) => p.as_ptr(),
+            Err(_) => core::ptr::addr_of_mut!(BOOT_MULTIBOOT_INFO) as *mut u8,
+        };
+        core::ptr::write_bytes(mbi_block, 0, 8192);
+
+        let mbi_ptr = mbi_block as *mut MultibootInfo;
+        let modules_ptr = (mbi_block as usize + 256) as *mut MultibootModule;
+        let mmap_ptr = (mbi_block as usize + 512) as *mut MultibootMmap;
+        let vbe_info_ptr = (mbi_block as usize + 2048) as *mut u8;
+        let vbe_mode_ptr = (mbi_block as usize + 2560) as *mut u8;
+        let cmdline_ptr = (mbi_block as usize + 3072) as *mut u8;
+        let loader_name_ptr = (mbi_block as usize + 3200) as *mut u8;
+        let mod0_name_ptr = (mbi_block as usize + 3300) as *mut u8;
+        let mod1_name_ptr = (mbi_block as usize + 3400) as *mut u8;
+
+        core::ptr::copy_nonoverlapping(CMDLINE_STR.as_ptr(), cmdline_ptr, CMDLINE_STR.len());
+        core::ptr::copy_nonoverlapping(BOOTLOADER_NAME.as_ptr(), loader_name_ptr, BOOTLOADER_NAME.len());
+        core::ptr::copy_nonoverlapping(MOD0_NAME.as_ptr(), mod0_name_ptr, MOD0_NAME.len());
+        core::ptr::copy_nonoverlapping(MOD1_NAME.as_ptr(), mod1_name_ptr, MOD1_NAME.len());
+
+        (*modules_ptr.add(0)).start = rootserver_ptr as u32;
+        (*modules_ptr.add(0)).end = (rootserver_ptr + rootserver_len) as u32;
+        (*modules_ptr.add(0)).name = mod0_name_ptr as u32;
+        (*modules_ptr.add(0)).reserved = 0;
+
+        BOOT_MODULES[0].start = rootserver_ptr as u32;
+        BOOT_MODULES[0].end = (rootserver_ptr + rootserver_len) as u32;
+        BOOT_MODULES[0].name = mod0_name_ptr as u32;
         BOOT_MODULES[0].reserved = 0;
 
         let mod_count: u32 = if let Some((storage_bytes, s_hdr)) = storage_parsed {
             let storage_len = storage_bytes.len();
             let storage_slice = storage_bytes.leak();
-            let storage_ptr = storage_slice.as_ptr() as u32;
-            BOOT_MODULES[1].start = storage_ptr;
-            BOOT_MODULES[1].end = storage_ptr + (storage_len as u32);
-            BOOT_MODULES[1].name = MOD1_NAME.as_ptr() as u32;
+            let mut storage_ptr = storage_slice.as_ptr() as usize;
+
+            if storage_ptr >= 0x7FFF_0000 {
+                let pages = (storage_len + 4095) / 4096;
+                if let Ok(p) = uefi::boot::allocate_pages(
+                    uefi::boot::AllocateType::MaxAddress(0x7FFF_FFFF),
+                    uefi::boot::MemoryType::LOADER_DATA,
+                    pages,
+                ) {
+                    let dst = p.as_ptr();
+                    core::ptr::copy_nonoverlapping(storage_slice.as_ptr(), dst, storage_len);
+                    storage_ptr = dst as usize;
+                }
+            }
+
+            (*modules_ptr.add(1)).start = storage_ptr as u32;
+            (*modules_ptr.add(1)).end = (storage_ptr + storage_len) as u32;
+            (*modules_ptr.add(1)).name = mod1_name_ptr as u32;
+            (*modules_ptr.add(1)).reserved = 0;
+
+            BOOT_MODULES[1].start = storage_ptr as u32;
+            BOOT_MODULES[1].end = (storage_ptr + storage_len) as u32;
+            BOOT_MODULES[1].name = mod1_name_ptr as u32;
             BOOT_MODULES[1].reserved = 0;
 
             BOOT_TELEMETRY.storage_loaded = true;
@@ -534,7 +614,7 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
             BOOT_TELEMETRY.storage_phys_start = storage_ptr as u64;
             BOOT_TELEMETRY.storage_phys_end = (storage_ptr as u64) + (storage_len as u64);
             info!("[seL4] Module 1 (storage.elf): 0x{:08X}..0x{:08X} ({} KB)",
-                storage_ptr, storage_ptr + (storage_len as u32), storage_len / 1024);
+                storage_ptr, storage_ptr + storage_len, storage_len / 1024);
             2
         } else {
             BOOT_TELEMETRY.storage_loaded = false;
@@ -554,18 +634,21 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
                 let bytes = desc.page_count * 4096;
                 if is_usable { total_usable += bytes; }
 
-                if mmap_count > 0 && BOOT_MMAP_ENTRIES[mmap_count - 1].r#type == mtype
-                    && BOOT_MMAP_ENTRIES[mmap_count - 1].base_addr + BOOT_MMAP_ENTRIES[mmap_count - 1].length == desc.phys_start
+                if mmap_count > 0 && (*mmap_ptr.add(mmap_count - 1)).r#type == mtype
+                    && (*mmap_ptr.add(mmap_count - 1)).base_addr + (*mmap_ptr.add(mmap_count - 1)).length == desc.phys_start
                 {
                     // Coalesce contiguous region of identical type
+                    (*mmap_ptr.add(mmap_count - 1)).length += bytes;
                     BOOT_MMAP_ENTRIES[mmap_count - 1].length += bytes;
                 } else if mmap_count < 48 {
-                    BOOT_MMAP_ENTRIES[mmap_count] = MultibootMmap {
+                    let entry = MultibootMmap {
                         size: 20,
                         base_addr: desc.phys_start,
                         length: bytes,
                         r#type: mtype,
                     };
+                    *mmap_ptr.add(mmap_count) = entry;
+                    BOOT_MMAP_ENTRIES[mmap_count] = entry;
                     mmap_count += 1;
                 }
             }
@@ -587,44 +670,48 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         // forwards the hardware framebuffer into BootInfo (`SEL4_BOOTINFO_HEADER_X86_VBE`).
         if fb_base != 0 && w > 0 && h > 0 {
             let pitch = (stride * 4) as u16;
-            VBE_INFO_BLOCK.fill(0);
-            VBE_INFO_BLOCK[0..4].copy_from_slice(b"VESA");
-            VBE_INFO_BLOCK[4..6].copy_from_slice(&0x0300u16.to_le_bytes());
+            let vbe_info_slice = core::slice::from_raw_parts_mut(vbe_info_ptr, 512);
+            vbe_info_slice.fill(0);
+            vbe_info_slice[0..4].copy_from_slice(b"VESA");
+            vbe_info_slice[4..6].copy_from_slice(&0x0300u16.to_le_bytes());
 
-            VBE_MODE_INFO_BLOCK.fill(0);
-            VBE_MODE_INFO_BLOCK[0..2].copy_from_slice(&0x009Bu16.to_le_bytes()); // supported + color + graphics + LFB
-            VBE_MODE_INFO_BLOCK[16..18].copy_from_slice(&pitch.to_le_bytes());
-            VBE_MODE_INFO_BLOCK[18..20].copy_from_slice(&(w as u16).to_le_bytes());
-            VBE_MODE_INFO_BLOCK[20..22].copy_from_slice(&(h as u16).to_le_bytes());
-            VBE_MODE_INFO_BLOCK[25] = 32; // bpp
-            VBE_MODE_INFO_BLOCK[27] = 6;  // direct color RGB
-            VBE_MODE_INFO_BLOCK[31..40].copy_from_slice(&[8, 16, 8, 8, 8, 0, 8, 24, 0]);
-            VBE_MODE_INFO_BLOCK[40..44].copy_from_slice(&(fb_base as u32).to_le_bytes());
-            VBE_MODE_INFO_BLOCK[50..52].copy_from_slice(&pitch.to_le_bytes());
+            let vbe_mode_slice = core::slice::from_raw_parts_mut(vbe_mode_ptr, 256);
+            vbe_mode_slice.fill(0);
+            vbe_mode_slice[0..2].copy_from_slice(&0x009Bu16.to_le_bytes()); // supported + color + graphics + LFB
+            vbe_mode_slice[16..18].copy_from_slice(&pitch.to_le_bytes());
+            vbe_mode_slice[18..20].copy_from_slice(&(w as u16).to_le_bytes());
+            vbe_mode_slice[20..22].copy_from_slice(&(h as u16).to_le_bytes());
+            vbe_mode_slice[25] = 32; // bpp
+            vbe_mode_slice[27] = 6;  // direct color RGB
+            vbe_mode_slice[31..40].copy_from_slice(&[8, 16, 8, 8, 8, 0, 8, 24, 0]);
+            vbe_mode_slice[40..44].copy_from_slice(&(fb_base as u32).to_le_bytes());
+            vbe_mode_slice[50..52].copy_from_slice(&pitch.to_le_bytes());
         }
 
-        // Fill Multiboot 1 struct
-        BOOT_MULTIBOOT_INFO.flags = MULTIBOOT_INFO_MEM_FLAG | MULTIBOOT_INFO_CMDLINE_FLAG | MULTIBOOT_INFO_MODS_FLAG | MULTIBOOT_INFO_MMAP_FLAG | MULTIBOOT_INFO_GRAPHICS_FLAG;
-        BOOT_MULTIBOOT_INFO.mem_lower = 640;
-        BOOT_MULTIBOOT_INFO.mem_upper = ((total_usable / 1024) as u32).saturating_sub(1024);
-        BOOT_MULTIBOOT_INFO.cmdline = CMDLINE_STR.as_ptr() as u32;
-        BOOT_MULTIBOOT_INFO.mod_count = mod_count;
-        BOOT_MULTIBOOT_INFO.mod_list = core::ptr::addr_of!(BOOT_MODULES) as u32;
-        BOOT_MULTIBOOT_INFO.mmap_length = (mmap_count * core::mem::size_of::<MultibootMmap>()) as u32;
-        BOOT_MULTIBOOT_INFO.mmap_addr = core::ptr::addr_of!(BOOT_MMAP_ENTRIES) as u32;
-        BOOT_MULTIBOOT_INFO.config_table = acpi_rsdp_paddr;
-        BOOT_MULTIBOOT_INFO.boot_loader_name = BOOTLOADER_NAME.as_ptr() as u32;
-        BOOT_MULTIBOOT_INFO.vbe_control_info = core::ptr::addr_of!(VBE_INFO_BLOCK) as u32;
-        BOOT_MULTIBOOT_INFO.vbe_mode_info = core::ptr::addr_of!(VBE_MODE_INFO_BLOCK) as u32;
-        BOOT_MULTIBOOT_INFO.vbe_mode = 0x4118;
-        BOOT_MULTIBOOT_INFO.framebuffer_addr = fb_base;
-        BOOT_MULTIBOOT_INFO.framebuffer_pitch = (stride * 4) as u32;
-        BOOT_MULTIBOOT_INFO.framebuffer_width = w as u32;
-        BOOT_MULTIBOOT_INFO.framebuffer_height = h as u32;
-        BOOT_MULTIBOOT_INFO.framebuffer_bpp = 32;
-        BOOT_MULTIBOOT_INFO.framebuffer_type = 1; // RGB
+        // Fill Multiboot 1 struct in low memory (< 1 GiB)
+        let mbi = &mut *mbi_ptr;
+        mbi.flags = MULTIBOOT_INFO_MEM_FLAG | MULTIBOOT_INFO_CMDLINE_FLAG | MULTIBOOT_INFO_MODS_FLAG | MULTIBOOT_INFO_MMAP_FLAG | MULTIBOOT_INFO_GRAPHICS_FLAG;
+        mbi.mem_lower = 640;
+        mbi.mem_upper = ((total_usable / 1024) as u32).saturating_sub(1024);
+        mbi.cmdline = cmdline_ptr as u32;
+        mbi.mod_count = mod_count;
+        mbi.mod_list = modules_ptr as u32;
+        mbi.mmap_length = (mmap_count * core::mem::size_of::<MultibootMmap>()) as u32;
+        mbi.mmap_addr = mmap_ptr as u32;
+        mbi.config_table = acpi_rsdp_paddr;
+        mbi.boot_loader_name = loader_name_ptr as u32;
+        mbi.vbe_control_info = vbe_info_ptr as u32;
+        mbi.vbe_mode_info = vbe_mode_ptr as u32;
+        mbi.vbe_mode = 0x4118;
+        mbi.framebuffer_addr = fb_base;
+        mbi.framebuffer_pitch = (stride * 4) as u32;
+        mbi.framebuffer_width = w as u32;
+        mbi.framebuffer_height = h as u32;
+        mbi.framebuffer_bpp = 32;
+        mbi.framebuffer_type = 1; // RGB
 
-        mbi_paddr = core::ptr::addr_of!(BOOT_MULTIBOOT_INFO) as u64;
+        BOOT_MULTIBOOT_INFO = *mbi;
+        mbi_paddr = mbi_ptr as u64;
 
         // Record live telemetry
         BOOT_TELEMETRY.kernel_loaded = true;

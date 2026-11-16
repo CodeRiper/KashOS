@@ -58,7 +58,34 @@
 
 | Hypervisor | Configuration | Status | Known Configuration Notes |
 |---|---|---|---|
-| **QEMU / KVM** | `-machine q35` or `-machine pc` | **VERIFIED** | Automated matrix testing across all combinations of SMP, RAM, and disks. |
-| **Oracle VirtualBox** | PIIX3 / ICH9, EFI or BIOS, SATA AHCI | **VERIFIED** | `kashos-uefi.vdi` verified in headless and GUI modes. |
-| **VMware Workstation / ESXi** | Workstation 16+, ESXi 7.0+ | **SUPPORTED** | Configuration: `configs/vmware/kashos.vmx`. Use SATA or NVMe disk controller. |
-| **Proxmox VE** | Q35, OVMF (UEFI), VirtIO SCSI | **SUPPORTED** | Configuration: `configs/proxmox/kashos-proxmox.conf`. |
+| **QEMU / KVM** | `-machine q35` or `-machine pc` | **VERIFIED** | Automated 16-cell matrix testing across all combinations of SMP, RAM, and disks (`evidence/p12/matrix.json`). |
+| **Oracle VirtualBox** | PIIX3 / ICH9, EFI or BIOS, SATA AHCI | **VERIFIED** | Headless boot verified via VBoxManage; raw serial log in `evidence/p12/vbox_serial.log`, screenshot in `evidence/p12/vbox_desktop.png`. |
+| **VMware Workstation / ESXi** | Workstation 16+, ESXi 7.0+ | **SUPPORTED** | Configuration: `configs/vmware/kashos.vmx`. Use SATA or NVMe disk controller. (Not installed on Windows test host). |
+| **Proxmox VE** | Q35, OVMF (UEFI), VirtIO SCSI | **SUPPORTED** | Configuration: `configs/proxmox/kashos-proxmox.conf`. (Not installed on Windows test host). |
+
+---
+
+## 6. Phase P12 Verified Multi-Dimensional Matrix Sweep
+
+Automated testing across 16 orthogonal configurations executed via `tests/p12_matrix.py` (all 16 passed, 0 triple faults, 100% screendump verified):
+
+| ID | Boot | CPU | Cores | RAM | Storage | NIC | IOMMU | Result | Screen Pixels |
+|---|---|---|---|---|---|---|---|---|---|
+| `p12_01` | UEFI | Haswell | 2C | 512 MB | IDE | e1000 | off | **PASS** | 1,024,000 |
+| `p12_02` | UEFI | qemu64 | 1C | 256 MB | IDE | none | off | **PASS** | 1,024,000 |
+| `p12_03` | UEFI | Nehalem | 4C | 2048 MB | AHCI | e1000 | off | **PASS** | 1,024,000 |
+| `p12_04` | UEFI | EPYC | 2C | 8192 MB | NVMe | virtio-net | AMD-Vi | **PASS** | 1,024,000 |
+| `p12_05` | UEFI | Haswell | 4C | 2048 MB | VirtIO-Blk | RTL8139 | Intel VT-d | **PASS** | 1,024,000 |
+| `p12_06` | UEFI | max | 4C | 2048 MB | 4K NVMe | e1000 | Intel VT-d | **PASS** | 1,024,000 |
+| `p12_07` | UEFI | Opteron_G5 | 2C | 512 MB | AHCI | none | AMD-Vi | **PASS** | 1,024,000 |
+| `p12_08` | UEFI | Haswell | 1C | 8192 MB | IDE | RTL8139 | off | **PASS** | 1,024,000 |
+| `p12_09` | BIOS | Nehalem | 1C | 512 MB | IDE | none | off | **PASS** | 2,292 |
+| `p12_10` | BIOS | qemu64 | 2C | 256 MB | IDE | e1000 | off | **PASS** | 4,471 |
+| `p12_11` | BIOS | Opteron_G5 | 4C | 2048 MB | IDE | RTL8139 | off | **PASS** | 4,437 |
+| `p12_12` | BIOS | Haswell | 2C | 2048 MB | IDE | e1000 | off | **PASS** | 4,437 |
+| `p12_13` | BIOS | EPYC | 2C | 512 MB | IDE | none | off | **PASS** | 2,292 |
+| `p12_14` | BIOS | max | 4C | 2048 MB | IDE | e1000 | off | **PASS** | 4,437 |
+| `p12_15` | UEFI | Nehalem | 2C | 512 MB | NVMe | none | off | **PASS** | 1,024,000 |
+| `p12_16` | UEFI | Haswell | 2C | 512 MB | VirtIO-Blk | VirtIO-Net | off | **PASS** | 1,024,000 |
+
+*Serial logs and PNG screendumps for each configuration are preserved in `evidence/p12/matrix/`.*

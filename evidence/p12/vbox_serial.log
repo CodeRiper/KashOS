@@ -1,0 +1,37 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[ INFO]:  src\main.rs@022: ==================================================
+[ INFO]:  src\main.rs@023:      KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  
+[ INFO]:  src\main.rs@024: ==================================================
+[ INFO]:  src\main.rs@027: Locating GOP Graphics protocol...
+[ INFO]:  src\main.rs@044: Opened GOP exclusively
+[ INFO]:  src\main.rs@073: Display initialized: 1024x768 (stride: 1024, format: Bgr)
+[ INFO]:  src\main.rs@076: ==================================================
+[ INFO]:  src\main.rs@077:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
+[ INFO]:  src\main.rs@078: ==================================================
+[ INFO]: src\loader.rs@400: --------------------------------------------------
+[ INFO]: src\loader.rs@401:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
+[ INFO]: src\loader.rs@402: --------------------------------------------------
+[ INFO]: src\loader.rs@340: [BOOTLOADER] Read 2158432 bytes from EFI volume
+[ INFO]: src\loader.rs@268: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x000000000010041E, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@416: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 1 KB, Memsz: 32 KB)
+[ INFO]: src\loader.rs@416: [seL4] Segment: Phys 0x0010846F..0x00712A50 (Virt 0xFFFFFFFF8010846F, Filesz: 37 KB, Memsz: 6185 KB)
+[ INFO]: src\loader.rs@416: [seL4] Segment: Phys 0x008018F4..0x00A11800 (Virt 0xFFFFFFFF808018F4, Filesz: 2041 KB, Memsz: 2111 KB)
+[ INFO]: src\loader.rs@340: [BOOTLOADER] Read 21104 bytes from EFI volume
+[ INFO]: src\loader.rs@268: [ELF64] Validated 'kash-cellmgr (Root Supervisor PD)': entry=0x0000000000002200, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@340: [BOOTLOADER] Read 4703232 bytes from EFI volume
+[ INFO]: src\loader.rs@268: [ELF64] Validated 'kash-storage-pd (Block I/O Driver PD)': entry=0x0000000000007058, 4 PT_LOAD segments
+[ INFO]: src\loader.rs@393: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000007CB74000
+[ INFO]: src\loader.rs@526: [seL4] Multiboot 1 struct active at physical 0x000000007CB73000
+[ INFO]: src\loader.rs@527: [seL4] Module 0 (cellmgr.elf): 0x7D081018..0x7D086288 (20 KB)
+[ INFO]: src\loader.rs@529: [seL4] Module 1 (storage.elf): 0x7B3EB018..0x7B867418 (4593 KB)
+[ INFO]: src\loader.rs@531: [seL4] Total Usable RAM: 1983 MiB in 64 descriptors
+[ INFO]: src\loader.rs@534: --------------------------------------------------
+[ INFO]: src\loader.rs@535:   seL4 MICROKERNEL & PROTECTION DOMAINS 100% READY
+[ INFO]: src\loader.rs@536: --------------------------------------------------
+[ INFO]:  src\main.rs@081: [BOOTLOADER] ✓ Real seL4 17.0.0 microkernel and Protection Domains staged into memory!
+[ INFO]:  src\main.rs@089: [BOOTLOADER] Dynamic Hardware Detection: Oracle VirtualBox 7.x VM (x86_64 UEFI, ACPI/APIC)
+[ INFO]:  src\main.rs@090: [BOOTLOADER] Primary Storage Bus: VirtualBox AHCI SATA Controller (8086:2829)
+[ INFO]:  src\main.rs@092: [BOOTLOADER] Hypervisor Environment Detected · Pass-Through Virtual Block I/O
+[ INFO]:  src\main.rs@096: [BOOTLOADER] Zero-Trust Sensor Kill Switches: Enforced via Ring 3 Capability Endpoints
+[ INFO]:  src\main.rs@097: [BOOTLOADER] Capability IPC Endpoints wired: UI <-> cellmgr <-> storage
+[ INFO]:  src\main.rs@098: [BOOTLOADER] Ring 3 Protection Domains loaded: ui, storage, cellmgr, installer_cell
+[ INFO]:  src\main.rs@099: ==================================================
