@@ -266,3 +266,33 @@ pub const UI_CMD_PANIC_LOCKED: usize = 11; // mr1 = kfs_wipe_us, mr2 = key_nonze
 pub const CMD_OPSEC_READBACK: usize = 44; // mr1 = count_2m_pages
 pub const OPSEC_READBACK_VADDR: usize = 0x0800_0000;
 pub const ROOT_OPSEC_VADDR: usize = 0x80_0800_0000;
+
+// ---------------------------------------------------------------------------
+// P8 / M12 Real Applications (Terminal, Files, Settings, Browser, Updater)
+// ---------------------------------------------------------------------------
+
+pub const BADGE_APP_BROWSER: usize = 13;
+pub const BADGE_UPDATER: usize = 14;
+
+pub const CMD_APP_TERMINAL_CMD: usize = 50;
+pub const TERM_CMD_CAPS: usize = 1;
+pub const TERM_CMD_MEM: usize = 2;
+pub const TERM_CMD_PS: usize = 3;
+pub const TERM_CMD_NET: usize = 4;
+pub const TERM_CMD_LOCK: usize = 5;
+pub const TERM_CMD_SHUTDOWN: usize = 6;
+
+pub const CMD_APP_FILES_CREATE: usize = 51;
+pub const CMD_APP_FILES_LIST: usize = 52;
+pub const CMD_APP_FILES_READ: usize = 53;
+pub const CMD_APP_FILES_DELETE: usize = 54;
+
+pub const CMD_APP_SETTINGS_KILLSWITCH: usize = 55;
+pub const CMD_APP_SETTINGS_QUERY: usize = 56;
+
+pub const CMD_APP_BROWSER_FETCH: usize = 57;
+pub const CMD_UPDATER_APPLY: usize = 58;
+
+pub const OP_KFS_LIST: u32 = 0x38;
+pub const OP_KFS_DELETE: u32 = 0x39;
+

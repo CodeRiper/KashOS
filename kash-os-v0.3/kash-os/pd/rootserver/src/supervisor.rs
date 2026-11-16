@@ -140,6 +140,7 @@ pub struct P2SharedHandles {
     pub ep_kashfs: usize,
     pub ep_refmon: usize,
     pub ep_ui_ready: usize,
+    pub ep_gw_ctl: usize,
     pub shm_blk: usize,
     pub shm_pass: usize,
     pub surf_frames: [[usize; CELL_SURF_PAGES]; 3],
@@ -158,6 +159,7 @@ pub unsafe fn alloc_p2_handles(
         let ep_kashfs = alloc_ep(untyped_cap, dest_slot, ipc)?;
         let ep_refmon = alloc_ep(untyped_cap, dest_slot, ipc)?;
         let ep_ui_ready = alloc_ep(untyped_cap, dest_slot, ipc)?;
+        let ep_gw_ctl = alloc_ep(untyped_cap, dest_slot, ipc)?;
         let shm_blk = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc)?;
         let shm_pass = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc)?;
         let mut surf_frames = [[0usize; CELL_SURF_PAGES]; 3];
@@ -172,6 +174,7 @@ pub unsafe fn alloc_p2_handles(
             ep_kashfs,
             ep_refmon,
             ep_ui_ready,
+            ep_gw_ctl,
             shm_blk,
             shm_pass,
             surf_frames,
@@ -225,14 +228,14 @@ pub unsafe fn run_p1_drivers_and_ui(
     };
 
     // SAFETY: Single-threaded rootserver init allocating driver fault/control endpoints & net frame.
-    let (ep_driver_fault, ep_installer, ep_frame_tx, ep_gw_ctl, shm_net) = unsafe {
+    let (ep_driver_fault, ep_installer, ep_frame_tx, shm_net) = unsafe {
         let Ok(f) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
         let Ok(i) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
         let Ok(ft) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
-        let Ok(gc) = alloc_ep(untyped_cap, dest_slot, ipc) else { return; };
         let Ok(sn) = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc) else { return; };
-        (f, i, ft, gc, sn)
+        (f, i, ft, sn)
     };
+    let ep_gw_ctl = p2h.ep_gw_ctl;
     let ep_block = p2h.ep_block;
     let shm_blk = p2h.shm_blk;
 

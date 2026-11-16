@@ -7,3 +7,5 @@ publish = false
 [dependencies]
 pd_rt = { path = "../pd_rt" }
 kash-abi = { path = "../../crates/kash-abi" }
+ed25519-dalek = { version = "2.2.0", default-features = false, features = ["fast"] }
+sha2 = { version = "0.10", default-features = false }

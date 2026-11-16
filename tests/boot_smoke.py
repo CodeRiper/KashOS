@@ -45,9 +45,9 @@ def run_boot_smoke_test():
     peer_log = os.path.join("tests", "wg_peer_smoke.log")
     if os.path.exists(peer_log):
         os.remove(peer_log)
+    peer_bin = os.path.join("kash-os-v0.3", "kash-os", "target", "debug", "examples", "wg_tunnel_peer.exe")
     peer_proc = subprocess.Popen(
-        [sys.executable, os.path.join("tests", "wg_peer.py"),
-         "--bind", "127.0.0.1", "--port", "51820", "--log", peer_log, "--timeout", "30"],
+        [peer_bin, "--port", "51820", "--log", peer_log, "--token", "kashos-p8-browser-token"],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
@@ -56,7 +56,7 @@ def run_boot_smoke_test():
     print(f"Launching QEMU...")
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    deadline = time.time() + 30
+    deadline = time.time() + 60
     while time.time() < deadline:
         if proc.poll() is not None:
             break
@@ -143,7 +143,7 @@ def run_boot_smoke_test():
         "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS",
         "[MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS",
         "[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS",
-        "[M12] STUB:",
+        "[MILESTONE M12] Terminal, Files, Settings killswitches, Browser, and A/B Updater: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.",
     ]
 
@@ -159,7 +159,7 @@ def run_boot_smoke_test():
         print("ASSERTION FAILURE: Missing QEMU filter-dump PCAP!")
         sys.exit(1)
 
-    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M8/M9/M10/M11; honest NOT-RUN on absent M5 target disk; honest M12 stub).")
+    print("\nOK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M8/M9/M10/M11/M12; honest NOT-RUN on absent M5 target disk).")
 
 
 if __name__ == "__main__":

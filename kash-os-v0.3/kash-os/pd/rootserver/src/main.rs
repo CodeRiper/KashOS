@@ -39,8 +39,8 @@ mod ui;
 
 use bootinfo::{
     AcpiRsdpDescriptor, BootInfo, SEL4_BOOTINFO_HEADER_X86_ACPI_RSDP,
-    SEL4_BOOTINFO_HEADER_X86_MBMMAP, SEL4_BOOTINFO_HEADER_X86_TSC_FREQ,
-    SEL4_BOOTINFO_HEADER_X86_VBE,
+    SEL4_BOOTINFO_HEADER_X86_CPU_PROT, SEL4_BOOTINFO_HEADER_X86_MBMMAP,
+    SEL4_BOOTINFO_HEADER_X86_TSC_FREQ, SEL4_BOOTINFO_HEADER_X86_VBE,
 };
 use syscall::{
     message_info_label, sel4_asid_pool_assign, sel4_cnode_mint, sel4_cnode_revoke,
@@ -795,9 +795,17 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         }
 
         // -----------------------------------------------------------------
-        // Milestone M12: Usable Applications (STUB)
+        // Milestone M12 (Phase P8): Usable Applications (Terminal, Files, Settings, Browser, Updater)
         // -----------------------------------------------------------------
-        apps::run_milestone_m12();
+        unsafe {
+            apps::run_milestone_m12(
+                bi,
+                untyped_cap,
+                &p2h,
+                &mut dest_slot,
+                ipc,
+            );
+        }
 
         println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");
 

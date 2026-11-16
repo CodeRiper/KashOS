@@ -5,6 +5,10 @@ pub mod entropy;
 pub mod heap;
 pub mod proto;
 pub mod syscall;
+#[cfg(feature = "updater")]
+pub mod updater;
+
+
 
 use core::panic::PanicInfo;
 

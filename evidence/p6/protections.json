@@ -43,28 +43,28 @@
         "nx": {
           "ok": true,
           "label": 5,
-          "ip": "0x1fffeb8",
-          "addr": "0x1fffeb8",
+          "ip": "0x1fffcd0",
+          "addr": "0x1fffcd0",
           "prefetch": 1
         },
         "guard": {
           "ok": true,
           "label": 5,
-          "ip": "0x10004ae",
+          "ip": "0x1000649",
           "addr": "0x1fdf800",
           "expect_page": "0x1fdf000"
         },
         "wx": {
           "ok": true,
           "label": 5,
-          "ip": "0x10009ba",
+          "ip": "0x1000ebd",
           "addr": "0x1000000"
         },
         "canary": {
           "ok": true,
           "label": 3,
-          "ip": "0x1000b14",
-          "vec": "0x1fffeb0"
+          "ip": "0x1001699",
+          "vec": "0x1fffc80"
         }
       }
     },
@@ -110,28 +110,28 @@
         "nx": {
           "ok": true,
           "label": 5,
-          "ip": "0x1fffeb8",
-          "addr": "0x1fffeb8",
+          "ip": "0x1fffcd0",
+          "addr": "0x1fffcd0",
           "prefetch": 1
         },
         "guard": {
           "ok": true,
           "label": 5,
-          "ip": "0x10004ae",
+          "ip": "0x1000649",
           "addr": "0x1fdf800",
           "expect_page": "0x1fdf000"
         },
         "wx": {
           "ok": true,
           "label": 5,
-          "ip": "0x10009ba",
+          "ip": "0x1000ebd",
           "addr": "0x1000000"
         },
         "canary": {
           "ok": true,
           "label": 3,
-          "ip": "0x1000b14",
-          "vec": "0x1fffeb0"
+          "ip": "0x1001699",
+          "vec": "0x1fffc80"
         }
       }
     }

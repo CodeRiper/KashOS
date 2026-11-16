@@ -2,21 +2,21 @@
   "status": "PASS",
   "phase": "P7",
   "milestone": "M11",
-  "pre_boot_sha256": "73809e584d79c2503e4fddf355682e17d045a0cda0d360d51aa22ffdb8d5e84e",
-  "post_session_sha256": "73809e584d79c2503e4fddf355682e17d045a0cda0d360d51aa22ffdb8d5e84e",
+  "pre_boot_sha256": "1fc5e31723f7ceed00d281c7263cc4e7bda92cce11f12491692b8e2d841b6ef2",
+  "post_session_sha256": "1fc5e31723f7ceed00d281c7263cc4e7bda92cce11f12491692b8e2d841b6ef2",
   "stateless_disk_writes": 0,
   "ram_scrub": {
     "size_mib": 16,
-    "duration_ms": 39,
-    "throughput_mb_s": 410,
+    "duration_ms": 99,
+    "throughput_mb_s": 161,
     "readback_nonzero_bytes": 0,
     "verifier_domain": "opsec-verifier",
     "verifier_role": 80,
     "cross_domain_verified": true
   },
   "panic_key_wipe": {
-    "duration_us": 7689,
-    "duration_ms": 7.689,
+    "duration_us": 30779,
+    "duration_ms": 30.779,
     "keys_zeroized_nonzero_bytes": 0,
     "f12_hotkey_tested": true,
     "ui_locked_verified": true

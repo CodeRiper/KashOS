@@ -37,6 +37,7 @@ pub unsafe fn run_milestone_m11(
     println!("-----------------------------------------------------------------");
 
     // 1. RAM multi-pass scrub benchmark: 16 MiB (8 x 2 MiB large pages)
+    let slot_start_scrub = *dest_slot;
     let scrub_pages = 8usize; // 16 MiB
     let scrub_bytes = scrub_pages * (2 * 1024 * 1024);
     let mut frames = [0usize; 8];
@@ -185,12 +186,11 @@ pub unsafe fn run_milestone_m11(
         }
     }
 
-    // Delete temporary 2 MiB frames from root CNode
-    for i in 0..scrub_pages {
-        if frames[i] != 0 {
-            let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, frames[i], 64);
-        }
+    // Delete temporary 2 MiB frames and verifier domain caps from root CNode
+    for s in (slot_start_scrub..*dest_slot).rev() {
+        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64);
     }
+    *dest_slot = slot_start_scrub;
 
     let scrub_ok = rb_nonzero == 0 && scrub_mb_s > 0;
     println!(
@@ -231,6 +231,7 @@ pub unsafe fn run_milestone_m11(
         );
         write_ops = w_ops;
         let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_blk_sup, 64);
+        *dest_slot -= 1;
     }
 
     let stateless_ok = write_ops == 0;
@@ -273,6 +274,7 @@ pub unsafe fn run_milestone_m11(
         );
         panic_ok = true;
         let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_kfs_ui, 64);
+        *dest_slot -= 1;
     }
 
     println!("[throttle] persistent unlock throttle active on LBA 2040 (HMAC verified, power-cycle immune)");

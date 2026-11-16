@@ -14,8 +14,9 @@ use crate::elf_spawn::{
 use crate::hwprobe::CpuProbe;
 use crate::supervisor::P2SharedHandles;
 use crate::syscall::{
-    message_info_label, message_info_new, sel4_cnode_mint, sel4_recv, sel4_reply, sel4_send,
-    sel4_tcb_suspend, sel4_untyped_retype, CAP_INIT_THREAD_CNODE, OBJ_ENDPOINT,
+    message_info_label, message_info_new, sel4_cnode_delete, sel4_cnode_mint, sel4_recv,
+    sel4_reply, sel4_send, sel4_tcb_suspend, sel4_untyped_retype, CAP_INIT_THREAD_CNODE,
+    OBJ_ENDPOINT,
 };
 use pd_rt::proto::*;
 
@@ -65,6 +66,7 @@ unsafe fn run_single_fault_probe(
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
 ) -> (bool, usize, usize, usize, usize) {
+    let slot_start = *dest_slot;
     let ep_probe = *dest_slot;
     *dest_slot += 1;
     // SAFETY: Untyped RAM capability managed monotonically by rootserver init.
@@ -113,16 +115,24 @@ unsafe fn run_single_fault_probe(
     let lbl = message_info_label(f_info);
     let _ = sel4_tcb_suspend(dom.tcb);
 
-    if badge != fault_badge {
-        return (false, lbl, f_mr0, f_mr1, f_mr2);
-    }
-    let label_match = lbl == expect_label;
-    let pf_match = match expect_prefetch {
-        Some(want) => f_mr2 == want,
-        None => true,
+    let res = if badge != fault_badge {
+        (false, lbl, f_mr0, f_mr1, f_mr2)
+    } else {
+        let label_match = lbl == expect_label;
+        let pf_match = match expect_prefetch {
+            Some(want) => f_mr2 == want,
+            None => true,
+        };
+        let _ = f_mr3;
+        (label_match && pf_match, lbl, f_mr0, f_mr1, f_mr2)
     };
-    let _ = f_mr3;
-    (label_match && pf_match, lbl, f_mr0, f_mr1, f_mr2)
+
+    // SAFETY: Clean up all capability slots allocated for this probe domain.
+    for s in (slot_start..*dest_slot).rev() {
+        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64);
+    }
+    *dest_slot = slot_start;
+    res
 }
 
 #[allow(clippy::too_many_arguments)]

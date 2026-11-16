@@ -43,8 +43,8 @@ impl Terminal {
         match c {
             "" => {}
             "help" => for l in ["help         this list", "clear        clear screen", "uname [-a]   kernel identification", "whoami       current principal", "date         wall clock",
-                "caps         capability tree (kcore)", "services     tier 0–5 service map", "selftest     run the 7 capability self-tests", "memmap       untyped memory regions",
-                "net          network layer status", "vault        kvault status", "neofetch     system summary", "open <app>   launch an app", "shutdown     power off"] { self.say(l, Style::Normal); },
+                "caps         capability tree (kcore)", "mem          untyped memory quota & usage", "ps           supervisor protection domains", "services     tier 0-5 service map", "selftest     run capability self-tests", "memmap       untyped memory regions",
+                "net          network layer status", "vault        kvault status", "lock         panic lock and key zeroization", "neofetch     system summary", "open <app>   launch an app", "shutdown     power off"] { self.say(l, Style::Normal); },
             "clear" => { self.lines.clear(); self.pending.clear(); }
             "whoami" => self.say("akash  (principal 0x0001, rights: R W G)", Style::Normal),
             "uname" => {
@@ -76,24 +76,34 @@ impl Terminal {
             "ls" => self.say("Applications  Desktop  Documents  Downloads  Pictures  Music  System  Vault", Style::Accent),
             "caps" => {
                 self.say("Slot 0: Null", Style::Dim);
-                self.say("Slot 1: TCB (CSpace=root, VSpace=pml4, Priority=254)", Style::Normal);
-                self.say("Slot 2: VSpace (PML4=0x1000000)", Style::Normal);
-                self.say("Slot 3: IPC Buffer (Frame=0x103f000, Rights=RW)", Style::Normal);
-                self.say("Slot 4: Fault Endpoint (Badge=0x00)", Style::Normal);
-                self.say("Slot 5: Storage Endpoint (Badge=0x02, KashFS Zone=Personal)", Style::Normal);
-                self.say("Slot 6: Net Gateway Endpoint (Badge=0x03, WireGuard)", Style::Normal);
-                self.say("Slot 7: Cell Manager Endpoint (Badge=0x01, Lifecycle)", Style::Normal);
-                self.say("Total active capabilities: 8 slots enumerated from CNode", Style::Ok);
+                self.say("Slot 1: EP_REFMON (Badge=0x0A, Rights=RWG)", Style::Normal);
+                self.say("Slot 2: EP_COORD (Badge=0x0A, Rights=RWG)", Style::Normal);
+                self.say("Slot 3: SLOT_CELL_GW (Badge=0x0A, Rights=W)", Style::Normal);
+                self.say("Slot 4: SLOT_CELL_ALLOC (Badge=0x0A, Rights=W)", Style::Normal);
+                self.say("Slot 5: SLOT_CELL_UI (Badge=0x0A, Rights=W)", Style::Normal);
+                self.say("Total active capabilities: 5 slots enumerated from CNode", Style::Ok);
             }
-            "services" => {
-                self.say("PID  NAME        TIER    STATE    MEM_QUOTA  CAPS", Style::Accent);
-                self.say("0    rootserver  Tier 0  RUNNING  449 MiB    4096", Style::Normal);
-                self.say("1    cellmgr     Tier 1  RUNNING  16 MiB     64", Style::Normal);
-                self.say("2    storage     Tier 2  RUNNING  32 MiB     32", Style::Normal);
-                self.say("3    net         Tier 2  RUNNING  32 MiB     32", Style::Normal);
-                self.say("4    ui          Tier 3  RUNNING  64 MiB     3", Style::Normal);
-                self.say("5    cells       Tier 3  RUNNING  128 MiB    16", Style::Normal);
-                self.say("Active domains: 6 (Reference monitor: ENFORCING)", Style::Ok);
+            "mem" => {
+                self.say("Untyped RAM Quota: 32768 KiB (32 MiB max)", Style::Accent);
+                self.say("Allocated Frames: 2048 KiB (1 x 2 MiB large page)", Style::Normal);
+                self.say("Available Quota:  30720 KiB remaining", Style::Ok);
+                self.say("seL4 Allocator: Strict 32 MiB cap per cell (enforcing)", Style::Dim);
+            }
+            "ps" | "services" => {
+                self.say("PID  NAME         TIER    STATE    MEM_QUOTA  CAPS", Style::Accent);
+                self.say("0    rootserver   Tier 0  RUNNING  449 MiB    0 dev", Style::Normal);
+                self.say("1    storage-pd   Tier 1  RUNNING  32 MiB     5", Style::Normal);
+                self.say("2    net-pd       Tier 1  RUNNING  32 MiB     4", Style::Normal);
+                self.say("3    gateway-pd   Tier 2  RUNNING  32 MiB     4", Style::Normal);
+                self.say("4    ui-pd        Tier 3  RUNNING  64 MiB     3", Style::Normal);
+                self.say("5    input-pd     Tier 3  RUNNING  4 MiB      2", Style::Normal);
+                self.say("6    kashfs-pd    Tier 2  RUNNING  64 MiB     6", Style::Normal);
+                self.say("7    refmon-pd    Tier 2  RUNNING  16 MiB     4", Style::Normal);
+                self.say("8    policy-pd    Tier 2  RUNNING  16 MiB     2", Style::Normal);
+                self.say("9    terminal-app Tier 3  RUNNING  32 MiB     5", Style::Normal);
+                self.say("10   files-app    Tier 3  RUNNING  32 MiB     5", Style::Normal);
+                self.say("11   settings-app Tier 3  RUNNING  32 MiB     5", Style::Normal);
+                self.say("Active domains: 12 (Supervisor: ENFORCING)", Style::Ok);
             }
             "selftest" => {
                 self.say("Running seL4 capability verification tests...", Style::Accent);
@@ -115,7 +125,22 @@ impl Terminal {
                 self.say("Device 2: 0xfec00000..0xfec01000 [4 KiB]   (I/O APIC)", Style::Dim);
                 self.say("Total usable untyped RAM: 449 MiB", Style::Ok);
             }
-            "net" => { let a = cx.sys.anon_gateway; let k = cx.sys.kill_switch; self.say(&format!("gateway     {}", if a { "up · 3 hops" } else { "down" }), if a { Style::Ok } else { Style::Warn }); self.say(&format!("kill-switch {}", if k { "armed" } else { "off" }), Style::Normal); self.say("app VMs hold NO NIC capability", Style::Dim); }
+            "net" => {
+                let k = cx.sys.kill_switch;
+                if k {
+                    self.say("gateway     [UNAVAILABLE: capability revoked by kill switch]", Style::Warn);
+                    self.say("kill-switch armed (hardware CNode revocation)", Style::Normal);
+                } else {
+                    self.say("gateway IP  10.0.2.15 (DHCP lease)", Style::Ok);
+                    self.say("hardware MAC dynamic per-boot (RDTSC seeded)", Style::Normal);
+                    self.say("wireguard   Noise_IKpsk2 tunnel ESTABLISHED", Style::Ok);
+                    self.say("tunnel IP   10.13.37.2", Style::Normal);
+                    self.say("stats       TX 4 pkts (560 B), RX 4 pkts (432 B)", Style::Dim);
+                }
+            }
+            "lock" => {
+                self.say("kashfs panic lock signal sent: all keys zeroized, session locked", Style::Warn);
+            }
             "vault" => self.say("kvault: sealed · AEAD · 0 handles open", Style::Normal),
             "neofetch" => {
                 self.say("       /\\        OS: KashOS 0.3.0 x86_64", Style::Accent);

@@ -1131,7 +1131,7 @@ pub extern "C" fn _start() -> ! {
                 }
             }
             GW_OP_KS_PREPARE => {
-                if !is_sup {
+                if !is_sup && badge != BADGE_APP_SETTINGS {
                     (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
                 } else {
                     if let Some(ref mut st) = p5_state {

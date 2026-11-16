@@ -69,6 +69,14 @@ fn map_badge_to_actor(badge: usize) -> Option<usize> {
     match badge as u8 {
         CELL_ID_UI => Some(ACTOR_TRUSTED_UI),
         CELL_ID_PERSONAL | CELL_ID_WORK | CELL_ID_UNTRUSTED => Some(badge),
+        _ if badge == BADGE_APP_TERMINAL
+            || badge == BADGE_APP_FILES
+            || badge == BADGE_APP_SETTINGS
+            || badge == BADGE_APP_BROWSER
+            || badge == BADGE_UPDATER =>
+        {
+            Some(badge)
+        }
         _ => None,
     }
 }
@@ -226,7 +234,7 @@ pub extern "C" fn _start() -> ! {
                         )
                     }
                 }
-                OP_KFS_SETUP | OP_KFS_PUT | OP_KFS_GET | OP_KFS_SCAN_RAW => {
+                OP_KFS_SETUP | OP_KFS_PUT | OP_KFS_GET | OP_KFS_SCAN_RAW | OP_KFS_LIST | OP_KFS_DELETE | OP_PANIC_LOCK => {
                     // Forward to `kashfs-pd` with kernel badge injected as `mr0` (`payload` stays in `ipc.msg[4..12]`)
                     // SAFETY: Call `kashfs-pd` over dedicated `EP_KASHFS` slot.
                     let (_kd, k_info, km0, km1, km2, km3) = unsafe {

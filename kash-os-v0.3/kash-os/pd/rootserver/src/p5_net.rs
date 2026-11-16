@@ -362,6 +362,31 @@ pub unsafe fn run_p5_network(
         let _ = unsafe { sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_net_sup, 64) };
     }
 
+    // Restore gateway-pd's EP_FRAME_TX (slot 1) and re-initialize tunnel for subsequent phases (e.g. M12 applications)
+    let _ = unsafe {
+        sel4_cnode_mint(
+            gw_dom.cnode,
+            1,
+            gw_dom.cnode_bits,
+            CAP_INIT_THREAD_CNODE,
+            ep_frame_tx,
+            64,
+            RIGHTS_ALL,
+            BADGE_GW_TO_NET,
+            ipc,
+        )
+    };
+    let _ = unsafe {
+        sel4_syscall(
+            ep_gw_sup,
+            message_info_new(GW_OP_P5_TUNNEL_INIT, 0, 0, 1),
+            GW_OP_P5_TUNNEL_INIT,
+            0,
+            0,
+            0,
+        )
+    };
+
     // Tear down P5 helper cells & supervisor handles cleanly
     for dom in [&work_dom, &untrusted_dom] {
         let _ = unsafe { sel4_tcb_suspend(dom.tcb) };

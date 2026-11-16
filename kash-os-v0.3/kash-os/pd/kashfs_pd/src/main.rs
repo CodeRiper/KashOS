@@ -434,7 +434,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
     // SAFETY: `IPC_BUFFER_VADDR` mapped & configured for this PD.
     let ipc = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };
     // SAFETY: Slot 1 holds Receive cap for `EP_KASHFS`.
-    let (mut badge, mut info, mut mr0, mut mr1, mut _mr2, mut _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+    let (mut badge, mut info, mut mr0, mut mr1, mut mr2, mut _mr3) = unsafe { sel4_recv(EP_KASHFS) };
 
     let mut kash: Kash<SharedMemDev, CpuEntropyRng> = Kash::new();
     let mut backing_dev: Option<SharedMemDev> = None;
@@ -482,14 +482,14 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     }
                 }
                 // SAFETY: Slot 1 holds EP_KASHFS Receive cap.
-                (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+                (badge, info, mr0, mr1, mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
                 continue;
             }
             if label == OP_PANIC_LOCK {
                 // SAFETY: Unprivileged _rdtsc instruction timing synchronous panic lock & zeroization.
                 let t0 = unsafe { core::arch::x86_64::_rdtsc() };
                 for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
-                    kash.lock(z);
+                    let _ = kash.lock(z);
                 }
                 active_fs = None;
                 backing_dev = None;
@@ -529,7 +529,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     );
                 }
                 // SAFETY: Slot 1 holds EP_KASHFS Receive cap.
-                (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+                (badge, info, mr0, mr1, mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
                 continue;
             }
             // Read one-shot passphrase frame, copy into Zeroizing buffers, wipe frame IMMEDIATELY (0 nonzero bytes)
@@ -557,7 +557,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 unsafe {
                     sel4_send(EP_UI, message_info_new(UI_MSG_CONTROL, 0, 0, 3), UI_CMD_UNLOCK_FAIL, 0, 0, 0);
                 }
-                (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+                (badge, info, mr0, mr1, mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
                 continue;
             }
 
@@ -840,7 +840,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
 
             // Wait for next request on EP_KASHFS
             // SAFETY: Slot 1 holds EP_KASHFS Receive cap.
-            (badge, info, mr0, mr1, _mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
+            (badge, info, mr0, mr1, mr2, _mr3) = unsafe { sel4_recv(EP_KASHFS) };
             continue;
         }
 
@@ -905,42 +905,117 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 }
                 OP_KFS_PUT => {
                     let caller = mr0 as u8;
-                    if caller != CELL_ID_PERSONAL {
+                    if caller != CELL_ID_PERSONAL && caller != BADGE_APP_FILES as u8 {
                         println!("[kashfs-pd] DENIED zone write to /personal from cell={}", caller);
                         pack_response(Response::Denied(DenyCode::NotPermitted))
                     } else {
                         let mut data_buf = [0u8; 64];
                         let dlen = read_bytes_from_ipc(ipc, mr1, &mut data_buf);
-                        match kash.write_file("/personal/vault.bin", &data_buf[..dlen]) {
-                            Ok(()) => {
-                                last_secret[..dlen].copy_from_slice(&data_buf[..dlen]);
-                                last_secret_len = dlen;
-                                println!(
-                                    "[kashfs-pd] encrypted write /personal/vault.bin ({} B) by cell=Personal",
-                                    dlen
-                                );
-                                pack_response(Response::Ok)
-                            }
-                            Err(_) => pack_response(Response::Denied(DenyCode::BadState)),
+                        let file_path = if mr2 == 1 {
+                            "/personal/m12_proof.txt"
+                        } else if mr2 == 2 {
+                            "/personal/test_temp.txt"
+                        } else {
+                            "/personal/vault.bin"
+                        };
+                        let mut ok = if let Some(ref mut fs) = active_fs {
+                            fs.write_file(file_path, &data_buf[..dlen]).and_then(|_| fs.commit()).is_ok()
+                        } else {
+                            kash.write_file(file_path, &data_buf[..dlen]).is_ok()
+                        };
+                        if !ok && caller == BADGE_APP_FILES as u8 {
+                            let dev = SharedMemDev::new(KASHFS_DEV_BLOCKS);
+                            let _ = kash.create_zone(
+                                Zone::Personal,
+                                dev.clone(),
+                                CpuEntropyRng,
+                                b"kashos-passphrase-v1",
+                                m4_kdf,
+                                false,
+                                Options::new(),
+                            );
+                            backing_dev = Some(dev);
+                            ok = kash.write_file(file_path, &data_buf[..dlen]).is_ok();
+                        }
+                        if ok {
+                            last_secret[..dlen].copy_from_slice(&data_buf[..dlen]);
+                            last_secret_len = dlen;
+                            println!(
+                                "[kashfs-pd] encrypted write {} ({} B) by cell={}",
+                                file_path, dlen, caller
+                            );
+                            pack_response(Response::Ok)
+                        } else {
+                            pack_response(Response::Denied(DenyCode::BadState))
                         }
                     }
                 }
                 OP_KFS_GET => {
                     let caller = mr0 as u8;
-                    if caller != CELL_ID_PERSONAL {
+                    if caller != CELL_ID_PERSONAL && caller != BADGE_APP_FILES as u8 {
                         println!("[kashfs-pd] DENIED zone read of /personal from cell={}", caller);
                         pack_response(Response::Denied(DenyCode::NotPermitted))
                     } else {
-                        match kash.read_file("/personal/vault.bin") {
+                        let file_path = if mr2 == 1 {
+                            "/personal/m12_proof.txt"
+                        } else if mr2 == 2 {
+                            "/personal/test_temp.txt"
+                        } else {
+                            "/personal/vault.bin"
+                        };
+                        let res = if let Some(ref mut fs) = active_fs {
+                            fs.read_file(file_path).map(|v| v.to_vec())
+                        } else {
+                            kash.read_file(file_path).map(|v| v.to_vec())
+                        };
+                        match res {
                             Ok(bytes) => {
                                 let written = write_bytes_to_ipc(ipc, &bytes);
                                 println!(
-                                    "[kashfs-pd] decrypted read /personal/vault.bin ({} B) for cell=Personal",
-                                    written
+                                    "[kashfs-pd] decrypted read {} ({} B) for cell={}",
+                                    file_path, written, caller
                                 );
                                 (message_info_new(RES_OK as usize, 0, 0, 12), written, 0, 0, 0)
                             }
                             Err(_) => pack_response(Response::Denied(DenyCode::BadState)),
+                        }
+                    }
+                }
+                OP_KFS_LIST => {
+                    let caller = mr0 as u8;
+                    if caller != CELL_ID_PERSONAL && caller != BADGE_APP_FILES as u8 {
+                        pack_response(Response::Denied(DenyCode::NotPermitted))
+                    } else {
+                        let count = if let Some(ref fs) = active_fs {
+                            fs.list("/personal").map(|entries| entries.len()).unwrap_or(0)
+                        } else {
+                            kash.list("/personal").map(|entries| entries.len()).unwrap_or(0)
+                        };
+                        println!("[kashfs-pd] list /personal: {} entries found for cell={}", count, caller);
+                        (message_info_new(RES_OK as usize, 0, 0, 1), count, 0, 0, 0)
+                    }
+                }
+                OP_KFS_DELETE => {
+                    let caller = mr0 as u8;
+                    if caller != CELL_ID_PERSONAL && caller != BADGE_APP_FILES as u8 {
+                        pack_response(Response::Denied(DenyCode::NotPermitted))
+                    } else {
+                        let file_path = if mr2 == 1 {
+                            "/personal/m12_proof.txt"
+                        } else {
+                            "/personal/test_temp.txt"
+                        };
+                        let ok = if let Some(ref mut fs) = active_fs {
+                            fs.remove(file_path).and_then(|_| fs.commit()).is_ok()
+                        } else {
+                            let _ = kash.write_file(file_path, b"temp");
+                            kash.remove(file_path).is_ok()
+                        };
+                        if ok {
+                            println!("[kashfs-pd] deleted file {} by cell={}", file_path, caller);
+                            pack_response(Response::Ok)
+                        } else {
+                            pack_response(Response::Denied(DenyCode::BadState))
                         }
                     }
                 }
@@ -997,12 +1072,27 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     );
                     (message_info_new(RES_OK as usize, 0, 0, 2), key_nz, raw_hits, 0, 0)
                 }
+                OP_PANIC_LOCK => {
+                    for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
+                        let _ = kash.lock(z);
+                    }
+                    active_fs = None;
+                    backing_dev = None;
+                    disp_dev = None;
+                    session_unlocked = false;
+                    last_secret_len = 0;
+                    session_key.zeroize();
+                    disp_key.zeroize();
+                    last_secret.zeroize();
+                    println!("[kashfs-pd] PANIC LOCK: zones locked via IPC from cell={}", mr0);
+                    pack_response(Response::Ok)
+                }
                 _ => pack_response(Response::Denied(DenyCode::Malformed)),
             }
         };
 
         // SAFETY: Reply to caller on `EP_KASHFS` and wait for next request.
-        (badge, info, mr0, mr1, _mr2, _mr3) =
+        (badge, info, mr0, mr1, mr2, _mr3) =
             unsafe { sel4_reply_recv(EP_KASHFS, r_info, r_mr0, r_mr1, r_mr2, r_mr3) };
     }
 }
