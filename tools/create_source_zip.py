@@ -97,6 +97,7 @@ def create_source_zip(full=False):
             ".system",
             ".c",
             ".h",
+            ".html",
         }
         sel4_keep_rel = {
             "seL4-17.0.0/src/arch/x86/kernel/boot_sys.c",

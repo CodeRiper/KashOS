@@ -44,6 +44,8 @@ def md_to_html(md_text):
         text = re.sub(r'\bBROKEN\b', '<span class="badge badge-broken">BROKEN</span>', text)
         # bold
         text = re.sub(r'\*\*(.*?)\*\*', r'<strong>\1</strong>', text)
+        # links
+        text = re.sub(r'\[(.*?)\]\((.*?)\)', r'<a href="\2">\1</a>', text)
         # code
         text = re.sub(r'`(.*?)`', r'<code>\1</code>', text)
         return text
@@ -241,13 +243,15 @@ def main():
 
     .table-container {{
         width: 100%;
-        margin: 12px 0;
-        page-break-inside: avoid;
+        margin: 10px 0;
     }}
     table {{
         width: 100%;
         border-collapse: collapse;
-        font-size: 8pt;
+        font-size: 7.5pt;
+    }}
+    tr {{
+        page-break-inside: avoid;
     }}
     th, td {{
         padding: 5px 8px;
