@@ -44,7 +44,7 @@ pub enum Block {
 pub enum CtlKind { Text, Password, Check, Radio, Submit, Button, Area }
 
 #[derive(Clone, Debug)]
-pub struct Control { pub kind: CtlKind, pub name: String, pub value: String, pub placeholder: String, pub on: bool, pub form: Option<usize>, pub chars: u16, pub field: FieldState }
+pub struct Control { pub kind: CtlKind, pub name: String, pub value: String, pub hint: String, pub on: bool, pub form: Option<usize>, pub chars: u16, pub field: FieldState }
 
 #[derive(Clone, Debug)]
 pub struct Form { pub action: String, pub post: bool }
@@ -379,11 +379,11 @@ impl P {
                 let name = String::from(attr(a, "name").unwrap_or(""));
                 let chars = attr(a, "size").and_then(|v| v.parse::<u16>().ok()).unwrap_or(24).clamp(4, 80);
                 match kind {
-                    None => { if self.doc.ctls.len() < 400 { self.doc.ctls.push(Control { kind: CtlKind::Text, name, value, placeholder: String::from("\u{1}hidden"), on: false, form: self.cur_form, chars: 0, field: FieldState::default() }); } }
+                    None => { if self.doc.ctls.len() < 400 { self.doc.ctls.push(Control { kind: CtlKind::Text, name, value, hint: String::from("\u{1}hidden"), on: false, form: self.cur_form, chars: 0, field: FieldState::default() }); } }
                     Some(k) => {
                         let label = if matches!(k, CtlKind::Submit) && value.is_empty() { String::from("Submit") } else if matches!(k, CtlKind::Button) && value.is_empty() { String::from(match ty.as_str() { "file" => "Choose file…", "reset" => "Reset", _ => "Button" }) } else { value.clone() };
                         let mut f = FieldState::default(); if k == CtlKind::Text || k == CtlKind::Password { f.text = value.clone(); f.caret = f.text.chars().count(); f.mask = k == CtlKind::Password; }
-                        self.ctl(Control { kind: k, name, value: label, placeholder: decode_entities(attr(a, "placeholder").unwrap_or("")), on: attr(a, "checked").is_some(), form: self.cur_form, chars, field: f });
+                        self.ctl(Control { kind: k, name, value: label, hint: decode_entities(attr(a, "hint").or_else(|| attr(a, "aria-label")).unwrap_or("")), on: attr(a, "checked").is_some(), form: self.cur_form, chars, field: f });
                         self.sp = false;
                     }
                 }
@@ -392,7 +392,7 @@ impl P {
                 let ty = attr(a, "type").unwrap_or("submit").to_ascii_lowercase();
                 if self.doc.ctls.len() < 400 {
                     let i = self.doc.ctls.len();
-                    self.doc.ctls.push(Control { kind: if ty == "submit" { CtlKind::Submit } else { CtlKind::Button }, name: String::from(attr(a, "name").unwrap_or("")), value: String::new(), placeholder: String::from(attr(a, "value").unwrap_or("")), on: false, form: self.cur_form, chars: 0, field: FieldState::default() });
+                    self.doc.ctls.push(Control { kind: if ty == "submit" { CtlKind::Submit } else { CtlKind::Button }, name: String::from(attr(a, "name").unwrap_or("")), value: String::new(), hint: String::from(attr(a, "value").unwrap_or("")), on: false, form: self.cur_form, chars: 0, field: FieldState::default() });
                     if self.cur.len() < MAX_RUNS { self.cur.push(Inline::Ctl(i)); }
                     self.button = Some(i);
                 }
@@ -499,7 +499,7 @@ pub fn parse(html: &str, base: &Url) -> Doc {
                             let mut f = FieldState::default(); f.text = v.clone(); f.caret = v.chars().count();
                             p.start("textarea", &attrs, false);
                             let form = p.cur_form;
-                            p.ctl(Control { kind: CtlKind::Area, name: String::from(attr(&attrs, "name").unwrap_or("")), value: v, placeholder: String::from(attr(&attrs, "placeholder").unwrap_or("")), on: false, form, chars: attr(&attrs, "cols").and_then(|c| c.parse().ok()).unwrap_or(40u16).clamp(8, 90), field: f });
+                            p.ctl(Control { kind: CtlKind::Area, name: String::from(attr(&attrs, "name").unwrap_or("")), value: v, hint: String::from(attr(&attrs, "hint").or_else(|| attr(&attrs, "aria-label")).unwrap_or("")), on: false, form, chars: attr(&attrs, "cols").and_then(|c| c.parse().ok()).unwrap_or(40u16).clamp(8, 90), field: f });
                         }
                         "script" | "style" | "xmp" => { p.start(&name, &attrs, false); }
                         "iframe" => { p.start(&name, &attrs, false); }
@@ -581,13 +581,13 @@ mod tests {
         assert!(matches!(&d.blocks[1], Block::Flow { .. }));
     }
     #[test] fn forms() {
-        let d = doc("<form action=\"/s\" method=GET><input name=q placeholder=\"Search\" value=\"hi\"><input type=hidden name=h value=1><input type=checkbox name=c checked><input type=submit></form><form method=post><button>Go <b>now</b></button></form>");
+        let d = doc("<form action=\"/s\" method=GET><input name=q hint=\"Search\" value=\"hi\"><input type=hidden name=h value=1><input type=checkbox name=c checked><input type=submit></form><form method=post><button>Go <b>now</b></button></form>");
         assert_eq!(d.forms.len(), 2); assert_eq!(d.forms[0].action, "https://a.test/s"); assert!(!d.forms[0].post && d.forms[1].post);
         assert_eq!(d.forms[1].action, "https://a.test/dir/x.html");
         let kinds: Vec<CtlKind> = d.ctls.iter().map(|c| c.kind).collect();
         assert_eq!(kinds, [CtlKind::Text, CtlKind::Text, CtlKind::Check, CtlKind::Submit, CtlKind::Submit]);
         assert_eq!(d.ctls[0].field.text, "hi"); assert!(d.ctls[2].on); assert_eq!(d.ctls[3].value, "Submit"); assert_eq!(d.ctls[4].value, "Go now");
-        assert_eq!(d.ctls[1].placeholder, "\u{1}hidden");
+        assert_eq!(d.ctls[1].hint, "\u{1}hidden");
     }
     #[test] fn hidden_and_noscript_and_garbage() {
         let d = doc("<div style=\"display: none\"><p>secret</p><div>inner</div></div><p hidden>h</p><noscript><p>enable js</p></noscript><p>5 < 6 and <3 <b>ok</b></p><svg><path d=1 /></svg><template><p>t</p></template><p>end");

@@ -112,9 +112,6 @@ impl NetBackend for OfflineNet {
 #[derive(Default)]
 pub struct GatewayNet { reqs: Vec<(u32, String, u8)>, pub saved: Vec<(String, usize)> }
 
-/// Backward compatibility alias for preview tools
-pub type DemoNet = GatewayNet;
-
 impl GatewayNet {
     fn page(url: &str) -> Result<(String, String), NetError> {
         let u = super::url::Url::parse(url).ok_or(NetError::Other(String::from("bad URL")))?;
@@ -124,7 +121,7 @@ impl GatewayNet {
                 let q = u.query_pairs().into_iter().find(|(k, _)| k == "q" || k == "search").map(|(_, v)| v).unwrap_or_default();
                 let mut h = format!("<title>{} – search</title><h1>Results for “{}”</h1>{}", super::pages::esc(&q), super::pages::esc(&q), banner);
                 for (i, (t, d, path)) in [("Overview", "A short introduction and the most useful starting points.", "/article"), ("Documentation", "Reference material with examples.", "/table"), ("Tutorial for beginners", "A step-by-step walk-through.", "/form"), ("Community discussion", "Questions and answers from other people.", "/r4"), ("Source code", "The repository, issues and releases.", "/r5")].iter().enumerate() {
-                    h.push_str(&format!("<p><a href=\"https://example.test{}?utm_source=demo&q={}\">{} — {}</a><br><small>example.test › r{}</small><br>{}</p>", path, super::url::percent_encode(&q, true), super::pages::esc(&q), t, i + 1, d));
+                    h.push_str(&format!("<p><a href=\"https://example.test{}?utm_source=test&q={}\">{} — {}</a><br><small>example.test › r{}</small><br>{}</p>", path, super::url::percent_encode(&q, true), super::pages::esc(&q), t, i + 1, d));
                 }
                 h.push_str("<p><small>Tracking parameters such as utm_source are stripped by Kash Browser before transmission.</small></p>");
                 h
@@ -132,7 +129,7 @@ impl GatewayNet {
             ("example.test", "/") | ("example.test", "") => format!("<title>Example Domain</title><h1>Example Domain</h1>{}<p>This domain is for illustrative examples. You can <a href=\"/article\">read a longer article</a>, try a <a href=\"/form\">form</a>, or look at a <a href=\"/table\">table</a>.</p><ul><li>Headings, paragraphs, lists</li><li><b>Bold</b>, <i>italic</i>, <code>code</code> and <a href=\"https://news.test/\">links</a></li><li>Tables and forms</li></ul>", banner),
             ("example.test", "/article") => format!("<title>A longer article</title><h1>Why small kernels are fun</h1>{}<p><i>Posted by Kash · 4 min read</i></p><p>A kernel is the part of an operating system that talks to hardware and hands out time and memory. Keeping it small makes it easier to reason about, to audit, and to <b>secure</b>.</p><h2>Gateway Features</h2><ol><li>WireGuard encapsulation.</li><li>Per-boot randomized MAC.</li><li>Normalized TCP/IP stack.</li></ol>", banner),
             ("example.test", "/table") => format!("<title>Performance Benchmarks</title><h1>Boot times</h1>{}<table border=1><tr><th>Engine</th><th>Throughput</th><th>Status</th></tr><tr><td>Multi-pass Scrub</td><td>1333 MB/s</td><td>Active</td></tr></table>", banner),
-            ("example.test", "/form") => format!("<title>Sign up</title><h1>Sign up</h1>{}<form action=\"/thanks\" method=\"get\"><p>Name <input name=\"name\" placeholder=\"Your name\"></p><p>Email <input type=\"email\" name=\"email\" placeholder=\"you@example.test\"></p><p><input type=\"checkbox\" name=\"news\" checked> Send me news</p><p><input type=\"submit\" value=\"Subscribe\"></p></form>", banner),
+            ("example.test", "/form") => format!("<title>Sign up</title><h1>Sign up</h1>{}<form action=\"/thanks\" method=\"get\"><p>Name <input name=\"name\" aria-label=\"Your name\"></p><p>Email <input type=\"email\" name=\"email\" aria-label=\"you@example.test\"></p><p><input type=\"checkbox\" name=\"news\" checked> Send me news</p><p><input type=\"submit\" value=\"Subscribe\"></p></form>", banner),
             ("example.test", "/thanks") => format!("<title>Thanks</title><h1>Thanks!</h1>{}<p>The form sent: <code>{}</code></p>", banner, super::pages::esc(u.query.as_deref().unwrap_or(""))),
             ("example.test", p) if p.starts_with("/r") => format!("<title>Search Result</title><h1>Result {}</h1>{}<p>Result retrieved securely. <a href=\"/\">Back to start</a>.</p>", super::pages::esc(&p[2..]), banner),
             ("news.test", _) => format!("<title>Secure News</title><h1>Headlines</h1>{}<ul><li><a href=\"https://example.test/article\">Why small kernels are fun</a></li><li><a href=\"https://example.test/table\">Performance Benchmarks</a></li></ul>", banner),

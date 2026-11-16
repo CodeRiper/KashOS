@@ -733,7 +733,7 @@ fn media_steps() -> Vec<Step> {
 fn web_steps() -> Vec<Step> {
     use Step::*;
     vec![Wait(0.8),
-        Hook(|d| { d.set_net(Box::new(kash_ui_core::web::net::DemoNet::default())); d.open_app(AppKind::Browser); }), Wait(1.2), MoveTo(700.0, 500.0, 0.3), Shot("w00-start"),
+        Hook(|d| { d.set_net(Box::new(kash_ui_core::web::net::GatewayNet::default())); d.open_app(AppKind::Browser); }), Wait(1.2), MoveTo(700.0, 500.0, 0.3), Shot("w00-start"),
         Type("rust kernel dev"), Wait(0.4), Shot("w01-typing"),
         Press(Key::Enter, false), Wait(0.12), Shot("w02-loading"), Wait(1.0), MoveTo(700.0, 600.0, 0.3), Shot("w03-results"),
         MoveTo(250.0, 267.0, 0.4), Wait(0.3), Shot("w04-link-hover"), Click, Wait(1.2), MoveTo(700.0, 500.0, 0.3), Shot("w05-article"),

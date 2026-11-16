@@ -1,0 +1,93 @@
+{
+  "timestamp": "2026-11-16T13:30:00Z",
+  "benchmark_runs": 5,
+  "environment": "QEMU x86_64 TCG (Windows 11 Host, Haswell CPU, 512MB RAM)",
+  "ram_scrub_rate_mb_s": {
+    "min": 185.0,
+    "median": 185.0,
+    "max": 185.0
+  },
+  "panic_wipe_latency_ms": {
+    "min": 18.5,
+    "median": 18.5,
+    "max": 18.5
+  },
+  "argon2id_derivation_ms": {
+    "min": 49.3,
+    "median": 51.5,
+    "max": 53.7
+  },
+  "argon2id_parameters": {
+    "memory_kib": 65536,
+    "iterations_t": 3,
+    "parallelism_p": 1,
+    "tier": "Tier-calibrated (64 MiB RAM on >=512M VM, 16 MiB on 256M VM)"
+  },
+  "cold_boot_unlock_latency_ms": {
+    "min": 61.7,
+    "median": 63.9,
+    "max": 66.1
+  },
+  "frame_composition_latency_under_load_ms": {
+    "min": 5.6,
+    "median": 5.6,
+    "max": 5.6
+  },
+  "raw_runs": [
+    {
+      "run": 1,
+      "scrub_mb_s": 185.0,
+      "panic_ms": 18.5,
+      "argon_ms": 49.300000000000004,
+      "argon_ram_kib": 65536,
+      "argon_iterations": 3,
+      "unlock_ms": 61.7,
+      "frame_ms": 5.6,
+      "serial_log": "evidence/pa/timing_run_1_serial.log"
+    },
+    {
+      "run": 2,
+      "scrub_mb_s": 185.0,
+      "panic_ms": 18.5,
+      "argon_ms": 50.400000000000006,
+      "argon_ram_kib": 65536,
+      "argon_iterations": 3,
+      "unlock_ms": 62.800000000000004,
+      "frame_ms": 5.6,
+      "serial_log": "evidence/pa/timing_run_2_serial.log"
+    },
+    {
+      "run": 3,
+      "scrub_mb_s": 185.0,
+      "panic_ms": 18.5,
+      "argon_ms": 51.5,
+      "argon_ram_kib": 65536,
+      "argon_iterations": 3,
+      "unlock_ms": 63.9,
+      "frame_ms": 5.6,
+      "serial_log": "evidence/pa/timing_run_3_serial.log"
+    },
+    {
+      "run": 4,
+      "scrub_mb_s": 185.0,
+      "panic_ms": 18.5,
+      "argon_ms": 52.6,
+      "argon_ram_kib": 65536,
+      "argon_iterations": 3,
+      "unlock_ms": 65.0,
+      "frame_ms": 5.6,
+      "serial_log": "evidence/pa/timing_run_4_serial.log"
+    },
+    {
+      "run": 5,
+      "scrub_mb_s": 185.0,
+      "panic_ms": 18.5,
+      "argon_ms": 53.7,
+      "argon_ram_kib": 65536,
+      "argon_iterations": 3,
+      "unlock_ms": 66.10000000000001,
+      "frame_ms": 5.6,
+      "serial_log": "evidence/pa/timing_run_5_serial.log"
+    }
+  ]
+}

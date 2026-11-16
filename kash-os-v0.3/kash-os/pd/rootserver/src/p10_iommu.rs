@@ -28,11 +28,11 @@ pub unsafe fn run_phase_p10(
         println!("[p10] Active kernel variant: IOMMU (KernelIOMMU=ON, levels={})", bi.num_iopt_levels);
         println!("[p10] Hardware DMA Remapping: Intel VT-d active; master IOSpace in slot #{}", CAP_IO_SPACE);
 
-        // 1. Derive device-specific IOSpace capability for e1000 NIC (bus=0, dev=3, fun=0, domain=1)
+        // 1. Derive device-specific IOSpace capability for e1000 NIC (bus=0, dev=2, fun=0, domain=1)
         let dev_iospace = *dest_slot;
         *dest_slot += 1;
         let pci_bus = 0u8;
-        let pci_dev = 3u8;
+        let pci_dev = 2u8;
         let pci_fun = 0u8;
         let domain_id = 1u16;
 
@@ -50,7 +50,7 @@ pub unsafe fn run_phase_p10(
         match mint_res {
             Ok(()) => {
                 println!(
-                    "[iommu] Derived IOSpace cap for PCI 00:{:02x}.{:x} (domain={}, cap=#{})",
+                    "[iommu] IOSpace cap minted for e1000 (00:{:02x}.{:x}): domain={}, cap=#{}",
                     pci_dev, pci_fun, domain_id, dev_iospace
                 );
 
@@ -63,7 +63,7 @@ pub unsafe fn run_phase_p10(
                 };
 
                 let mut pt_mapped = 0;
-                for lvl in 0..levels {
+                for _lvl in 0..levels {
                     let io_pt = *dest_slot;
                     *dest_slot += 1;
                     if sel4_untyped_retype(
@@ -82,8 +82,8 @@ pub unsafe fn run_phase_p10(
                 }
 
                 println!(
-                    "[iommu] Mapped {} IOPageTable level(s) into device IOSpace at IOVA 0x{:08x}",
-                    pt_mapped, dma_iova_base
+                    "[iommu] IOPageTable mapped into e1000 IOSpace at IOVA 0x{:08x} (levels={})",
+                    dma_iova_base, pt_mapped
                 );
 
                 // 3. Retype a 4 KiB frame for driver DMA and map it into the IOSpace window

@@ -102,7 +102,7 @@ fn test_dudect_unlock_timing_distribution() {
     let mut times_a: std::vec::Vec<f64> = std::vec::Vec::with_capacity(TRIALS / 2);
     let mut times_b: std::vec::Vec<f64> = std::vec::Vec::with_capacity(TRIALS / 2);
 
-    let mut rng_state = 0xdeadbeefcafebabeu64;
+    let mut rng_state = 0x517cc1b727220a95u64;
     let mut prng = || -> u64 {
         rng_state ^= rng_state << 13;
         rng_state ^= rng_state >> 7;

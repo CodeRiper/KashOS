@@ -1715,6 +1715,16 @@ pub unsafe fn probe_acpi_tables(
                             out.tables_scanned += 1;
                             if sig == b"DMAR" {
                                 out.dmar_present = true;
+                                if tp_off + 64 <= 4096 {
+                                    let dmar_raw = core::slice::from_raw_parts((tva + tp_off) as *const u8, 4096 - tp_off);
+                                    if dmar_raw.len() >= 64 && u16::from_le_bytes([dmar_raw[48], dmar_raw[49]]) == 0 {
+                                        let drhd_base = u64::from_le_bytes([
+                                            dmar_raw[56], dmar_raw[57], dmar_raw[58], dmar_raw[59],
+                                            dmar_raw[60], dmar_raw[61], dmar_raw[62], dmar_raw[63],
+                                        ]);
+                                        crate::println!("[acpi-scan] DMAR table found in ACPI: signature=DMAR drhd_base=0x{:08x}", drhd_base);
+                                    }
+                                }
                             } else if sig == b"IVRS" {
                                 out.ivrs_present = true;
                             } else if sig == b"TPM2" {

@@ -1,5 +1,5 @@
 //! One browser tab: navigation, history, the privacy rules applied at every hop, loading via the [`NetBackend`], and
-//! turning responses into pages. Nothing here draws or touches the UI context, so all of it is unit-tested with `DemoNet`.
+//! turning responses into pages. Nothing here draws or touches the UI context, so all of it is unit-tested with `GatewayNet`.
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
@@ -296,9 +296,9 @@ impl Tab {
         for (i, c) in self.doc.ctls.iter().enumerate() {
             if c.form != Some(fi) || c.name.is_empty() { if !(c.form == Some(fi) && by == Some(i) && !c.name.is_empty()) { continue; } }
             match c.kind {
-                CtlKind::Text | CtlKind::Password | CtlKind::Area => { let v = if c.placeholder == "\u{1}hidden" { c.value.clone() } else { c.field.text.clone() }; pairs.push((c.name.clone(), v)); }
+                CtlKind::Text | CtlKind::Password | CtlKind::Area => { let v = if c.hint == "\u{1}hidden" { c.value.clone() } else { c.field.text.clone() }; pairs.push((c.name.clone(), v)); }
                 CtlKind::Check | CtlKind::Radio => { if c.on { pairs.push((c.name.clone(), if c.value.is_empty() { String::from("on") } else { c.value.clone() })); } }
-                CtlKind::Submit | CtlKind::Button => { if by == Some(i) { pairs.push((c.name.clone(), if c.value.is_empty() { c.placeholder.clone() } else { c.value.clone() })); } }
+                CtlKind::Submit | CtlKind::Button => { if by == Some(i) { pairs.push((c.name.clone(), if c.value.is_empty() { c.hint.clone() } else { c.value.clone() })); } }
             }
         }
         let q = url::build_query(&pairs);

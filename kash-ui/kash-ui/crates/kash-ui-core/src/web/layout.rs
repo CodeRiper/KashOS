@@ -86,7 +86,7 @@ impl<'a> L<'a> {
                 Inline::Br => toks.push(Tok::Br),
                 Inline::Ctl(i) => {
                     let c = &self.doc.ctls[*i];
-                    if c.placeholder == "\u{1}hidden" { continue; }
+                    if c.hint == "\u{1}hidden" { continue; }
                     let z = self.z;
                     let (w, h) = match c.kind {
                         CtlKind::Text | CtlKind::Password | CtlKind::Area => (((c.chars as f32) * 7.4 * z).clamp(110.0 * z, w_avail.max(110.0 * z)), 30.0 * z),

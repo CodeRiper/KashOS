@@ -223,7 +223,7 @@ def run_p7_opsec_test():
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(opsec_report, f, indent=2)
     print(f"\nWrote {json_path} and {hash_txt_path}")
-    print("\nPhase P7 (Milestone M11) Anti-Forensics & OPSEC: 100% VERIFIED PASS")
+    print("\nPhase P7 (Milestone M11) Anti-Forensics & OPSEC: ALL TESTS VERIFIED PASS")
 
 
 if __name__ == "__main__":

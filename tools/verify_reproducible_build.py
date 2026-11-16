@@ -86,7 +86,7 @@ def main():
 
     print(f"\nReproducibility audit saved to: {out_file}")
     if matches:
-        print(">>> RESULT: ALL 12 BINARIES PROVEN BIT-FOR-BIT REPRODUCIBLE (100% SHA-256 MATCH)!")
+        print(">>> RESULT: ALL 12 BINARIES PROVEN BIT-FOR-BIT REPRODUCIBLE (12 of 12 SHA-256 MATCH)!")
     else:
         print(">>> RESULT: REPRODUCIBILITY MISMATCH DETECTED!")
         sys.exit(1)

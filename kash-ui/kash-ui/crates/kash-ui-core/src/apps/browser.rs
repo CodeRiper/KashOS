@@ -297,7 +297,7 @@ impl Browser {
                     let hid = id2(0xB3_0000, *id as u32);
                     match kind {
                         CtlKind::Text | CtlKind::Password | CtlKind::Area => {
-                            let ph = tab.doc.ctls[*id].placeholder.clone();
+                            let ph = tab.doc.ctls[*id].hint.clone();
                             let ctl = &mut tab.doc.ctls[*id];
                             if interactive { if cx.text_field(&format!("bctl{}", id), rr, &mut ctl.field, &ph, None) { if let Some(f) = form { submit = Some((f, None)); } } }
                             else { cx.cv.fill_rrect(rr, rr.h * 0.5, th.field_bg()); let s = if ctl.field.mask { ctl.field.text.chars().map(|_| '•').collect::<String>() } else { ctl.field.text.clone() }; let s = cx.fonts.fit(if s.is_empty() { &ph } else { &s }, 13.0, Weight::Regular, rr.w - 20.0); cx.text(rr.x + 10.0, rr.cy() + 4.7, &s, 13.0, Weight::Regular, if ctl.field.text.is_empty() { th.label3() } else { lc }); }

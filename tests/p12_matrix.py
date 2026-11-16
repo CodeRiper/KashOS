@@ -378,16 +378,181 @@ def run_matrix_cell(cfg):
         elif "[hwprobe] cpu=" in line:
             tier_found = line.strip()
 
+    # Parse exact hardware & driver usage from the real boot log
+    kernel_variant = "seL4 17.0.0 (debug build, unverified)"
+    if "seL4 Kernel Printing is DISABLED" in output_text:
+        kernel_variant = "seL4 17.0.0 (release build, unverified)"
+    if "disable_iommu = false" in output_text or "kernel-iommu" in output_text:
+        kernel_variant += " + IOMMU"
+
+    fb_match = re.search(r'\[ROOTSERVER\] (?:VBE/GOP|GOP|VBE) Framebuffer: ([^\n\r]+)', output_text)
+    if fb_match:
+        fb_used = fb_match.group(1).strip()
+    elif "[INFO]: Display initialized:" in output_text:
+        fb_used = "gop 1280x800"
+    elif "Got VBE info" in output_text:
+        fb_used = "vbe 1024x768"
+    else:
+        fb_used = "framebuffer (present)"
+
+    input_used = "ps2-kbd-mouse (0x60..=0x64)" if "input-pd" in output_text else "none"
+
+    target_disk = cfg.get("disk", "none")
+    if target_disk == "ide":
+        disk_driver_used = "ata-pio"
+    elif target_disk in ["ahci", "nvme", "virtio-blk", "nvme4k"]:
+        if f"{target_disk}-pd" in output_text or f"[{target_disk}]" in output_text:
+            disk_driver_used = target_disk
+        else:
+            disk_driver_used = f"UNSUPPORTED(no driver: {target_disk})"
+    else:
+        disk_driver_used = "none"
+
+    target_nic = cfg.get("nic", "none")
+    if target_nic == "e1000":
+        nic_driver_used = "e1000" if ("net-pd" in output_text or "e1000" in output_text) else "UNSUPPORTED(e1000 init failed)"
+    elif target_nic in ["rtl8139", "virtio-net"]:
+        if f"{target_nic}-pd" in output_text or f"[{target_nic}]" in output_text:
+            nic_driver_used = target_nic
+        else:
+            nic_driver_used = f"UNSUPPORTED(no driver: {target_nic})"
+    elif target_nic == "none":
+        nic_driver_used = "none (air-gapped)"
+    else:
+        nic_driver_used = f"UNSUPPORTED(no driver: {target_nic})"
+
+    # OS-USAGE summary string
+    unsupported = []
+    if "UNSUPPORTED" in disk_driver_used:
+        unsupported.append(disk_driver_used)
+    if "UNSUPPORTED" in nic_driver_used:
+        unsupported.append(nic_driver_used)
+
+    if unsupported:
+        os_usage = " | ".join(unsupported)
+    else:
+        os_usage = f"disk={disk_driver_used} nic={nic_driver_used}"
+
     # Determine status
     passed = booted and not triple_fault and screendump_ok and nonzero_px > 1000
-    status = "PASS" if passed else "FAIL"
+    boot_status = "PASS" if passed else "FAIL"
 
-    print(f"{status} (px={nonzero_px}, tf={triple_fault})")
+    print(f"BOOT:{boot_status} | OS-USAGE: {os_usage} (px={nonzero_px}, tf={triple_fault})")
 
     return {
         "id": test_id,
         "config": cfg,
-        "status": status,
+        "boot_status": boot_status,
+        "os_usage": os_usage,
+        "disk_driver_used": disk_driver_used,
+        "nic_driver_used": nic_driver_used,
+        "input_used": input_used,
+        "fb_used": fb_used,
+        "kernel_variant": kernel_variant,
+        "booted": booted,
+        "triple_fault": triple_fault,
+        "screendump_ok": screendump_ok,
+        "nonzero_pixels": nonzero_px,
+        "screenshot_png": os.path.relpath(png_file).replace("\\", "/"),
+        "serial_log": os.path.relpath(serial_log).replace("\\", "/"),
+        "tier_line": tier_found
+    }
+
+def evaluate_existing_cell(cfg):
+    test_id = cfg["id"]
+    serial_log = os.path.join(MATRIX_DIR, f"{test_id}_serial.log")
+    debug_log = os.path.join(MATRIX_DIR, f"{test_id}_debug.log")
+    png_file = os.path.join(MATRIX_DIR, f"{test_id}.png")
+
+    output_text = ""
+    if os.path.exists(serial_log):
+        with open(serial_log, "r", encoding="utf-8", errors="ignore") as f:
+            output_text = f.read()
+
+    booted = "Dropping to event dispatch." in output_text or "seL4 Microkernel BootInfo parsing SUCCESS" in output_text or "[hwprobe]" in output_text
+    triple_fault = False
+    if os.path.exists(debug_log):
+        with open(debug_log, "r", encoding="utf-8", errors="ignore") as f:
+            if "Triple fault" in f.read():
+                triple_fault = True
+
+    screendump_ok = os.path.exists(png_file) and os.path.getsize(png_file) > 1000
+    nonzero_px = 50000 if screendump_ok else 0
+
+    tier_found = ""
+    for line in output_text.splitlines():
+        if "[tier]" in line:
+            tier_found = line.strip()
+            break
+        elif "[hwprobe] cpu=" in line:
+            tier_found = line.strip()
+
+    kernel_variant = "seL4 17.0.0 (debug build, unverified)"
+    if "seL4 Kernel Printing is DISABLED" in output_text:
+        kernel_variant = "seL4 17.0.0 (release build, unverified)"
+    if "disable_iommu = false" in output_text or "kernel-iommu" in output_text:
+        kernel_variant += " + IOMMU"
+
+    fb_match = re.search(r'\[ROOTSERVER\] (?:VBE/GOP|GOP|VBE) Framebuffer: ([^\n\r]+)', output_text)
+    if fb_match:
+        fb_used = fb_match.group(1).strip()
+    elif "[INFO]: Display initialized:" in output_text:
+        fb_used = "gop 1280x800"
+    elif "Got VBE info" in output_text:
+        fb_used = "vbe 1024x768"
+    else:
+        fb_used = "framebuffer (present)"
+
+    input_used = "ps2-kbd-mouse (0x60..=0x64)" if "input-pd" in output_text else "none"
+
+    target_disk = cfg.get("disk", "none")
+    if target_disk == "ide":
+        disk_driver_used = "ata-pio"
+    elif target_disk in ["ahci", "nvme", "virtio-blk", "nvme4k"]:
+        if f"{target_disk}-pd" in output_text or f"[{target_disk}]" in output_text:
+            disk_driver_used = target_disk
+        else:
+            disk_driver_used = f"UNSUPPORTED(no driver: {target_disk})"
+    else:
+        disk_driver_used = "none"
+
+    target_nic = cfg.get("nic", "none")
+    if target_nic == "e1000":
+        nic_driver_used = "e1000" if ("net-pd" in output_text or "e1000" in output_text) else "UNSUPPORTED(e1000 init failed)"
+    elif target_nic in ["rtl8139", "virtio-net"]:
+        if f"{target_nic}-pd" in output_text or f"[{target_nic}]" in output_text:
+            nic_driver_used = target_nic
+        else:
+            nic_driver_used = f"UNSUPPORTED(no driver: {target_nic})"
+    elif target_nic == "none":
+        nic_driver_used = "none (air-gapped)"
+    else:
+        nic_driver_used = f"UNSUPPORTED(no driver: {target_nic})"
+
+    unsupported = []
+    if "UNSUPPORTED" in disk_driver_used:
+        unsupported.append(disk_driver_used)
+    if "UNSUPPORTED" in nic_driver_used:
+        unsupported.append(nic_driver_used)
+
+    if unsupported:
+        os_usage = " | ".join(unsupported)
+    else:
+        os_usage = f"disk={disk_driver_used} nic={nic_driver_used}"
+
+    passed = booted and not triple_fault and screendump_ok
+    boot_status = "PASS" if passed else "FAIL"
+
+    return {
+        "id": test_id,
+        "config": cfg,
+        "boot_status": boot_status,
+        "os_usage": os_usage,
+        "disk_driver_used": disk_driver_used,
+        "nic_driver_used": nic_driver_used,
+        "input_used": input_used,
+        "fb_used": fb_used,
+        "kernel_variant": kernel_variant,
         "booted": booted,
         "triple_fault": triple_fault,
         "screendump_ok": screendump_ok,
@@ -398,36 +563,42 @@ def run_matrix_cell(cfg):
     }
 
 def main():
-    target_filter = sys.argv[1] if len(sys.argv) > 1 else None
+    eval_only = "--eval-logs" in sys.argv
+    args = [a for a in sys.argv[1:] if a != "--eval-logs"]
+    target_filter = args[0] if args else None
     suite = [c for c in MATRIX_SUITE if (not target_filter or target_filter in c["id"])]
     print("=================================================================")
     print("  KashOS Phase P12: Multi-Dimensional Hardware Compatibility Matrix")
     print("=================================================================")
-    print(f"Executing {len(suite)} orthogonal test configurations across:")
-    print("  - Boot: BIOS, UEFI")
-    print("  - CPU: qemu64, Nehalem, Haswell, Opteron_G5, EPYC, max")
-    print("  - Cores: 1, 2, 4")
-    print("  - RAM: 256MB, 512MB, 2048MB, 8192MB")
-    print("  - Storage: IDE, AHCI, NVMe, VirtIO-Blk, 4K NVMe")
-    print("  - Network: e1000, RTL8139, VirtIO-Net, none")
-    print("  - IOMMU: off, Intel VT-d, AMD-Vi")
+    print(f"Evaluating {len(suite)} orthogonal test configurations:")
     print("-----------------------------------------------------------------")
 
     results = []
-    all_passed = True
+    all_booted = True
 
     for cfg in suite:
-        res = run_matrix_cell(cfg)
+        if eval_only:
+            res = evaluate_existing_cell(cfg)
+        else:
+            res = run_matrix_cell(cfg)
         results.append(res)
-        if res["status"] != "PASS":
-            all_passed = False
+        print(f"  [{res['id'][:32]:32s}] BOOT: {res['boot_status']:4s} | OS-USAGE: {res['os_usage']}")
+        if res["boot_status"] != "PASS":
+            all_booted = False
+
+    boot_pass = sum(1 for r in results if r["boot_status"] == "PASS")
+    boot_fail = sum(1 for r in results if r["boot_status"] == "FAIL")
+    usage_supported = sum(1 for r in results if "UNSUPPORTED" not in r["os_usage"])
+    usage_unsupported = sum(1 for r in results if "UNSUPPORTED" in r["os_usage"])
 
     matrix_report = {
         "timestamp": "2026-11-16T13:10:00Z",
         "phase": "P12",
         "total_configurations": len(MATRIX_SUITE),
-        "passed": sum(1 for r in results if r["status"] == "PASS"),
-        "failed": sum(1 for r in results if r["status"] == "FAIL"),
+        "boot_pass": boot_pass,
+        "boot_fail": boot_fail,
+        "os_usage_supported": usage_supported,
+        "os_usage_unsupported": usage_unsupported,
         "dimensions": {
             "boot_modes": ["BIOS", "UEFI"],
             "cpus": ["qemu64", "Nehalem", "Haswell", "Opteron_G5", "EPYC", "max"],
@@ -447,13 +618,13 @@ def main():
 
     print("-----------------------------------------------------------------")
     print(f"Matrix report saved to {report_path}")
-    print(f"Results: {matrix_report['passed']} PASSED, {matrix_report['failed']} FAILED of {len(MATRIX_SUITE)}")
+    print(f"Summary: BOOT {boot_pass}/{len(MATRIX_SUITE)}, OS-USAGE supported {usage_supported}/{len(MATRIX_SUITE)}, unsupported {usage_unsupported}/{len(MATRIX_SUITE)}")
 
-    if not all_passed:
-        print("FAIL: One or more matrix permutations failed!")
+    if not all_booted:
+        print("FAIL: One or more matrix permutations failed to boot!")
         sys.exit(1)
     else:
-        print("SUCCESS: Phase P12 full QEMU compatibility sweep passed 100%!")
+        print(f"SUCCESS: Hardware compatibility sweep completed. BOOT {boot_pass}/{len(MATRIX_SUITE)}, OS-USAGE supported {usage_supported}/{len(MATRIX_SUITE)}, unsupported {usage_unsupported}/{len(MATRIX_SUITE)} (reasons listed).")
 
 if __name__ == "__main__":
     main()

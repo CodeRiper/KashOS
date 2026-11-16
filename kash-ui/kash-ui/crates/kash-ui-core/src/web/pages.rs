@@ -76,7 +76,7 @@ fn start(web: &WebState, cx: &PageCtx) -> String {
     } else {
         h.push_str(&format!("<p>Search with {} or type an address.</p>", esc(s.engine_name())));
     }
-    h.push_str("<form action=\"kash://search\" method=\"get\"><p><input name=\"q\" size=\"44\" placeholder=\"Search or enter address\"> <input type=\"submit\" value=\"Search\"></p></form>");
+    h.push_str("<form action=\"kash://search\" method=\"get\"><p><input name=\"q\" size=\"44\" aria-label=\"Search or enter address\"> <input type=\"submit\" value=\"Search\"></p></form>");
     if !cx.online { h.push_str("<p><b>Offline.</b> No network backend is connected, so web pages can’t load — but history, bookmarks, settings and everything on kash:// pages still work.</p>"); }
     h.push_str("<h3>Bookmarks</h3>");
     if web.bookmarks.is_empty() { h.push_str("<p><small>Nothing bookmarked yet. Press Ctrl+D on a page.</small></p>"); }
@@ -98,7 +98,7 @@ fn start(web: &WebState, cx: &PageCtx) -> String {
 }
 
 fn history(web: &WebState, cx: &PageCtx, q: &str) -> String {
-    let mut h = String::from("<h1>History</h1><form action=\"kash://history\" method=\"get\"><p><input name=\"q\" size=\"34\" placeholder=\"Search history\" value=\"");
+    let mut h = String::from("<h1>History</h1><form action=\"kash://history\" method=\"get\"><p><input name=\"q\" size=\"34\" aria-label=\"Search history\" value=\"");
     h.push_str(&esc(q)); h.push_str("\"> <input type=\"submit\" value=\"Search\"></p></form>");
     if !web.set.save_history { h.push_str("<p><b>History is turned off.</b> <a href=\"kash://action/toggle/history\">Turn it on</a></p>"); }
     let ql = q.to_ascii_lowercase();
@@ -141,7 +141,7 @@ fn settings(web: &WebState) -> String {
     let mut h = String::from("<h1>Browser settings</h1><h3>Search engine</h3><ul>");
     for (i, (n, _)) in ENGINES.iter().enumerate() { if s.engine == i { h.push_str(&format!("<li><b>● {}</b> <small>(current)</small></li>", n)); } else { h.push_str(&format!("<li><a href=\"{}\">○ {}</a></li>", act(&format!("engine/{}", i)), n)); } }
     h.push_str(&format!("<li>{}</li></ul>", if s.engine >= ENGINES.len() { format!("<b>● Custom</b> <small>{}</small>", esc(&s.custom_engine)) } else { String::from("○ Custom — enter a URL below") }));
-    h.push_str(&format!("<form action=\"kash://action/custom-engine\" method=\"get\"><p>Custom search URL <input name=\"t\" size=\"40\" placeholder=\"https://search.example/?q=%s\" value=\"{}\"> <input type=\"submit\" value=\"Use\"></p></form><p><small>Put %s where the search words go. Prefer engines that work without JavaScript.</small></p>", esc(&s.custom_engine)));
+    h.push_str(&format!("<form action=\"kash://action/custom-engine\" method=\"get\"><p>Custom search URL <input name=\"t\" size=\"40\" aria-label=\"https://search.example/?q=%s\" value=\"{}\"> <input type=\"submit\" value=\"Use\"></p></form><p><small>Put %s where the search words go. Prefer engines that work without JavaScript.</small></p>", esc(&s.custom_engine)));
     h.push_str("<h3>Privacy and security</h3><table>");
     let row = |h: &mut String, what: &str, why: &str, key: &str, on: bool| h.push_str(&format!("<tr><td><b>{}</b><br><small>{}</small></td><td><a href=\"{}\">{}</a></td></tr>", what, why, act(&format!("toggle/{}", key)), on_off(on)));
     row(&mut h, "HTTPS-only", "Upgrade http:// to https://. If a site has no secure version you get a warning page instead of a silent downgrade.", "https", s.https_only);

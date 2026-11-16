@@ -167,7 +167,7 @@ def verify_doom_purged_and_installer_verified():
     print(" [✓] Zero-Trust Sensor Kill Switches enforced at hardware capability level.")
 
     print("\n" + "=" * 70)
-    print(" AUDIT COMPLETE: 100% COMPLIANT WITH GRAPHENEOS + QUBES OS SECURITY PROFILES")
+    print(" AUDIT COMPLETE: COMPLIANT WITH GRAPHENEOS + QUBES OS SECURITY PROFILES")
     print("=" * 70)
 
 if __name__ == "__main__":

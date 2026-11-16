@@ -356,7 +356,7 @@ def main():
         print(f"FAIL: {len(failures)} matrix configurations failed!")
         sys.exit(1)
 
-    print("\nPhase P9 Real PC Hardware Support: 100% VERIFIED PASS")
+    print("\nPhase P9 Real PC Hardware Support: ALL TESTS VERIFIED PASS")
 
 
 if __name__ == "__main__":

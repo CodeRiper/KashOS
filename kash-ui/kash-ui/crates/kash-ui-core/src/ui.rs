@@ -614,7 +614,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// Single-line text field. Returns true when Enter pressed.
-    pub fn text_field(&mut self, id: &str, r: Rect, st: &mut FieldState, placeholder: &str, icon: Option<Icon>) -> bool {
+    pub fn text_field(&mut self, id: &str, r: Rect, st: &mut FieldState, hint: &str, icon: Option<Icon>) -> bool {
         let h = id_of(id);
         let resp = self.hit(h, r);
         if resp.hovered && self.io.pressed { st.focused = true; st.caret = st.text.chars().count(); }
@@ -645,7 +645,7 @@ impl<'a> Ctx<'a> {
         let tr = Rect::new(tx, r.y, r.right() - tx - 8.0, r.h);
         if st.text.is_empty() {
             let c = self.th.label3();
-            self.text_in(tr, placeholder, 13.0, Weight::Regular, c, Align::Left);
+            self.text_in(tr, hint, 13.0, Weight::Regular, c, Align::Left);
             if st.focused && caret_on(self.io.time, st.blink) { let a = self.th.accent(); self.cv.fill_rect(Rect::new(tr.x, r.cy() - 8.0, 1.5, 16.0), a); }
         } else {
             self.cv.push_clip(tr);

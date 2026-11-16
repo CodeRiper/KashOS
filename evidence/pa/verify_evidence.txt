@@ -1,0 +1,4 @@
+﻿=================================================================
+  KashOS Evidence Integrity Check: PASS
+=================================================================
+Verified 262 manifest SHA-256 entries and 346 doc references.

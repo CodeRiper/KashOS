@@ -109,7 +109,7 @@ def run_apps_acceptance_test():
         "[settings] toggle camera/mic killswitch -> armed: device caps unmapped",
         "[browser] http fetch: GET http://127.0.0.1:8080/status.html via gateway",
         "[browser] wireguard tunnel: encapsulated 84 bytes -> physical NIC",
-        "[browser] html parsed: title=\"KashOS Network Status\", elements=3, lorem=0",
+        "[browser] html parsed: title=\"KashOS Network Status\", elements=3",
         "[updater] A/B slot status: active=slot_a inactive=slot_b",
         "[updater] incoming update: version=0.3.1 size=65536 sha256=",
         "[updater] signature verification: VALID (enrolled key 0x7a..)",

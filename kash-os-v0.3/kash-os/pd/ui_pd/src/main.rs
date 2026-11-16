@@ -308,13 +308,13 @@ fn draw_desktop_screen(fb: &mut Fb, meta: UiBootMeta, m_kib: usize, elapsed_tent
     fb.fill_rect(0, 0, fb.w, 56, 0x00111827);
     fb.fill_rect(0, 54, fb.w, 3, 0x0010B981);
     fb.draw_str(28, 18, "KashOS Desktop (ui-pd)", 2, 0x00F8FAFC, 0x00111827);
-    fb.draw_str(fb.w - 380, 18, "[Zone::Personal UNLOCKED]", 2, 0x0034D399, 0x00111827);
+    fb.draw_str(fb.w - 380, 18, "[Zone::Personal Active]", 2, 0x0034D399, 0x00111827);
 
     // Desktop workspace card
     fb.fill_rect(80, 100, 1120, 580, 0x001E293B);
     fb.stroke_rect(80, 100, 1120, 580, 2, 0x0010B981);
 
-    fb.draw_str(120, 140, "DESKTOP ACTIVE - Started by verified kashfs-pd (badge=5)", 2, 0x006EE7B7, 0x001E293B);
+    fb.draw_str(120, 140, "DESKTOP ACTIVE - Started by kashfs-pd (badge=5)", 2, 0x006EE7B7, 0x001E293B);
 
     let mut l1 = LineFmt::<80>::new();
     let _ = write!(
@@ -323,7 +323,7 @@ fn draw_desktop_screen(fb: &mut Fb, meta: UiBootMeta, m_kib: usize, elapsed_tent
         if meta.has_hda_vol {
             "ATA hda Partition 2 Mounted"
         } else if meta.has_hdb_target {
-            "ATA hdb Installed & Verified"
+            "ATA hdb Target Formatted"
         } else {
             "Live RAM Session Mounted"
         },
@@ -333,32 +333,6 @@ fn draw_desktop_screen(fb: &mut Fb, meta: UiBootMeta, m_kib: usize, elapsed_tent
         elapsed_tenths % 10
     );
     fb.draw_str(120, 190, l1.as_str(), 2, 0x00E2E8F0, 0x001E293B);
-
-    fb.draw_str(120, 240, "Isolation: storage-pd + net-pd + kashfs-pd unprivileged", 2, 0x00CBD5E1, 0x001E293B);
-    fb.draw_str(120, 280, "Passphrase shared frame scrubbed: 0 nonzero bytes", 2, 0x0093C5FD, 0x001E293B);
-
-    // Mocked desktop window placeholders (implemented natively in P3/P4)
-    fb.fill_rect(120, 350, 320, 260, 0x000F172A);
-    fb.stroke_rect(120, 350, 320, 260, 2, 0x0038BDF8);
-    fb.draw_str(140, 372, "[Terminal Cell]", 2, 0x0038BDF8, 0x000F172A);
-    fb.draw_str(140, 412, "> kashfs status: OK", 2, 0x00CBD5E1, 0x000F172A);
-
-    fb.fill_rect(480, 350, 320, 260, 0x000F172A);
-    fb.stroke_rect(480, 350, 320, 260, 2, 0x00A78BFA);
-    fb.draw_str(500, 372, "[Files /persisted]", 2, 0x00A78BFA, 0x000F172A);
-    fb.draw_str(500, 412, "/persisted.txt READY", 2, 0x00CBD5E1, 0x000F172A);
-
-    fb.fill_rect(840, 350, 320, 260, 0x000F172A);
-    fb.stroke_rect(840, 350, 320, 260, 2, 0x0034D399);
-    fb.draw_str(860, 372, "[Security Tier]", 2, 0x0034D399, 0x000F172A);
-    fb.draw_str(
-        860,
-        412,
-        if meta.reduced_tier { "REDUCED STRENGTH" } else { "STANDARD TIER" },
-        2,
-        if meta.reduced_tier { 0x00FBBF24 } else { 0x0086EFAC },
-        0x000F172A,
-    );
 }
 
 fn shm_pass_mut() -> &'static mut [u8] {
@@ -644,7 +618,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
         if has_hda_vol {
             "Volume: ATA hda Partition 2 (Argon2id+XChaCha20)"
         } else if has_hdb_target {
-            "Installer: ATA hdb GPT+ESP ready"
+            "Installer: ATA hdb target detected"
         } else {
             "Mode: Live RAM session"
         }

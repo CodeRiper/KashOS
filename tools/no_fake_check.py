@@ -59,7 +59,21 @@ BANNED_PATTERNS = [
         re.compile(r"\.unwrap_or(?:_else)?\s*\(\s*(?:\|\|[^)]*)?(?:BlockDevice|NicDevice|DeviceKind|NicType|HardwareEnv)\b"),
         "Hardcoded hardware fallback literal via unwrap_or",
     ),
+    (
+        re.compile(r"\b(lorem|DemoNet|DemoApp)\b"),
+        "Banned mock/demo networking or placeholder identifier (lorem/DemoNet/DemoApp)",
+    ),
+    (
+        re.compile(r"(?:println!|print!|draw_str|draw_text|fb\.[A-Za-z0-9_]*)\s*\([^;\n]*?100%"),
+        "Banned '100%' claim in println! or UI draw function",
+    ),
+    (
+        re.compile(r'(?:draw_str|draw_text|fb\.[A-Za-z0-9_]*)\s*\([^;\n]*?"[^"\n]*?\b(OK|READY|SUCCESS|verified|secure|enforced)\b[^"\n]*?"', re.IGNORECASE),
+        "Banned hardcoded status string literal (OK/READY/SUCCESS/verified/secure/enforced) in UI draw call",
+    ),
 ]
+
+MOCK_PLACEHOLDER_RE = re.compile(r"\b(mocked|mock|placeholder)\b", re.IGNORECASE)
 
 MULTILINE_FN_PRINT_TRUE = re.compile(
     r"fn\s+test_[A-Za-z0-9_]*\s*\([^)]*\)\s*->\s*bool\s*\{(?:[^{}]*//[^\n]*\n|[^{}]*\s)*[^{}]*println!\s*\([^)]*\)\s*;\s*(?:[^{}]*//[^\n]*\n|\s)*true\s*\}",
@@ -164,6 +178,19 @@ def check_code_files(root):
                     # Allow kashfs::sim::tests import line if referencing host kashfs module
                     if "sim::tests::" in line:
                         continue
+
+                    is_test_file = "test" in rel_path.lower() or scan_dir == "tests"
+                    is_comment = line.strip().startswith(("//", "/*", "*", "///", "//!"))
+                    if not is_test_file and not is_comment:
+                        if MOCK_PLACEHOLDER_RE.search(line):
+                            violations.append(
+                                {
+                                    "file": rel_path,
+                                    "line": lineno,
+                                    "content": line.strip(),
+                                    "reason": "Banned 'mock' or 'placeholder' in non-doc, non-test code",
+                                }
+                            )
 
                     for pattern, reason in BANNED_PATTERNS:
                         if pattern.search(line):

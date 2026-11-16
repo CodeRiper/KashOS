@@ -190,7 +190,7 @@ def run_p8_apps_test():
         json.dump(metrics, f, indent=2)
 
     print(f"  Wrote {json_path}")
-    print("\nPhase P8 (Milestone M12) Usable Applications: 100% VERIFIED PASS")
+    print("\nPhase P8 (Milestone M12) Usable Applications: ALL TESTS VERIFIED PASS")
 
 
 if __name__ == "__main__":

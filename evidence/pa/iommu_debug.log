@@ -1,0 +1,169 @@
+vtd_context_cache_reset 
+vtd_pasid_cache_reset 
+vtd_switch_address_space Device 00:00.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:01.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:02.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.2 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.3 switching address space (iommu enabled=0)
+vtd_ir_remap_msi_req addr 0xfee00000 data 0x0
+vtd_ir_remap_msi (addr 0xfee00000, data 0x0) -> (addr 0xfee00000, data 0x0)
+vtd_reset_exit 
+vtd_context_cache_reset 
+vtd_pasid_cache_reset 
+vtd_switch_address_space Device 00:1f.3 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:01.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.2 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:00.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:02.0 switching address space (iommu enabled=0)
+vtd_reg_read addr 0x8 size 0x4
+vtd_reg_read addr 0x8 size 0x4
+vtd_reg_read addr 0x8 size 0x8
+vtd_reg_write addr 0x20 size 0x8 value 0x1dd2a000
+vtd_reg_read addr 0x1c size 0x4
+vtd_reg_write addr 0x18 size 0x4 value 0x40000000
+vtd_reg_write_gcmd status 0x0 value 0x40000000
+vtd_reg_dmar_root addr 0x1dd2a000 scalable 0
+vtd_context_cache_reset 
+vtd_pasid_cache_reset 
+vtd_switch_address_space Device 00:1f.3 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:01.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.2 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:00.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:02.0 switching address space (iommu enabled=0)
+vtd_reg_read addr 0x1c size 0x4
+vtd_reg_read addr 0x28 size 0x8
+vtd_reg_write addr 0x28 size 0x8 value 0xa000000000000000
+vtd_inv_desc_cc_global context invalidate globally
+vtd_switch_address_space Device 00:1f.3 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:01.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.2 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:00.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:02.0 switching address space (iommu enabled=0)
+vtd_reg_read addr 0x28 size 0x8
+vtd_reg_read addr 0x10 size 0x4
+vtd_reg_read addr 0xfc size 0x4
+vtd_reg_write addr 0xf8 size 0x4 value 0x0
+vtd_reg_write addr 0xfc size 0x4 value 0x90030000
+vtd_inv_desc_iotlb_global iotlb invalidate global
+vtd_reg_read addr 0xfc size 0x4
+vtd_reg_read addr 0x8 size 0x4
+vtd_reg_read addr 0xc size 0x4
+vtd_reg_read addr 0x34 size 0x4
+vtd_reg_write addr 0x38 size 0x4 value 0x0
+vtd_reg_write_fectl value 0x0
+vtd_reg_write addr 0x3c size 0x4 value 0x9c
+vtd_reg_write addr 0x40 size 0x4 value 0xfee00000
+vtd_reg_write addr 0x44 size 0x4 value 0x0
+vtd_reg_read addr 0x1c size 0x4
+vtd_reg_write addr 0x18 size 0x4 value 0x48000000
+vtd_reg_write_gcmd status 0x40000000 value 0x48000000
+vtd_reg_dmar_root addr 0x1dd2a000 scalable 0
+vtd_context_cache_reset 
+vtd_pasid_cache_reset 
+vtd_switch_address_space Device 00:1f.3 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:01.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:1f.2 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:00.0 switching address space (iommu enabled=0)
+vtd_switch_address_space Device 00:02.0 switching address space (iommu enabled=0)
+vtd_reg_read addr 0x1c size 0x4
+vtd_reg_read addr 0x1c size 0x4
+vtd_reg_write addr 0x18 size 0x4 value 0xc0000000
+vtd_reg_write_gcmd status 0x40000000 value 0xc0000000
+vtd_dmar_enable enable 1
+vtd_context_cache_reset 
+vtd_pasid_cache_reset 
+vtd_ce_not_present Context entry bus 0 devfn 251 not present
+vtd_ce_not_present Context entry bus 0 devfn 251 not present
+vtd_switch_address_space Device 00:1f.3 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 8 not present
+vtd_ce_not_present Context entry bus 0 devfn 8 not present
+vtd_switch_address_space Device 00:01.0 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 248 not present
+vtd_ce_not_present Context entry bus 0 devfn 248 not present
+vtd_switch_address_space Device 00:1f.0 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 250 not present
+vtd_ce_not_present Context entry bus 0 devfn 250 not present
+vtd_switch_address_space Device 00:1f.2 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 0 not present
+vtd_ce_not_present Context entry bus 0 devfn 0 not present
+vtd_switch_address_space Device 00:00.0 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_switch_address_space Device 00:02.0 switching address space (iommu enabled=1)
+vtd_reg_dmar_root addr 0x1dd2a000 scalable 0
+vtd_context_cache_reset 
+vtd_pasid_cache_reset 
+vtd_ce_not_present Context entry bus 0 devfn 251 not present
+vtd_ce_not_present Context entry bus 0 devfn 251 not present
+vtd_switch_address_space Device 00:1f.3 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 8 not present
+vtd_ce_not_present Context entry bus 0 devfn 8 not present
+vtd_switch_address_space Device 00:01.0 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 248 not present
+vtd_ce_not_present Context entry bus 0 devfn 248 not present
+vtd_switch_address_space Device 00:1f.0 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 250 not present
+vtd_ce_not_present Context entry bus 0 devfn 250 not present
+vtd_switch_address_space Device 00:1f.2 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 0 not present
+vtd_ce_not_present Context entry bus 0 devfn 0 not present
+vtd_switch_address_space Device 00:00.0 switching address space (iommu enabled=1)
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_switch_address_space Device 00:02.0 switching address space (iommu enabled=1)
+vtd_reg_read addr 0x1c size 0x4
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_dmar_fault sid 0x10 fault 2 addr 0x922c000 write 0
+vtd_frr_new index 0 high 0x4000000200000010 low 0x922c000
+vtd_fsts_ppf FSTS PPF bit set to 1
+vtd_irq_generate addr 0xfee00000 data 0x9c
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_dmar_fault sid 0x10 fault 2 addr 0x922c004 write 0
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_dmar_fault sid 0x10 fault 2 addr 0x922c008 write 0
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_dmar_fault sid 0x10 fault 2 addr 0x922c00c write 0
+vtd_reg_read addr 0x8 size 0x4
+vtd_reg_read addr 0xc size 0x4
+vtd_reg_read addr 0x34 size 0x4
+vtd_reg_read addr 0xc size 0x4
+vtd_reg_read addr 0x34 size 0x4
+vtd_reg_read addr 0x228 size 0x4
+vtd_reg_read addr 0x22c size 0x4
+vtd_reg_read addr 0x224 size 0x4
+vtd_reg_read addr 0x220 size 0x4
+vtd_reg_read addr 0x22c size 0x4
+vtd_reg_write addr 0x22c size 0x4 value 0x80000000
+vtd_fsts_ppf FSTS PPF bit set to 0
+vtd_reg_read addr 0x22c size 0x4
+vtd_reg_read addr 0x34 size 0x4
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_dmar_fault sid 0x10 fault 2 addr 0x937b000 write 0
+vtd_frr_new index 0 high 0x4000000200000010 low 0x937b000
+vtd_fsts_ppf FSTS PPF bit set to 1
+vtd_irq_generate addr 0xfee00000 data 0x9c
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_dmar_fault sid 0x10 fault 2 addr 0x937b004 write 0
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_dmar_fault sid 0x10 fault 2 addr 0x937b008 write 0
+vtd_ce_not_present Context entry bus 0 devfn 16 not present
+vtd_dmar_fault sid 0x10 fault 2 addr 0x937b00c write 0
+vtd_reg_read addr 0x8 size 0x4
+vtd_reg_read addr 0xc size 0x4
+vtd_reg_read addr 0x34 size 0x4
+vtd_reg_read addr 0xc size 0x4
+vtd_reg_read addr 0x34 size 0x4
+vtd_reg_read addr 0x228 size 0x4
+vtd_reg_read addr 0x22c size 0x4
+vtd_reg_read addr 0x224 size 0x4
+vtd_reg_read addr 0x220 size 0x4
+vtd_reg_read addr 0x22c size 0x4
+vtd_reg_write addr 0x22c size 0x4 value 0x80000000
+vtd_fsts_ppf FSTS PPF bit set to 0
+vtd_reg_read addr 0x22c size 0x4
+vtd_reg_read addr 0x34 size 0x4
