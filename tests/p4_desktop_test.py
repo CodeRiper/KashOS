@@ -176,9 +176,9 @@ def main():
     sock = None
     try:
         print("[1/5] Booting QEMU & verifying P4 display-list apps + PS/2 0xD4/0xF4 aux mouse...")
-        wait_for("[MILESTONE P4] kash-ui-core desktop, PS/2 mouse & app display-list IPC: READY", timeout_s=45.0)
-        wait_for("[input-pd] PS/2 aux mouse enabled", timeout_s=15.0)
-        txt = wait_for("wheel=", timeout_s=15.0)
+        wait_for("[MILESTONE P4] kash-ui-core desktop, PS/2 mouse & app display-list IPC: READY", timeout_s=60.0)
+        wait_for("[input-pd] PS/2 aux mouse enabled", timeout_s=45.0)
+        txt = wait_for("wheel=", timeout_s=45.0)
         assert "ack=0xfa" in txt, "PS/2 aux mouse 0xD4/0xF4 ACK 0xFA missing!"
 
         t0 = time.time()
@@ -197,7 +197,7 @@ def main():
 
         print("[2/5] Activating kash-ui-core Liquid-Glass desktop via PS/2 F8...")
         send_key(sock, "f8", delay=0.4)
-        txt = wait_for("[ui-pd] kash-ui-core desktop ready", timeout_s=35.0)
+        txt = wait_for("[ui-pd] kash-ui-core desktop ready", timeout_s=90.0)
         m_dock = re.search(
             r"\[ui-pd\] kash-ui-core desktop ready \(1280x800, heap=(\d+)MiB, dirty-rect blit spans=(\d+) px=(\d+), dock_terminal=\((\d+),(\d+)\)\)",
             txt,

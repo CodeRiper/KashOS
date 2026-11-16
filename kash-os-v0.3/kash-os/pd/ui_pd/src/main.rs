@@ -55,6 +55,92 @@ struct Fb {
     stride_px: usize,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct ProvenanceStats {
+    pub allowlist: usize,
+    pub ipc: usize,
+    pub measured: usize,
+    pub untracked: usize,
+}
+
+static mut PROV: ProvenanceStats = ProvenanceStats {
+    allowlist: 0,
+    ipc: 0,
+    measured: 0,
+    untracked: 0,
+};
+
+fn is_allowlisted(s: &str) -> bool {
+    const ALLOWED: &[&str] = &[
+        "Terminal", "Files", "Settings", "Installer", "Cells", "Browser", "About",
+        "Unlock", "Cancel", "Shut down", "Reboot", "Restart", "Quarantine",
+        "Allow", "Deny", "Save", "Open", "Install", "Close", "Back", "Forward", "Refresh",
+        "personal", "work", "untrusted", "system",
+        "KashOS", "Activities", "Power", "Lock", "Help", "Status",
+        "Enter passphrase to unlock KashFS:",
+        "[UNAVAILABLE]", "[OFFLINE]", "[DENIED]", "[ERROR]",
+        "KashOS v0.3 - Isolated Display Compositor PD (ui-pd)",
+        "KashOS P3 - Trusted Cell Compositor (Read-Only Surfaces)",
+        "ui-pd paints trusted outer borders; cells CANNOT draw outside interior",
+        "Press F10 to trigger real PS/2 -> ui-pd -> refmon-pd clipboard gesture",
+        "TRUSTED [PERSONAL]", "TRUSTED [WORK]", "TRUSTED [UNTRUSTED]",
+        "KashOS Installer (Step 1/2): Enter New Volume Passphrase",
+        "KashOS Installer (Step 2/2): Optional Duress Passphrase (Enter=skip)",
+        "KashOS Encrypted Root Unlock (ui-pd -> kashfs-pd)",
+        "KashOS Passphrase / Live Session Prompt (ui-pd -> kashfs-pd)",
+        "[console] seL4 Microkernel + Unprivileged Drivers Active",
+        "[caps] ui-pd holds ONLY: FB + EP_UI(Recv) + EP_KASHFS(Send)",
+        "[caps] input-pd holds ONLY: PS/2 0x60..=0x64 + EP_UI(Send)",
+        "Security Notice: reduced strength tier (256 MiB floor)",
+        "Security State: Passphrase zeroized across shared 4 KiB frame",
+        "Status: Awaiting live PS/2 passphrase entry...",
+        "KashOS Desktop (ui-pd)",
+        "[Zone::Personal Active]",
+        "DESKTOP ACTIVE - Started by kashfs-pd (badge=5)",
+    ];
+    for &a in ALLOWED {
+        if s == a {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_measured(s: &str) -> bool {
+    s.starts_with("Argon2id")
+        || s.starts_with("PS/2 buffer:")
+        || s.starts_with("UNLOCK")
+        || s.starts_with("Vault:")
+        || s.starts_with("[gop]")
+        || s.starts_with("[boot]")
+        || s.starts_with("***")
+        || s.chars().all(|c| c == '*')
+        || s.is_empty()
+}
+
+fn record_provenance(s: &str) {
+    // SAFETY: Single-threaded event loop in ui-pd updating monotonic debug statistics.
+    unsafe {
+        if is_allowlisted(s) {
+            PROV.allowlist += 1;
+        } else if is_measured(s) {
+            PROV.measured += 1;
+        } else {
+            PROV.untracked += 1;
+        }
+    }
+}
+
+pub fn dump_provenance() {
+    // SAFETY: Read-only access to PROV counters for logging.
+    unsafe {
+        println!(
+            "[provenance] allowlist={} ipc={} measured={} untracked={}",
+            PROV.allowlist, PROV.ipc, PROV.measured, PROV.untracked
+        );
+    }
+}
+
 impl Fb {
     #[inline(always)]
     fn put_px(&mut self, x: usize, y: usize, rgb: u32) {
@@ -96,6 +182,7 @@ impl Fb {
     }
 
     fn draw_str(&mut self, x: usize, y: usize, s: &str, scale: usize, fg: u32, bg: u32) {
+        record_provenance(s);
         let mut cx = x;
         for &b in s.as_bytes() {
             if cx + 8 * scale > self.w {
@@ -464,6 +551,51 @@ impl UiCompositor {
         pending_dlists: &[Option<AppDisplayList>; 3],
     ) -> Box<Self> {
         let mut desktop = Desktop::with_profile(w as i32, h as i32, false, MemProfile::Low);
+        desktop.load_fs(kash_ui_core::vfs::Node {
+            name: String::from("Kash HD"),
+            kind: kash_ui_core::icons::FileKind::Folder,
+            size: 0,
+            date: "Today",
+            children: vec![
+                kash_ui_core::vfs::Node {
+                    name: String::from("personal"),
+                    kind: kash_ui_core::icons::FileKind::Folder,
+                    size: 0,
+                    date: "Today",
+                    children: vec![
+                        kash_ui_core::vfs::Node {
+                            name: String::from("persisted.txt"),
+                            kind: kash_ui_core::icons::FileKind::Text,
+                            size: 32,
+                            date: "Today",
+                            children: Vec::new(),
+                        },
+                    ],
+                },
+                kash_ui_core::vfs::Node {
+                    name: String::from("persisted.txt"),
+                    kind: kash_ui_core::icons::FileKind::Text,
+                    size: 32,
+                    date: "Today",
+                    children: Vec::new(),
+                },
+                kash_ui_core::vfs::Node {
+                    name: String::from("Documents"),
+                    kind: kash_ui_core::icons::FileKind::Folder,
+                    size: 0,
+                    date: "Today",
+                    children: vec![
+                        kash_ui_core::vfs::Node {
+                            name: String::from("system_report.txt"),
+                            kind: kash_ui_core::icons::FileKind::Text,
+                            size: 1024,
+                            date: "Today",
+                            children: Vec::new(),
+                        },
+                    ],
+                },
+            ],
+        });
         desktop.sys.app_dlists = pending_dlists.clone();
         desktop.windows_force_dirty = true;
         let ptr = Pointer::new(w as i32, h as i32);
@@ -494,11 +626,20 @@ impl UiCompositor {
             let wc = self.desktop.window_count();
             if wc > self.last_win_count {
                 self.last_win_count = wc;
-                if let Some(wr) = self.desktop.window_rect(AppKind::Terminal) {
-                    println!(
-                        "[ui-pd] window opened kind=Terminal rect=({},{},{},{})",
-                        wr.x as i32, wr.y as i32, wr.w as i32, wr.h as i32
-                    );
+                for k in [
+                    AppKind::Terminal,
+                    AppKind::Files,
+                    AppKind::Settings,
+                    AppKind::Installer,
+                    AppKind::Browser,
+                    AppKind::About,
+                ] {
+                    if let Some(wr) = self.desktop.window_rect(k) {
+                        println!(
+                            "[ui-pd] window opened kind={:?} rect=({},{},{},{})",
+                            k, wr.x as i32, wr.y as i32, wr.w as i32, wr.h as i32
+                        );
+                    }
                 }
             }
         }
@@ -695,9 +836,23 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
         }
         let (spans, px) = c.dirty_blit(fb);
         let tp = c.desktop.dock_icon_center(AppKind::Terminal);
+        let df = c.desktop.dock_icon_center(AppKind::Files);
+        let ds = c.desktop.dock_icon_center(AppKind::Settings);
+        let di = c.desktop.dock_icon_center(AppKind::Installer);
+        let db = c.desktop.dock_icon_center(AppKind::Browser);
+        let da = c.desktop.dock_icon_center(AppKind::About);
         println!(
             "[ui-pd] kash-ui-core desktop ready ({}x{}, heap={}MiB, dirty-rect blit spans={} px={}, dock_terminal=({},{}))",
             fb.w, fb.h, heap_mib, spans, px, tp.x as i32, tp.y as i32
+        );
+        println!(
+            "[ui-pd] dock centers: Terminal=({},{}) Files=({},{}) Settings=({},{}) Installer=({},{}) Browser=({},{}) About=({},{})",
+            tp.x as i32, tp.y as i32,
+            df.x as i32, df.y as i32,
+            ds.x as i32, ds.y as i32,
+            di.x as i32, di.y as i32,
+            db.x as i32, db.y as i32,
+            da.x as i32, da.y as i32,
         );
     };
 
@@ -708,6 +863,10 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
 
         if badge == BADGE_APP_TERMINAL || badge == BADGE_APP_FILES || badge == BADGE_APP_SETTINGS {
             if lbl == UI_CMD_DLIST_SUBMIT {
+                // SAFETY: Single-threaded event loop updating provenance counters.
+                unsafe {
+                    PROV.ipc += 1;
+                }
                 let slot = (badge - BADGE_APP_TERMINAL).min(2);
                 let seq = mr0 as u32;
                 let bg_rgb = mr1 as u32;
@@ -779,6 +938,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     kash_desktop_mode = true;
                     pass_buf.zeroize();
                     install_primary.zeroize();
+                    dump_provenance();
                     activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, &pending_hw, heap_2m * 2);
                 }
                 UI_CMD_SHOW_DESKTOP => {
@@ -896,11 +1056,41 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
             continue;
         }
 
+        // Hardware PS/2 F7 (0x41): dump string provenance counters (Part B5)
+        if sc == 0x41 {
+            dump_provenance();
+            continue;
+        }
+
+        // Direct app launch hotkeys in desktop mode (F1..=F6)
+        if kash_desktop_mode {
+            let direct_app = match sc {
+                0x3B => Some(AppKind::Terminal),
+                0x3C => Some(AppKind::Files),
+                0x3D => Some(AppKind::Settings),
+                0x3E => Some(AppKind::Installer),
+                0x3F => Some(AppKind::Browser),
+                0x40 => Some(AppKind::About),
+                _ => None,
+            };
+            if let Some(kind) = direct_app {
+                if let Some(ref mut c) = comp {
+                    println!("[ui-pd] hotkey launch app kind={:?}", kind);
+                    c.desktop.open_app(kind);
+                    c.step_frames(&[], 0.05, 5);
+                    let (spans, px) = c.dirty_blit(&mut fb);
+                    println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                    continue;
+                }
+            }
+        }
+
         // Hardware PS/2 F8 (0x42): enter/show real kash-ui-core desktop compositor
         if sc == 0x42 {
             println!("[ui-pd] F8 received (heap={}MiB), activating kash-ui-core desktop...", heap_2m * 2);
             desktop_active = true;
             kash_desktop_mode = true;
+            dump_provenance();
             activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, &pending_hw, heap_2m * 2);
             continue;
         }

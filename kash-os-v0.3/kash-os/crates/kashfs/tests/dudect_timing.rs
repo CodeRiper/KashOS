@@ -48,12 +48,20 @@ fn test_dudect_subtle_constant_time_tag_comparison() {
                 *b = (prng() & 0xFF) as u8;
             }
         }
+        let tag_a = core::hint::black_box(&target_tag[..]);
+        let tag_b = core::hint::black_box(&test_tag[..]);
 
-        // Measure execution cycles
-        let t0 = unsafe { core::arch::x86_64::_rdtsc() };
-        let res = target_tag.ct_eq(&test_tag);
+        // Measure execution cycles with lfence to prevent out-of-order execution bleeding
+        let t0 = unsafe {
+            core::arch::x86_64::_mm_lfence();
+            core::arch::x86_64::_rdtsc()
+        };
+        let res = tag_a.ct_eq(tag_b);
         core::hint::black_box(res);
-        let t1 = unsafe { core::arch::x86_64::_rdtsc() };
+        let t1 = unsafe {
+            core::arch::x86_64::_mm_lfence();
+            core::arch::x86_64::_rdtsc()
+        };
 
         let elapsed = (t1.wrapping_sub(t0)) as f64;
         // Discard outliers from context switches (> 10,000 cycles)

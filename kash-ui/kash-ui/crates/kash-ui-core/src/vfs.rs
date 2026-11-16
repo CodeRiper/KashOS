@@ -25,7 +25,7 @@ fn reg_folder(c: AppClass) -> Node {
 }
 
 /// Top-level folders the normal Files app shows. Everything else needs the All Files gate.
-pub const HOME_VISIBLE: [&str; 10] = ["Applications", "CLI Applications", "Drivers", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "personal"];
+pub const HOME_VISIBLE: [&str; 11] = ["Applications", "CLI Applications", "Drivers", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "personal", "persisted.txt"];
 
 /// Is this top-level folder behind the All Files gate?
 pub fn is_gated(top: &str) -> bool { !HOME_VISIBLE.contains(&top) }

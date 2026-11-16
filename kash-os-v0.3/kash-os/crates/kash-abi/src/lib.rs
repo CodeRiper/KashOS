@@ -17,6 +17,9 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+pub mod dlist;
+pub use dlist::*;
+
 /// Maximum number of data words in one message.
 pub const MAX_WORDS: usize = 4;
 

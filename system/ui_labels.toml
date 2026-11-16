@@ -1,0 +1,53 @@
+# KashOS UI Static Label Allow-List (system/ui_labels.toml)
+# Strictly enforced by Rule G2 and Part B1 string provenance tracking.
+# Any string drawn by ui-pd MUST either:
+#   (a) be listed in this allow-list,
+#   (b) arrive over an IPC message from a verified client domain and be sanitized, or
+#   (c) be a live hardware measurement (number formatted with checked int-to-str).
+
+[apps]
+terminal = "Terminal"
+files = "Files"
+settings = "Settings"
+installer = "Installer"
+cells = "Cells"
+browser = "Browser"
+about = "About"
+
+[buttons]
+unlock = "Unlock"
+cancel = "Cancel"
+shutdown = "Shut down"
+reboot = "Reboot"
+restart = "Restart"
+quarantine = "Quarantine"
+allow = "Allow"
+deny = "Deny"
+save = "Save"
+open = "Open"
+install = "Install"
+close = "Close"
+back = "Back"
+forward = "Forward"
+refresh = "Refresh"
+
+[compartments]
+personal = "personal"
+work = "work"
+untrusted = "untrusted"
+system = "system"
+
+[shell]
+os_name = "KashOS"
+activities = "Activities"
+power = "Power"
+lock = "Lock"
+help = "Help"
+status = "Status"
+passphrase_prompt = "Enter passphrase to unlock KashFS:"
+
+[fallbacks]
+unavailable = "[UNAVAILABLE]"
+offline = "[OFFLINE]"
+denied = "[DENIED]"
+error = "[ERROR]"

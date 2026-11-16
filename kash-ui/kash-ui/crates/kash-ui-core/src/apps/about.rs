@@ -23,8 +23,13 @@ impl App for About {
         cx.cv.shadow_rrect(big.offset(0.0, 10.0 + bob * 0.5), 28.0, 16.0, th.shadow(0.22), false);
         cx.app_icon(AppKind::About, big.offset(0.0, bob));
         cx.text_in(Rect::new(0.0, 190.0, area.w, 34.0), "KashOS", 28.0, Weight::Bold, th.label(), Align::Center);
-        cx.text_in(Rect::new(0.0, 222.0, area.w, 20.0), "Version 27 · Golden Gate", 13.0, Weight::Regular, th.label2(), Align::Center);
-        let rows = [("Kernel", "Phantom Kernel 0.2.0"), ("Architecture", "x86-64 · AArch64"), ("Memory", "512 MiB"), ("Security", "Capability-based · kvault · seL4 path")];
+        cx.text_in(Rect::new(0.0, 222.0, area.w, 20.0), "v0.3.0 · seL4 Microkernel", 13.0, Weight::Regular, th.label2(), Align::Center);
+        let rows = [
+            ("Kernel", "seL4 17.0.0 + local patches (not the verified configuration)"),
+            ("Architecture", "x86_64 pc99"),
+            ("Assurance", "Tier 1 (DMA unprotected, Native Cells)"),
+            ("Build", "git: 4fc3bef · release"),
+        ];
         for (i, (k, v)) in rows.iter().enumerate() {
             let y = 268.0 + i as f32 * 26.0;
             cx.text_in(Rect::new(area.cx() - 190.0, y, 150.0, 22.0), k, 12.5, Weight::Medium, th.label2(), Align::Right);

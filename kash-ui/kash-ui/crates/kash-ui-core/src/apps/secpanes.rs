@@ -642,38 +642,38 @@ impl Settings {
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 2);
-        cx.heading(f, "Individual sensors (Hardware Enforced)");
-        let mut g = cx.group_begin(f, 4, 56.0);
-        let master = c.sensors_lock;
-        {
-            let mut v = master || c.cam_off; let o = v;
-            cx.row_toggle(&mut g, "k_cam", "Camera (Hardware Revoked)", if master { "Blocked by Block all sensors" } else { "Revokes camera frame capability via seL4 CNode" }, &mut v);
-            if !master && v != o { c.cam_off = v; note(cx, 0, format!("Camera kill switch: {}", if v { "revoked" } else { "granted" })); }
-            let mut v = master || c.mic_off; let o = v;
-            cx.row_toggle(&mut g, "k_mic", "Microphone (Hardware Revoked)", if master { "Blocked by Block all sensors" } else { "Revokes audio buffer capability via seL4 CNode" }, &mut v);
-            if !master && v != o { c.mic_off = v; note(cx, 0, format!("Microphone kill switch: {}", if v { "revoked" } else { "granted" })); }
-            let mut v = master || c.loc_off; let o = v;
-            cx.row_toggle(&mut g, "k_loc", "Location (Hardware Revoked)", if master { "Blocked by Block all sensors" } else { "Revokes GNSS sensor capability via seL4 CNode" }, &mut v);
-            if !master && v != o { c.loc_off = v; note(cx, 0, format!("Location kill switch: {}", if v { "revoked" } else { "granted" })); }
-            let mut v = master || c.motion_off; let o = v;
-            cx.row_toggle(&mut g, "k_mot", "Motion & environment (Hardware Revoked)", if master { "Blocked by Block all sensors" } else { "Revokes IMU sensor capability via seL4 CNode" }, &mut v);
-            if !master && v != o { c.motion_off = v; note(cx, 0, format!("Motion sensor kill switch: {}", if v { "revoked" } else { "granted" })); }
+        cx.heading(f, "Hardware Drivers & Peripherals");
+        let no_drv_rows: [(Icon, &str); 4] = [
+            (Icon::Camera, "Camera"),
+            (Icon::Mic, "Microphone"),
+            (Icon::Bluetooth, "Bluetooth"),
+            (Icon::Wifi, "Wi-Fi"),
+        ];
+        let mut g = cx.group_begin(f, no_drv_rows.len(), 44.0);
+        for (ic, name) in no_drv_rows.iter() {
+            let r = cx.group_row(&mut g);
+            let (lb, l2) = (cx.th.label(), cx.th.label2());
+            draw_icon(cx.cv, *ic, Rect::new(r.x + 14.0, r.cy() - 9.0, 18.0, 18.0), l2);
+            cx.text(r.x + 44.0, r.cy() + 4.7, name, 13.5, Weight::Regular, lb);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "No driver", 12.0, Weight::Medium, l2, Align::Right);
         }
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 3);
         cx.heading(f, "Current Hardware Capability State");
-        let rows: [(Icon, &str, Perm, bool); 5] = [(Icon::Camera, "Camera", Perm::Camera, k.camera), (Icon::Mic, "Microphone", Perm::Microphone, k.microphone), (Icon::Pin, "Location", Perm::Location, k.location),
-            (Icon::Radar, "Motion & environment", Perm::Sensors, k.motion), (Icon::Bluetooth, "Bluetooth & radios", Perm::Bluetooth, k.radios)];
+        let rows: [(Icon, &str); 4] = [
+            (Icon::Camera, "Camera"),
+            (Icon::Mic, "Microphone"),
+            (Icon::Bluetooth, "Bluetooth"),
+            (Icon::Wifi, "Wi-Fi"),
+        ];
         let mut g = cx.group_begin(f, rows.len(), 44.0);
-        for (ic, name, perm, killed) in rows.iter() {
+        for (ic, name) in rows.iter() {
             let r = cx.group_row(&mut g);
             let (lb, l2) = (cx.th.label(), cx.th.label2());
             draw_icon(cx.cv, *ic, Rect::new(r.x + 14.0, r.cy() - 9.0, 18.0, 18.0), l2);
             cx.text(r.x + 44.0, r.cy() + 4.7, name, 13.5, Weight::Regular, lb);
-            let user: Option<String> = cx.sys.reg.active.iter().find(|u| u.perm == *perm).map(|u| cx.sys.reg.apps[u.app].name.clone());
-            let (txt, col) = if *killed { (String::from("Revoked"), Color::hex(0xFF453A)) } else if let Some(n) = user { (format!("In use · {}", n), Color::hex(0x30D158)) } else { (String::from("Granted"), l2) };
-            cx.text_in(Rect::new(r.x, r.y, r.w - 16.0, r.h), &txt, 12.5, Weight::Medium, col, Align::Right);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "No driver", 12.0, Weight::Medium, l2, Align::Right);
         }
         self.rv_end(cx, f, st);
 

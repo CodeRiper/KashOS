@@ -13,7 +13,7 @@ use crate::text::*;
 use crate::theme::*;
 use crate::ui::*;
 
-pub const DEFAULT_PINNED: [AppKind; 10] = [AppKind::Files, AppKind::Browser, AppKind::Messages, AppKind::Photos, AppKind::Music, AppKind::Notes, AppKind::Terminal, AppKind::Settings, AppKind::ActivityMonitor, AppKind::Installer];
+pub const DEFAULT_PINNED: [AppKind; 6] = [AppKind::Terminal, AppKind::Files, AppKind::Settings, AppKind::Installer, AppKind::Browser, AppKind::About];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Item { Launchpad, App(AppKind), Downloads, Trash, Docs, Pics, AllFiles }
