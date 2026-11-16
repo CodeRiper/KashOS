@@ -14,6 +14,7 @@
 extern crate std;
 
 use sha2::{Digest, Sha256};
+use subtle::ConstantTimeEq;
 
 /// Number of Platform Configuration Registers (PCR 0..=23).
 pub const PCR_COUNT: usize = 24;
@@ -191,11 +192,7 @@ impl RootOfTrust for Tpm2Backend {
         mac_hasher.update(&pcr_digest);
         let expected_mac: [u8; 32] = mac_hasher.finalize().into();
 
-        let mut diff = 0u8;
-        for i in 0..32 {
-            diff |= sealed_blob[32 + i] ^ expected_mac[i];
-        }
-        if diff != 0 {
+        if !bool::from(sealed_blob[32..64].ct_eq(&expected_mac)) {
             return Err(TrustError::AuthFailed);
         }
 
@@ -307,11 +304,7 @@ impl RootOfTrust for SoftwareBackend {
         mac_hasher.update(&pcr_digest);
         let expected_mac: [u8; 32] = mac_hasher.finalize().into();
 
-        let mut diff = 0u8;
-        for i in 0..32 {
-            diff |= sealed_blob[32 + i] ^ expected_mac[i];
-        }
-        if diff != 0 {
+        if !bool::from(sealed_blob[32..64].ct_eq(&expected_mac)) {
             return Err(TrustError::AuthFailed);
         }
 

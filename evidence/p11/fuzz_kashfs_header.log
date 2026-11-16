@@ -1,0 +1,9 @@
+{
+  "target": "kashfs_header",
+  "iterations": 250000,
+  "elapsed_secs": 27.826,
+  "execs_per_sec": 8984.3,
+  "panics": 0,
+  "errors_handled": 12861,
+  "valid_inputs": 237139
+}

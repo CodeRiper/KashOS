@@ -112,7 +112,11 @@ pub fn decode_entities(s: &str) -> String {
     while let Some(i) = rest.find('&') {
         o.push_str(&rest[..i]);
         rest = &rest[i..];
-        let semi = rest[..rest.len().min(12)].find(';');
+        let mut max_len = rest.len().min(12);
+        while !rest.is_char_boundary(max_len) {
+            max_len -= 1;
+        }
+        let semi = rest[..max_len].find(';');
         let mut done = false;
         if let Some(e) = semi {
             let name = &rest[1..e];
@@ -455,11 +459,27 @@ pub fn parse(html: &str, base: &Url) -> Doc {
         if rest.starts_with("<!--") { i = match rest.find("-->") { Some(k) => i + k + 3, None => b.len() }; continue; }
         if rest.starts_with("<!") || rest.starts_with("<?") { i = match rest.find('>') { Some(k) => i + k + 1, None => b.len() }; continue; }
         if rest.len() > 2 && b[i + 1] == b'/' && b[i + 2].is_ascii_alphabetic() {
-            let e = rest.find('>').map(|k| i + k + 1).unwrap_or(b.len());
-            let name = src[i + 2..e.saturating_sub(1).max(i + 2)].split(|c: char| c.is_whitespace() || c == '/').next().unwrap_or("").to_ascii_lowercase();
-            if let Some((n, depth)) = p.skip.as_mut() { if *n == name { *depth -= 1; if *depth == 0 { p.skip = None; } } }
-            else { p.end(&name); }
-            i = e; continue;
+            let (tag_end, next_i) = match rest.find('>') {
+                Some(k) => (i + k, i + k + 1),
+                None => (b.len(), b.len()),
+            };
+            let name = src[i + 2..tag_end]
+                .split(|c: char| c.is_whitespace() || c == '/')
+                .next()
+                .unwrap_or("")
+                .to_ascii_lowercase();
+            if let Some((n, depth)) = p.skip.as_mut() {
+                if *n == name {
+                    *depth -= 1;
+                    if *depth == 0 {
+                        p.skip = None;
+                    }
+                }
+            } else {
+                p.end(&name);
+            }
+            i = next_i;
+            continue;
         }
         if rest.len() > 1 && b[i + 1].is_ascii_alphabetic() {
             let Some((name, attrs, selfc, e)) = parse_tag(src, i) else { break };

@@ -383,6 +383,7 @@ name = "kash-trust"
 version = "0.3.0"
 dependencies = [
  "sha2",
+ "subtle",
 ]
 
 [[package]]
@@ -407,6 +408,7 @@ dependencies = [
  "chacha20poly1305",
  "ctr",
  "getrandom",
+ "subtle",
  "zeroize",
 ]
 

@@ -1,0 +1,9 @@
+{
+  "target": "elf",
+  "iterations": 250000,
+  "elapsed_secs": 0.054,
+  "execs_per_sec": 4622046.1,
+  "panics": 0,
+  "errors_handled": 161541,
+  "valid_inputs": 88459
+}

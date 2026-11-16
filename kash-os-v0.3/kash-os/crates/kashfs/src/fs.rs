@@ -18,6 +18,7 @@
 use alloc::collections::BTreeMap;
 use alloc::string::String;
 use alloc::vec::Vec;
+use subtle::ConstantTimeEq;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::blockdev::BlockDev;
@@ -475,7 +476,7 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         let n = store.layout().chunks;
         let (generation, head) = store.load_root()?;
         if let Some(a) = anchor {
-            if generation < a.generation || (generation == a.generation && head.tag != a.head_tag) {
+            if generation < a.generation || (generation == a.generation && !bool::from(head.tag.ct_eq(&a.head_tag))) {
                 return Err(Error::Rollback);
             }
         }

@@ -1,0 +1,47 @@
+[
+  {
+  "target": "kash_abi",
+  "iterations": 250000,
+  "elapsed_secs": 0.037,
+  "execs_per_sec": 6839907.9,
+  "panics": 0,
+  "errors_handled": 194002,
+  "valid_inputs": 55998
+},
+  {
+  "target": "kashfs_header",
+  "iterations": 250000,
+  "elapsed_secs": 27.826,
+  "execs_per_sec": 8984.3,
+  "panics": 0,
+  "errors_handled": 12861,
+  "valid_inputs": 237139
+},
+  {
+  "target": "kash_wg",
+  "iterations": 250000,
+  "elapsed_secs": 8.933,
+  "execs_per_sec": 27987.4,
+  "panics": 0,
+  "errors_handled": 250000,
+  "valid_inputs": 0
+},
+  {
+  "target": "elf",
+  "iterations": 250000,
+  "elapsed_secs": 0.054,
+  "execs_per_sec": 4622046.1,
+  "panics": 0,
+  "errors_handled": 161541,
+  "valid_inputs": 88459
+},
+  {
+  "target": "html",
+  "iterations": 250000,
+  "elapsed_secs": 1.104,
+  "execs_per_sec": 226412.4,
+  "panics": 0,
+  "errors_handled": 7910,
+  "valid_inputs": 242090
+}
+]

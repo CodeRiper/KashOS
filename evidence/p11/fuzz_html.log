@@ -1,0 +1,9 @@
+{
+  "target": "html",
+  "iterations": 250000,
+  "elapsed_secs": 1.104,
+  "execs_per_sec": 226412.4,
+  "panics": 0,
+  "errors_handled": 7910,
+  "valid_inputs": 242090
+}

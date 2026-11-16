@@ -1,0 +1,44 @@
+[package]
+name = "kash-fuzz"
+version = "0.3.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+kash-abi = { path = "../kash-os-v0.3/kash-os/crates/kash-abi" }
+kashfs = { path = "../kash-os-v0.3/kash-os/crates/kashfs" }
+kash-wg = { path = "../kash-os-v0.3/kash-os/crates/kash-wg" }
+kash-ui-core = { path = "../kash-ui/kash-ui/crates/kash-ui-core" }
+kash-policy = { path = "../kash-os-v0.3/kash-os/crates/kash-policy" }
+zeroize = { version = "1.9", default-features = false }
+
+[[bin]]
+name = "fuzz_kash_abi"
+path = "src/bin/fuzz_kash_abi.rs"
+
+[[bin]]
+name = "fuzz_kashfs_header"
+path = "src/bin/fuzz_kashfs_header.rs"
+
+[[bin]]
+name = "fuzz_kash_wg"
+path = "src/bin/fuzz_kash_wg.rs"
+
+[[bin]]
+name = "fuzz_elf"
+path = "src/bin/fuzz_elf.rs"
+
+[[bin]]
+name = "fuzz_html"
+path = "src/bin/fuzz_html.rs"
+
+[[bin]]
+name = "fuzz_runner"
+path = "src/bin/fuzz_runner.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "unwind"
+overflow-checks = true

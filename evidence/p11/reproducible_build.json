@@ -1,0 +1,128 @@
+{
+  "status": "PASS",
+  "binaries_tested": 12,
+  "run1": {
+    "rootserver.elf": {
+      "path": "build-sel4-test/rootserver.elf",
+      "sha256": "eca168f532c4a0da94055f7d2c844a6f532770c210bce8c2d1cbf0f36a3eec0a",
+      "size": 5550592
+    },
+    "esp_rootserver.elf": {
+      "path": "esp/EFI/BOOT/rootserver.elf",
+      "sha256": "eca168f532c4a0da94055f7d2c844a6f532770c210bce8c2d1cbf0f36a3eec0a",
+      "size": 5550592
+    },
+    "policy_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/policy_pd.stripped",
+      "sha256": "e42930c31dc6325792cf693eebbbb6f7f8ed89a600fbdccc1c731f3c5e1aa1ee",
+      "size": 20904
+    },
+    "kashfs_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/kashfs_pd.stripped",
+      "sha256": "e79d2f290f1f98b356e867b0f74bdd117c326629df3ef6fc64b5000b4b1dfe4c",
+      "size": 242088
+    },
+    "refmon_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/refmon_pd.stripped",
+      "sha256": "17696b6d40016514b4c850dffb18bd658bb055075e74b6873d8a4d2ab69cc9bd",
+      "size": 16736
+    },
+    "cell_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/cell_pd.stripped",
+      "sha256": "799045dde98158eceacfab908e7501c7f8d764bf60d68851f347bc32d6b935d2",
+      "size": 94632
+    },
+    "input_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/input_pd.stripped",
+      "sha256": "861eb83e5a6fc0d7f16762786a01d38e09331260ba98a7c9a0b5f1e7d21dc0b0",
+      "size": 12640
+    },
+    "ui_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/ui_pd.stripped",
+      "sha256": "c39a321bf832d5d58d3e6b56e5f69aad52b8557f05e7b10a1e5c73052615f287",
+      "size": 4776448
+    },
+    "storage_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/storage_pd.stripped",
+      "sha256": "e3573ffa0d7c1c42296f5072be9bb8b82fc62689cdb6ae7b56aa2cd2f646eaf8",
+      "size": 9872
+    },
+    "installer_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/installer_pd.stripped",
+      "sha256": "b4204f7aa2a4cf319a52870f29652fc5cf380ece0c5a7a80e3607608cea17733",
+      "size": 19088
+    },
+    "net_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/net_pd.stripped",
+      "sha256": "03296b5811aadb63e3d178edbd04ab42a1a1e846edc8b1c292c9b6e1edd3f937",
+      "size": 8048
+    },
+    "gateway_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/gateway_pd.stripped",
+      "sha256": "ad4ac82d886f5a1ff4f73ba35ebd31a5257d203d5e5f0da207b1be64e15c1b9f",
+      "size": 205472
+    }
+  },
+  "run2": {
+    "rootserver.elf": {
+      "path": "build-sel4-test/rootserver.elf",
+      "sha256": "eca168f532c4a0da94055f7d2c844a6f532770c210bce8c2d1cbf0f36a3eec0a",
+      "size": 5550592
+    },
+    "esp_rootserver.elf": {
+      "path": "esp/EFI/BOOT/rootserver.elf",
+      "sha256": "eca168f532c4a0da94055f7d2c844a6f532770c210bce8c2d1cbf0f36a3eec0a",
+      "size": 5550592
+    },
+    "policy_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/policy_pd.stripped",
+      "sha256": "e42930c31dc6325792cf693eebbbb6f7f8ed89a600fbdccc1c731f3c5e1aa1ee",
+      "size": 20904
+    },
+    "kashfs_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/kashfs_pd.stripped",
+      "sha256": "e79d2f290f1f98b356e867b0f74bdd117c326629df3ef6fc64b5000b4b1dfe4c",
+      "size": 242088
+    },
+    "refmon_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/refmon_pd.stripped",
+      "sha256": "17696b6d40016514b4c850dffb18bd658bb055075e74b6873d8a4d2ab69cc9bd",
+      "size": 16736
+    },
+    "cell_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/cell_pd.stripped",
+      "sha256": "799045dde98158eceacfab908e7501c7f8d764bf60d68851f347bc32d6b935d2",
+      "size": 94632
+    },
+    "input_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/input_pd.stripped",
+      "sha256": "861eb83e5a6fc0d7f16762786a01d38e09331260ba98a7c9a0b5f1e7d21dc0b0",
+      "size": 12640
+    },
+    "ui_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/ui_pd.stripped",
+      "sha256": "c39a321bf832d5d58d3e6b56e5f69aad52b8557f05e7b10a1e5c73052615f287",
+      "size": 4776448
+    },
+    "storage_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/storage_pd.stripped",
+      "sha256": "e3573ffa0d7c1c42296f5072be9bb8b82fc62689cdb6ae7b56aa2cd2f646eaf8",
+      "size": 9872
+    },
+    "installer_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/installer_pd.stripped",
+      "sha256": "b4204f7aa2a4cf319a52870f29652fc5cf380ece0c5a7a80e3607608cea17733",
+      "size": 19088
+    },
+    "net_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/net_pd.stripped",
+      "sha256": "03296b5811aadb63e3d178edbd04ab42a1a1e846edc8b1c292c9b6e1edd3f937",
+      "size": 8048
+    },
+    "gateway_pd": {
+      "path": "kash-os-v0.3/kash-os/pd/target/x86_64-unknown-none/release/gateway_pd.stripped",
+      "sha256": "ad4ac82d886f5a1ff4f73ba35ebd31a5257d203d5e5f0da207b1be64e15c1b9f",
+      "size": 205472
+    }
+  }
+}

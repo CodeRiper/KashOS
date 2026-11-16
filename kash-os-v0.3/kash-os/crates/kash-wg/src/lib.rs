@@ -225,7 +225,7 @@ fn ct_eq_16(a: &[u8; 16], b: &[u8]) -> bool {
     diff == 0
 }
 
-#[derive(Zeroize, ZeroizeOnDrop)]
+#[derive(Clone, Zeroize, ZeroizeOnDrop)]
 pub struct InitiatorHandshake {
     chaining_key: [u8; 32],
     hash: [u8; 32],
@@ -468,7 +468,7 @@ impl ResponderHandshake {
     }
 }
 
-#[derive(Zeroize, ZeroizeOnDrop)]
+#[derive(Clone, Zeroize, ZeroizeOnDrop)]
 pub struct Session {
     tx_key: [u8; 32],
     rx_key: [u8; 32],
@@ -481,6 +481,19 @@ pub struct Session {
 }
 
 impl Session {
+    /// Create a test session for verification and fuzzing.
+    pub fn new_test_session(local_index: u32, remote_index: u32) -> Self {
+        Self {
+            tx_key: [0x42; 32],
+            rx_key: [0x24; 32],
+            local_index,
+            remote_index,
+            tx_counter: 0,
+            rx_highest: 0,
+            rx_bitmap: 0,
+            rx_seen_any: false,
+        }
+    }
     /// Encrypt payload into a WireGuard Type 4 transport packet (`16 + len + 16` bytes).
     pub fn encrypt_packet(&mut self, plaintext: &[u8], out: &mut [u8]) -> Result<usize, WgError> {
         let need = WG_TYPE4_HDR_LEN + plaintext.len() + WG_TAG_LEN;

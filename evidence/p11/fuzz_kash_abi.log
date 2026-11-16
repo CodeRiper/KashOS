@@ -1,0 +1,9 @@
+{
+  "target": "kash_abi",
+  "iterations": 250000,
+  "elapsed_secs": 0.037,
+  "execs_per_sec": 6839907.9,
+  "panics": 0,
+  "errors_handled": 194002,
+  "valid_inputs": 55998
+}

@@ -1,0 +1,9 @@
+{
+  "target": "kash_wg",
+  "iterations": 250000,
+  "elapsed_secs": 8.933,
+  "execs_per_sec": 27987.4,
+  "panics": 0,
+  "errors_handled": 250000,
+  "valid_inputs": 0
+}
