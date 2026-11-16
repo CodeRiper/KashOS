@@ -12,6 +12,7 @@ members = [
     "crates/kash-storage",
     "crates/kash-hwprobe",
     "crates/kash-wg",
+    "crates/kash-trust",
 ]
 # Protection-domain crates need the seL4 toolchain (see docs/ROADMAP.md, milestone M0),
 # so they are built separately and are NOT part of the host workspace.

@@ -30,6 +30,7 @@ mod manifest;
 mod opsec;
 mod p4_desktop;
 mod p5_net;
+mod p9_hardware;
 mod hwprobe;
 mod protections;
 mod refmon;
@@ -804,6 +805,17 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 &p2h,
                 &mut dest_slot,
                 ipc,
+            );
+        }
+
+        // Phase P9: Real PC Hardware Support & Tiered Degradation
+        // -----------------------------------------------------------------
+        unsafe {
+            p9_hardware::run_phase_p9(
+                rsdp_rev,
+                rsdt_paddr,
+                xsdt_paddr,
+                &cpu,
             );
         }
 

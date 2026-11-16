@@ -379,6 +379,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kash-trust"
+version = "0.3.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "kash-wg"
 version = "0.1.0"
 dependencies = [
@@ -481,6 +488,17 @@ name = "semver"
 version = "1.0.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
+
+[[package]]
+name = "sha2"
+version = "0.10.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.2.17",
+ "digest",
+]
 
 [[package]]
 name = "shlex"

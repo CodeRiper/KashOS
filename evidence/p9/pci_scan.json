@@ -1,0 +1,11 @@
+{
+  "pci_devices": [
+    "[pci-probe] 00:00.0 8086:29c0 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+    "[pci-probe] 00:01.0 1234:1111 class=03.00 (VGA Display Controller) BAR0=0x80000008(sz=16777216 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+    "[pci-probe] 00:02.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x81040000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+    "[pci-probe] 00:1f.0 8086:2918 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+    "[pci-probe] 00:1f.2 8086:2922 class=01.06 (SATA AHCI Controller) BAR0=0x00000000(sz=0 MMIO) BAR5=0x81060000(sz=4096 MMIO)",
+    "[pci-probe] 00:1f.3 8086:2930 class=0c.05 (PCI Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)"
+  ],
+  "total": 6
+}

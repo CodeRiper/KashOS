@@ -62,7 +62,7 @@ def run_boot_smoke_test():
             break
         if os.path.exists(SERIAL_LOG):
             with open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore") as f:
-                if "[input-pd] PS/2 scancode loop online" in f.read():
+                if "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch." in f.read():
                     time.sleep(0.4)
                     break
         time.sleep(0.4)
@@ -144,6 +144,7 @@ def run_boot_smoke_test():
         "[MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS",
         "[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS",
         "[MILESTONE M12] Terminal, Files, Settings killswitches, Browser, and A/B Updater: SUCCESS",
+        "[MILESTONE P9] Real PC hardware support, tiered drivers, PCI/ACPI probe, TPM2 RootOfTrust, and entropy: SUCCESS",
         "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.",
     ]
 

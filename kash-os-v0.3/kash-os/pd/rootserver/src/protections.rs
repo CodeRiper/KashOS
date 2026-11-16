@@ -176,6 +176,7 @@ pub unsafe fn run_milestone_m10(
     m.wx_ok = wx_violations == 0;
 
     let acpi = probe_acpi_tables(bi, untyped_cap, rsdt_paddr, xsdt_paddr, rsdp_rev, dest_slot, ipc);
+    crate::p9_hardware::record_acpi(acpi);
     m.acpi_mapped = acpi.mapped_ok;
     m.dmar_present = acpi.dmar_present;
     m.ivrs_present = acpi.ivrs_present;

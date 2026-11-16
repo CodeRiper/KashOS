@@ -79,6 +79,11 @@ unsafe fn discover_pci_bar_and_drop_ioport(
         return None;
     }
 
+    // Live PCI bus enumeration and device probing for Milestone P9
+    unsafe {
+        crate::p9_hardware::enumerate_pci(tmp_io);
+    }
+
     let mut found: Option<u64> = None;
     let bar_off = 0x10u8 + spec.bar * 4;
     'outer: for dev in 0..32u8 {

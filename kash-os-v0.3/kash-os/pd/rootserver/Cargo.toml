@@ -6,3 +6,4 @@ publish = false
 
 [dependencies]
 pd_rt = { path = "../pd_rt" }
+kash-trust = { path = "../../crates/kash-trust" }

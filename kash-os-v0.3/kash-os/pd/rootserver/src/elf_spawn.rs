@@ -1588,6 +1588,10 @@ pub struct AcpiSecInfo {
     pub ivrs_present: bool,
     pub tpm2_present: bool,
     pub tcpa_present: bool,
+    pub madt_present: bool,
+    pub fadt_present: bool,
+    pub hpet_present: bool,
+    pub mcfg_present: bool,
     pub tables_scanned: usize,
 }
 
@@ -1703,6 +1707,14 @@ pub unsafe fn probe_acpi_tables(
                                 out.tpm2_present = true;
                             } else if sig == b"TCPA" {
                                 out.tcpa_present = true;
+                            } else if sig == b"APIC" {
+                                out.madt_present = true;
+                            } else if sig == b"FACP" {
+                                out.fadt_present = true;
+                            } else if sig == b"HPET" {
+                                out.hpet_present = true;
+                            } else if sig == b"MCFG" {
+                                out.mcfg_present = true;
                             }
                         }
                     }
