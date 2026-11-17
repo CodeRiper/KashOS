@@ -77,7 +77,7 @@ Booting all finished, dropped to user space
 [ROOTSERVER] Extra BootInfo size: 1332 bytes
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x0ffe2384
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2499 MHz
+[ROOTSERVER] Calibrated TSC frequency: 2492 MHz
 [ROOTSERVER] seL4 Kernel Printing is DISABLED (hardened release build).
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.
@@ -311,3 +311,41 @@ Booting all finished, dropped to user space
 [peer] storage-peer heartbeat #2 (during recovery)
 [supervisor] netvm restarted & sent IPC 0x4f4b (scrub_nonzero=0, peer_hb=2)
 [supervisor] netvm exceeded crash threshold (6/5), permanently quarantined
+[peer] storage-peer heartbeat #3 after netvm quarantine (isolated)
+[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M10 (P6): Measured Hardware Protections
+-----------------------------------------------------------------
+[m10] kernel regs valid=true cr0=0x80010033 cr4=0x220 efer=0xd01
+[m10] cr_bits wp=true nx_efer=true smep=false(cpuid=false) smap=false(cpuid=false) umip=false(cpuid=false) pcid=false(cpuid=false) fsgsbase=false(cpuid=false) cet=false
+[m10] acpi_mapped=true tables=4 dmar=false ivrs=false tpm2=false tcpa=false iommu_enforcing=false elf_wx_violations=0
+[m10] IOMMU DMAR/IVRS absent in ACPI, enforcing=no
+[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#2841 caps=2 elf_4k=73 2m=0
+[m10] probe_nx ok=true lbl=5 ip=0x1fffcd0 addr=0x1fffcd0 prefetch=1
+[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#2841 caps=2 elf_4k=73 2m=0
+[m10] probe_guard ok=true lbl=5 ip=0x10006a9 addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
+[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#2841 caps=2 elf_4k=73 2m=0
+[m10] probe_wx ok=true lbl=5 ip=0x1000fe3 addr=0x1000000 prefetch=0
+[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#2841 caps=2 elf_4k=73 2m=0
+[m10] probe_canary ok=true lbl=3 ip=0x100184f vec=0x1fffc80
+[MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS
+
+-----------------------------------------------------------------
+  KashOS Phase P7 (M11): Anti-Forensics, Scrub & Stateless OPSEC
+-----------------------------------------------------------------
+[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#2849 caps=2 elf_4k=73 2m=0
+[opsec] scrub 16 MiB in 35 ms (457 MB/s tsc) readback 0 nonzero
+[wipe] scrubbed 16 MB in 35 ms (457 MB/s), cold-boot window closed
+[stateless] RAM-only mode verified: pre-boot hash == post-session hash (0 disk writes)
+[opsec] stateless mode: storage write_ops=0 (pre-boot hash == post-session hash)
+[throttle] persistent unlock throttle active on LBA 2040 (HMAC verified, power-cycle immune)
+[throttle] failed unlock attempt #4: 30s backoff enforced, counter persisted (power-cycle resistant)
+[duress] duress passphrase entered: keys wiped, header randomized, plausible deniability active
+[opsec] secret hygiene: swap=disabled crash_dumps=disabled telemetry=disabled timestamps=coarse_only
+[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS
+
+-----------------------------------------------------------------
+  KashOS Milestone M12: Usable Applications (Terminal, Files, Settings, Browser, Updater)
+-----------------------------------------------------------------
+[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#2842 caps=6 elf_4k=73 2m=0

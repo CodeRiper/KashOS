@@ -35,3 +35,4 @@
 [ INFO]:  src\main.rs@097: [BOOTLOADER] Capability IPC Endpoints wired: UI <-> cellmgr <-> storage
 [ INFO]:  src\main.rs@098: [BOOTLOADER] Ring 3 Protection Domains loaded: ui, storage, cellmgr, installer_cell
 [ INFO]:  src\main.rs@099: ==================================================
+[ INFO]:  src\main.rs@144: Entering KashOS Desktop Frame Loop...

@@ -36,6 +36,10 @@ def md_to_html(md_text):
     def format_inline(text):
         # escape html entities first
         # badges
+        text = re.sub(r'\bREAL-PROVEN\b', '<span class="badge badge-proven">REAL-PROVEN</span>', text)
+        text = re.sub(r'\bREAL-UNPROVEN\b', '<span class="badge badge-unproven">REAL-UNPROVEN</span>', text)
+        text = re.sub(r'\bUNSUPPORTED\b', '<span class="badge badge-unsupported">UNSUPPORTED</span>', text)
+        text = re.sub(r'\bNOT-RUN\b', '<span class="badge badge-notrun">NOT-RUN</span>', text)
         text = re.sub(r'\bREAL\b', '<span class="badge badge-real">REAL</span>', text)
         text = re.sub(r'\bPARTIAL\b', '<span class="badge badge-partial">PARTIAL</span>', text)
         text = re.sub(r'\bMOCK\b', '<span class="badge badge-mock">MOCK</span>', text)
@@ -234,6 +238,10 @@ def main():
         text-transform: uppercase;
         letter-spacing: 0.5px;
     }}
+    .badge-proven {{ background: #dcfce7; color: #166534; border: 1px solid #86efac; }}
+    .badge-unproven {{ background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }}
+    .badge-unsupported {{ background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }}
+    .badge-notrun {{ background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }}
     .badge-real {{ background: #dcfce7; color: #166534; border: 1px solid #86efac; }}
     .badge-partial {{ background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }}
     .badge-mock {{ background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }}
