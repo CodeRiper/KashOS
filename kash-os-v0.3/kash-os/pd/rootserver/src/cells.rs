@@ -548,6 +548,22 @@ pub unsafe fn run_milestone_m8(
         surf_ok && bench_before_ok && bench_during_ok && quota_ok && disp_ok && deny_ok
     );
 
+    // 6. Hostile application & spyware containment probe (Part I)
+    let (hostile_lbl, _, _, _) = unsafe {
+        step_cell(
+            ep_coord_untrusted,
+            CELL_ID_UNTRUSTED as usize,
+            CMD_HOSTILE_TEST,
+            0,
+            0,
+            0,
+            ipc,
+            &mut w0,
+        )
+    };
+    let hostile_ok = hostile_lbl == RES_OK as usize;
+    println!("[hostile-app] Part I hostile probe execution: ok={}", hostile_ok);
+
     Some(M8LiveContext {
         ep_coord_personal,
         ep_coord_work,

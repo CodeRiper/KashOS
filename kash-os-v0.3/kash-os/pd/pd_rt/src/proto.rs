@@ -43,6 +43,7 @@ pub const CMD_KFS_PUT: usize = 8;
 pub const CMD_KFS_GET: usize = 9;
 pub const CMD_KFS_SCAN_RAW: usize = 10;
 pub const CMD_QUERY_AUDIT: usize = 11;
+pub const CMD_HOSTILE_TEST: usize = 12;
 
 // ---------------------------------------------------------------------------
 // P1 Block Storage IPC Protocol (storage-pd <-> installer-pd / kashfs-pd / supervisor)

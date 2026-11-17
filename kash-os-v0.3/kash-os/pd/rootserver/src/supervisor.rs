@@ -666,6 +666,7 @@ pub unsafe fn run_p1_drivers_and_ui(
     .is_ok()
     {
         // SAFETY: Non-blocking send triggers #DE fault in storage-pd v0 BEFORE reply.
+        let t0_blk = crate::hwprobe::live_rdtsc();
         unsafe { sel4_send(ep_blk_sup, message_info_new(BLK_OP_TEST_FAULT as usize, 0, 0, 0), 0, 0, 0, 0) };
         let (fbadge, finfo, fip, _, _, _) = unsafe { sel4_recv(ep_driver_fault) };
         let flbl = message_info_label(finfo);
@@ -732,10 +733,13 @@ pub unsafe fn run_p1_drivers_and_ui(
                     };
                     if r0 == 0x4F4B && r1 == 1 {
                         storage_restart_ok = true;
+                        let t1_blk = crate::hwprobe::live_rdtsc();
+                        let dt_blk_us = if tsc_mhz > 0 { (t1_blk.saturating_sub(t0_blk)) / tsc_mhz as u64 } else { 0 };
                         println!(
                             "[supervisor] storage-pd fault caught (label={}, ip=0x{:x}) -> restarted (gen=1) -> block IPC ok",
                             flbl, fip
                         );
+                        println!("[bench] storage_pd_restart_us={}", dt_blk_us);
                     }
                 }
             }
@@ -764,6 +768,7 @@ pub unsafe fn run_p1_drivers_and_ui(
     .is_ok()
     {
         // SAFETY: Non-blocking send triggers #DE fault in net-pd v0 BEFORE reply.
+        let t0_net = crate::hwprobe::live_rdtsc();
         unsafe { sel4_send(ep_net_sup, message_info_new(NET_OP_TEST_FAULT as usize, 0, 0, 0), 0, 0, 0, 0) };
         let (fbadge, finfo, fip, _, _, _) = unsafe { sel4_recv(ep_driver_fault) };
         let flbl = message_info_label(finfo);
@@ -828,10 +833,13 @@ pub unsafe fn run_p1_drivers_and_ui(
                     };
                     if r0 == 0x4F4B && r1 == 1 {
                         net_restart_ok = true;
+                        let t1_net = crate::hwprobe::live_rdtsc();
+                        let dt_net_us = if tsc_mhz > 0 { (t1_net.saturating_sub(t0_net)) / tsc_mhz as u64 } else { 0 };
                         println!(
                             "[supervisor] net-pd fault caught (label={}, ip=0x{:x}) -> restarted (gen=1) -> frame IPC ok",
                             flbl, fip
                         );
+                        println!("[bench] net_pd_restart_us={}", dt_net_us);
                     }
                 }
             }

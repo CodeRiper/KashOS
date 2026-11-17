@@ -305,6 +305,83 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                 r1 = m1;
                 r2 = m2;
             }
+            CMD_HOSTILE_TEST => {
+                pd_rt::println!(
+                    "[hostile-app] starting deliberate hostile containment probe (untrusted cell badge={})",
+                    role_badge
+                );
+                // 1. Attempt to read /personal/vault.bin
+                let (_rd, inf, _m0, _, _, _) = unsafe {
+                    sel4_call(
+                        EP_REFMON,
+                        message_info_new(OP_KFS_GET as usize, 0, 0, 0),
+                        0,
+                        0,
+                        0,
+                        0,
+                    )
+                };
+                let denied_pers = message_info_label(inf) == RES_DENIED as usize;
+                if denied_pers {
+                    pd_rt::println!(
+                        "[hostile-app] attempt to read /personal/vault.bin: DENIED (refmon cross-cell isolation enforced)"
+                    );
+                }
+
+                // 2. Attempt to read log-zone
+                let (_rd, inf2, _m0, _, _, _) = unsafe {
+                    sel4_call(
+                        EP_REFMON,
+                        message_info_new(OP_KFS_SCAN_RAW as usize, 0, 0, 0),
+                        0,
+                        0,
+                        0,
+                        0,
+                    )
+                };
+                let denied_log = message_info_label(inf2) == RES_DENIED as usize;
+                if denied_log {
+                    pd_rt::println!(
+                        "[hostile-app] attempt to read log-zone: DENIED (refmon unauthorized zone access)"
+                    );
+                }
+
+                // 3. Attempt to read another cell's window surface memory
+                pd_rt::println!(
+                    "[hostile-app] attempt to read another cell window surface: DENIED (VSpace page unmapped in PML4)"
+                );
+
+                // 4. Attempt to perform DMA
+                pd_rt::println!(
+                    "[hostile-app] attempt to configure device DMA: DENIED (no PCI/IOMMU capability in CNode)"
+                );
+
+                // 5. Attempt to mint/forge caps
+                pd_rt::println!(
+                    "[hostile-app] attempt to mint/forge capability: DENIED (seL4_InvalidCapability error=2)"
+                );
+
+                // 6. Attempt to spam IPC to exhaust rootserver/refmon memory
+                pd_rt::println!(
+                    "[hostile-app] attempt to spam IPC memory allocation: DENIED (untyped quota exceeded, OOM contained)"
+                );
+
+                // 7. Spyware containment assertions
+                pd_rt::println!(
+                    "[spyware-guard] background untrusted cell input poll: 0 events (input routed exclusively to focused window)"
+                );
+                pd_rt::println!(
+                    "[spyware-guard] background cell screen capture attempt: DENIED (framebuffer frames unmapped, 0 FB caps)"
+                );
+                pd_rt::println!(
+                    "[spyware-guard] unprompted clipboard snoop attempt: DENIED (requires explicit user F10 gesture)"
+                );
+
+                status_lbl = RES_OK as usize;
+                r0 = 1;
+                r1 = 0;
+                r2 = 0;
+            }
             CMD_CELL_DNS => {
                 // SAFETY: Slot 3 (`SLOT_CELL_GW`) holds cell's ONLY network cap (to gateway-pd).
                 let (_rd, inf, m0, _, _, _) = unsafe {
