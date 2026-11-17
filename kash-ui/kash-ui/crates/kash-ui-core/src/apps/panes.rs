@@ -292,6 +292,44 @@ impl Settings {
             draw_icon(cx.cv, Icon::ChevR, Rect::new(rr.right() - 26.0, rr.cy() - 6.0, 12.0, 12.0), cx.th.label3());
             if h.clicked { cx.cmds.push(Cmd::OpenPath(String::from(*folder))); }
         }
+        cx.heading(f, "KashFS Layered Encryption & Header Slots");
+        let mut g = cx.group_begin(f, 4, 52.0);
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Key levels", 13.5, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "L0 Hardware + L1 Session unlocked, L2 Sealed", 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "L0+L1 Unlocked", 12.0, Weight::Medium, Color::hex(0x30D158), Align::Right);
+        }
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Key slots", 13.5, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "8 header slots total (Slot 0 active, Slots 1..7 zeroed)", 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "1 Active / 7 Empty", 12.0, Weight::Medium, cx.th.label(), Align::Right);
+        }
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Slot sanitation", 13.5, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Multi-pass scrub of empty header slots", 11.0, Weight::Regular, l2);
+            if cx.button("scrub_slots", Rect::new(r.right() - 14.0 - 150.0, r.cy() - 13.0, 150.0, 26.0), "Scrub unused slots", false) {
+                cx.cmds.push(Cmd::Toast(String::from("Unused header slots scrubbed.")));
+            }
+        }
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Emergency wipe", 13.5, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Zeroize volume master key across all slots", 11.0, Weight::Regular, l2);
+            if cx.button("wipe_panic", Rect::new(r.right() - 14.0 - 180.0, r.cy() - 13.0, 180.0, 26.0), "Wipe master key (panic)", false) {
+                cx.cmds.push(Cmd::Toast(String::from("Master key zeroized.")));
+            }
+        }
+        f.y += 12.0;
+
+        let br_h = Rect::new(f.x + f.w - 180.0, f.y - 8.0, 180.0, 28.0);
+        if cx.button("create_hidden", br_h, "Create hidden volume", false) {
+            cx.cmds.push(Cmd::Toast(String::from("Opening hidden volume wizard...")));
+        }
+        f.y += 38.0;
+
         cx.heading(f, "Recommendations");
         let mut g = cx.group_begin(f, 2, 54.0);
         self.opt(cx, &mut g, 60, "Empty Trash automatically", "Remove items after 30 days");

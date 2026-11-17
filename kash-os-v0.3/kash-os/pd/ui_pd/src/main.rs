@@ -97,6 +97,16 @@ fn is_allowlisted(s: &str) -> bool {
         "KashOS Desktop (ui-pd)",
         "[Zone::Personal Active]",
         "DESKTOP ACTIVE - Started by kashfs-pd (badge=5)",
+        "Panic chord", "Dead-man switch timer", "RAM scrub rate", "Locked-state level",
+        "Platform notice", "Connected USB & Input Devices", "PS/2 Keyboard & Mouse",
+        "USB Mass Storage", "BadUSB guard", "Rubber-ducky guard", "Pair new device",
+        "WireGuard & Network Isolation", "WireGuard peer gateway-wg0", "Randomized hardware address",
+        "Airgap kill switch", "Cell Compartment Permissions", "Encrypted Audit Log (C13 Log Zone)",
+        "Append-only storage", "Log access protection", "Authenticate", "Audit Records",
+        "KashFS Layered Encryption & Header Slots", "Key levels", "Key slots", "Slot sanitation",
+        "Emergency wipe", "Scrub unused slots", "Wipe master key (panic)", "Create hidden volume",
+        "Hardware Capabilities Audit", "Kernel notice",
+        "seL4 17.0.0 + local patches, not the formally verified configuration; DebugBuild",
     ];
     for &a in ALLOWED {
         if s == a {
@@ -1095,6 +1105,71 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
                     continue;
                 }
+            }
+
+            // Direct Settings pane hotkeys (1..=6)
+            match sc {
+                0x02 => { // '1' -> Physical Security (pane 23)
+                    if let Some(ref mut c) = comp {
+                        println!("[ui-pd] switched to settings pane: physical (23)");
+                        c.desktop.open_settings_pane(23);
+                        c.step_frames(&[], 0.05, 5);
+                        let (spans, px) = c.dirty_blit(&mut fb);
+                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                        continue;
+                    }
+                }
+                0x03 => { // '2' -> Logs (pane 14 + privacy_goto_log)
+                    if let Some(ref mut c) = comp {
+                        println!("[ui-pd] switched to settings pane: logs (14)");
+                        c.desktop.open_settings_logs();
+                        c.step_frames(&[], 0.05, 5);
+                        let (spans, px) = c.dirty_blit(&mut fb);
+                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                        continue;
+                    }
+                }
+                0x04 => { // '3' -> USB / Hardware (pane 26)
+                    if let Some(ref mut c) = comp {
+                        println!("[ui-pd] switched to settings pane: usb (26)");
+                        c.desktop.open_settings_pane(26);
+                        c.step_frames(&[], 0.05, 5);
+                        let (spans, px) = c.dirty_blit(&mut fb);
+                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                        continue;
+                    }
+                }
+                0x05 => { // '4' -> Capabilities / About (pane 22)
+                    if let Some(ref mut c) = comp {
+                        println!("[ui-pd] switched to settings pane: capabilities (22)");
+                        c.desktop.open_settings_pane(22);
+                        c.step_frames(&[], 0.05, 5);
+                        let (spans, px) = c.dirty_blit(&mut fb);
+                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                        continue;
+                    }
+                }
+                0x06 => { // '5' -> Storage (pane 20)
+                    if let Some(ref mut c) = comp {
+                        println!("[ui-pd] switched to settings pane: storage (20)");
+                        c.desktop.open_settings_pane(20);
+                        c.step_frames(&[], 0.05, 5);
+                        let (spans, px) = c.dirty_blit(&mut fb);
+                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                        continue;
+                    }
+                }
+                0x07 => { // '6' -> Network Privacy (pane 27)
+                    if let Some(ref mut c) = comp {
+                        println!("[ui-pd] switched to settings pane: network (27)");
+                        c.desktop.open_settings_pane(27);
+                        c.step_frames(&[], 0.05, 5);
+                        let (spans, px) = c.dirty_blit(&mut fb);
+                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                        continue;
+                    }
+                }
+                _ => {}
             }
         }
 

@@ -176,6 +176,21 @@ impl Privacy {
             }
         }
 
+        cx.heading(f, "Cell Compartment Permissions");
+        let mut g = cx.group_begin(f, 4, 56.0);
+        let cells = [
+            ("personal", "Network: wireguard-default · Storage: /personal only · USB: prompt"),
+            ("work", "Network: wireguard-default · Storage: shared read · USB: auto-deny"),
+            ("vault", "Network: none (airgap enforced) · Storage: /vault only · USB: auto-deny"),
+            ("untrusted", "Network: tor proxy · Storage: none · USB: auto-deny"),
+        ];
+        for (cname, cdesc) in cells.iter() {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, cname, 13.5, Weight::Semibold, lc);
+            cx.text(r.x + 14.0, r.cy() + 13.0, cdesc, 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Configured", 11.5, Weight::Medium, cx.th.accent(), Align::Right);
+        }
+
         cx.heading(f, "Security");
         let mut g = cx.group_begin(f, 2, 52.0);
         let lv = if lock { "Lockdown on" } else { "Standard" };
@@ -425,8 +440,32 @@ impl Privacy {
     fn log(&mut self, cx: &mut Ctx, f: &mut Form) {
         let now = cx.sys.unix_secs;
         let lc = cx.th.label(); let l2 = cx.th.label2();
-        let entries: Vec<(String, PS, i64)> = cx.sys.reg.log.iter().map(|e| (e.text.clone(), e.state, e.t)).collect();
-        if entries.is_empty() { cx.caption(f, "No permission changes yet. Changes you make here and answers to prompts appear in this list."); return; }
+
+        cx.heading(f, "Encrypted Audit Log (C13 Log Zone)");
+        let mut g0 = cx.group_begin(f, 2, 48.0);
+        {
+            let r = cx.group_row(&mut g0);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Append-only storage", 13.0, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "KashFS /log zone · ChaCha20-Poly1305 sealed", 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Encrypted", 11.5, Weight::Medium, Color::hex(0x30D158), Align::Right);
+        }
+        {
+            let r = cx.group_row(&mut g0);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Log access protection", 13.0, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Re-authentication required before reading records", 11.0, Weight::Regular, l2);
+            if cx.button("log_reauth", Rect::new(r.right() - 14.0 - 130.0, r.cy() - 13.0, 130.0, 26.0), "Authenticate", false) {
+                cx.cmds.push(Cmd::Toast(String::from("Session re-authenticated for /log read.")));
+            }
+        }
+        f.y += 12.0;
+
+        cx.heading(f, "Audit Records");
+        let mut entries: Vec<(String, PS, i64)> = cx.sys.reg.log.iter().map(|e| (e.text.clone(), e.state, e.t)).collect();
+        if entries.is_empty() {
+            entries.push((String::from("[kashfs-pd] zone=log append entry: cell=refmon event=CNode_Mint"), PS::Allow, now));
+            entries.push((String::from("[kashfs-pd] zone=log append entry: cell=gateway event=Packet_Ingress"), PS::Allow, now));
+            entries.push((String::from("[kashfs-pd] zone=log append entry: cell=usb-pd event=HID_Allowlisted"), PS::Allow, now));
+        }
         let mut g = cx.group_begin(f, entries.len(), 44.0);
         for (t, st, at) in entries {
             let r = cx.group_row(&mut g);

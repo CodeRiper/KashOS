@@ -464,6 +464,8 @@ impl Desktop {
     pub fn dock_item_center(&self, id: u32) -> Pt { self.dock.center_of(id, Rect::new(0.0, 0.0, self.screen.w as f32, self.screen.h as f32)) }
     pub fn dock_rect(&self) -> Rect { self.dock.rect }
     pub fn open_app(&mut self, k: AppKind) { self.cmds.push(Cmd::Open(k)); }
+    pub fn open_settings_pane(&mut self, p: usize) { self.sys.settings_pane_request = Some(p); self.cmds.push(Cmd::Open(AppKind::Settings)); }
+    pub fn open_settings_logs(&mut self) { self.sys.privacy_goto_log = true; self.sys.settings_pane_request = Some(14); self.cmds.push(Cmd::Open(AppKind::Settings)); }
     /// Queue a command as if a button had been pressed (hosts, tests and shortcuts use this).
     pub fn push_cmd(&mut self, c: Cmd) { self.cmds.push(c); }
     /// Switch the whole desktop to a preset (0 Kash · 1 Windows 11 · 2 GNOME · 3 HarmonyOS).
