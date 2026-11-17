@@ -1,0 +1,8 @@
+[package]
+name = "kash-linux-abi"
+version = "0.3.0"
+edition = "2021"
+description = "gVisor-style userspace Linux syscall ABI personality server for KashOS cells on seL4"
+license = "BSD-2-Clause"
+
+[dependencies]

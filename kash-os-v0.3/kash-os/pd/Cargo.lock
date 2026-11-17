@@ -112,6 +112,7 @@ version = "0.1.0"
 dependencies = [
  "ed25519-dalek",
  "kash-abi",
+ "kash-linux-abi",
  "pd_rt",
  "sha2",
 ]
@@ -386,6 +387,10 @@ dependencies = [
  "kash-abi",
  "kash-policy",
 ]
+
+[[package]]
+name = "kash-linux-abi"
+version = "0.3.0"
 
 [[package]]
 name = "kash-policy"

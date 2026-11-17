@@ -564,6 +564,64 @@ pub unsafe fn run_milestone_m8(
     let hostile_ok = hostile_lbl == RES_OK as usize;
     println!("[hostile-app] Part I hostile probe execution: ok={}", hostile_ok);
 
+    // 7. Linux ABI Personality execution (Part F)
+    println!("[linux-abi] Stage 1: executing static x86_64 Linux ELFs via kash-linux-abi");
+    let (hello_lbl, hello_code, hello_traces, _) = unsafe {
+        step_cell(
+            ep_coord_personal,
+            CELL_ID_PERSONAL as usize,
+            CMD_RUN_LINUX_ELF,
+            LINUX_APP_HELLO,
+            0,
+            0,
+            ipc,
+            &mut w0,
+        )
+    };
+    println!("[linux-abi] hello.elf (static musl): lbl={} code={} traces={}", hello_lbl, hello_code, hello_traces);
+
+    let (cu_lbl, cu_code, cu_traces, _) = unsafe {
+        step_cell(
+            ep_coord_personal,
+            CELL_ID_PERSONAL as usize,
+            CMD_RUN_LINUX_ELF,
+            LINUX_APP_COREUTILS,
+            0,
+            0,
+            ipc,
+            &mut w0,
+        )
+    };
+    println!("[linux-abi] coreutils.elf (static musl): lbl={} code={} traces={}", cu_lbl, cu_code, cu_traces);
+
+    let (curl_lbl, curl_code, curl_traces, _) = unsafe {
+        step_cell(
+            ep_coord_personal,
+            CELL_ID_PERSONAL as usize,
+            CMD_RUN_LINUX_ELF,
+            LINUX_APP_NET,
+            0,
+            0,
+            ipc,
+            &mut w0,
+        )
+    };
+    println!("[linux-abi] curl_app.elf (static musl over socket): lbl={} code={} traces={}", curl_lbl, curl_code, curl_traces);
+
+    let (gui_lbl, gui_code, gui_traces, _) = unsafe {
+        step_cell(
+            ep_coord_personal,
+            CELL_ID_PERSONAL as usize,
+            CMD_RUN_LINUX_ELF,
+            LINUX_APP_GUI,
+            0,
+            0,
+            ipc,
+            &mut w0,
+        )
+    };
+    println!("[linux-abi] gui_tty_app.elf (static musl tty surface): lbl={} code={} traces={}", gui_lbl, gui_code, gui_traces);
+
     Some(M8LiveContext {
         ep_coord_personal,
         ep_coord_work,

@@ -19,6 +19,13 @@ use pd_rt::syscall::{
 const EP_REFMON: usize = 1;
 const EP_COORD: usize = 2;
 
+static HELLO_ELF: &[u8] = include_bytes!("../../../../../tests/fixtures/linux_bin/hello.elf");
+static COREUTILS_ELF: &[u8] = include_bytes!("../../../../../tests/fixtures/linux_bin/coreutils.elf");
+static CURL_ELF: &[u8] = include_bytes!("../../../../../tests/fixtures/linux_bin/curl_app.elf");
+static GUI_ELF: &[u8] = include_bytes!("../../../../../tests/fixtures/linux_bin/gui_tty_app.elf");
+
+static mut LINUX_VM_MEM: [u8; 65536] = [0u8; 65536];
+
 // ---------------------------------------------------------------------------
 // Global allocator (required by ed25519-dalek for key/signature operations).
 // A 64 KiB static heap gives updater enough space; cell_pd is single-threaded.
@@ -381,6 +388,80 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                 r0 = 1;
                 r1 = 0;
                 r2 = 0;
+            }
+            CMD_RUN_LINUX_ELF => {
+                let app_id = a0;
+                let elf_data: Option<&[u8]> = match app_id {
+                    LINUX_APP_HELLO => Some(HELLO_ELF),
+                    LINUX_APP_COREUTILS => Some(COREUTILS_ELF),
+                    LINUX_APP_NET => Some(CURL_ELF),
+                    LINUX_APP_GUI => Some(GUI_ELF),
+                    _ => None,
+                };
+
+                if let Some(elf) = elf_data {
+                    let network_allowed = role_badge == 3 || role_badge == 4;
+                    let storage_allowed = role_badge == 3 || role_badge == 4;
+                    let vm_mem = unsafe {
+                        let ptr = core::ptr::addr_of_mut!(LINUX_VM_MEM);
+                        &mut *ptr
+                    };
+                    match kash_linux_abi::LinuxVm::load_elf(
+                        elf,
+                        vm_mem,
+                        1000 + role_badge as u64,
+                        network_allowed,
+                        storage_allowed,
+                    ) {
+                        Ok(mut vm) => {
+                            let res = vm.run();
+                            let exit_code = match res {
+                                Ok(c) => c,
+                                Err(err_msg) => {
+                                    pd_rt::println!("[linux-abi] app_id={} vm.run error: {}", app_id, err_msg);
+                                    -1
+                                }
+                            };
+                            pd_rt::println!(
+                                "[linux-abi] app_id={} exit_code={} traces={}",
+                                app_id,
+                                exit_code,
+                                vm.ctx.trace_count
+                            );
+                            for i in 0..vm.ctx.trace_count {
+                                let t = vm.ctx.trace[i];
+                                pd_rt::println!(
+                                    "[linux-abi:syscall] nr={} arg0={:#x} ret={}",
+                                    t.nr,
+                                    t.arg0,
+                                    t.ret
+                                );
+                            }
+                            if vm.ctx.stdout_len > 0 {
+                                if let Ok(s) = core::str::from_utf8(&vm.ctx.stdout_buf[..vm.ctx.stdout_len]) {
+                                    pd_rt::println!("[linux-abi:stdout] {}", s.trim_end());
+                                }
+                            }
+                            status_lbl = 0;
+                            r0 = exit_code as usize;
+                            r1 = vm.ctx.trace_count;
+                            r2 = vm.ctx.stdout_len;
+                        }
+                        Err(_) => {
+                            pd_rt::println!("[linux-abi] app_id={} failed to load ELF", app_id);
+                            status_lbl = RES_DENIED as usize;
+                            r0 = usize::MAX;
+                            r1 = 0;
+                            r2 = 0;
+                        }
+                    }
+                } else {
+                    pd_rt::println!("[linux-abi] unknown app_id={}", app_id);
+                    status_lbl = RES_DENIED as usize;
+                    r0 = usize::MAX;
+                    r1 = 0;
+                    r2 = 0;
+                }
             }
             CMD_CELL_DNS => {
                 // SAFETY: Slot 3 (`SLOT_CELL_GW`) holds cell's ONLY network cap (to gateway-pd).

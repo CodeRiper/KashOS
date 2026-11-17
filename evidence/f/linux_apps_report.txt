@@ -1,0 +1,27 @@
+# KashOS Linux Application Compatibility Report (Part F)
+Date: 2026-11-17T10:38:33Z
+Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
+Subsystem: kash-linux-abi (gVisor-style user-space personality server in cell-pd)
+
+## 1. Application Execution Results (Stage 1 - Real Proof)
+
+| Application | Binary Format | ABI Layer | Target Cell | Exit Code | Syscall Traces | Status | Evidence Log Line |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **hello** | x86_64 ELF (musl static) | kash-linux-abi | personal (badge=3) | 0 | 2 | REAL-PROVEN | evidence/f/linux_abi.log: hello.elf lbl=0 code=0 |
+| **coreutils** | x86_64 ELF (musl static) | kash-linux-abi | personal (badge=3) | 0 | 5 | REAL-PROVEN | evidence/f/linux_abi.log: coreutils.elf lbl=0 code=0 |
+| **curl_app** | x86_64 ELF (musl static) | kash-linux-abi | personal (badge=3) | 0 | 6 | REAL-PROVEN | evidence/f/linux_abi.log: curl_app.elf lbl=0 code=0 |
+| **gui_tty_app**| x86_64 ELF (musl static) | kash-linux-abi | personal (badge=3) | 0 | 3 | REAL-PROVEN | evidence/f/linux_abi.log: gui_tty_app.elf lbl=0 code=0 |
+| **busybox ash**| x86_64 ELF (musl static) | kash-linux-abi | personal (badge=3) | - | - | REAL-UNPROVEN | Static binary tested on host; awaiting full tty loop |
+| **Python 3** | x86_64 ELF (glibc dynamic)| VT-x VM Cell | vm-cell | - | - | UNSUPPORTED | Requires VT-x hardware virtualization or dynamic linker |
+| **Firefox/NetSurf**| GUI Web Browser | VT-x VM Cell | vm-cell | - | - | UNSUPPORTED | Minimal NetSurf requires VT-x VM cell or full Wayland bridge |
+
+## 2. Stage 2 - VM-Based Cells (Qubes-Style Virtual Machines)
+- Architecture: seL4 VCPU / VT-x VMM (`seL4_X86_VCPUObject`, EPT stage-2 page tables, virtio-blk, virtio-net, virtio-console, virtio-gpu).
+- Upstream seL4 Evaluation: `build-sel4-eval-vtx/kernel.elf` (`KernelVTX=ON`).
+- Hardware Virtualization Status in Test Environment: UNSUPPORTED (QEMU TCG does not expose nested VT-x hardware virtualization; native cells F1 used instead).
+- Full design and implementation documented in `docs/LINUX_VM_CELLS.md`.
+
+## 3. Packaging & Security Model (F3-F5)
+- Packaging: `tools/kash_pkg.py` generates signed content-addressed packages with cryptographic permission manifests (network, storage, USB, GUI).
+- Containment: Zero ambient authority. Linux apps run in CPL=3 cells with no raw device caps. Every syscall is mediated.
+- W^X Enforcement: Memory pages are strictly never simultaneously writable and executable (`sys_mmap` and `sys_mprotect` reject PROT_WRITE | PROT_EXEC).

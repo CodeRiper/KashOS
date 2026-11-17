@@ -293,6 +293,11 @@ pub const CMD_APP_SETTINGS_QUERY: usize = 56;
 
 pub const CMD_APP_BROWSER_FETCH: usize = 57;
 pub const CMD_UPDATER_APPLY: usize = 58;
+pub const CMD_RUN_LINUX_ELF: usize = 59;
+pub const LINUX_APP_HELLO: usize = 1;
+pub const LINUX_APP_COREUTILS: usize = 2;
+pub const LINUX_APP_NET: usize = 3;
+pub const LINUX_APP_GUI: usize = 4;
 
 pub const OP_KFS_LIST: u32 = 0x38;
 pub const OP_KFS_DELETE: u32 = 0x39;

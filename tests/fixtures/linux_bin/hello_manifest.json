@@ -1,0 +1,1 @@
+{"app_name": "hello", "app_version": "1.0.0", "cell_target": "personal", "permissions": {"network": "none", "storage": ["/personal"], "usb": "none", "gui": "tty"}}

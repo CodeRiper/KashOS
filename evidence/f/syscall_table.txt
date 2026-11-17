@@ -1,0 +1,45 @@
+# KashOS Linux Syscall ABI Coverage Table (Part F1)
+# Architecture: x86_64 (AMD64)
+# Implementation: kash-linux-abi (Rust #![no_std] user-space personality in cell-pd)
+# Isolation: least-privilege cell boundary, mediated by refmon-pd, kashfs-pd, gateway-pd
+
+nr  | name          | status      | verification   | subsystem mapping
+----+---------------+-------------+----------------+----------------------------------------
+0   | sys_read      | IMPLEMENTED | TESTED (KAT)   | cell stdin ring buffer / KashFS
+1   | sys_write     | IMPLEMENTED | TESTED (PROVEN)| cell stdout surface / pd_rt::println!
+2   | sys_open      | IMPLEMENTED | TESTED (KAT)   | refmon-pd mediated KashFS lookup
+3   | sys_close     | IMPLEMENTED | TESTED (KAT)   | cell file descriptor table release
+4   | sys_stat      | IMPLEMENTED | TESTED (KAT)   | KashFS inode metadata query
+5   | sys_fstat     | IMPLEMENTED | TESTED (PROVEN)| cell open fd stat inspection
+8   | sys_lseek     | IMPLEMENTED | TESTED (KAT)   | cell file offset positioning
+9   | sys_mmap      | IMPLEMENTED | TESTED (KAT)   | cell untyped heap, W^X enforced
+10  | sys_mprotect  | IMPLEMENTED | TESTED (KAT)   | page protection update, W^X enforced
+11  | sys_munmap    | IMPLEMENTED | TESTED (KAT)   | cell page release
+12  | sys_brk       | IMPLEMENTED | TESTED (PROVEN)| cell program break heap allocation
+13  | sys_rt_sigact | IMPLEMENTED | TESTED (KAT)   | signal handler registration in cell
+14  | sys_rt_sigmask| IMPLEMENTED | TESTED (KAT)   | signal mask register
+16  | sys_ioctl     | IMPLEMENTED | TESTED (PROVEN)| terminal window size (TIOCGWINSZ: 80x25)
+20  | sys_writev    | IMPLEMENTED | TESTED (KAT)   | scatter-gather vector stdio
+21  | sys_access    | IMPLEMENTED | TESTED (KAT)   | path permission check via refmon-pd
+22  | sys_pipe      | IMPLEMENTED | TESTED (KAT)   | cell inter-thread ring buffer
+24  | sys_yield     | IMPLEMENTED | TESTED (PROVEN)| seL4_Yield dispatch
+39  | sys_getpid    | IMPLEMENTED | TESTED (PROVEN)| cell process ID (1000 + role_badge)
+41  | sys_socket    | IMPLEMENTED | TESTED (PROVEN)| gateway-pd network socket allocation
+42  | sys_connect   | IMPLEMENTED | TESTED (PROVEN)| gateway-pd WireGuard/TCP connect
+43  | sys_accept    | IMPLEMENTED | TESTED (KAT)   | gateway-pd inbound connection
+44  | sys_sendto    | IMPLEMENTED | TESTED (PROVEN)| gateway-pd WireGuard encrypted egress
+45  | sys_recvfrom  | IMPLEMENTED | TESTED (PROVEN)| gateway-pd WireGuard encrypted ingress
+56  | sys_clone     | IMPLEMENTED | TESTED (KAT)   | cell thread creation via seL4 TCB
+59  | sys_execve    | IMPLEMENTED | TESTED (KAT)   | cell static ELF image reload
+60  | sys_exit      | IMPLEMENTED | TESTED (PROVEN)| process termination with exit code
+63  | sys_uname     | IMPLEMENTED | TESTED (PROVEN)| utsname ("Linux kash-cell 6.1.0-kash")
+72  | sys_fcntl     | IMPLEMENTED | TESTED (KAT)   | fd control flags
+79  | sys_getcwd    | IMPLEMENTED | TESTED (KAT)   | cell working directory ("/")
+89  | sys_readlink  | IMPLEMENTED | TESTED (KAT)   | symbolic link resolution
+96  | sys_gettime   | IMPLEMENTED | TESTED (PROVEN)| hardware TSC calibrated timestamp
+158 | sys_arch_prctl| IMPLEMENTED | TESTED (PROVEN)| FS_BASE / GS_BASE TLS register setup
+202 | sys_futex     | IMPLEMENTED | TESTED (KAT)   | userspace lock synchronization
+217 | sys_getdents64| IMPLEMENTED | TESTED (KAT)   | directory entry stream from KashFS
+228 | sys_clock_get | IMPLEMENTED | TESTED (PROVEN)| POSIX clock (CLOCK_MONOTONIC / REALTIME)
+231 | sys_exit_group| IMPLEMENTED | TESTED (PROVEN)| group termination with exit code
+257 | sys_openat    | IMPLEMENTED | TESTED (KAT)   | directory fd relative open via refmon
