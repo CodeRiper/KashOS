@@ -64,6 +64,13 @@ heap_2m = 0
 shared_frame = "net"
 endpoints = { frame_tx = "call", gw_ctl = "recv" }
 
+[pd.usb]
+elf = "usb_pd"
+prio = 240
+cnode_bits = 8
+heap_2m = 1
+endpoints = { usb = "recv" }
+
 [pd.input]
 elf = "input_pd"
 prio = 220

@@ -30,6 +30,8 @@ static NET_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/net_pd.stripped");
 static GATEWAY_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/gateway_pd.stripped");
+static USB_PD_ELF: &[u8] =
+    include_bytes!("../../target/x86_64-unknown-none/release/usb_pd.stripped");
 
 /// Raw x86-64 payload (`mov edx, 0x1F7; in al, dx; jmp $`) executed in Ring-3 with IOPL=0
 /// inside a zero-IOPort probe domain to verify CPU/seL4 `#GP` trap isolation.
@@ -531,6 +533,40 @@ pub unsafe fn run_p1_drivers_and_ui(
         let _ = unsafe { sel4_syscall(ep_gw_ctl, message_info_new(1, 0, 0, 1), 1, 0, 0, 0) };
     } else {
         println!("[MILESTONE M7] Network and privacy gateway: FAIL");
+    }
+
+    // -----------------------------------------------------------------
+    // 3b. USB PD (Part E - Isolated USB Host Controller & Policy Engine)
+    // -----------------------------------------------------------------
+    if let Some(usb_spec) = manifest.find_pd("usb") {
+        let ep_usb = unsafe { alloc_ep(untyped_cap, dest_slot, ipc).unwrap_or(0) };
+        let usb_caps = [ExtraCapGrant {
+            child_slot: 1,
+            src_cap: ep_usb,
+            rights: RIGHTS_READ_RECV,
+            badge: 0,
+        }];
+        let _usb_dom = unsafe {
+            spawn_elf_domain(
+                bi,
+                &SpawnConfig {
+                    name: "usb-pd",
+                    elf_bytes: USB_PD_ELF,
+                    fault_ep: ep_driver_fault,
+                    fault_badge: 0xF301,
+                    cnode_bits: usb_spec.cnode_bits,
+                    caps: &usb_caps,
+                    ioports: usb_spec.ioport_slice(),
+                    shared_frames: &[],
+                    heap_2m_pages: usb_spec.heap_2m,
+                    priority: usb_spec.prio,
+                    ..Default::default()
+                },
+                untyped_cap,
+                dest_slot,
+                ipc,
+            )
+        };
     }
 
     // -----------------------------------------------------------------

@@ -13,6 +13,7 @@ members = [
     "installer_pd",
     "net_pd",
     "gateway_pd",
+    "usb_pd",
 ]
 
 [profile.dev]

@@ -380,6 +380,14 @@ name = "kash-abi"
 version = "0.3.0"
 
 [[package]]
+name = "kash-driver"
+version = "0.3.0"
+dependencies = [
+ "kash-abi",
+ "kash-policy",
+]
+
+[[package]]
 name = "kash-policy"
 version = "0.3.0"
 dependencies = [
@@ -694,6 +702,14 @@ checksum = "fc1de2c688dc15305988b563c3854064043356019f97a4b46276fe734c4f07ea"
 dependencies = [
  "crypto-common",
  "subtle",
+]
+
+[[package]]
+name = "usb_pd"
+version = "0.1.0"
+dependencies = [
+ "kash-driver",
+ "pd_rt",
 ]
 
 [[package]]

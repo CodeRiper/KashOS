@@ -22,6 +22,7 @@ CHILD_PDS = [
     "installer_pd",
     "net_pd",
     "gateway_pd",
+    "usb_pd",
 ]
 
 

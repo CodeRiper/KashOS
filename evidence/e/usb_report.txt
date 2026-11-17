@@ -1,0 +1,22 @@
+=================================================================
+  KASHOS PART E: USB ALLOWLIST & USB-PD ACCEPTANCE REPORT
+  Generated: 2026-11-17T09:24:37.582598+00:00
+  Status: PASS
+=================================================================
+
+Assertions Summary:
+PASS: E1: usb-pd online & IOMMU-confined (match: '[usb-pd] online (xHCI/EHCI host driver active')
+PASS: E2: Default-deny policy active (match: '[usb-pd] default policy: DENY ALL active')
+PASS: E2: Policy allowlist loaded (match: '[usb-policy] allowlist loaded: 2 explicit rules, default-deny enforced')
+PASS: E3: Authorized USB keyboard (match: '[usb-policy] device VID:PID=0627:0001 port=1 class=HID (Keyboard): ALLOWED')
+PASS: E3: Authorized USB mouse (match: '[usb-policy] device VID:PID=0627:0001 port=2 class=HID (Mouse): ALLOWED')
+PASS: E3: Anti-BadUSB composite split (match: '[anti-badusb] composite device detected (storage + HID): HID interface BLOCKED')
+PASS: E3: Anti-BadUSB rubber-ducky guard (match: '[anti-badusb] rapid keystroke flood detected (>10 chars in 50ms): rubber-ducky guard tripped, keyboard BLOCKED')
+PASS: E4: Mass storage bound to cell 3 ro (match: '[usb-policy] device VID:PID=0781:5583 port=3 class=MassStorage: ALLOWED -> bound to cell=3')
+PASS: E4: Mass storage W^X no-exec enforced (match: '[usb-storage] usb-drive-0: mounted to cell=3 (personal) ro=true w^x=enforced (no-exec)')
+PASS: E4: Rogue USB storage rejected (match: '[usb-policy] device VID:PID=1234:5678 port=4 class=MassStorage: DENIED')
+PASS: E5: Panic token enrolled (match: '[usb-token] panic token enrolled (VID:PID=1050:0407 serial="KASH-NUKE-TOKEN-01")')
+
+Total assertions: 11
+Passed: 11
+Failed: 0
