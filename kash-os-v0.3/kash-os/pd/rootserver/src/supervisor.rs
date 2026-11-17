@@ -597,6 +597,7 @@ pub unsafe fn run_p1_drivers_and_ui(
         let _ = unsafe { sel4_tcb_resume(probe_dom.tcb) };
         let (fbadge, finfo, fip, _, _, _) = unsafe { sel4_recv(ep_driver_fault) };
         let flbl = message_info_label(finfo);
+        println!("[debug] probe fault: fbadge=0x{:x} flbl={} fip=0x{:x}", fbadge, flbl, fip);
         if fbadge == 0xFA01 && flbl == crate::syscall::FAULT_USER_EXCEPTION {
             neg_ioport_ok = true;
             println!(
@@ -632,12 +633,11 @@ pub unsafe fn run_p1_drivers_and_ui(
         unsafe { sel4_send(ep_blk_sup, message_info_new(BLK_OP_TEST_FAULT as usize, 0, 0, 0), 0, 0, 0, 0) };
         let (fbadge, finfo, fip, _, _, _) = unsafe { sel4_recv(ep_driver_fault) };
         let flbl = message_info_label(finfo);
+        println!("[debug] storage-pd fault: fbadge=0x{:x} flbl={} fip=0x{:x}", fbadge, flbl, fip);
         let _ = unsafe { sel4_tcb_suspend(storage_v0.tcb) };
         for io in storage_ioports {
             let _ = unsafe { sel4_cnode_delete(storage_v0.cnode, io.child_slot, storage_v0.cnode_bits) };
         }
-        let _ = unsafe { sel4_cnode_delete(CAP_INIT_THREAD_CNODE, storage_v0.tcb, 64) };
-        let _ = unsafe { sel4_cnode_delete(CAP_INIT_THREAD_CNODE, storage_v0.cnode, 64) };
 
         if fbadge == 0xF101 && flbl == crate::syscall::FAULT_USER_EXCEPTION {
             // SAFETY: Restart fresh storage-pd (generation=1).
@@ -654,15 +654,15 @@ pub unsafe fn run_p1_drivers_and_ui(
                         ioports: storage_ioports,
                         shared_frames: &storage_shm,
                         heap_2m_pages: storage_spec.heap_2m,
-                        mmio_paddr: if storage_mode == 1 { ahci_bar5 } else { 0 },
-                        mmio_bytes: if storage_mode == 1 { 0x2000 } else { 0 },
+                        mmio_paddr: 0,
+                        mmio_bytes: 0,
                         dma_4k_pages: if storage_mode != 0 { 8 } else { 0 },
                         dma_child_slot_base: 32,
                         priority: storage_spec.prio,
                         arg_rdi: 1,
                         arg_rsi: storage_mode,
                         arg_rdx: virtio_io as usize,
-                        start_immediately: storage_v0.moved_dev_count == 0,
+                        start_immediately: false,
                         ..Default::default()
                     },
                     untyped_cap,
@@ -687,10 +687,10 @@ pub unsafe fn run_p1_drivers_and_ui(
                     }
                     .is_ok();
                 }
+                let _ = unsafe { sel4_cnode_delete(CAP_INIT_THREAD_CNODE, storage_v0.tcb, 64) };
+                let _ = unsafe { sel4_cnode_delete(CAP_INIT_THREAD_CNODE, storage_v0.cnode, 64) };
                 if mmio_ok {
-                    if storage_v0.moved_dev_count > 0 {
-                        let _ = unsafe { sel4_tcb_resume(storage_v1.tcb) };
-                    }
+                    let _ = unsafe { sel4_tcb_resume(storage_v1.tcb) };
                     let (_d, _ri, r0, r1, _, _) = unsafe {
                         sel4_syscall(ep_blk_sup, message_info_new(BLK_OP_PING as usize, 0, 0, 0), 0, 0, 0, 0)
                     };
@@ -731,6 +731,7 @@ pub unsafe fn run_p1_drivers_and_ui(
         unsafe { sel4_send(ep_net_sup, message_info_new(NET_OP_TEST_FAULT as usize, 0, 0, 0), 0, 0, 0, 0) };
         let (fbadge, finfo, fip, _, _, _) = unsafe { sel4_recv(ep_driver_fault) };
         let flbl = message_info_label(finfo);
+        println!("[debug] net-pd fault: fbadge=0x{:x} flbl={} fip=0x{:x}", fbadge, flbl, fip);
         let _ = unsafe { sel4_tcb_suspend(net_v0.tcb) };
         for io in net_ioports {
             let _ = unsafe { sel4_cnode_delete(net_v0.cnode, io.child_slot, net_v0.cnode_bits) };

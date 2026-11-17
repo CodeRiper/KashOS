@@ -18,6 +18,7 @@ import sys
 import time
 import subprocess
 import json
+from datetime import datetime, timezone
 
 QEMU_PATH = r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe"
 OVMF_PATH = r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd"
@@ -242,7 +243,7 @@ def main():
     vbox_res = run_vbox_test()
 
     matrix_report = {
-        "timestamp": "2026-11-11T20:35:00Z",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "total_configurations": len(MATRIX_SUITE),
         "passed_configurations": sum(1 for r in results if r["status"] == "PASS"),
         "failed_configurations": sum(1 for r in results if r["status"] == "FAIL"),

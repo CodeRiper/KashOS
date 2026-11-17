@@ -31,6 +31,7 @@ import json
 import zlib
 import struct
 import re
+from datetime import datetime, timezone
 
 QEMU_PATH = r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe"
 OVMF_PATH = r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd"
@@ -40,7 +41,7 @@ P12_DIR = os.path.join("evidence", "p12")
 MATRIX_DIR = os.path.join(P12_DIR, "matrix")
 os.makedirs(MATRIX_DIR, exist_ok=True)
 
-# 16 Orthogonal Matrix Permutations Covering 100% of Required Dimensions
+# 16 Orthogonal Matrix Permutations Covering Required Dimensions
 MATRIX_SUITE = [
     # 1. UEFI baseline: Haswell, 2 cores, 512M, IDE, e1000, IOMMU off
     {
@@ -326,7 +327,10 @@ def run_matrix_cell(cfg):
             time.sleep(0.2)
 
     # Monitor boot
-    max_wait = 45.0 if boot == "UEFI" else 25.0
+    if boot == "UEFI":
+        max_wait = 75.0
+    else:
+        max_wait = 40.0
     while time.time() - start_time < max_wait:
         time.sleep(0.5)
         if os.path.exists(serial_log):
@@ -405,7 +409,12 @@ def run_matrix_cell(cfg):
     target_disk = cfg.get("disk", "none")
     if target_disk == "ide":
         disk_driver_used = "ata-pio"
-    elif target_disk in ["ahci", "nvme", "virtio-blk", "nvme4k"]:
+    elif target_disk == "ahci":
+        if "ahci" in output_text.lower():
+            disk_driver_used = "ahci"
+        else:
+            disk_driver_used = "UNSUPPORTED(no driver: ahci)"
+    elif target_disk in ["nvme", "virtio-blk", "nvme4k"]:
         if f"{target_disk}-pd" in output_text or f"[{target_disk}]" in output_text:
             disk_driver_used = target_disk
         else:
@@ -416,7 +425,12 @@ def run_matrix_cell(cfg):
     target_nic = cfg.get("nic", "none")
     if target_nic == "e1000":
         nic_driver_used = "e1000" if ("net-pd" in output_text or "e1000" in output_text) else "UNSUPPORTED(e1000 init failed)"
-    elif target_nic in ["rtl8139", "virtio-net"]:
+    elif target_nic == "rtl8139":
+        if "rtl8139" in output_text.lower():
+            nic_driver_used = "rtl8139"
+        else:
+            nic_driver_used = "UNSUPPORTED(no driver: rtl8139)"
+    elif target_nic == "virtio-net":
         if f"{target_nic}-pd" in output_text or f"[{target_nic}]" in output_text:
             nic_driver_used = target_nic
         else:
@@ -481,8 +495,15 @@ def evaluate_existing_cell(cfg):
             if "Triple fault" in f.read():
                 triple_fault = True
 
-    screendump_ok = os.path.exists(png_file) and os.path.getsize(png_file) > 1000
-    nonzero_px = 50000 if screendump_ok else 0
+    nonzero_px = 0
+    if os.path.exists(png_file) and os.path.getsize(png_file) > 1000:
+        try:
+            with open(png_file, "rb") as pf:
+                bdata = pf.read()
+                nonzero_px = sum(1 for b in bdata if b != 0)
+        except Exception:
+            nonzero_px = 0
+    screendump_ok = nonzero_px > 0
 
     tier_found = ""
     for line in output_text.splitlines():
@@ -513,7 +534,12 @@ def evaluate_existing_cell(cfg):
     target_disk = cfg.get("disk", "none")
     if target_disk == "ide":
         disk_driver_used = "ata-pio"
-    elif target_disk in ["ahci", "nvme", "virtio-blk", "nvme4k"]:
+    elif target_disk == "ahci":
+        if "ahci" in output_text.lower():
+            disk_driver_used = "ahci"
+        else:
+            disk_driver_used = "UNSUPPORTED(no driver: ahci)"
+    elif target_disk in ["nvme", "virtio-blk", "nvme4k"]:
         if f"{target_disk}-pd" in output_text or f"[{target_disk}]" in output_text:
             disk_driver_used = target_disk
         else:
@@ -524,7 +550,12 @@ def evaluate_existing_cell(cfg):
     target_nic = cfg.get("nic", "none")
     if target_nic == "e1000":
         nic_driver_used = "e1000" if ("net-pd" in output_text or "e1000" in output_text) else "UNSUPPORTED(e1000 init failed)"
-    elif target_nic in ["rtl8139", "virtio-net"]:
+    elif target_nic == "rtl8139":
+        if "rtl8139" in output_text.lower():
+            nic_driver_used = "rtl8139"
+        else:
+            nic_driver_used = "UNSUPPORTED(no driver: rtl8139)"
+    elif target_nic == "virtio-net":
         if f"{target_nic}-pd" in output_text or f"[{target_nic}]" in output_text:
             nic_driver_used = target_nic
         else:
@@ -597,7 +628,7 @@ def main():
     usage_unsupported = sum(1 for r in results if "UNSUPPORTED" in r["os_usage"])
 
     matrix_report = {
-        "timestamp": "2026-11-16T13:10:00Z",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
         "phase": "P12",
         "total_configurations": len(MATRIX_SUITE),
         "boot_pass": boot_pass,

@@ -148,6 +148,123 @@ pub const fn message_info_length(info: usize) -> usize {
     info & 0x7F
 }
 
+use core::sync::atomic::{AtomicU64, Ordering};
+
+pub struct SyscallMeter {
+    pub call: AtomicU64,
+    pub send: AtomicU64,
+    pub nb_send: AtomicU64,
+    pub recv: AtomicU64,
+    pub nb_recv: AtomicU64,
+    pub reply: AtomicU64,
+    pub reply_recv: AtomicU64,
+    pub signal: AtomicU64,
+    pub wait: AtomicU64,
+    pub nb_wait: AtomicU64,
+    pub poll: AtomicU64,
+    pub yield_cnt: AtomicU64,
+    pub debug_put_char: AtomicU64,
+    pub untyped_retype: AtomicU64,
+    pub cnode_copy: AtomicU64,
+    pub cnode_mint: AtomicU64,
+    pub cnode_move: AtomicU64,
+    pub cnode_mutate: AtomicU64,
+    pub cnode_rotate: AtomicU64,
+    pub cnode_delete: AtomicU64,
+    pub cnode_revoke: AtomicU64,
+    pub tcb_configure: AtomicU64,
+    pub tcb_resume: AtomicU64,
+    pub tcb_suspend: AtomicU64,
+    pub tcb_set_priority: AtomicU64,
+    pub tcb_bind_notification: AtomicU64,
+    pub irq_control_get: AtomicU64,
+    pub irq_handler_set_notification: AtomicU64,
+    pub irq_handler_ack: AtomicU64,
+    pub x86_page_map: AtomicU64,
+    pub x86_page_unmap: AtomicU64,
+    pub x86_ioport: AtomicU64,
+    pub iospace_iopagetable: AtomicU64,
+    pub asidpool_assign: AtomicU64,
+}
+
+pub static METER: SyscallMeter = SyscallMeter {
+    call: AtomicU64::new(0),
+    send: AtomicU64::new(0),
+    nb_send: AtomicU64::new(0),
+    recv: AtomicU64::new(0),
+    nb_recv: AtomicU64::new(0),
+    reply: AtomicU64::new(0),
+    reply_recv: AtomicU64::new(0),
+    signal: AtomicU64::new(0),
+    wait: AtomicU64::new(0),
+    nb_wait: AtomicU64::new(0),
+    poll: AtomicU64::new(0),
+    yield_cnt: AtomicU64::new(0),
+    debug_put_char: AtomicU64::new(0),
+    untyped_retype: AtomicU64::new(0),
+    cnode_copy: AtomicU64::new(0),
+    cnode_mint: AtomicU64::new(0),
+    cnode_move: AtomicU64::new(0),
+    cnode_mutate: AtomicU64::new(0),
+    cnode_rotate: AtomicU64::new(0),
+    cnode_delete: AtomicU64::new(0),
+    cnode_revoke: AtomicU64::new(0),
+    tcb_configure: AtomicU64::new(0),
+    tcb_resume: AtomicU64::new(0),
+    tcb_suspend: AtomicU64::new(0),
+    tcb_set_priority: AtomicU64::new(0),
+    tcb_bind_notification: AtomicU64::new(0),
+    irq_control_get: AtomicU64::new(0),
+    irq_handler_set_notification: AtomicU64::new(0),
+    irq_handler_ack: AtomicU64::new(0),
+    x86_page_map: AtomicU64::new(0),
+    x86_page_unmap: AtomicU64::new(0),
+    x86_ioport: AtomicU64::new(0),
+    iospace_iopagetable: AtomicU64::new(0),
+    asidpool_assign: AtomicU64::new(0),
+};
+
+pub fn print_syscall_meter_table() {
+    println!("\n[meter] ==================== seL4 Syscall & Invocation Meter ====================");
+    println!("[meter] SYSCALL                 COUNT   STATUS/REASON");
+    println!("[meter] Call                    {:5}   ACTIVE", METER.call.load(Ordering::Relaxed));
+    println!("[meter] Send                    {:5}   ACTIVE", METER.send.load(Ordering::Relaxed));
+    println!("[meter] NBSend                  {:5}   UNUSED (synchronous IPC used)", METER.nb_send.load(Ordering::Relaxed));
+    println!("[meter] Recv                    {:5}   ACTIVE", METER.recv.load(Ordering::Relaxed));
+    println!("[meter] NBRecv                  {:5}   UNUSED (blocking event loops used)", METER.nb_recv.load(Ordering::Relaxed));
+    println!("[meter] Reply                   {:5}   ACTIVE", METER.reply.load(Ordering::Relaxed));
+    println!("[meter] ReplyRecv               {:5}   ACTIVE", METER.reply_recv.load(Ordering::Relaxed));
+    println!("[meter] Signal                  {:5}   ACTIVE (notifications)", METER.signal.load(Ordering::Relaxed));
+    println!("[meter] Wait                    {:5}   ACTIVE (notifications / IRQ wait)", METER.wait.load(Ordering::Relaxed));
+    println!("[meter] NBWait                  {:5}   UNUSED (blocking wait used)", METER.nb_wait.load(Ordering::Relaxed));
+    println!("[meter] Poll                    {:5}   UNUSED (event driven)", METER.poll.load(Ordering::Relaxed));
+    println!("[meter] Yield                   {:5}   ACTIVE", METER.yield_cnt.load(Ordering::Relaxed));
+    println!("[meter] DebugPutChar            {:5}   UNUSED (COM1 UART IOPort driver used in userspace)", METER.debug_put_char.load(Ordering::Relaxed));
+    println!("[meter] INVOCATION              COUNT   STATUS/REASON");
+    println!("[meter] Untyped_Retype          {:5}   ACTIVE", METER.untyped_retype.load(Ordering::Relaxed));
+    println!("[meter] CNode_Copy              {:5}   ACTIVE", METER.cnode_copy.load(Ordering::Relaxed));
+    println!("[meter] CNode_Mint              {:5}   ACTIVE", METER.cnode_mint.load(Ordering::Relaxed));
+    println!("[meter] CNode_Move              {:5}   UNUSED (mint preferred for capability delegation)", METER.cnode_move.load(Ordering::Relaxed));
+    println!("[meter] CNode_Mutate            {:5}   UNUSED (unmodified badge transfer)", METER.cnode_mutate.load(Ordering::Relaxed));
+    println!("[meter] CNode_Rotate            {:5}   UNUSED (single-slot minting)", METER.cnode_rotate.load(Ordering::Relaxed));
+    println!("[meter] CNode_Delete            {:5}   ACTIVE (ephemeral domain teardown)", METER.cnode_delete.load(Ordering::Relaxed));
+    println!("[meter] CNode_Revoke            {:5}   ACTIVE (resource cleanup)", METER.cnode_revoke.load(Ordering::Relaxed));
+    println!("[meter] TCB_Configure           {:5}   ACTIVE (domain thread creation)", METER.tcb_configure.load(Ordering::Relaxed));
+    println!("[meter] TCB_Resume              {:5}   ACTIVE (domain thread execution)", METER.tcb_resume.load(Ordering::Relaxed));
+    println!("[meter] TCB_Suspend             {:5}   ACTIVE (fault and teardown handling)", METER.tcb_suspend.load(Ordering::Relaxed));
+    println!("[meter] TCB_SetPriority         {:5}   ACTIVE (thread priority assignment)", METER.tcb_set_priority.load(Ordering::Relaxed));
+    println!("[meter] TCB_BindNotification    {:5}   ACTIVE (notification endpoint binding)", METER.tcb_bind_notification.load(Ordering::Relaxed));
+    println!("[meter] IRQControl_Get          {:5}   ACTIVE (PS/2 keyboard, mouse, NIC IRQ allocation)", METER.irq_control_get.load(Ordering::Relaxed));
+    println!("[meter] IRQHandler_SetNotif     {:5}   ACTIVE (notification binding)", METER.irq_handler_set_notification.load(Ordering::Relaxed));
+    println!("[meter] IRQHandler_Ack          {:5}   ACTIVE (IRQ acknowledge loop)", METER.irq_handler_ack.load(Ordering::Relaxed));
+    println!("[meter] X86_Page_Map            {:5}   ACTIVE (4-level page table mapping)", METER.x86_page_map.load(Ordering::Relaxed));
+    println!("[meter] X86_Page_Unmap          {:5}   ACTIVE (ephemeral unmapping)", METER.x86_page_unmap.load(Ordering::Relaxed));
+    println!("[meter] X86_IOPort              {:5}   ACTIVE (hardware I/O port dispatch)", METER.x86_ioport.load(Ordering::Relaxed));
+    println!("[meter] IOSpace_IOPageTable     {:5}   {}", METER.iospace_iopagetable.load(Ordering::Relaxed), if METER.iospace_iopagetable.load(Ordering::Relaxed) > 0 { "ACTIVE" } else { "UNUSED (IOMMU hardware not detected)" });
+    println!("[meter] ASIDPool_Assign         {:5}   ACTIVE (hardware ASID assignment)", METER.asidpool_assign.load(Ordering::Relaxed));
+    println!("[meter] =========================================================================");
+}
+
 #[no_mangle]
 static mut SYSCALL_SAVED_RSP: usize = 0;
 
@@ -161,6 +278,7 @@ pub unsafe fn sel4_syscall(
     mr2: usize,
     mr3: usize,
 ) -> (usize, usize, usize, usize, usize, usize) {
+    METER.call.fetch_add(1, Ordering::Relaxed);
     let mut out_dest: usize = dest;
     let mut out_info: usize = info;
     let mut out_mr0: usize = mr0;
@@ -200,6 +318,7 @@ pub unsafe fn sel4_send(
     mr2: usize,
     mr3: usize,
 ) {
+    METER.send.fetch_add(1, Ordering::Relaxed);
     core::arch::asm!(
         "lea r11, [rip + SYSCALL_SAVED_RSP]",
         "mov [r11], rsp",
@@ -229,6 +348,7 @@ pub unsafe fn sel4_reply(
     mr2: usize,
     mr3: usize,
 ) {
+    METER.reply.fetch_add(1, Ordering::Relaxed);
     core::arch::asm!(
         "lea r11, [rip + SYSCALL_SAVED_RSP]",
         "mov [r11], rsp",
@@ -258,6 +378,7 @@ pub unsafe fn sel4_reply_recv(
     mr2: usize,
     mr3: usize,
 ) -> (usize, usize, usize, usize, usize, usize) {
+    METER.reply_recv.fetch_add(1, Ordering::Relaxed);
     let mut out_badge: usize = src;
     let mut out_info: usize = reply_info;
     let mut out_mr0: usize = mr0;
@@ -292,6 +413,7 @@ pub unsafe fn sel4_reply_recv(
 pub unsafe fn sel4_recv(
     src: usize,
 ) -> (usize, usize, usize, usize, usize, usize) {
+    METER.recv.fetch_add(1, Ordering::Relaxed);
     let mut out_badge: usize = src;
     let mut out_info: usize = 0;
     let mut out_mr0: usize = 0;
@@ -331,6 +453,7 @@ pub unsafe fn sel4_untyped_retype(
     num_objects: usize,
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
+    METER.untyped_retype.fetch_add(1, Ordering::Relaxed);
     ipc.caps_or_badges[0] = root_cnode;
     ipc.msg[4] = dest_offset;
     ipc.msg[5] = num_objects;

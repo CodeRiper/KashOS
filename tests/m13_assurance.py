@@ -21,6 +21,7 @@ import struct
 import hashlib
 import json
 import subprocess
+from datetime import datetime, timezone
 
 EVIDENCE_DIR = os.path.join("evidence", "m13")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
@@ -339,7 +340,7 @@ def generate_sbom():
         "specVersion": "1.4",
         "version": 1,
         "metadata": {
-            "timestamp": "2026-11-11T20:25:00Z",
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "component": {
                 "name": "KashOS",
                 "version": "0.3.0",

@@ -200,12 +200,32 @@ pub unsafe fn run_milestone_m6(
         false
     };
 
-    let input_caps = [ExtraCapGrant {
-        child_slot: 1,
-        src_cap: p2h.ep_ui,
-        rights: RIGHTS_WRITE_SEND,
-        badge: BADGE_INPUT_TO_UI,
-    }];
+    let input_caps = [
+        ExtraCapGrant {
+            child_slot: 1,
+            src_cap: p2h.ep_ui,
+            rights: RIGHTS_WRITE_SEND,
+            badge: BADGE_INPUT_TO_UI,
+        },
+        ExtraCapGrant {
+            child_slot: 3,
+            src_cap: irq_ntfn_slot,
+            rights: RIGHTS_READ_RECV,
+            badge: 0x1,
+        },
+        ExtraCapGrant {
+            child_slot: 4,
+            src_cap: irq1_slot,
+            rights: RIGHTS_ALL,
+            badge: 0,
+        },
+        ExtraCapGrant {
+            child_slot: 5,
+            src_cap: irq12_slot,
+            rights: RIGHTS_ALL,
+            badge: 0,
+        },
+    ];
     let input_ioports = [IoPortGrant {
         child_slot: 2,
         first_port: 0x60,

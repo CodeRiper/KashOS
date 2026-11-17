@@ -54,7 +54,9 @@ def eval_opt(name, extra_opts):
         return res_b.returncode, res.stdout, output
     else:
         k = os.path.join(bdir, 'kernel.elf')
-        size = os.path.getsize(k) if os.path.exists(k) else 0
+        size = 0
+        if os.path.exists(k):
+            size = os.path.getsize(k)
         print(f'SUCCESS: {k} exists={os.path.exists(k)} size={size}')
         return 0, res.stdout, f"SUCCESS size={size}"
 

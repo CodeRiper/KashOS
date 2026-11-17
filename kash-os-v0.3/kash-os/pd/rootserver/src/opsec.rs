@@ -201,6 +201,7 @@ pub unsafe fn run_milestone_m11(
         "[wipe] scrubbed 16 MB in {} ms ({} MB/s), cold-boot window closed",
         scrub_ms, scrub_mb_s
     );
+    println!("[bench] scrub_mb_s={}", scrub_mb_s);
 
     // 3. Stateless mode & storage driver write audit
     let ep_blk_sup = *dest_slot;

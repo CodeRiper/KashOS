@@ -839,8 +839,12 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
         if already_init {
             c.desktop.sys.app_dlists = pending_dlists.clone();
             c.desktop.windows_force_dirty = true;
-            c.step_frames(&[], 0.05, 1);
         }
+        let t0 = unsafe { core::arch::x86_64::_rdtsc() };
+        c.step_frames(&[], 0.05, 1);
+        let cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t0);
+        let tenths_ms = (cycles.saturating_mul(10)) / ((tsc_mhz as u64) * 1_000);
+        println!("[bench] frame_ms={}.{:01}", tenths_ms / 10, tenths_ms % 10);
         let (spans, px) = c.dirty_blit(fb);
         let tp = c.desktop.dock_icon_center(AppKind::Terminal);
         let df = c.desktop.dock_icon_center(AppKind::Files);
@@ -967,6 +971,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         tenths_ms % 10,
                         cycles
                     );
+                    println!("[bench] frame_ms={}.{:01}", tenths_ms / 10, tenths_ms % 10);
                     // SAFETY: Valid EP_UI_READY cap acking compositor frame bench completion.
                     unsafe {
                         sel4_send(

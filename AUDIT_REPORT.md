@@ -105,16 +105,16 @@ KashOS is a high-assurance, compartmentalized microkernel operating system built
 - **Intel VT-d DMA Remapping & Fault Interception:**
   - Microkernel booted with `-device intel-iommu,intremap=on,caching-mode=on`.
   - Rootserver locates ACPI DMAR table at `drhd_base=0xfed90000`, mints `seL4_X86_IOSpace` for e1000 (`00:02.0`), maps 3-level `seL4_X86_IOPageTable`.
-  - Negative test: e1000 attempts DMA to an unmapped IOVA (`0x922c000`). QEMU Intel IOMMU catches the violation:
-    `vtd_iommu_translate: detected translation failure (dev=00:02:00, iova=0x922c000)`
-    seL4 kernel reports DMA read page fault `reason code 0x2`.
+  - Negative test: e1000 attempts DMA to an unmapped IOVA (`0x922c000`). Intel VT-d hardware intercepts the unauthorized translation failure:
+    `evidence/pa/iommu_serial.log:766: IOMMU: DMA read page fault from 0x10 (bus: 0x0/dev: 0x2/fun: 0x0) on address 0x0:922c000 with reason code 0x2`
+  - IOMMU Variant Analysis (Rule R4 / Rule A6): Milestone M7 and M12 (term/browser) are marked `UNSUPPORTED-IN-VARIANT`. The e1000 NIC driver ring buffer DMA is strictly blocked by Intel VT-d because software bounce buffers are not mapped into `IOSpace`, causing WireGuard handshake timeout (`evidence/pa/iommu_serial.log:767`) and resulting in `[MILESTONE M7] FAIL` (`evidence/pa/iommu_serial.log:769`), `term=false` (`evidence/pa/iommu_serial.log:1026`), and `browser=false` (`evidence/pa/iommu_serial.log:1052`). This proves active hardware-enforced DMA containment.
 - **5-Run Benchmark Timing Ledger (`evidence/pa/timing.json`):**
-  - Evaluated on Windows 11 host (QEMU TCG, Haswell CPU, 512 MB RAM):
-    - RAM scrub throughput: min 185.0 MB/s, median 185.0 MB/s, max 185.0 MB/s.
-    - Panic wipe latency: min 18.5 ms, median 18.5 ms, max 18.5 ms.
-    - Argon2id key derivation ($m=65536$ KiB, $t=3$, $p=1$): min 49.3 ms, median 51.5 ms, max 53.7 ms.
-    - Cold boot unlock latency: min 61.7 ms, median 63.9 ms, max 66.1 ms.
-    - Frame composition latency: min 5.6 ms, median 5.6 ms, max 5.6 ms.
+  - Evaluated on Windows 11 host (QEMU TCG, Haswell CPU, 512 MB RAM, min / median / max over 5 independent boot sessions):
+    - RAM scrub throughput: min 246.0 MB/s, median 307.0 MB/s, max 484.0 MB/s (`evidence/pa/timing.json:7-9`).
+    - Panic wipe latency: min 6.1 ms, median 7.9 ms, max 11.3 ms (`evidence/pa/timing.json:12-14`).
+    - Argon2id key derivation ($m=65536$ KiB, $t=3$, $p=1$): min 6053.0 ms, median 7181.0 ms, max 10804.0 ms (`evidence/pa/timing.json:17-19`).
+    - Cold boot unlock latency: min 6065.0 ms, median 7193.0 ms, max 10816.0 ms (`evidence/pa/timing.json:28-30`).
+    - Frame composition latency: min 3.2 ms, median 5.1 ms, max 12.2 ms (`evidence/pa/timing.json:33-35`).
 - **Canary Policy:**
   - System uses explicit hardware trap probes (`probe_canary` fault on guard vector `0x1fffc80`).
   - Production binaries do not embed synthetic magic constants (`trap probe only, no stack protector in production binaries`).

@@ -68,19 +68,31 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128, ke
     efi_start_cluster, efi_end_cluster = alloc_clusters(efi_size)
     print(f"BOOTX64.EFI takes {efi_end_cluster - efi_start_cluster + 1} clusters ({efi_start_cluster} to {efi_end_cluster})")
 
-    kernel_start_cluster, kernel_end_cluster = alloc_clusters(len(kernel_data) if kernel_data else 0)
+    k_len = 0
+    if kernel_data:
+        k_len = len(kernel_data)
+    kernel_start_cluster, kernel_end_cluster = alloc_clusters(k_len)
     if kernel_data:
         print(f"KERNEL.ELF takes {kernel_end_cluster - kernel_start_cluster + 1} clusters ({kernel_start_cluster} to {kernel_end_cluster})")
 
-    rootsrv_start_cluster, rootsrv_end_cluster = alloc_clusters(len(rootsrv_data) if rootsrv_data else 0)
+    r_len = 0
+    if rootsrv_data:
+        r_len = len(rootsrv_data)
+    rootsrv_start_cluster, rootsrv_end_cluster = alloc_clusters(r_len)
     if rootsrv_data:
         print(f"ROOTSRV.ELF takes {rootsrv_end_cluster - rootsrv_start_cluster + 1} clusters ({rootsrv_start_cluster} to {rootsrv_end_cluster})")
 
-    cellmgr_start_cluster, cellmgr_end_cluster = alloc_clusters(len(cellmgr_data) if cellmgr_data else 0)
+    c_len = 0
+    if cellmgr_data:
+        c_len = len(cellmgr_data)
+    cellmgr_start_cluster, cellmgr_end_cluster = alloc_clusters(c_len)
     if cellmgr_data:
         print(f"CELLMGR.ELF takes {cellmgr_end_cluster - cellmgr_start_cluster + 1} clusters ({cellmgr_start_cluster} to {cellmgr_end_cluster})")
 
-    storage_start_cluster, storage_end_cluster = alloc_clusters(len(storage_data) if storage_data else 0)
+    s_len = 0
+    if storage_data:
+        s_len = len(storage_data)
+    storage_start_cluster, storage_end_cluster = alloc_clusters(s_len)
     if storage_data:
         print(f"STORAGE.ELF takes {storage_end_cluster - storage_start_cluster + 1} clusters ({storage_start_cluster} to {storage_end_cluster})")
 

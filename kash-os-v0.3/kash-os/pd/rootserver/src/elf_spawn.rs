@@ -1032,29 +1032,51 @@ pub unsafe fn alloc_and_map_2m_ram_page(
 ) -> Result<(), usize> {
     let f = *dest_slot;
     *dest_slot += 1;
-    // Prefer secondary >= 2 MiB untypeds first so primary `untyped_cap` stays unfragmented for small kernel objects.
-    static mut EXHAUSTED_2M_MASK: u64 = 0;
-    let mut allocated = false;
-    for (i, desc) in bi.untypeds().iter().enumerate() {
-        if desc.is_device_mem() || desc.size_bits < 21 {
-            continue;
-        }
-        if i < 64 && (EXHAUSTED_2M_MASK & (1u64 << i)) != 0 {
-            continue;
-        }
-        let cap = bi.untyped.start + i;
-        if cap == untyped_cap {
-            continue;
-        }
-        if sel4_untyped_retype(cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc).is_ok() {
-            allocated = true;
-            break;
-        } else if i < 64 {
-            EXHAUSTED_2M_MASK |= 1u64 << i;
+
+    // Track remaining 2 MiB allocations per untyped region so we NEVER invoke sel4_untyped_retype
+    // on an exhausted untyped (eliminates "Untyped Retype: Insufficient memory" warnings).
+    static mut UNTYPED_2M_REMAINING: [u16; crate::bootinfo::MAX_NUM_BOOTINFO_UNTYPED_CAPS] =
+        [0; crate::bootinfo::MAX_NUM_BOOTINFO_UNTYPED_CAPS];
+    static mut UNTYPED_2M_INIT: bool = false;
+    static mut UNTYPED_CAP_2M_REMAINING: usize = 0;
+
+    if !UNTYPED_2M_INIT {
+        UNTYPED_2M_INIT = true;
+        for (i, desc) in bi.untypeds().iter().enumerate() {
+            if i >= crate::bootinfo::MAX_NUM_BOOTINFO_UNTYPED_CAPS {
+                break;
+            }
+            let cap = bi.untyped.start + i;
+            if !desc.is_device_mem() && desc.size_bits >= 21 {
+                let count = 1usize << (desc.size_bits - 21);
+                if cap == untyped_cap {
+                    // Primary untyped has small kernel objects allocated from its start; reserve 8 large pages
+                    UNTYPED_CAP_2M_REMAINING = count.saturating_sub(8);
+                } else {
+                    UNTYPED_2M_REMAINING[i] = count.min(u16::MAX as usize) as u16;
+                }
+            }
         }
     }
-    if !allocated {
-        allocated = sel4_untyped_retype(
+
+    let mut allocated = false;
+    for (i, _desc) in bi.untypeds().iter().enumerate() {
+        if i >= crate::bootinfo::MAX_NUM_BOOTINFO_UNTYPED_CAPS {
+            break;
+        }
+        if UNTYPED_2M_REMAINING[i] > 0 {
+            let cap = bi.untyped.start + i;
+            if sel4_untyped_retype(cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc).is_ok() {
+                UNTYPED_2M_REMAINING[i] -= 1;
+                allocated = true;
+                break;
+            } else {
+                UNTYPED_2M_REMAINING[i] = 0;
+            }
+        }
+    }
+    if !allocated && UNTYPED_CAP_2M_REMAINING > 0 {
+        if sel4_untyped_retype(
             untyped_cap,
             OBJ_X86_LARGE_PAGE,
             0,
@@ -1063,7 +1085,13 @@ pub unsafe fn alloc_and_map_2m_ram_page(
             1,
             ipc,
         )
-        .is_ok();
+        .is_ok()
+        {
+            UNTYPED_CAP_2M_REMAINING = UNTYPED_CAP_2M_REMAINING.saturating_sub(1);
+            allocated = true;
+        } else {
+            UNTYPED_CAP_2M_REMAINING = 0;
+        }
     }
     if !allocated {
         return Err(10); // seL4_NotEnoughMemory

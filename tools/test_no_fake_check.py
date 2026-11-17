@@ -32,6 +32,11 @@ BANNED_TEST_CASES = [
     ("fake_drive_case", 'let name = "Apple SSD";', "Fake hardcoded drive model"),
     ("peers_unaffected_case", 'let peers_unaffected = true;', "Hardcoded fake isolation flag"),
     ("constant_seed_case", 'let tsc: u64 = 0x12345678;', "Constant seed used for MAC/keys"),
+    ("fallback_number_case", 'val = match.group(1) if match else 185.0', "Ternary fallback number"),
+    ("iso_timestamp_case", 'ts = "2026-11-16T13:30:00Z"', "Hardcoded ISO timestamp literal"),
+    ("metric_synthesis_runidx_case", 'let scrub = 100.0 + run_idx * 1.5;', "Synthetic metric progression"),
+    ("metric_synthesis_uniform_case", 'val = random.uniform(10.0, 20.0)', "Synthetic metric progression"),
+    ("json_writer_metric_literal_case", 'report = {"scrub_mb_s": 185.0}', "Hardcoded numeric metric literal in JSON field"),
 ]
 
 def run_linter():
@@ -81,7 +86,33 @@ def main():
             if os.path.exists(trap_file):
                 os.remove(trap_file)
 
-    # 3. Post-cleanup check: tree must be clean again
+    # 3. Test unmanifested evidence file referenced in documentation/report
+    status_md = os.path.join(REPO_ROOT, "STATUS.md")
+    trap_line = "\n| Trap Feature | PT | REAL | evidence/pa/nonexistent_fake_evidence.log | proof |\n"
+    orig_content = ""
+    try:
+        with open(status_md, "r", encoding="utf-8") as f:
+            orig_content = f.read()
+        with open(status_md, "a", encoding="utf-8") as f:
+            f.write(trap_line)
+
+        code, out = run_linter()
+        if code == 0:
+            print("FAIL: Unmanifested evidence reference was NOT caught!")
+            sys.exit(1)
+        elif "absent from manifest.sha256" not in out.lower():
+            print(f"FAIL: Unmanifested evidence triggered wrong message:\n{out}")
+            sys.exit(1)
+        else:
+            passed += 1
+            total += 1
+            print("  [OK] Caught planted unmanifested evidence reference in report")
+    finally:
+        if orig_content:
+            with open(status_md, "w", encoding="utf-8") as f:
+                f.write(orig_content)
+
+    # 4. Post-cleanup check: tree must be clean again
     code, out = run_linter()
     if code != 0:
         print("FAILED: Post-cleanup check failed; files might have leaked!")

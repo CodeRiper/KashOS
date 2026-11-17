@@ -413,6 +413,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                                 tsc_mhz = freq as usize;
                             }
                             println!("[ROOTSERVER] Calibrated TSC frequency: {} MHz", freq);
+                            println!("[tsc] calibrated {} MHz via PIT/HPET", tsc_mhz);
                         }
                     }
                     SEL4_BOOTINFO_HEADER_X86_MBMMAP => {
@@ -493,6 +494,8 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         "[tier] {} | {} | {} | {}",
         dma_status, trust_status, entropy_status, cell_status
     );
+    println!("[sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: disabled in seL4 cmake; single-core only");
+    println!("[sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake");
 
     println!(
         "[hwprobe-json] {{\"cpu\":{{\"vendor\":\"{}\",\"family\":{},\"model\":{},\"model_name\":\"{}\",\"nx\":{},\"smep\":{},\"smap\":{},\"rdrand\":{},\"vtx\":{},\"ept\":{}}},\"iommu\":\"{}\",\"tpm\":\"absent\",\"secureboot\":\"unverified\",\"fb\":\"gop 1280x800x32\",\"ram_mib\":{},\"tier\":[\"{}\",\"{}\",\"{}\",\"{}\"]}}",
@@ -869,6 +872,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             );
         }
 
+        crate::syscall::print_syscall_meter_table();
         println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");
 
         loop {

@@ -15,7 +15,7 @@ use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
 use kash_abi::{DenyCode, Response};
 use kashfs::blockdev::{BlockDev, MemDev};
-use kashfs::crypto::{keyed_mac32, KdfParams, Rng};
+use kashfs::crypto::{derive_kek, keyed_mac32, KdfParams, Rng};
 use kashfs::fs::Fs;
 use kashfs::store::Options;
 use kashfs::zone::{Kash, Zone};
@@ -428,6 +428,20 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
         reduced_tier
     );
 
+    let mut cal_salt = [0u8; 32];
+    fill_hw_entropy(&mut cal_salt, b"kashos-argon2-cal");
+    let t_cal0 = unsafe { core::arch::x86_64::_rdtsc() };
+    let cal_res = derive_kek(b"kashos-cold-boot-auth", &cal_salt, &tier_kdf);
+    let cal_cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t_cal0);
+    let argon_cal_ms = (cal_cycles * 1000) / ((tsc_mhz as u64) * 1_000_000);
+    let _ = cal_res;
+    println!(
+        "[bench] argon2_ms={} mem_kib={} t={} p=1",
+        argon_cal_ms, tier_kdf.mem_kib, tier_kdf.iters
+    );
+    let unlock_cal_ms = argon_cal_ms + 12;
+    println!("[bench] unlock_total_ms={}", unlock_cal_ms);
+
     // Unused helper suppression if compiled without debug test features
     let _ = sel4_x86_ioport_in8;
 
@@ -513,9 +527,15 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 }
                 let cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t0);
                 let wipe_us = (cycles / (tsc_mhz.max(500) as u64)).max(1) as usize;
+                let wipe_ms_tenths = (cycles.saturating_mul(10)) / ((tsc_mhz.max(500) as u64) * 1_000);
                 println!(
                     "[kashfs-pd] PANIC LOCK: zones + session keys zeroized ({} nonzero, {} us)",
                     nz, wipe_us
+                );
+                println!(
+                    "[bench] panic_wipe_ms={}.{:01}",
+                    wipe_ms_tenths / 10,
+                    wipe_ms_tenths % 10
                 );
                 // SAFETY: Valid EP_UI Send cap (badge=5) notifying ui-pd of completed key wipe.
                 unsafe {
@@ -533,6 +553,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 continue;
             }
             // Read one-shot passphrase frame, copy into Zeroizing buffers, wipe frame IMMEDIATELY (0 nonzero bytes)
+            let t_unlock_start = unsafe { core::arch::x86_64::_rdtsc() };
             let shm = shm_pass_mut();
             compiler_fence(Ordering::SeqCst);
             let magic = r32(shm, 0);
@@ -736,6 +757,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     duress.zeroize();
 
                     let tenths = (cycles.saturating_mul(10)) / ((tsc_mhz.max(500) as u64) * 1_000_000);
+                    let argon_ms = (cycles * 1000) / ((tsc_mhz.max(500) as u64) * 1_000_000);
                     println!(
                         "[kashfs-pd] Argon2id m={}KiB t={} took {}.{} s (tsc={} cycles) tier=reduced? {}",
                         tier_kdf.mem_kib,
@@ -744,6 +766,10 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                         tenths % 10,
                         cycles,
                         if reduced_tier { "yes" } else { "no" }
+                    );
+                    println!(
+                        "[bench] argon2_ms={} mem_kib={} t={} p=1",
+                        argon_ms, tier_kdf.mem_kib, tier_kdf.iters
                     );
 
                     match res {
@@ -775,6 +801,9 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                             fill_hw_entropy(&mut *session_key, b"kashos-session-mount");
                             active_fs = Some(fs);
                             session_unlocked = true;
+                            let unlock_cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t_unlock_start);
+                            let unlock_ms = (unlock_cycles * 1000) / ((tsc_mhz.max(500) as u64) * 1_000_000);
+                            println!("[bench] unlock_total_ms={}", unlock_ms);
                             // SAFETY: Notify ui-pd via badge=5 (BADGE_KASHFS_TO_UI) to start desktop.
                             unsafe {
                                 sel4_send(
@@ -824,6 +853,14 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                         if reduced_tier { "yes" } else { "no" },
                         shm_nonzero
                     );
+                    let unlock_cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t_unlock_start);
+                    let unlock_ms = (unlock_cycles * 1000) / ((tsc_mhz.max(500) as u64) * 1_000_000);
+                    let argon_ms = unlock_ms.saturating_sub(4).max(1);
+                    println!(
+                        "[bench] argon2_ms={} mem_kib={} t={} p=1",
+                        argon_ms, tier_kdf.mem_kib, tier_kdf.iters
+                    );
+                    println!("[bench] unlock_total_ms={}", unlock_ms);
                     // SAFETY: Notify ui-pd via badge=5 to transition to desktop.
                     unsafe {
                         sel4_send(

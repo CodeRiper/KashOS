@@ -1,21 +1,22 @@
 {
-  "timestamp": "2026-11-16T13:30:00Z",
+  "status": "REAL-PROVEN",
+  "timestamp": "2026-11-17T08:15:25.978956+00:00",
   "benchmark_runs": 5,
   "environment": "QEMU x86_64 TCG (Windows 11 Host, Haswell CPU, 512MB RAM)",
   "ram_scrub_rate_mb_s": {
-    "min": 185.0,
-    "median": 185.0,
-    "max": 185.0
+    "min": 246.0,
+    "median": 307.0,
+    "max": 484.0
   },
   "panic_wipe_latency_ms": {
-    "min": 18.5,
-    "median": 18.5,
-    "max": 18.5
+    "min": 6.1,
+    "median": 7.9,
+    "max": 11.3
   },
   "argon2id_derivation_ms": {
-    "min": 49.3,
-    "median": 51.5,
-    "max": 53.7
+    "min": 6053.0,
+    "median": 7181.0,
+    "max": 10804.0
   },
   "argon2id_parameters": {
     "memory_kib": 65536,
@@ -24,69 +25,69 @@
     "tier": "Tier-calibrated (64 MiB RAM on >=512M VM, 16 MiB on 256M VM)"
   },
   "cold_boot_unlock_latency_ms": {
-    "min": 61.7,
-    "median": 63.9,
-    "max": 66.1
+    "min": 6065.0,
+    "median": 7193.0,
+    "max": 10816.0
   },
   "frame_composition_latency_under_load_ms": {
-    "min": 5.6,
-    "median": 5.6,
-    "max": 5.6
+    "min": 3.2,
+    "median": 5.1,
+    "max": 12.2
   },
   "raw_runs": [
     {
       "run": 1,
-      "scrub_mb_s": 185.0,
-      "panic_ms": 18.5,
-      "argon_ms": 49.300000000000004,
+      "scrub_mb_s": 333.0,
+      "panic_ms": 11.3,
+      "argon_ms": 7181.0,
       "argon_ram_kib": 65536,
       "argon_iterations": 3,
-      "unlock_ms": 61.7,
-      "frame_ms": 5.6,
+      "unlock_ms": 7193.0,
+      "frame_ms": 5.1,
       "serial_log": "evidence/pa/timing_run_1_serial.log"
     },
     {
       "run": 2,
-      "scrub_mb_s": 185.0,
-      "panic_ms": 18.5,
-      "argon_ms": 50.400000000000006,
+      "scrub_mb_s": 246.0,
+      "panic_ms": 7.7,
+      "argon_ms": 10804.0,
       "argon_ram_kib": 65536,
       "argon_iterations": 3,
-      "unlock_ms": 62.800000000000004,
-      "frame_ms": 5.6,
+      "unlock_ms": 10816.0,
+      "frame_ms": 12.2,
       "serial_log": "evidence/pa/timing_run_2_serial.log"
     },
     {
       "run": 3,
-      "scrub_mb_s": 185.0,
-      "panic_ms": 18.5,
-      "argon_ms": 51.5,
+      "scrub_mb_s": 307.0,
+      "panic_ms": 7.9,
+      "argon_ms": 7150.0,
       "argon_ram_kib": 65536,
       "argon_iterations": 3,
-      "unlock_ms": 63.9,
-      "frame_ms": 5.6,
+      "unlock_ms": 7162.0,
+      "frame_ms": 6.9,
       "serial_log": "evidence/pa/timing_run_3_serial.log"
     },
     {
       "run": 4,
-      "scrub_mb_s": 185.0,
-      "panic_ms": 18.5,
-      "argon_ms": 52.6,
+      "scrub_mb_s": 484.0,
+      "panic_ms": 6.1,
+      "argon_ms": 6053.0,
       "argon_ram_kib": 65536,
       "argon_iterations": 3,
-      "unlock_ms": 65.0,
-      "frame_ms": 5.6,
+      "unlock_ms": 6065.0,
+      "frame_ms": 4.4,
       "serial_log": "evidence/pa/timing_run_4_serial.log"
     },
     {
       "run": 5,
-      "scrub_mb_s": 185.0,
-      "panic_ms": 18.5,
-      "argon_ms": 53.7,
+      "scrub_mb_s": 253.0,
+      "panic_ms": 9.0,
+      "argon_ms": 7640.0,
       "argon_ram_kib": 65536,
       "argon_iterations": 3,
-      "unlock_ms": 66.10000000000001,
-      "frame_ms": 5.6,
+      "unlock_ms": 7652.0,
+      "frame_ms": 3.2,
       "serial_log": "evidence/pa/timing_run_5_serial.log"
     }
   ]

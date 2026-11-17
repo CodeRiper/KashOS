@@ -334,6 +334,26 @@ pub unsafe fn sel4_recv(src: usize) -> (usize, usize, usize, usize, usize, usize
     (out_badge, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
 }
 
+/// Wait on a notification object (`seL4_Wait` / `seL4_Recv`). Returns badge.
+#[inline(always)]
+pub unsafe fn sel4_wait(ntfn: usize) -> usize {
+    let (badge, _, _, _, _, _) = sel4_recv(ntfn);
+    badge
+}
+
+/// Acknowledge an IRQ via `seL4_IRQHandler_Ack` invocation.
+#[inline(always)]
+pub unsafe fn sel4_irq_handler_ack(irq_handler: usize) -> Result<(), usize> {
+    let info = message_info_new(27, 0, 0, 0); // INVOCATION_IRQ_ACK = 27
+    let (_dest, ret_info, _mr0, _, _, _) = sel4_call(irq_handler, info, 0, 0, 0, 0);
+    let label = message_info_label(ret_info);
+    if label == 0 {
+        Ok(())
+    } else {
+        Err(label)
+    }
+}
+
 /// Send an IPC message (`seL4_SysSend`, `-3`).
 ///
 /// # Safety
@@ -348,6 +368,35 @@ pub unsafe fn sel4_send(dest: usize, info: usize, mr0: usize, mr1: usize, mr2: u
             "syscall",
             "mov rsp, r12",
             in("rdx") -3isize,
+            in("rdi") dest,
+            in("rsi") info,
+            in("r10") mr0,
+            in("r8")  mr1,
+            in("r9")  mr2,
+            in("r15") mr3,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+}
+
+/// Non-blocking send an IPC message (`seL4_SysNBSend`, `-4`).
+///
+/// # Safety
+/// Caller must hold Send capability at `dest`.
+#[inline(always)]
+pub unsafe fn sel4_nbsend(dest: usize, info: usize, mr0: usize, mr1: usize, mr2: usize, mr3: usize) {
+    record_invocation(info, 1);
+    // SAFETY: Follows x86_64 seL4 `SysNBSend (-4)` ABI; `r12` preserves `rsp`.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            in("rdx") -4isize,
             in("rdi") dest,
             in("rsi") info,
             in("r10") mr0,

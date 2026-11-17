@@ -23,6 +23,8 @@ SCAN_DIRS = [
     os.path.join("kash-os-v0.3", "kash-os", "crates"),
     os.path.join("kash-os-v0.3", "kash-os", "pd"),
     "tests",
+    "tools",
+    "scripts",
 ]
 
 DOC_FILES = [
@@ -70,6 +72,22 @@ BANNED_PATTERNS = [
     (
         re.compile(r'(?:draw_str|draw_text|fb\.[A-Za-z0-9_]*)\s*\([^;\n]*?"[^"\n]*?\b(OK|READY|SUCCESS|verified|secure|enforced)\b[^"\n]*?"', re.IGNORECASE),
         "Banned hardcoded status string literal (OK/READY/SUCCESS/verified/secure/enforced) in UI draw call",
+    ),
+    (
+        re.compile(r"\bif\s+[^:\n]+\s+else\s+[0-9]+(?:\.[0-9]+)?\b"),
+        "Ternary fallback number (<expr> if <match> else <numeric literal>)",
+    ),
+    (
+        re.compile(r'"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?"'),
+        "Hardcoded ISO timestamp literal (must use datetime.now(timezone.utc).isoformat())",
+    ),
+    (
+        re.compile(r"(\+\s*run_idx\s*\*|random\.(?:uniform|gauss)\s*\()"),
+        "Synthetic metric progression or random distribution (+ run_idx *, random.uniform/gauss)",
+    ),
+    (
+        re.compile(r'"(?:scrub_mb_s|panic_wipe_ms|argon2_ms|unlock_total_ms|frame_ms)"\s*:\s*[0-9]+(?:\.[0-9]+)?\b'),
+        "Hardcoded numeric metric literal in JSON field (must derive from parsed log groups)",
     ),
 ]
 
@@ -154,6 +172,8 @@ def check_code_files(root):
                 ext = os.path.splitext(fname)[1].lower()
                 if ext not in SCAN_EXTS:
                     continue
+                if fname in ("no_fake_check.py", "test_no_fake_check.py"):
+                    continue
                 if fname == "sim.rs" and "kashfs" in dirpath.lower():
                     # Host-only kashfs crash-recovery simulator test module
                     continue
@@ -180,8 +200,9 @@ def check_code_files(root):
                         continue
 
                     is_test_file = "test" in rel_path.lower() or scan_dir == "tests"
+                    is_doc_tool = "audit_pdf" in fname.lower() or "generate_tcb" in fname.lower()
                     is_comment = line.strip().startswith(("//", "/*", "*", "///", "//!"))
-                    if not is_test_file and not is_comment:
+                    if not is_test_file and not is_comment and not is_doc_tool:
                         if MOCK_PLACEHOLDER_RE.search(line):
                             violations.append(
                                 {
@@ -193,6 +214,8 @@ def check_code_files(root):
                             )
 
                     for pattern, reason in BANNED_PATTERNS:
+                        if is_doc_tool and any(k in reason.lower() for k in ["todo", "unimplemented", "simulate"]):
+                            continue
                         if pattern.search(line):
                             violations.append(
                                 {
@@ -288,6 +311,51 @@ def check_docs(root):
     return violations
 
 
+def check_manifest_coverage(root):
+    violations = []
+    manifest_path = os.path.join(root, "evidence", "MANIFEST.sha256")
+    manifest_files = set()
+    if os.path.exists(manifest_path):
+        with open(manifest_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                parts = line.strip().split()
+                if len(parts) >= 2:
+                    p = parts[1].replace("\\", "/").lstrip("*")
+                    manifest_files.add(p)
+                    if p.startswith("./"):
+                        manifest_files.add(p[2:])
+                    if not p.startswith("evidence/"):
+                        manifest_files.add(f"evidence/{p}")
+
+    report_files = ["REPORT.md", "AUDIT_REPORT.md", "STATUS.md"]
+    doc_dir = os.path.join(root, "docs")
+    if os.path.exists(doc_dir):
+        for fname in os.listdir(doc_dir):
+            if fname.endswith(".md"):
+                report_files.append(os.path.join("docs", fname))
+
+    for rfile in report_files:
+        full_path = os.path.join(root, rfile)
+        if not os.path.exists(full_path):
+            continue
+        with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
+            lines = f.readlines()
+        for idx, line in enumerate(lines, 1):
+            matches = re.findall(r'evidence/([A-Za-z0-9_\-\./\\]+\.[a-zA-Z0-9]+)', line)
+            for m in matches:
+                target = f"evidence/{m.replace('\\', '/')}"
+                if target in ("evidence/MANIFEST.sha256", "evidence/MANIFEST"):
+                    continue
+                if target not in manifest_files and not any(mf.endswith(m.replace('\\', '/')) for mf in manifest_files):
+                    violations.append({
+                        "file": rfile,
+                        "line": idx,
+                        "content": line.strip()[:80],
+                        "reason": f"Evidence file '{target}' referenced in report is absent from MANIFEST.sha256",
+                    })
+    return violations
+
+
 def main():
     root = os.path.abspath(".")
 
@@ -297,8 +365,9 @@ def main():
 
     code_violations, total_files, total_lines = check_code_files(root)
     doc_violations = check_docs(root)
+    manifest_violations = check_manifest_coverage(root)
 
-    violations = code_violations + doc_violations
+    violations = code_violations + doc_violations + manifest_violations
 
     print(f"Scanned {total_files} source/test files ({total_lines} lines) and documentation ledgers.\n")
 

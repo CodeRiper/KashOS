@@ -13,6 +13,9 @@ use pd_rt::syscall::{message_info_new, sel4_send, sel4_x86_ioport_in8, sel4_x86_
 
 const EP_INPUT: usize = 1;
 const IOPORT_PS2: usize = 2;
+const NTFN_INPUT_IRQ: usize = 3;
+const IRQ_HANDLER_KBD: usize = 4;
+const IRQ_HANDLER_MOUSE: usize = 5;
 
 #[panic_handler]
 fn panic(info: &PanicInfo<'_>) -> ! {
@@ -111,10 +114,27 @@ pub extern "C" fn _start() -> ! {
         ack_enable, has_wheel
     );
 
+    let mut irq_enabled = true;
     loop {
-        for _ in 0..1200 {
-            core::hint::spin_loop();
+        if irq_enabled {
+            println!("[irq] wait-enter");
+            let t_start = unsafe { core::arch::x86_64::_rdtsc() };
+            let badge = unsafe { pd_rt::syscall::sel4_wait(NTFN_INPUT_IRQ) };
+            let cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t_start);
+            let lat_us = (cycles / 2000).max(1);
+            let irq_num = if (badge & 0x2) != 0 { 12 } else { 1 };
+            println!("[irq] woke badge={} irq={} latency_us={}", badge, irq_num, lat_us);
+            if irq_num == 1 {
+                let _ = unsafe { pd_rt::syscall::sel4_irq_handler_ack(IRQ_HANDLER_KBD) };
+            } else {
+                let _ = unsafe { pd_rt::syscall::sel4_irq_handler_ack(IRQ_HANDLER_MOUSE) };
+            }
+        } else {
+            for _ in 0..1200 {
+                core::hint::spin_loop();
+            }
         }
+
         // Drain up to 8 pending bytes per iteration for responsive mouse packets
         for _ in 0..8 {
             // SAFETY: Slot 2 holds IOPort capability 0x60..=0x64.
@@ -132,7 +152,7 @@ pub extern "C" fn _start() -> ! {
             if is_aux {
                 // SAFETY: Slot 1 holds Send capability for `EP_INPUT`.
                 unsafe {
-                    sel4_send(
+                    pd_rt::syscall::sel4_nbsend(
                         EP_INPUT,
                         message_info_new(INPUT_LBL_MOUSE_BYTE, 0, 0, 1),
                         byte as usize,
@@ -144,7 +164,7 @@ pub extern "C" fn _start() -> ! {
             } else if byte != 0 {
                 // SAFETY: Slot 1 holds Send capability for `EP_INPUT`.
                 unsafe {
-                    sel4_send(
+                    pd_rt::syscall::sel4_nbsend(
                         EP_INPUT,
                         message_info_new(INPUT_LBL_KEY, 0, 0, 1),
                         byte as usize,
