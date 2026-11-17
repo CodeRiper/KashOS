@@ -123,6 +123,10 @@ pub struct PciDeviceInventory {
     pub has_uhci: bool,
     pub has_ehci: bool,
     pub has_xhci: bool,
+    pub ahci_bar5: u64,
+    pub virtio_blk_io: u16,
+    pub rtl8139_io: u16,
+    pub e1000_bar0: u64,
 }
 
 pub static mut RECORDED_PCI: PciDeviceInventory = PciDeviceInventory {
@@ -138,6 +142,10 @@ pub static mut RECORDED_PCI: PciDeviceInventory = PciDeviceInventory {
     has_uhci: false,
     has_ehci: false,
     has_xhci: false,
+    ahci_bar5: 0,
+    virtio_blk_io: 0,
+    rtl8139_io: 0,
+    e1000_bar0: 0,
 };
 
 pub static mut RECORDED_ACPI: AcpiSecInfo = AcpiSecInfo {
@@ -210,14 +218,34 @@ pub unsafe fn enumerate_pci(tmp_io: usize) -> PciDeviceInventory {
                 // Track inventory
                 match (class_code, subclass) {
                     (0x01, 0x01) => inv.has_ide = true,
-                    (0x01, 0x06) => inv.has_ahci = true,
+                    (0x01, 0x06) => {
+                        inv.has_ahci = true;
+                        if !bar5_io && bar5_orig != 0 && inv.ahci_bar5 == 0 {
+                            inv.ahci_bar5 = (bar5_orig & 0xFFFF_FFF0) as u64;
+                            let _ = pci_write32(tmp_io, bus, dev, func, 0x04, pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0) | 0x07);
+                        }
+                    }
                     (0x01, 0x08) => inv.has_nvme = true,
-                    (0x01, 0x00) if vendor == 0x1AF4 => inv.has_virtio_blk = true,
+                    (0x01, 0x00) if vendor == 0x1AF4 => {
+                        inv.has_virtio_blk = true;
+                        if bar0_io && bar0_orig != 0 {
+                            inv.virtio_blk_io = (bar0_orig & 0xFFFC) as u16;
+                            let _ = pci_write32(tmp_io, bus, dev, func, 0x04, pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0) | 0x07);
+                        }
+                    }
                     (0x02, 0x00) => {
                         if vendor == 0x8086 {
                             inv.has_e1000 = true;
+                            if !bar0_io && bar0_orig != 0 {
+                                inv.e1000_bar0 = (bar0_orig & 0xFFFF_FFF0) as u64;
+                                let _ = pci_write32(tmp_io, bus, dev, func, 0x04, pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0) | 0x06);
+                            }
                         } else if vendor == 0x10EC && device == 0x8139 {
                             inv.has_rtl8139 = true;
+                            if bar0_io && bar0_orig != 0 {
+                                inv.rtl8139_io = (bar0_orig & 0xFFFC) as u16;
+                                let _ = pci_write32(tmp_io, bus, dev, func, 0x04, pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0) | 0x07);
+                            }
                         } else if vendor == 0x1AF4 {
                             inv.has_virtio_net = true;
                         }
@@ -319,12 +347,12 @@ pub unsafe fn run_phase_p9(
     // -----------------------------------------------------------------
     // 6. Block Storage Hardware Degradation Tiers (Task 1)
     // -----------------------------------------------------------------
-    let block_device = if inv.has_ahci {
+    let block_device = if inv.has_virtio_blk {
+        "virtio-blk"
+    } else if inv.has_ahci {
         "ahci"
     } else if inv.has_nvme {
         "nvme"
-    } else if inv.has_virtio_blk {
-        "virtio-blk"
     } else {
         "ide"
     };

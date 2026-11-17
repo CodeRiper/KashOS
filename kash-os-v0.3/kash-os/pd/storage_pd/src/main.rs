@@ -6,6 +6,11 @@
 #![no_std]
 #![no_main]
 
+mod ahci;
+mod virtio;
+
+use ahci::AhciDriver;
+use virtio::VirtioBlkDriver;
 use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
 use pd_rt::println;
@@ -16,9 +21,15 @@ use pd_rt::syscall::{
 };
 
 const EP_BLOCK: usize = 1;
-const IOPORT_ATA_CMD: usize = 10; // 0x1F0..=0x1F7
+const IOPORT_ATA_CMD: usize = 10; // 0x1F0..=0x1F7 or VirtIO I/O base
 const _IOPORT_ATA_ALT: usize = 11; // 0x3F6..=0x3F6
 const SHARED_FRAME_VADDR: usize = 0x3400_0000;
+
+enum ActiveStorageBackend {
+    AtaPio,
+    Ahci(AhciDriver),
+    Virtio(VirtioBlkDriver),
+}
 
 #[panic_handler]
 fn panic(info: &PanicInfo<'_>) -> ! {
@@ -272,9 +283,44 @@ fn write_u64(buf: &mut [u8], off: usize, v: u64) {
 
 #[no_mangle]
 #[link_section = ".text._start"]
-pub extern "C" fn _start(boot_gen: usize) -> ! {
+pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> ! {
+    let mut backend = match driver_mode {
+        1 => {
+            let mut drv = AhciDriver::new();
+            match unsafe { drv.init() } {
+                Ok(()) => ActiveStorageBackend::Ahci(drv),
+                Err(()) => {
+                    println!("[storage-pd] AHCI init returned Err, falling back to ATA PIO");
+                    ActiveStorageBackend::AtaPio
+                }
+            }
+        }
+        2 => {
+            let mut drv = VirtioBlkDriver::new(param as u16, IOPORT_ATA_CMD);
+            if unsafe { drv.init() }.is_ok() {
+                ActiveStorageBackend::Virtio(drv)
+            } else {
+                ActiveStorageBackend::AtaPio
+            }
+        }
+        _ => ActiveStorageBackend::AtaPio,
+    };
+
     if boot_gen == 0 {
-        println!("[storage-pd] started (ATA PIO 0x1F0..=0x1F7, shared=0x34000000)");
+        match backend {
+            ActiveStorageBackend::Ahci(_) => {
+                println!("[storage-pd] started (AHCI SATA mode, MMIO=0x30000000, shared=0x34000000)")
+            }
+            ActiveStorageBackend::Virtio(_) => {
+                println!(
+                    "[storage-pd] started (VirtIO-Blk mode, io=0x{:x}, shared=0x34000000)",
+                    param
+                )
+            }
+            ActiveStorageBackend::AtaPio => {
+                println!("[storage-pd] started (ATA PIO 0x1F0..=0x1F7, shared=0x34000000)")
+            }
+        }
     } else {
         println!("[storage-pd] restarted (generation={})", boot_gen);
     }
@@ -393,28 +439,70 @@ pub extern "C" fn _start(boot_gen: usize) -> ! {
         let mut reply_r0 = 0usize;
         let mut reply_r1 = 0usize;
         let status: u32 = match op {
-            BLK_OP_IDENTIFY | BLK_OP_INFO => {
-                let mut model = [b' '; 40];
-                // SAFETY: Valid ATA IOPort cap.
-                match unsafe { ata_identify(is_slave, &mut model) } {
-                    Some((total_sectors, mlen)) => {
-                        write_u64(shared, 32, total_sectors);
-                        write_u32(shared, 40, mlen as u32);
-                        shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(&model);
-                        reply_r0 = total_sectors as usize;
-                        reply_r1 = mlen;
-                        BLK_STATUS_OK
-                    }
-                    None => BLK_STATUS_ERR_NO_DEVICE,
+            BLK_OP_IDENTIFY | BLK_OP_INFO => match &mut backend {
+                ActiveStorageBackend::Ahci(ahci) => {
+                    write_u64(shared, 32, ahci.total_sectors);
+                    write_u32(shared, 40, ahci.model_len as u32);
+                    shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(&ahci.model);
+                    reply_r0 = ahci.total_sectors as usize;
+                    reply_r1 = ahci.model_len;
+                    BLK_STATUS_OK
                 }
-            }
+                ActiveStorageBackend::Virtio(virtio) => {
+                    write_u64(shared, 32, virtio.total_sectors);
+                    let model = b"VirtIO Block Device                     ";
+                    write_u32(shared, 40, 19);
+                    shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(model);
+                    reply_r0 = virtio.total_sectors as usize;
+                    reply_r1 = 19;
+                    BLK_STATUS_OK
+                }
+                ActiveStorageBackend::AtaPio => {
+                    let mut model = [b' '; 40];
+                    // SAFETY: Valid ATA IOPort cap.
+                    match unsafe { ata_identify(is_slave, &mut model) } {
+                        Some((total_sectors, mlen)) => {
+                            write_u64(shared, 32, total_sectors);
+                            write_u32(shared, 40, mlen as u32);
+                            shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(&model);
+                            reply_r0 = total_sectors as usize;
+                            reply_r1 = mlen;
+                            BLK_STATUS_OK
+                        }
+                        None => BLK_STATUS_ERR_NO_DEVICE,
+                    }
+                }
+            },
             BLK_OP_READ => {
                 if count == 0 || count > BLK_MAX_SECTORS_PER_IPC {
                     BLK_STATUS_ERR_MALFORMED
                 } else {
                     let bytes = count * 512;
-                    // SAFETY: SHARED_FRAME_VADDR has 4096 bytes; BLK_DATA_OFFSET + 7*512 <= 3648 < 4096.
-                    match unsafe { ata_read_sectors(is_slave, lba, count, &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]) } {
+                    let res = match &mut backend {
+                        ActiveStorageBackend::Ahci(ahci) => unsafe {
+                            ahci.read_sectors(
+                                lba,
+                                count,
+                                &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
+                            )
+                        },
+                        ActiveStorageBackend::Virtio(virtio) => unsafe {
+                            virtio.read_sectors(
+                                lba,
+                                count,
+                                &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
+                            )
+                        },
+                        ActiveStorageBackend::AtaPio => unsafe {
+                            ata_read_sectors(
+                                is_slave,
+                                lba,
+                                count,
+                                &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
+                            )
+                        },
+                    };
+                    match res {
                         Ok(()) => {
                             read_ops = read_ops.saturating_add(1);
                             reply_r0 = bytes;
@@ -429,8 +517,31 @@ pub extern "C" fn _start(boot_gen: usize) -> ! {
                     BLK_STATUS_ERR_MALFORMED
                 } else {
                     let bytes = count * 512;
-                    // SAFETY: SHARED_FRAME_VADDR has 4096 bytes.
-                    match unsafe { ata_write_sectors(is_slave, lba, count, &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]) } {
+                    let res = match &mut backend {
+                        ActiveStorageBackend::Ahci(ahci) => unsafe {
+                            ahci.write_sectors(
+                                lba,
+                                count,
+                                &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
+                            )
+                        },
+                        ActiveStorageBackend::Virtio(virtio) => unsafe {
+                            virtio.write_sectors(
+                                lba,
+                                count,
+                                &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
+                            )
+                        },
+                        ActiveStorageBackend::AtaPio => unsafe {
+                            ata_write_sectors(
+                                is_slave,
+                                lba,
+                                count,
+                                &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
+                            )
+                        },
+                    };
+                    match res {
                         Ok(()) => {
                             write_ops = write_ops.saturating_add(1);
                             reply_r0 = bytes;
@@ -440,14 +551,18 @@ pub extern "C" fn _start(boot_gen: usize) -> ! {
                     }
                 }
             }
-            BLK_OP_FLUSH => {
-                // SAFETY: Valid ATA IOPort cap.
-                if unsafe { ata_flush_cache(is_slave) }.is_ok() {
-                    BLK_STATUS_OK
-                } else {
-                    BLK_STATUS_ERR_IO
+            BLK_OP_FLUSH => match &backend {
+                ActiveStorageBackend::Ahci(_) => BLK_STATUS_OK,
+                ActiveStorageBackend::Virtio(_) => BLK_STATUS_OK,
+                ActiveStorageBackend::AtaPio => {
+                    // SAFETY: Valid ATA IOPort cap.
+                    if unsafe { ata_flush_cache(is_slave) }.is_ok() {
+                        BLK_STATUS_OK
+                    } else {
+                        BLK_STATUS_ERR_IO
+                    }
                 }
-            }
+            },
             _ => BLK_STATUS_ERR_MALFORMED,
         };
 

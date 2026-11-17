@@ -45,6 +45,8 @@ def generate_manifest() -> int:
             rel = os.path.relpath(full, ROOT_DIR).replace("\\", "/")
             if rel == "evidence/MANIFEST.sha256":
                 continue
+            if fn.endswith((".img", ".iso", ".vdi", ".bin", ".ppm")):
+                continue
             entries.append((sha256_file(full), rel))
     entries.sort(key=lambda x: x[1])
     with open(MANIFEST_PATH, "w", encoding="utf-8", newline="\n") as f:

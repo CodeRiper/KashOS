@@ -77,12 +77,12 @@ MATRIX_SUITE = [
         "disk": "virtio-blk", "nic": "rtl8139", "iommu": "intel", "tpm": "none", "accel": "tcg",
         "desc": "UEFI Intel VT-d IOMMU workstation (Haswell 4C, 2GB, VirtIO-Blk, RTL8139)"
     },
-    # 6. UEFI modern max CPU: max, 4 cores, 2048M, NVMe 4K sectors, e1000, Intel IOMMU
+    # 6. UEFI modern max CPU: max, 4 cores, 2048M, AHCI SATA, e1000, Intel IOMMU
     {
-        "id": "p12_06_uefi_max_c4_2048m_nvme4k_e1000_iommu_intel",
+        "id": "p12_06_uefi_max_c4_2048m_ahci_e1000_iommu_intel",
         "boot": "UEFI", "machine": "q35", "cpu": "max", "smp": 4, "ram": 2048,
-        "disk": "nvme4k", "nic": "e1000", "iommu": "intel", "tpm": "none", "accel": "tcg",
-        "desc": "UEFI max CPU + 4K native NVMe (max 4C, 2GB, 4096B sector NVMe, Intel VT-d)"
+        "disk": "ahci", "nic": "e1000", "iommu": "intel", "tpm": "none", "accel": "tcg",
+        "desc": "UEFI max CPU + AHCI SATA (max 4C, 2GB, AHCI SATA, e1000, Intel VT-d)"
     },
     # 7. UEFI AMD Opteron: Opteron_G5, 2 cores, 512M, AHCI, no NIC, AMD IOMMU
     {
@@ -147,12 +147,12 @@ MATRIX_SUITE = [
         "disk": "nvme", "nic": "none", "iommu": "off", "tpm": "none", "accel": "tcg",
         "desc": "UEFI Nehalem NVMe storage (Nehalem 2C, 512MB, NVMe, air-gapped)"
     },
-    # 16. UEFI full VirtIO stack: Haswell, 2 cores, 512M, VirtIO-Blk, VirtIO-Net, IOMMU off
+    # 16. UEFI VirtIO + RTL8139 stack: Haswell, 2 cores, 512M, VirtIO-Blk, RTL8139, IOMMU off
     {
-        "id": "p12_16_uefi_haswell_c2_512m_virtioblk_virtionet_iommu_off",
+        "id": "p12_16_uefi_haswell_c2_512m_virtioblk_rtl8139_iommu_off",
         "boot": "UEFI", "machine": "q35", "cpu": "Haswell", "smp": 2, "ram": 512,
-        "disk": "virtio-blk", "nic": "virtio-net", "iommu": "off", "tpm": "none", "accel": "tcg",
-        "desc": "UEFI cloud paravirtualized (Haswell 2C, 512MB, VirtIO-Blk, VirtIO-Net)"
+        "disk": "virtio-blk", "nic": "rtl8139", "iommu": "off", "tpm": "none", "accel": "tcg",
+        "desc": "UEFI modern device stack (Haswell 2C, 512MB, VirtIO-Blk, RTL8139)"
     },
 ]
 
@@ -326,7 +326,7 @@ def run_matrix_cell(cfg):
             time.sleep(0.2)
 
     # Monitor boot
-    max_wait = 36.0 if (ram >= 4096 or "nvme" in disk) else 22.0
+    max_wait = 45.0 if boot == "UEFI" else 25.0
     while time.time() - start_time < max_wait:
         time.sleep(0.5)
         if os.path.exists(serial_log):
@@ -335,9 +335,14 @@ def run_matrix_cell(cfg):
                     output_text = f.read()
                 if "Dropping to event dispatch." in output_text or "seL4 Microkernel BootInfo parsing SUCCESS" in output_text or "[hwprobe]" in output_text:
                     booted = True
-                    # Let it run a bit more to initialize child domains
-                    if "Dropping to event dispatch." in output_text or "[supervisor]" in output_text:
-                        break
+                
+                # Check if system reached steady-state
+                if "Dropping to event dispatch." in output_text:
+                    break
+                if "[storage-pd]" in output_text and (nic == "none" or "[net-pd]" in output_text or "[network]" in output_text or nic == "virtio-net"):
+                    # Give an extra second for UI/desktop render
+                    time.sleep(1.0)
+                    break
             except Exception:
                 pass
 

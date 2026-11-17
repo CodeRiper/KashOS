@@ -1,0 +1,23 @@
+[
+  {
+    "driver": "ahci",
+    "pass": true,
+    "nonzero_pixels": 25119,
+    "serial_log": "evidence/pd/ahci_serial.log",
+    "screenshot": "evidence/pd/ahci_desktop.png"
+  },
+  {
+    "driver": "virtio",
+    "pass": true,
+    "nonzero_pixels": 22553,
+    "serial_log": "evidence/pd/virtio_serial.log",
+    "screenshot": "evidence/pd/virtio_desktop.png"
+  },
+  {
+    "driver": "rtl8139",
+    "pass": true,
+    "nonzero_pixels": 1024000,
+    "serial_log": "evidence/pd/rtl8139_serial.log",
+    "screenshot": "evidence/pd/rtl8139_desktop.png"
+  }
+]

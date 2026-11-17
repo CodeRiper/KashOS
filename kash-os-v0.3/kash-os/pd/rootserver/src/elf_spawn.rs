@@ -1430,16 +1430,26 @@ pub unsafe fn spawn_elf_domain(
 
     // Optional pinned 4 KiB DMA pages at CHILD_DMA_VADDR (moved into child_cnode[dma_child_slot_base..])
     let mut cap_count = 0usize;
-    for d in 0..cfg.dma_4k_pages {
-        let f = *dest_slot;
-        *dest_slot += 1;
-        sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
-        ensure_pt(CHILD_DMA_VADDR + d * 4096, &mut pt_slots, dest_slot, ipc)?;
-        copy_via_scratch(f, true, 0, &[], untyped_cap, dest_slot, ipc)?;
-        sel4_x86_page_map(f, pml4, CHILD_DMA_VADDR + d * 4096, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
-        let dst = cfg.dma_child_slot_base + d;
-        sel4_cnode_move(cnode, dst, cnode_bits, CAP_INIT_THREAD_CNODE, f, 64, ipc)?;
-        cap_count += 1;
+    if cfg.dma_4k_pages > 0 {
+        let f_base = *dest_slot;
+        *dest_slot += cfg.dma_4k_pages;
+        sel4_untyped_retype(
+            untyped_cap,
+            OBJ_X86_4K,
+            0,
+            CAP_INIT_THREAD_CNODE,
+            f_base,
+            cfg.dma_4k_pages,
+            ipc,
+        )?;
+        for d in 0..cfg.dma_4k_pages {
+            let f = f_base + d;
+            ensure_pt(CHILD_DMA_VADDR + d * 4096, &mut pt_slots, dest_slot, ipc)?;
+            sel4_x86_page_map(f, pml4, CHILD_DMA_VADDR + d * 4096, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
+            let dst = cfg.dma_child_slot_base + d;
+            sel4_cnode_move(cnode, dst, cnode_bits, CAP_INIT_THREAD_CNODE, f, 64, ipc)?;
+            cap_count += 1;
+        }
     }
 
     // Move all device MMIO/FB frame capabilities into child_cnode so rootserver holds ZERO device frames

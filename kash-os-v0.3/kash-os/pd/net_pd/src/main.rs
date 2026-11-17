@@ -1,13 +1,14 @@
-//! KashOS Unprivileged Intel e1000 Network Driver Protection Domain (`net-pd`).
-//! Holds ONLY:
-//! - e1000 BAR0 MMIO device frames mapped uncacheable at 0x3000_0000 (moved into this PD's CNode)
-//! - Pinned 4 KiB DMA frames at 0x3800_0000 (CNode slots 32.., physical addrs queried via seL4)
-//! - PCI config IOPorts 0xCF8..=0xCFF (slot 10)
-//! - Shared 4 KiB IPC frame at 0x3400_0000 (slot 20) and `EP_FRAME_TX` Receive cap (slot 1)
+//! KashOS Unprivileged Network Driver Protection Domain (`net-pd`).
+//! Supports real hardware drivers:
+//! - Intel e1000 Gigabit Ethernet (BAR0 MMIO + 64x4K DMA ring)
+//! - Realtek RTL8139 Fast Ethernet (BAR0 I/O ports + DMA Rx/Tx rings)
+//! Holds ONLY device frames, DMA frames, I/O ports, and EP_FRAME_TX.
 //! Zero TCP/IP, zero WireGuard keys, zero DNS logic. Accepts TX/RX IPC from `gateway-pd` only.
 
 #![no_std]
 #![no_main]
+
+mod rtl8139;
 
 use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
@@ -17,14 +18,22 @@ use pd_rt::syscall::{
     message_info_label, message_info_new, sel4_recv, sel4_reply, sel4_x86_ioport_in32,
     sel4_x86_ioport_out32, sel4_x86_page_get_address,
 };
+use rtl8139::Rtl8139Driver;
 
 const EP_FRAME_TX: usize = 1;
 const IOPORT_PCI: usize = 10; // 0xCF8..=0xCFF
+const IOPORT_RTL: usize = 11; // RTL8139 I/O base
 const SHARED_FRAME_VADDR: usize = 0x3400_0000;
 const MMIO_VADDR: usize = 0x3000_0000;
 const DMA_VADDR: usize = 0x3800_0000;
 const DMA_SLOT_BASE: usize = 32;
 const DMA_PAGES: usize = 64;
+
+enum ActiveNic {
+    E1000(NicState),
+    Rtl8139(Rtl8139Driver),
+    None,
+}
 
 const E1000_REG_CTRL: u32 = 0x0000;
 const E1000_REG_STATUS: u32 = 0x0008;
@@ -386,20 +395,38 @@ fn write_u32(b: &mut [u8], off: usize, v: u32) {
 
 #[no_mangle]
 #[link_section = ".text._start"]
-pub extern "C" fn _start(has_mmio: usize, boot_gen: usize) -> ! {
+pub extern "C" fn _start(nic_mode: usize, boot_gen: usize, arg_rdx: usize) -> ! {
     if boot_gen == 0 {
-        println!(
-            "[net-pd] started (e1000 BAR0 mmio={}, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)",
-            has_mmio
-        );
+        if nic_mode == 1 {
+            println!(
+                "[net-pd] started (e1000 BAR0 MMIO=0x30000000, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)"
+            );
+        } else if nic_mode == 2 {
+            println!(
+                "[net-pd] started (RTL8139 I/O=0x{:x}, DMA=64x4K@0x38000000, slot 11)",
+                arg_rdx
+            );
+        } else {
+            println!("[net-pd] started (no NIC provisioned)");
+        }
     } else {
         println!("[net-pd] restarted (generation={})", boot_gen);
     }
 
     // SAFETY: rootserver mapped shared 4 KiB IPC frame RW at SHARED_FRAME_VADDR.
     let shared = unsafe { core::slice::from_raw_parts_mut(SHARED_FRAME_VADDR as *mut u8, 4096) };
-    let mut nic = NicState::new();
-    nic.has_mmio = has_mmio != 0;
+    let mut nic_driver = match nic_mode {
+        1 => {
+            let mut nic = NicState::new();
+            nic.has_mmio = true;
+            ActiveNic::E1000(nic)
+        }
+        2 => {
+            let rtl = Rtl8139Driver::new(arg_rdx as u16, IOPORT_RTL);
+            ActiveNic::Rtl8139(rtl)
+        }
+        _ => ActiveNic::None,
+    };
 
     loop {
         // SAFETY: Slot 1 holds EP_FRAME_TX Receive cap.
@@ -423,19 +450,25 @@ pub extern "C" fn _start(has_mmio: usize, boot_gen: usize) -> ! {
             continue;
         }
         if badge == BADGE_NET_SUPERVISOR && req_label == NET_OP_GET_STATS {
-            let tpt = if nic.has_mmio {
-                // SAFETY: Reads hardware e1000 TPT register via BAR0 MMIO.
-                unsafe { mmio_read(E1000_REG_TPT) as usize }
-            } else {
-                0
+            let (tpt, rx_p, tx_t) = match &nic_driver {
+                ActiveNic::E1000(nic) => {
+                    let t = if nic.has_mmio {
+                        unsafe { mmio_read(E1000_REG_TPT) as usize }
+                    } else {
+                        0
+                    };
+                    (t, nic.rx_packets as usize, nic.tx_tail)
+                }
+                ActiveNic::Rtl8139(rtl) => (rtl.tx_packets, rtl.rx_packets, rtl.tx_cur),
+                ActiveNic::None => (0, 0, 0),
             };
             // SAFETY: Valid reply slot.
             unsafe {
                 sel4_reply(
                     message_info_new(NET_STATUS_OK as usize, 0, 0, 3),
                     tpt,
-                    nic.rx_packets as usize,
-                    nic.tx_tail,
+                    rx_p,
+                    tx_t,
                     0,
                 );
             }
@@ -471,39 +504,67 @@ pub extern "C" fn _start(has_mmio: usize, boot_gen: usize) -> ! {
         let mut r2 = 0usize;
         let mut r3 = 0usize;
         let status = match op {
-            NET_OP_PROBE => {
-                // SAFETY: Probes PCI bus via IOPort slot 10.
-                if unsafe { nic.probe_pci() } {
-                    r0 = ((nic.vid as usize) << 16) | (nic.did as usize);
-                    r1 = ((nic.pci_bus as usize) << 16)
-                        | ((nic.pci_dev as usize) << 8)
-                        | (nic.pci_func as usize);
-                    r2 = nic.bar0 as usize;
-                    r3 = nic.bar1 as usize;
-                    NET_STATUS_OK
-                } else {
-                    NET_STATUS_NO_NIC
+            NET_OP_PROBE => match &mut nic_driver {
+                ActiveNic::E1000(nic) => {
+                    if unsafe { nic.probe_pci() } {
+                        r0 = ((nic.vid as usize) << 16) | (nic.did as usize);
+                        r1 = ((nic.pci_bus as usize) << 16)
+                            | ((nic.pci_dev as usize) << 8)
+                            | (nic.pci_func as usize);
+                        r2 = nic.bar0 as usize;
+                        r3 = nic.bar1 as usize;
+                        NET_STATUS_OK
+                    } else {
+                        NET_STATUS_NO_NIC
+                    }
                 }
-            }
+                ActiveNic::Rtl8139(rtl) => {
+                    r0 = (0x10EC << 16) | 0x8139;
+                    r1 = 0;
+                    r2 = rtl.io_base as usize;
+                    r3 = 0;
+                    NET_STATUS_OK
+                }
+                ActiveNic::None => NET_STATUS_NO_NIC,
+            },
             NET_OP_INIT_NIC => {
                 let mut mac = [0u8; 6];
                 mac.copy_from_slice(&shared[16..22]);
-                // SAFETY: Configures BAR0 MMIO + 64x4K DMA ring.
-                match unsafe { nic.init_e1000(&mac) } {
-                    Ok(nic_st) => {
-                        r0 = nic_st as usize;
-                        r1 = nic.dma_paddrs[0];
-                        NET_STATUS_OK
-                    }
-                    Err(()) => NET_STATUS_ERR_IO,
+                match &mut nic_driver {
+                    ActiveNic::E1000(nic) => match unsafe { nic.init_e1000(&mac) } {
+                        Ok(nic_st) => {
+                            r0 = nic_st as usize;
+                            r1 = nic.dma_paddrs[0];
+                            NET_STATUS_OK
+                        }
+                        Err(()) => NET_STATUS_ERR_IO,
+                    },
+                    ActiveNic::Rtl8139(rtl) => match unsafe { rtl.init(&mac) } {
+                        Ok(()) => {
+                            shared[16..22].copy_from_slice(&rtl.mac);
+                            r0 = 1;
+                            r1 = rtl.paddr_rx;
+                            NET_STATUS_OK
+                        }
+                        Err(()) => NET_STATUS_ERR_IO,
+                    },
+                    ActiveNic::None => NET_STATUS_NO_NIC,
                 }
             }
             NET_OP_TX_FRAME => {
                 if len == 0 || len > NET_MAX_FRAME_LEN {
                     NET_STATUS_ERR_IO
                 } else {
-                    // SAFETY: Sends frame via e1000 DMA TX ring.
-                    if unsafe { nic.tx_frame(&shared[NET_DATA_OFFSET..NET_DATA_OFFSET + len]) } {
+                    let sent = match &mut nic_driver {
+                        ActiveNic::E1000(nic) => {
+                            unsafe { nic.tx_frame(&shared[NET_DATA_OFFSET..NET_DATA_OFFSET + len]) }
+                        }
+                        ActiveNic::Rtl8139(rtl) => {
+                            unsafe { rtl.tx_frame(&shared[NET_DATA_OFFSET..NET_DATA_OFFSET + len]) }
+                        }
+                        ActiveNic::None => false,
+                    };
+                    if sent {
                         NET_STATUS_OK
                     } else {
                         NET_STATUS_ERR_IO
@@ -516,10 +577,22 @@ pub extern "C" fn _start(has_mmio: usize, boot_gen: usize) -> ! {
                 } else {
                     200_000_000
                 };
-                // SAFETY: Polls e1000 DMA RX ring into shared buffer.
-                if let Some(rx_len) =
-                    unsafe { nic.poll_rx(&mut shared[NET_DATA_OFFSET..NET_DATA_OFFSET + NET_MAX_FRAME_LEN], wait_cycles) }
-                {
+                let rx_res = match &mut nic_driver {
+                    ActiveNic::E1000(nic) => unsafe {
+                        nic.poll_rx(
+                            &mut shared[NET_DATA_OFFSET..NET_DATA_OFFSET + NET_MAX_FRAME_LEN],
+                            wait_cycles,
+                        )
+                    },
+                    ActiveNic::Rtl8139(rtl) => unsafe {
+                        rtl.poll_rx(
+                            &mut shared[NET_DATA_OFFSET..NET_DATA_OFFSET + NET_MAX_FRAME_LEN],
+                            wait_cycles,
+                        )
+                    },
+                    ActiveNic::None => None,
+                };
+                if let Some(rx_len) = rx_res {
                     write_u32(shared, 8, rx_len as u32);
                     r0 = rx_len;
                     NET_STATUS_OK
@@ -528,19 +601,27 @@ pub extern "C" fn _start(has_mmio: usize, boot_gen: usize) -> ! {
                     NET_STATUS_NO_RX
                 }
             }
-            NET_OP_GET_STATS => {
-                if nic.has_mmio {
-                    // SAFETY: Reads TPT/STATUS from BAR0 MMIO.
-                    r0 = unsafe { mmio_read(E1000_REG_TPT) } as usize;
-                    // SAFETY: Reads STATUS.
-                    r1 = unsafe { mmio_read(E1000_REG_STATUS) } as usize;
-                    r2 = nic.tx_tail;
-                    r3 = nic.rx_packets;
-                    NET_STATUS_OK
-                } else {
-                    NET_STATUS_NO_NIC
+            NET_OP_GET_STATS => match &nic_driver {
+                ActiveNic::E1000(nic) => {
+                    if nic.has_mmio {
+                        r0 = unsafe { mmio_read(E1000_REG_TPT) } as usize;
+                        r1 = unsafe { mmio_read(E1000_REG_STATUS) } as usize;
+                        r2 = nic.tx_tail;
+                        r3 = nic.rx_packets;
+                        NET_STATUS_OK
+                    } else {
+                        NET_STATUS_NO_NIC
+                    }
                 }
-            }
+                ActiveNic::Rtl8139(rtl) => {
+                    r0 = rtl.tx_packets;
+                    r1 = 0;
+                    r2 = rtl.tx_cur;
+                    r3 = rtl.rx_packets;
+                    NET_STATUS_OK
+                }
+                ActiveNic::None => NET_STATUS_NO_NIC,
+            },
             _ => NET_STATUS_ERR_IO,
         };
 

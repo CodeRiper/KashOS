@@ -10,7 +10,7 @@ use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
     alloc_zeroed_persistent_frame, alloc_zeroed_shared_frame, audit_root_cnode,
     drop_root_shared_templates, reclaim_and_remap_cnode_frames, record_tmp_ioport_deleted,
-    spawn_elf_domain, ExtraCapGrant, SharedFrameGrant, SpawnConfig, CHILD_MMIO_VADDR,
+    spawn_elf_domain, ExtraCapGrant, IoPortGrant, SharedFrameGrant, SpawnConfig, CHILD_MMIO_VADDR,
     CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW,
 };
 use crate::manifest::{parse_manifest, KASH_MANIFEST_TOML, PciBarSpec};
@@ -244,6 +244,33 @@ pub unsafe fn run_p1_drivers_and_ui(
     let ep_block = p2h.ep_block;
     let shm_blk = p2h.shm_blk;
 
+    // Live PCI bus enumeration and device probing for Milestone P9 & Part D drivers
+    let bar0_paddr = match net_spec.pci_bar {
+        // SAFETY: Discovers BAR0 & deletes temporary root PCI IOPort slot immediately.
+        Some(pb) => unsafe { discover_pci_bar_and_drop_ioport(pb, dest_slot, ipc) }.unwrap_or(0),
+        None => 0,
+    };
+
+    let (storage_mode, virtio_io, ahci_bar5) = unsafe {
+        if crate::p9_hardware::RECORDED_PCI.has_virtio_blk && crate::p9_hardware::RECORDED_PCI.virtio_blk_io != 0 {
+            (2usize, crate::p9_hardware::RECORDED_PCI.virtio_blk_io, 0u64)
+        } else if crate::p9_hardware::RECORDED_PCI.has_ahci && crate::p9_hardware::RECORDED_PCI.ahci_bar5 != 0 {
+            (1usize, 0u16, crate::p9_hardware::RECORDED_PCI.ahci_bar5)
+        } else {
+            (0usize, 0u16, 0u64)
+        }
+    };
+    let virtio_ioport = [IoPortGrant {
+        child_slot: 10,
+        first_port: virtio_io,
+        last_port: virtio_io.saturating_add(0x7F),
+    }];
+    let storage_ioports: &[IoPortGrant] = if storage_mode == 2 {
+        &virtio_ioport
+    } else {
+        storage_spec.ioport_slice()
+    };
+
     // -----------------------------------------------------------------
     // 1. Storage PD + Installer PD (M5)
     // -----------------------------------------------------------------
@@ -271,11 +298,17 @@ pub unsafe fn run_p1_drivers_and_ui(
                 fault_badge: 0xF101,
                 cnode_bits: storage_spec.cnode_bits,
                 caps: &storage_caps,
-                ioports: storage_spec.ioport_slice(),
+                ioports: storage_ioports,
                 shared_frames: &storage_shm,
                 heap_2m_pages: storage_spec.heap_2m,
+                mmio_paddr: if storage_mode == 1 { ahci_bar5 } else { 0 },
+                mmio_bytes: if storage_mode == 1 { 0x2000 } else { 0 },
+                dma_4k_pages: if storage_mode != 0 { 8 } else { 0 },
+                dma_child_slot_base: 32,
                 priority: storage_spec.prio,
                 arg_rdi: 0,
+                arg_rsi: storage_mode,
+                arg_rdx: virtio_io as usize,
                 ..Default::default()
             },
             untyped_cap,
@@ -374,10 +407,31 @@ pub unsafe fn run_p1_drivers_and_ui(
     // -----------------------------------------------------------------
     // 3. Net PD + Gateway PD (M7)
     // -----------------------------------------------------------------
-    let bar0_paddr = match net_spec.pci_bar {
-        // SAFETY: Discovers BAR0 & deletes temporary root PCI IOPort slot immediately.
-        Some(pb) => unsafe { discover_pci_bar_and_drop_ioport(pb, dest_slot, ipc) }.unwrap_or(0),
-        None => 0,
+    let (nic_mode, rtl_io) = unsafe {
+        if bar0_paddr != 0 {
+            (1usize, 0u16)
+        } else if crate::p9_hardware::RECORDED_PCI.has_rtl8139 && crate::p9_hardware::RECORDED_PCI.rtl8139_io != 0 {
+            (2usize, crate::p9_hardware::RECORDED_PCI.rtl8139_io)
+        } else {
+            (0usize, 0u16)
+        }
+    };
+    let rtl_ioports = [
+        IoPortGrant {
+            child_slot: 10,
+            first_port: 0xCF8,
+            last_port: 0xCFF,
+        },
+        IoPortGrant {
+            child_slot: 11,
+            first_port: rtl_io,
+            last_port: rtl_io.saturating_add(0xFF),
+        },
+    ];
+    let net_ioports: &[IoPortGrant] = if nic_mode == 2 {
+        &rtl_ioports
+    } else {
+        net_spec.ioport_slice()
     };
 
     let net_caps = [ExtraCapGrant {
@@ -405,15 +459,16 @@ pub unsafe fn run_p1_drivers_and_ui(
                 fault_badge: 0xF201,
                 cnode_bits: net_spec.cnode_bits,
                 caps: &net_caps,
-                ioports: net_spec.ioport_slice(),
+                ioports: net_ioports,
                 shared_frames: &net_shm,
-                mmio_paddr: bar0_paddr,
-                mmio_bytes: if bar0_paddr != 0 { 0x8000 } else { 0 },
+                mmio_paddr: if nic_mode == 1 { bar0_paddr } else { 0 },
+                mmio_bytes: if nic_mode == 1 && bar0_paddr != 0 { 0x8000 } else { 0 },
                 dma_4k_pages: dma_pages,
                 dma_child_slot_base: 32,
                 priority: net_spec.prio,
-                arg_rdi: if bar0_paddr != 0 { 1 } else { 0 },
+                arg_rdi: nic_mode,
                 arg_rsi: 0,
+                arg_rdx: rtl_io as usize,
                 ..Default::default()
             },
             untyped_cap,
@@ -578,7 +633,7 @@ pub unsafe fn run_p1_drivers_and_ui(
         let (fbadge, finfo, fip, _, _, _) = unsafe { sel4_recv(ep_driver_fault) };
         let flbl = message_info_label(finfo);
         let _ = unsafe { sel4_tcb_suspend(storage_v0.tcb) };
-        for io in storage_spec.ioport_slice() {
+        for io in storage_ioports {
             let _ = unsafe { sel4_cnode_delete(storage_v0.cnode, io.child_slot, storage_v0.cnode_bits) };
         }
         let _ = unsafe { sel4_cnode_delete(CAP_INIT_THREAD_CNODE, storage_v0.tcb, 64) };
@@ -586,7 +641,7 @@ pub unsafe fn run_p1_drivers_and_ui(
 
         if fbadge == 0xF101 && flbl == crate::syscall::FAULT_USER_EXCEPTION {
             // SAFETY: Restart fresh storage-pd (generation=1).
-            if unsafe {
+            if let Ok(mut storage_v1) = unsafe {
                 spawn_elf_domain(
                     bi,
                     &SpawnConfig {
@@ -596,29 +651,56 @@ pub unsafe fn run_p1_drivers_and_ui(
                         fault_badge: 0xF101,
                         cnode_bits: storage_spec.cnode_bits,
                         caps: &storage_caps,
-                        ioports: storage_spec.ioport_slice(),
+                        ioports: storage_ioports,
                         shared_frames: &storage_shm,
                         heap_2m_pages: storage_spec.heap_2m,
+                        mmio_paddr: if storage_mode == 1 { ahci_bar5 } else { 0 },
+                        mmio_bytes: if storage_mode == 1 { 0x2000 } else { 0 },
+                        dma_4k_pages: if storage_mode != 0 { 8 } else { 0 },
+                        dma_child_slot_base: 32,
                         priority: storage_spec.prio,
                         arg_rdi: 1,
+                        arg_rsi: storage_mode,
+                        arg_rdx: virtio_io as usize,
+                        start_immediately: storage_v0.moved_dev_count == 0,
                         ..Default::default()
                     },
                     untyped_cap,
                     dest_slot,
                     ipc,
                 )
-            }
-            .is_ok()
-            {
-                let (_d, _ri, r0, r1, _, _) = unsafe {
-                    sel4_syscall(ep_blk_sup, message_info_new(BLK_OP_PING as usize, 0, 0, 0), 0, 0, 0, 0)
-                };
-                if r0 == 0x4F4B && r1 == 1 {
-                    storage_restart_ok = true;
-                    println!(
-                        "[supervisor] storage-pd fault caught (label={}, ip=0x{:x}) -> restarted (gen=1) -> block IPC ok",
-                        flbl, fip
-                    );
+            } {
+                let mut mmio_ok = true;
+                if storage_v0.moved_dev_count > 0 {
+                    mmio_ok = unsafe {
+                        reclaim_and_remap_cnode_frames(
+                            storage_v0.cnode,
+                            storage_v0.cnode_bits,
+                            storage_v0.moved_dev_start,
+                            storage_v0.moved_dev_count,
+                            &mut storage_v1,
+                            CHILD_MMIO_VADDR,
+                            untyped_cap,
+                            dest_slot,
+                            ipc,
+                        )
+                    }
+                    .is_ok();
+                }
+                if mmio_ok {
+                    if storage_v0.moved_dev_count > 0 {
+                        let _ = unsafe { sel4_tcb_resume(storage_v1.tcb) };
+                    }
+                    let (_d, _ri, r0, r1, _, _) = unsafe {
+                        sel4_syscall(ep_blk_sup, message_info_new(BLK_OP_PING as usize, 0, 0, 0), 0, 0, 0, 0)
+                    };
+                    if r0 == 0x4F4B && r1 == 1 {
+                        storage_restart_ok = true;
+                        println!(
+                            "[supervisor] storage-pd fault caught (label={}, ip=0x{:x}) -> restarted (gen=1) -> block IPC ok",
+                            flbl, fip
+                        );
+                    }
                 }
             }
         }
@@ -650,7 +732,7 @@ pub unsafe fn run_p1_drivers_and_ui(
         let (fbadge, finfo, fip, _, _, _) = unsafe { sel4_recv(ep_driver_fault) };
         let flbl = message_info_label(finfo);
         let _ = unsafe { sel4_tcb_suspend(net_v0.tcb) };
-        for io in net_spec.ioport_slice() {
+        for io in net_ioports {
             let _ = unsafe { sel4_cnode_delete(net_v0.cnode, io.child_slot, net_v0.cnode_bits) };
         }
 
@@ -666,13 +748,14 @@ pub unsafe fn run_p1_drivers_and_ui(
                         fault_badge: 0xF201,
                         cnode_bits: net_spec.cnode_bits,
                         caps: &net_caps,
-                        ioports: net_spec.ioport_slice(),
+                        ioports: net_ioports,
                         shared_frames: &net_shm,
                         dma_4k_pages: dma_pages,
                         dma_child_slot_base: 32,
                         priority: net_spec.prio,
-                        arg_rdi: if bar0_paddr != 0 { 1 } else { 0 },
+                        arg_rdi: nic_mode,
                         arg_rsi: 1,
+                        arg_rdx: rtl_io as usize,
                         start_immediately: false,
                         ..Default::default()
                     },
