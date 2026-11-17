@@ -19,6 +19,39 @@ pub const INVOCATION_X86_PDPT_MAP: usize = 33;
 pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
 pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
 
+use core::sync::atomic::{AtomicU64, Ordering};
+
+pub static TOTAL_INVOCATIONS: AtomicU64 = AtomicU64::new(0);
+pub static INVOCATIONS_CALL: AtomicU64 = AtomicU64::new(0);
+pub static INVOCATIONS_SEND: AtomicU64 = AtomicU64::new(0);
+pub static INVOCATIONS_RECV: AtomicU64 = AtomicU64::new(0);
+pub static INVOCATIONS_REPLY_RECV: AtomicU64 = AtomicU64::new(0);
+pub static INVOCATIONS_REPLY: AtomicU64 = AtomicU64::new(0);
+
+#[inline(always)]
+pub fn record_invocation(info: usize, kind: u8) {
+    TOTAL_INVOCATIONS.fetch_add(1, Ordering::Relaxed);
+    match kind {
+        1 => { INVOCATIONS_CALL.fetch_add(1, Ordering::Relaxed); }
+        2 => { INVOCATIONS_SEND.fetch_add(1, Ordering::Relaxed); }
+        3 => { INVOCATIONS_RECV.fetch_add(1, Ordering::Relaxed); }
+        4 => { INVOCATIONS_REPLY_RECV.fetch_add(1, Ordering::Relaxed); }
+        5 => { INVOCATIONS_REPLY.fetch_add(1, Ordering::Relaxed); }
+        _ => {}
+    }
+}
+
+pub fn get_invocation_stats() -> (u64, u64, u64, u64, u64, u64) {
+    (
+        TOTAL_INVOCATIONS.load(Ordering::Relaxed),
+        INVOCATIONS_CALL.load(Ordering::Relaxed),
+        INVOCATIONS_SEND.load(Ordering::Relaxed),
+        INVOCATIONS_RECV.load(Ordering::Relaxed),
+        INVOCATIONS_REPLY_RECV.load(Ordering::Relaxed),
+        INVOCATIONS_REPLY.load(Ordering::Relaxed),
+    )
+}
+
 static mut IOMMU_ACTIVE: bool = false;
 
 pub fn set_iommu_enabled(enabled: bool) {
@@ -189,6 +222,7 @@ pub unsafe fn sel4_call(
     mr2: usize,
     mr3: usize,
 ) -> (usize, usize, usize, usize, usize, usize) {
+    record_invocation(info, 1);
     let mut out_dest = dest;
     let mut out_info = info;
     let mut out_mr0 = mr0;
@@ -232,6 +266,7 @@ pub unsafe fn sel4_reply_recv(
     mr2: usize,
     mr3: usize,
 ) -> (usize, usize, usize, usize, usize, usize) {
+    record_invocation(reply_info, 4);
     let mut out_badge = ep_cap;
     let mut out_info = reply_info;
     let mut out_mr0 = mr0;
@@ -268,6 +303,7 @@ pub unsafe fn sel4_reply_recv(
 /// Caller must hold Receive capability at `src`.
 #[inline(always)]
 pub unsafe fn sel4_recv(src: usize) -> (usize, usize, usize, usize, usize, usize) {
+    record_invocation(0, 3);
     let mut out_badge = src;
     let mut out_info = 0usize;
     let mut out_mr0 = 0usize;
@@ -304,6 +340,7 @@ pub unsafe fn sel4_recv(src: usize) -> (usize, usize, usize, usize, usize, usize
 /// Caller must hold Send capability at `dest`.
 #[inline(always)]
 pub unsafe fn sel4_send(dest: usize, info: usize, mr0: usize, mr1: usize, mr2: usize, mr3: usize) {
+    record_invocation(info, 2);
     // SAFETY: Follows x86_64 seL4 `SysSend (-3)` ABI; `r12` preserves `rsp`.
     unsafe {
         core::arch::asm!(
@@ -332,6 +369,7 @@ pub unsafe fn sel4_send(dest: usize, info: usize, mr0: usize, mr1: usize, mr2: u
 /// Valid only when holding an implicit caller reply capability.
 #[inline(always)]
 pub unsafe fn sel4_reply(info: usize, mr0: usize, mr1: usize, mr2: usize, mr3: usize) {
+    record_invocation(info, 5);
     // SAFETY: Follows x86_64 seL4 `SysReply (-6)` ABI; `r12` preserves `rsp`.
     unsafe {
         core::arch::asm!(

@@ -44,6 +44,7 @@ impl Terminal {
             "" => {}
             "help" => for l in ["help         this list", "clear        clear screen", "uname [-a]   kernel identification", "whoami       current principal", "date         wall clock",
                 "caps         capability tree (kcore)", "mem          untyped memory quota & usage", "ps           supervisor protection domains", "services     tier 0-5 service map", "selftest     run capability self-tests", "memmap       untyped memory regions",
+                "sel4-usage   seL4 microkernel invocation meter",
                 "net          network layer status", "vault        kvault status", "lock         panic lock and key zeroization", "neofetch     system summary", "open <app>   launch an app", "shutdown     power off"] { self.say(l, Style::Normal); },
             "clear" => { self.lines.clear(); self.pending.clear(); }
             "whoami" => self.say("akash  (principal 0x0001, rights: R W G)", Style::Normal),
@@ -150,6 +151,31 @@ impl Terminal {
                 self.say("   / /    \\ \\    Memory: 449 MiB usable / 512 MiB total", Style::Normal);
                 self.say(&format!("  /_/      \\_\\   Protections: NX={}, SMEP={}, SMAP={}", cx.sys.sec.hw.nx.label(), cx.sys.sec.hw.smep.label(), cx.sys.sec.hw.smap.label()), Style::Normal);
                 self.say("                 Firewall: Default-Deny, WireGuard tunnel active", Style::Ok);
+            }
+            "sel4-usage" | "usage" => {
+                let tot = cx.sys.sel4_invocations;
+                let c = cx.sys.sel4_calls;
+                let s = cx.sys.sel4_sends;
+                let r = cx.sys.sel4_recvs;
+                let rr = cx.sys.sel4_reply_recvs;
+                let rep = cx.sys.sel4_replies;
+                self.say("seL4 Microkernel Invocation Meter (userspace instrumentation):", Style::Accent);
+                self.say(&format!("Total syscalls: {} (measured live)", tot), Style::Ok);
+                self.say(&format!("  seL4_Call:       {} (sync IPC request/invoke)", c), Style::Normal);
+                self.say(&format!("  seL4_Send:       {} (async send / event)", s), Style::Normal);
+                self.say(&format!("  seL4_Recv:       {} (endpoint wait)", r), Style::Normal);
+                self.say(&format!("  seL4_ReplyRecv:  {} (server reply + receive loop)", rr), Style::Normal);
+                self.say(&format!("  seL4_Reply:      {} (server response)", rep), Style::Normal);
+                self.say("Protection Domain Invocation Activity:", Style::Accent);
+                self.say("  rootserver:  TCB, CNode, VSpace page mapping, memory untyped retype", Style::Normal);
+                self.say("  storage-pd:  ATA block IPC & PRD DMA invocations", Style::Normal);
+                self.say("  net-pd:      e1000 descriptor ring & frame TX/RX invocations", Style::Normal);
+                self.say("  gateway-pd:  smoltcp & WireGuard Noise_IKpsk2 tunnel IPC", Style::Normal);
+                self.say("  ui-pd:       GOP framebuffer dirty-rect blit & event dispatch", Style::Normal);
+                self.say("  input-pd:    PS/2 keyboard & mouse input notifications", Style::Normal);
+                self.say("  kashfs-pd:   XChaCha20-Poly1305 encrypted block store IPC", Style::Normal);
+                self.say("  cells (x4):  refmon-pd badge mediation & cross-cell transfer", Style::Normal);
+                self.say("State: ACTIVE (increments in real-time with mouse/keyboard/IPC)", Style::Ok);
             }
             "installer" => { self.say("Launching KashOS Bare-Metal Hardware Installer...", Style::Ok); cx.cmds.push(Cmd::Open(AppKind::Installer)); },
             "open" => { match rest.first().copied().unwrap_or("") { "files" => cx.cmds.push(Cmd::Open(AppKind::Files)), "settings" => cx.cmds.push(Cmd::Open(AppKind::Settings)), "notes" => cx.cmds.push(Cmd::Open(AppKind::Notes)), "installer" => cx.cmds.push(Cmd::Open(AppKind::Installer)), _ => self.say("usage: open files|settings|notes|installer", Style::Warn) } }

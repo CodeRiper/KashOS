@@ -621,6 +621,13 @@ impl UiCompositor {
                 Vec::new()
             };
             self.sim_time += dt;
+            let (tot, c, s, r, rr, rep) = pd_rt::syscall::get_invocation_stats();
+            self.desktop.sys.sel4_invocations = tot;
+            self.desktop.sys.sel4_calls = c;
+            self.desktop.sys.sel4_sends = s;
+            self.desktop.sys.sel4_recvs = r;
+            self.desktop.sys.sel4_reply_recvs = rr;
+            self.desktop.sys.sel4_replies = rep;
             let inp = self.ptr.take_input(kvec, dt, None);
             self.desktop.frame(&inp);
             let wc = self.desktop.window_count();
@@ -1044,6 +1051,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
         }
 
         let sc = (mr0 & 0xFF) as u8;
+        println!("[ui-pd] key sc=0x{:02x}", sc);
         if sc == 0x2A || sc == 0x36 {
             shift_down = true;
             continue;
@@ -1165,6 +1173,8 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     let (spans, px) = c.dirty_blit(&mut fb);
                     if sc == 0x1C {
                         println!("[ui-pd] key submit blit spans={} px={}", spans, px);
+                        let (tot, c, s, r, rr, rep) = pd_rt::syscall::get_invocation_stats();
+                        println!("[sel4-usage] total={} calls={} sends={} recvs={} reply_recvs={} replies={}", tot, c, s, r, rr, rep);
                     }
                 }
             }

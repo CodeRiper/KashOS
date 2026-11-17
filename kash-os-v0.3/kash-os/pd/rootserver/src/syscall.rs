@@ -779,6 +779,116 @@ pub unsafe fn sel4_x86_ioport_control_issue(
     }
 }
 
+pub const INVOCATION_IRQ_ISSUE_IRQ_HANDLER: usize = 26;
+pub const INVOCATION_IRQ_ACK: usize = 27;
+pub const INVOCATION_IRQ_SET_HANDLER: usize = 28;
+pub const INVOCATION_IRQ_CLEAR: usize = 29;
+pub const INVOCATION_X86_IRQ_ISSUE_IOAPIC: usize = 51;
+
+/// Mint an IRQHandler capability from IRQControl for an x86 IOAPIC pin (e.g. pin 1 keyboard, pin 12 mouse).
+pub unsafe fn sel4_irq_control_get_ioapic(
+    irq_control: usize,
+    root_cnode: usize,
+    dest_index: usize,
+    dest_depth: usize,
+    ioapic: usize,
+    pin: usize,
+    level: usize,
+    polarity: usize,
+    vector: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = root_cnode;
+    ipc.msg[0] = dest_index;
+    ipc.msg[1] = dest_depth;
+    ipc.msg[2] = ioapic;
+    ipc.msg[3] = pin;
+    ipc.msg[4] = level;
+    ipc.msg[5] = polarity;
+    ipc.msg[6] = vector;
+    let info = message_info_new(INVOCATION_X86_IRQ_ISSUE_IOAPIC, 0, 1, 7);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        irq_control,
+        info,
+        dest_index,
+        dest_depth,
+        ioapic,
+        pin,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Mint an IRQHandler capability from IRQControl for an ISA IRQ vector (e.g. IRQ 1 keyboard, IRQ 12 mouse).
+pub unsafe fn sel4_irq_control_get(
+    irq_control: usize,
+    irq: usize,
+    root_cnode: usize,
+    dest_index: usize,
+    dest_depth: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = root_cnode;
+    let info = message_info_new(INVOCATION_IRQ_ISSUE_IRQ_HANDLER, 0, 1, 3);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        irq_control,
+        info,
+        irq,
+        dest_index,
+        dest_depth,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Set the Notification object which the kernel signals on interrupts for this IRQHandler.
+pub unsafe fn sel4_irq_handler_set_notification(
+    irq_handler: usize,
+    notification: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = notification;
+    let info = message_info_new(INVOCATION_IRQ_SET_HANDLER, 0, 1, 0);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        irq_handler,
+        info,
+        0,
+        0,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Acknowledge an interrupt and re-enable it via IRQHandler capability.
+pub unsafe fn sel4_irq_handler_ack(irq_handler: usize) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_IRQ_ACK, 0, 0, 0);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        irq_handler,
+        info,
+        0,
+        0,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
 /// Read 8-bit byte from an I/O port via seL4 IOPort capability.
 pub unsafe fn sel4_x86_ioport_in8(
     ioport_cap: usize,

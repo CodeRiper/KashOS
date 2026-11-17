@@ -279,6 +279,12 @@ pub struct SysState {
     pub app_dlists: [Option<crate::dlist::AppDisplayList>; 3],
     /// Text waiting for the Browser to open in a new tab (`Cmd::OpenUrl`).
     pub web_inbox: Vec<String>,
+    pub sel4_invocations: u64,
+    pub sel4_calls: u64,
+    pub sel4_sends: u64,
+    pub sel4_recvs: u64,
+    pub sel4_reply_recvs: u64,
+    pub sel4_replies: u64,
 }
 
 /// Machine numbers only the kernel knows. Give them to `Desktop::set_host_stats`; the System widget shows what is present.
@@ -405,6 +411,7 @@ impl SysState {
             web: crate::web::store::WebState::default(), net: crate::web::net::NetHandle::offline(), mem_tier: 1,
             high_contrast: false, reduce_motion: false, bold_text: false, shake_locate: true, clock24: false,
             wid: crate::shell::widgetkit::WidgetSet::new(), host: None, ui_bytes: 0, ui_secs: 0.0, ui_windows: 0, app_dlists: [None, None, None], web_inbox: Vec::new(),
+            sel4_invocations: 0, sel4_calls: 0, sel4_sends: 0, sel4_recvs: 0, sel4_reply_recvs: 0, sel4_replies: 0,
         }
     }
 }

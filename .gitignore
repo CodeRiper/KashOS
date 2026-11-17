@@ -13,6 +13,12 @@ build-sel4-release/*
 build-sel4-iommu/*
 !build-sel4-iommu/kernel.elf
 !build-sel4-iommu/kernel32.elf
+build-sel4-eval-smp/*
+!build-sel4-eval-smp/kernel.elf
+build-sel4-eval-mcs/*
+!build-sel4-eval-mcs/kernel.elf
+build-sel4-eval-vtx/*
+!build-sel4-eval-vtx/kernel.elf
 
 # Large disk images and virtual machines
 *.vdi

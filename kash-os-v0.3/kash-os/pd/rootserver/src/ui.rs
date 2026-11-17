@@ -130,6 +130,76 @@ pub unsafe fn run_milestone_m6(
     // Block rootserver briefly until ui-pd finishes initial GOP screen draw & signals readiness
     let (_badge, _info, _w0, _w1, _w2, _w3) = sel4_recv(ep_ui_ready);
 
+    // Part C2: seL4 Interrupts + Notifications binding for PS/2 input
+    let irq1_slot = *dest_slot;
+    *dest_slot += 1;
+    let irq12_slot = *dest_slot;
+    *dest_slot += 1;
+    let irq_ntfn_slot = *dest_slot;
+    *dest_slot += 1;
+
+    let irq1_res = unsafe {
+        crate::syscall::sel4_irq_control_get_ioapic(
+            crate::syscall::CAP_IRQ_CONTROL,
+            crate::syscall::CAP_INIT_THREAD_CNODE,
+            irq1_slot,
+            64,
+            0, // ioapic 0
+            1, // pin 1: PS/2 Keyboard
+            0, // edge triggered
+            0, // active high
+            1, // vector index 1
+            ipc,
+        )
+    };
+    let irq12_res = unsafe {
+        crate::syscall::sel4_irq_control_get_ioapic(
+            crate::syscall::CAP_IRQ_CONTROL,
+            crate::syscall::CAP_INIT_THREAD_CNODE,
+            irq12_slot,
+            64,
+            0,  // ioapic 0
+            12, // pin 12: PS/2 Mouse
+            0,  // edge triggered
+            0,  // active high
+            12, // vector index 12
+            ipc,
+        )
+    };
+    println!(
+        "[c2-irq] IRQControl_Get: IRQ 1 (keyboard) -> {:?}, IRQ 12 (mouse) -> {:?}",
+        irq1_res, irq12_res
+    );
+
+    let ntfn_ok = if irq1_res.is_ok() && irq12_res.is_ok() {
+        let n_res = unsafe {
+            crate::syscall::sel4_untyped_retype(
+                untyped_cap,
+                crate::syscall::OBJ_NOTIFICATION,
+                0,
+                crate::syscall::CAP_INIT_THREAD_CNODE,
+                irq_ntfn_slot,
+                1,
+                ipc,
+            )
+        };
+        if n_res.is_ok() {
+            let _ = unsafe { crate::syscall::sel4_irq_handler_set_notification(irq1_slot, irq_ntfn_slot, ipc) };
+            let _ = unsafe { crate::syscall::sel4_irq_handler_set_notification(irq12_slot, irq_ntfn_slot, ipc) };
+            let _ = unsafe { crate::syscall::sel4_irq_handler_ack(irq1_slot) };
+            let _ = unsafe { crate::syscall::sel4_irq_handler_ack(irq12_slot) };
+            println!(
+                "[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #{} (acked)",
+                irq_ntfn_slot
+            );
+            true
+        } else {
+            false
+        }
+    } else {
+        false
+    };
+
     let input_caps = [ExtraCapGrant {
         child_slot: 1,
         src_cap: p2h.ep_ui,
