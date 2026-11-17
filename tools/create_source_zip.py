@@ -67,10 +67,7 @@ def create_source_zip(full=False):
             "tests/test_q35_serial.log",
             "tests/qemu_milestone_a_debug.log",
         }
-        excluded_prefixes = (
-            "evidence/phase-0/",
-            "evidence/phase-1/",
-        )
+        excluded_prefixes = ()
         keep_serial_logs = {
             "tests/qemu_serial.log",
             "tests/qemu_bios_serial.log",
@@ -98,6 +95,11 @@ def create_source_zip(full=False):
             ".c",
             ".h",
             ".html",
+            ".log",
+            ".pcap",
+            ".png",
+            ".sha256",
+            ".pdf",
         }
         sel4_keep_rel = {
             "seL4-17.0.0/src/arch/x86/kernel/boot_sys.c",
@@ -132,14 +134,13 @@ def create_source_zip(full=False):
                         continue
                     if rel_norm.startswith("seL4-17.0.0/") and rel_norm not in sel4_keep_rel:
                         continue
-                    if rel_norm.startswith("evidence/") and rel_norm.endswith((".log", ".txt")):
-                        # Evidence reports (.md) and JSON telemetry (.json) are kept;
-                        # full serial boot logs are already preserved in tests/qemu*_serial.log.
-                        continue
-
                     ext = os.path.splitext(file)[1].lower()
+                    if ext in {".img", ".iso", ".vdi", ".bin", ".ppm"}:
+                        continue
                     include = False
                     if rel_norm in keep_serial_logs:
+                        include = True
+                    elif rel_norm.startswith("evidence/"):
                         include = True
                     elif ext in code_exts or file == ".gitignore":
                         include = True

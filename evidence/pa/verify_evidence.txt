@@ -1,4 +1,10 @@
-﻿=================================================================
+﻿Extracting source.zip to temporary directory...
+Running verify_evidence.py in extracted clean directory...
+=================================================================
   KashOS Evidence Integrity Check: PASS
 =================================================================
-Verified 262 manifest SHA-256 entries and 346 doc references.
+Verified 292 manifest SHA-256 entries and 386 doc references.
+
+Exit code: 0
+Zip package size: 24.41 MB (compressed), 262.43 MB (uncompressed, 976 files)
+Verification: PASS (0 missing files, 0 broken citations, 0 hash mismatches)
