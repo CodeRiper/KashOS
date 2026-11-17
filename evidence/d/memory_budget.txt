@@ -1,0 +1,22 @@
+=================================================================
+  KASHOS PART D5: 128 MIB RAM MEMORY BUDGET ACCEPTANCE REPORT
+  Generated: 2026-11-17T09:50:21.546571+00:00
+  Status: PASS
+=================================================================
+
+Memory Footprint Summary:
+  Configured QEMU RAM: 128 MiB (-m 128)
+  Detected Usable RAM: 65 MiB
+  Total Idle Footprint <= 128 MiB: YES
+  Screendump size:     19301 bytes
+
+Assertions Summary:
+PASS: D5: 128 MiB physical RAM configured & detected
+PASS: D5: Rootserver operational on 128 MiB
+PASS: D5: Low-RAM degraded UI heap active
+PASS: D5: Event dispatch reached
+PASS: D5: Screendump captured on 128 MiB
+
+Total assertions: 5
+Passed: 5
+Failed: 0

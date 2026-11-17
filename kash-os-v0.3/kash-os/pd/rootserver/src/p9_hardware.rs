@@ -478,6 +478,15 @@ pub unsafe fn run_phase_p9(
         dma_tier, trust_tier, entropy_tier, cells_tier
     );
 
+    // Explicit D1 Capability Probing & Fallback Audit Logging
+    println!("[capability] TPM2: {} -> fallback: {}", if acpi.tpm2_present { "present" } else { "absent" }, if acpi.tpm2_present { "hardware PCR banks" } else { "software root of trust with prompt-derived secret" });
+    println!("[capability] VT-x: {} -> fallback: {}", if cpu.has_vtx { "present" } else { "absent" }, if cpu.has_vtx { "hardware VMCS execution" } else { "native isolated cells only (no nested VMs)" });
+    println!("[capability] IOMMU: {} -> fallback: {}", if iommu_active { "present" } else { "absent" }, if iommu_active { "hardware IOPageTable isolation" } else { "software bounce buffers (software DMA containment)" });
+    println!("[capability] Secure Boot: unverified -> fallback: measured boot via kernel hash + PCR log");
+    println!("[capability] AES-NI: {} -> fallback: {}", if cpu.has_aesni { "present" } else { "absent" }, if cpu.has_aesni { "hardware AES-NI instructions" } else { "pure-software ChaCha20-Poly1305 / software AES" });
+    println!("[capability] RDRAND: {} -> fallback: {}", if cpu.has_rdrand { "present" } else { "absent" }, if cpu.has_rdrand { "hardware RDRAND" } else { "RDSEED / TSC jitter entropy accumulator" });
+    println!("[capability] APIC: active -> fallback: PIC 8259 legacy routing");
+
     println!(
         "[MILESTONE P9] Real PC hardware support, tiered drivers, PCI/ACPI probe, TPM2 RootOfTrust, and entropy: SUCCESS"
     );

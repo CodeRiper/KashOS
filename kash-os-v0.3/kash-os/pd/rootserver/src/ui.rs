@@ -93,7 +93,7 @@ pub unsafe fn run_milestone_m6(
     }
 
     let ram_mib = pd_rt::proto::unpack_ram_mib(boot_info_word);
-    let ui_heap_2m = if ram_mib == 0 || ram_mib >= 440 { 24 } else { 14 };
+    let ui_heap_2m = if ram_mib == 0 || ram_mib >= 440 { 24 } else if ram_mib <= 128 { 3 } else { 14 };
 
     let ui_cfg = SpawnConfig {
         name: "ui-pd",

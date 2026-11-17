@@ -1,0 +1,22 @@
+=================================================================
+  KASHOS PART D3: SEL4 SMP MULTICORE VERIFICATION REPORT
+  Generated: 2026-11-17T09:54:25.382764+00:00
+  Status: PASS
+=================================================================
+
+Multicore Configuration Details:
+  QEMU Cores:                  2 (-smp 2)
+  seL4 Kernel Node Limit:      CONFIG_MAX_NUM_NODES = 2
+  Kernel Binary Path:          C:\Users\Akash.J\Documents\Os Kash Try\build-sel4-eval-smp\kernel.elf
+  Kernel Binary Size:          2,955,184 bytes
+
+Assertions Summary:
+PASS: D3: ACPI detected 2 physical CPU cores
+PASS: D3: seL4 SMP initialized Node #0 with APIC ID 0
+PASS: D3: seL4 SMP initialized Node #1 with APIC ID 1
+PASS: D3: Rootserver reports multicore Num Nodes = 2
+PASS: D3: SMP multicore boot log captured
+
+Total assertions: 5
+Passed: 5
+Failed: 0

@@ -155,6 +155,8 @@ pub unsafe fn run_milestone_m4(
         134usize // 268 MiB for 256 MiB Argon2id tier
     } else if ram_mib >= 440 {
         36usize // 72 MiB for 64 MiB Argon2id tier
+    } else if ram_mib <= 128 {
+        4usize // 8 MiB for 4 MiB low-RAM tier
     } else {
         12usize // 24 MiB for 16 MiB reduced tier
     };

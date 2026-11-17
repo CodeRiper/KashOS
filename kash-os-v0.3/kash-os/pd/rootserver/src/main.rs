@@ -544,8 +544,9 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             unsafe { elf_spawn::ensure_root_high_vspace(untyped_cap, &mut dest_slot, ipc) },
             "Failed to initialize high VSpace scratch/DMA mappings"
         );
+        let root_heap_pages = if ram_mib <= 128 { 2 } else { 4 };
         let (heap_base, heap_bytes) = unwrap_or_halt!(
-            unsafe { elf_spawn::map_root_heap_2m(untyped_cap, 4, &mut dest_slot, ipc) },
+            unsafe { elf_spawn::map_root_heap_2m(untyped_cap, root_heap_pages, &mut dest_slot, ipc) },
             "Failed to map rootserver Argon2id/KashFS heap"
         );
         unsafe {

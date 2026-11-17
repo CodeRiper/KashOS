@@ -1254,9 +1254,13 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 pass_buf[pass_len] = ch;
                 pass_len += 1;
             }
+            let t_k0 = unsafe { core::arch::x86_64::_rdtsc() };
             prompt_status = PromptStatus::Waiting;
             draw_prompt_box(&mut fb, meta, install_stage, pass_len, sc, prompt_status);
+            let t_k1 = unsafe { core::arch::x86_64::_rdtsc() };
+            let k_us = if tsc_mhz > 0 { (t_k1.saturating_sub(t_k0)) / (tsc_mhz as u64) } else { 0 };
             println!("[ui-pd] key scancode=0x{:02x} len={} (char not logged)", sc, pass_len);
+            println!("[bench] input_latency_us={}", k_us);
         }
     }
 }

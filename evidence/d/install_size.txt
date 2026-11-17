@@ -1,0 +1,27 @@
+=================================================================
+  KASHOS PART D6: DISK FOOTPRINT & INSTALL SIZE REPORT
+  Generated: 2026-11-17T09:50:52.438734+00:00
+  Status: PASS
+=================================================================
+
+Distribution Size Accounting:
+  Disk image size:             134,217,728 bytes (128.00 MiB)
+  Budget limit:                536,870,912 bytes (512.00 MiB)
+  Disk Budget utilization:     25.00%
+
+Runtime Binary Components:
+  BOOTX64.EFI (UEFI stage):    54,784 bytes
+  kernel.elf (seL4 kernel):    2,857,568 bytes
+  rootserver.elf (bundle):     5,607,936 bytes
+  Total executable payload:    8,520,288 bytes (8.13 MiB)
+  Payload Budget limit:        33,554,432 bytes (32.00 MiB)
+
+Assertions Summary:
+PASS: D6: Complete OS disk image <= 512 MiB budget
+PASS: D6: Runtime code & kernel payload <= 32 MiB budget
+PASS: D6: Bootable disk image size non-zero
+PASS: D6: Rootserver ELF size valid
+
+Total assertions: 4
+Passed: 4
+Failed: 0

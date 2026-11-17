@@ -1,0 +1,123 @@
+{
+  "timestamp": "2026-11-17T09:58:33.955651+00:00",
+  "runs_count": 5,
+  "stats": {
+    "scrub_mb_s": {
+      "min": 183.0,
+      "median": 355.0,
+      "max": 551.0
+    },
+    "panic_wipe_ms": {
+      "min": 6.7,
+      "median": 9.6,
+      "max": 19.1
+    },
+    "argon2_ms": {
+      "min": 4808.0,
+      "median": 7395.0,
+      "max": 8112.0
+    },
+    "unlock_total_ms": {
+      "min": 4820.0,
+      "median": 7407.0,
+      "max": 8124.0
+    },
+    "frame_ms": {
+      "min": 3.6,
+      "median": 5.9,
+      "max": 7.0
+    },
+    "input_latency_us": {
+      "min": 4027,
+      "median": 5656,
+      "max": 7762
+    },
+    "storage_pd_restart_us": {
+      "min": 25586,
+      "median": 43559,
+      "max": 53226
+    },
+    "net_pd_restart_us": {
+      "min": 19874,
+      "median": 31866,
+      "max": 43265
+    },
+    "boot_to_prompt_s": {
+      "min": 17.14,
+      "median": 25.44,
+      "max": 28.55
+    }
+  },
+  "raw_runs": [
+    {
+      "run_idx": 1,
+      "scrub_mb_s": 484.0,
+      "panic_wipe_ms": 7.6,
+      "argon2_ms": 8112.0,
+      "argon2_mem_kib": 65536,
+      "argon2_t": 3,
+      "unlock_total_ms": 8124.0,
+      "frame_ms": 5.7,
+      "input_latency_us": 4659,
+      "storage_pd_restart_us": 52461,
+      "net_pd_restart_us": 33517,
+      "boot_to_prompt_s": 28.55
+    },
+    {
+      "run_idx": 2,
+      "scrub_mb_s": 183.0,
+      "panic_wipe_ms": 10.9,
+      "argon2_ms": 6949.0,
+      "argon2_mem_kib": 65536,
+      "argon2_t": 3,
+      "unlock_total_ms": 6961.0,
+      "frame_ms": 7.0,
+      "input_latency_us": 7762,
+      "storage_pd_restart_us": 36082,
+      "net_pd_restart_us": 31866,
+      "boot_to_prompt_s": 26.28
+    },
+    {
+      "run_idx": 3,
+      "scrub_mb_s": 551.0,
+      "panic_wipe_ms": 6.7,
+      "argon2_ms": 7435.0,
+      "argon2_mem_kib": 65536,
+      "argon2_t": 3,
+      "unlock_total_ms": 7447.0,
+      "frame_ms": 5.9,
+      "input_latency_us": 5656,
+      "storage_pd_restart_us": 53226,
+      "net_pd_restart_us": 43265,
+      "boot_to_prompt_s": 25.44
+    },
+    {
+      "run_idx": 4,
+      "scrub_mb_s": 231.0,
+      "panic_wipe_ms": 19.1,
+      "argon2_ms": 7395.0,
+      "argon2_mem_kib": 65536,
+      "argon2_t": 3,
+      "unlock_total_ms": 7407.0,
+      "frame_ms": 6.7,
+      "input_latency_us": 4027,
+      "storage_pd_restart_us": 25586,
+      "net_pd_restart_us": 19874,
+      "boot_to_prompt_s": 20.99
+    },
+    {
+      "run_idx": 5,
+      "scrub_mb_s": 355.0,
+      "panic_wipe_ms": 9.6,
+      "argon2_ms": 4808.0,
+      "argon2_mem_kib": 65536,
+      "argon2_t": 3,
+      "unlock_total_ms": 4820.0,
+      "frame_ms": 3.6,
+      "input_latency_us": 7257,
+      "storage_pd_restart_us": 43559,
+      "net_pd_restart_us": 27497,
+      "boot_to_prompt_s": 17.14
+    }
+  ]
+}

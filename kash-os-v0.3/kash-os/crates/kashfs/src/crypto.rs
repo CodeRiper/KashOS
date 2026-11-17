@@ -83,6 +83,8 @@ impl KdfParams {
             (Self { mem_kib: 256 * 1024, iters: 3, lanes: 1 }, false)
         } else if ram_mib >= 440 {
             (Self { mem_kib: 64 * 1024, iters: 3, lanes: 1 }, false)
+        } else if ram_mib <= 128 {
+            (Self { mem_kib: 4 * 1024, iters: 4, lanes: 1 }, true)
         } else {
             (Self { mem_kib: 16 * 1024, iters: 4, lanes: 1 }, true)
         }
