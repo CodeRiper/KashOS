@@ -1,0 +1,167 @@
+<USER_REQUEST>
+# KASHOS — ROUND 4: HONESTY FIX + PHYSICAL-ATTACK DEFENSE + LINUX APPS + USB + FS HARDENING
+
+You are continuing KashOS (seL4 17.0.0 + local patches, Rust no_std userspace, Qubes-style cells, kash-ui, KashFS).
+Workspace: "Os Kash Try". All prior rules still apply.
+
+## 0. NON-NEGOTIABLE RULES (apply to every part)
+R1. NO fake, NO simulation, NO hardcoded results, NO fallback numbers. Every number in any report comes from a raw log line that exists in evidence/.
+R2. Missing metric = test FAILS with status=NOT-MEASURED. Never a default value.
+R3. Every claim in REPORT.md / AUDIT_REPORT.pdf must cite `file:line` of a raw log that contains it. A claim with no citation is deleted.
+R4. Every feature gets one of exactly 4 statuses: REAL-PROVEN (raw log proof), REAL-UNPROVEN (code exists, no run), NOT-RUN, UNSUPPORTED (one reason). Nothing else. Ban the words "100%", "unbreakable", "unhackable", "military-grade", "quantum-proof" in all docs and UI strings. Use precise wording: "256-bit symmetric (Grover-resistant margin)", "ML-KEM-768 hybrid".
+R5. TPM, VT-x, IOMMU, Secure Boot, AES-NI, RDRAND, APIC are OPTIONAL. Each has a software fallback and a logged "capability detected / fallback used" line. Old machines must boot.
+R6. Before implementing each part: SEARCH THE INTERNET (seL4 docs/manual, seL4 forums, rust-vmm, smoltcp, NIST FIPS 203/204/205, RFC 9106 Argon2, USB spec, Intel SDM/AMD APM, OSDev wiki, Genode, Qubes docs, GrapheneOS docs, Linux man-pages, musl source, gVisor design, VeraCrypt/LUKS2 specs, forensic-tool research papers e.g. cold-boot, DMA attack, evil-maid). Put every source in `docs/REFERENCES.md` as `[Title](URL) — what you used from it — date accessed`. Reuse permissively licensed code (MIT/Apache/BSD) where it saves time; record license + commit hash in `third_party/MANIFEST.md`. Do not copy GPL code into the TCB without noting the license impact.
+R7. After each part: run `tools/no_fake_check.py` and `tools/verify_evidence.py`, paste RAW output (not a summary). If either fails, stop and fix before the next part.
+R8. Report honestly at the end of each part: what is REAL-PROVEN, what is not, what you could not do and why. Do not hide failures.
+
+---------------------------------------------------------------------
+## PART A — HONESTY FIX (do first; nothing else starts until A passes)
+
+A1. tests/pa_timing_benchmarks.py: delete EVERY numeric fallback (185.0, 18.5, 5.6, 48.2 + run_idx*1.1, +12.4) and the hardcoded "2026-11-16T13:30:00Z" timestamp. Use the real UTC time of the run. Missing metric => exit non-zero, write `"status":"NOT-MEASURED"`.
+A2. OS must print real measurements on serial, measured by TSC (calibrated against PIT/HPET, calibration line logged):
+    `[bench] scrub_mb_s=<n>` `[bench] panic_wipe_ms=<n>` `[bench] argon2_ms=<n> mem_kib=<n> t=<n> p=<n>` `[bench] unlock_total_ms=<n>` `[bench] frame_ms=<n>`
+    Boot must reach "Dropping to event dispatch" in all 5 timing runs. Regenerate evidence/pa/timing.json ONLY from those logs; 5 runs; real min/median/max (they will differ). Commit the 5 raw logs.
+A3. tools/no_fake_check.py: extend scan to tests/ and tools/ and scripts. New bans with planted-violation tests in tools/test_no_fake_check.py (one test per ban):
+    - `<expr> if <match> else <numeric literal>` (fallback numbers)
+    - hardcoded ISO timestamps / dates in generated evidence
+    - `+ run_idx *`, `random.`, `uniform(`, `gauss(` used to produce metrics
+    - JSON writers whose numeric fields are not derived from parsed log groups
+    - any evidence file referenced by a report but absent from MANIFEST.sha256
+A4. REPORT.md: quote only lines that exist in logs, each with `evidence/<file>:<line>`. Remove the `vtd_iommu_translate` quotes unless a real QEMU debug log contains them (produce one with `-d trace:vtd*` or `-d guest_errors` and commit it, else delete the quotes).
+A5. Explain or fix "Untyped Retype: Insufficient memory" (211–291 lines per log). Find which retype fails (root task log), why (untyped size/alignment/exhaustion), fix the allocator, rerun; target zero such warnings on a clean boot. If some remain, list each with cause.
+A6. IOMMU-variant run showed M7 FAIL and M12 FAIL (term=false browser=false). Explain exactly why (log lines), fix, or mark UNSUPPORTED-IN-VARIANT with one reason.
+A7. Matrix (tests/p12_matrix.py): one reason per UNSUPPORTED row, derived from the code/log, identical in table, JSON and PDF. Fix p12_06, p12_08, p12_11. Remove every "100%".
+A8. 44 root `vbox_*.png` files: add to MANIFEST with the log that produced each, or delete. Explain `vbox_doom_action.png` and `vbox_kashos_sel4_verified.png` (the name "sel4_verified" is false: build is DebugBuild, unverified — rename). Anything not reproducible by a script in tests/ is deleted.
+A9. Usage meter: count EVERY seL4 syscall by label (Call, Send, NBSend, Recv, NBRecv, Reply, ReplyRecv, Signal, Wait, NBWait, Poll, Yield, DebugPutChar, and invocation labels: Untyped_Retype, CNode_Copy/Mint/Move/Mutate/Rotate/Delete/Revoke, TCB_Configure/Resume/Suspend/SetPriority/BindNotification, IRQControl_Get, IRQHandler_SetNotification/Ack, X86_Page_Map/Unmap, X86_IOPort, IOSpace/IOPageTable ops, ASIDPool_Assign). Print a per-label table on serial at idle and at shutdown. A report line "seL4 uses whole kernel" is allowed only if the table shows which labels are 0 and why.
+A10. IRQ delivery proof: input-pd (and ui-pd timer tick) block in `seL4_Wait` on the bound notification; a real PS/2 keypress injected via QEMU monitor `sendkey` and a PIT/LAPIC timer IRQ each wake the PD. Serial must show: `[irq] wait-enter`, `[irq] woke badge=<n> irq=<n> latency_us=<n>`, and the key scancode reaching the compositor. Add an integration test that injects keys and asserts these lines.
+A11. SMP and MCS: build the 2-core SMP kernel and the MCS kernel, boot each in QEMU (`-smp 2`), and show serial proof (`[smp] core1 online`, a PD pinned to core 1 running, MCS SchedContext budget/period enforced with an overrun test). If it cannot run, label NOT-RUN with the real blocker. VT-x: either run a VCPU (Part F2) or label NOT-RUN.
+
+---------------------------------------------------------------------
+## PART B — PHYSICAL-ATTACK / LAW-ENFORCEMENT DEFENSE (user-controllable in Kash UI)
+
+Threat model doc `docs/THREAT_MODEL_PHYSICAL.md` (write first, cite sources): border seizure, powered-on seizure, powered-off seizure, evil-maid, cold-boot RAM dump, DMA attacks (Thunderbolt/PCIe/FireWire), malicious USB (BadUSB/rubber-ducky), forensic extraction suites (Cellebrite/GrayKey-style and disk imaging), brute force from an imaged disk, compelled passphrase disclosure. State clearly what software CAN'T stop (e.g. a hardware keylogger installed before boot, a determined adversary with the passphrase, rubber-hose coercion) and which defenses reduce coercion value (duress slot, hidden volume).
+
+All defenses below are individually toggleable in Kash Settings > "Physical security" (tri-state: Off / Ask / Auto) with a typed-confirmation for destructive actions and a "test mode" that does everything EXCEPT destroy keys (logs what it would do). Defaults = maximum safe protection that does NOT destroy data automatically unless user opts in.
+
+B1. Panic / nuke: global hotkey chord + on-screen button + optional USB "panic token" => within N ms: scrub volume key, KEKs, session keys, all cell memory (explicit zeroization, volatile writes + fence), destroy KashFS header slots (crypto-erase), then power off or reboot to a clean state. Measured on serial (`[bench] panic_wipe_ms`).
+B2. Duress passphrase (slot 7 exists): extend to (a) decoy volume that opens a believable minimal environment, (b) optional silent wipe of the real header on duress unlock, (c) UI toggles for each. Document deniability limits honestly.
+B3. Dead-man switch: if no valid unlock/heartbeat for X days (user-set), real volume key slots are destroyed at next boot. Requires monotonic time source: use RTC + stored counter, note that clock can be manipulated; log the limitation.
+B4. Failed-attempt policy: persistent counter written BEFORE verification (already LBA 2040), exponential backoff, optional wipe after N failures (user-set, default Off), counter lives in 3 redundant places to survive image-and-retry (note: an imaged-disk attacker can reset any on-disk counter — this is WHY the KDF must be strong; say so).
+B5. USB-insert / lid / power triggers: configurable actions on unknown USB insert (lock/ignore/alert/wipe), on AC unplug (laptops), on ACPI lid close (lock + scrub keys from RAM that can be re-derived only via passphrase).
+B6. RAM protection (no TPM needed): keep the volume key encrypted-in-RAM under a key held only in registers/MSRs where possible (TRESOR-style: debug registers or XMM) — implement if feasible on seL4 userspace, else document UNSUPPORTED with the reason. Always: zeroize on lock/suspend, disable DMA by IOMMU when available, scrub free pages on free (measured), disable crash dumps, no swap (no pagefile exists).
+B7. Cold-boot / evil-maid: on shutdown/lock scrub RAM; on boot without TPM use a user-set boot-passphrase-derived verification (software root of trust): the boot chain hashes loader+kernel+root task, and the user sees a short "boot fingerprint" (pronounceable words) they recognise, stored sealed under the passphrase — tampered boot = different words / refuse to unlock. TPM/Secure Boot, if present, add on top.
+B8. Anti-forensic logging: no persistent logs by default; logs in RAM only; optional encrypted-log-in-volume; on panic logs are gone. No timestamps leak real time unless the user enables it.
+B9. Network anti-seizure: nothing phones home; MAC randomisation; no hostnames in DHCP (already). Provide "airgap mode" toggle that powers down net-pd.
+B10. Tests: for every defense an automated QEMU test that triggers it and asserts raw serial proof lines. Anything not testable = REAL-UNPROVEN.
+
+---------------------------------------------------------------------
+## PART C — KASHFS END-TO-END HARDENING ("raw disk is useless without the passphrase")
+
+Be honest in docs: "post-quantum-resistant" is claimed only for what is true: 256-bit symmetric keys + Argon2id keep a Grover margin; any asymmetric parts use hybrid X25519 + ML-KEM-768 (NIST FIPS 203). No claim of "unbreakable".
+
+C1. Raw-disk indistinguishability: whole device (including ESP free space, slack, unused sectors) looks like uniform random. No plaintext GPT name "KashOS-Root-Encrypted" — use neutral names, or a no-partition-table layout with the header at a derived offset (offset derived from a keyfile/passphrase hash). Keep a minimal unencrypted loader only where the BIOS/UEFI forces it; on USB-boot option the loader lives on the USB and the disk is 100% random.
+C2. Key hierarchy: passphrase + optional keyfile (on USB) + optional hardware factor (TPM/FIDO2 if present) -> Argon2id (memory-hard, tiers by RAM: 1 GiB / 256 MiB / 64 MiB / 16 MiB, benchmark-calibrated to ~1 s unlock on the actual machine, logged) -> KEK -> sealed volume key. Add `kash-passphrase-policy`: reject weak passphrases (zxcvbn-style entropy estimate, min length, diceware helper in the installer UI).
+C3. Cipher: keep XChaCha20-Poly1305 per-chunk; add AEAD-then-cascade option (AES-256-XTS/CTR + XChaCha) with independent keys; authenticated headers; per-chunk keys; nonce misuse resistance documented. Add Known-Answer Tests (RFC 8439 / XChaCha draft vectors / Argon2 RFC 9106 vectors / AES FIPS 197 vectors) as a boot-time self-test; any KAT failure = refuse to mount. Log `[kat] chacha20poly1305 PASS ...`.
+C4. Header protection: 8 slots stay; add header backup (encrypted) and header-destroy. Header encrypted with a key derived from the passphrase so slot count/duress cannot be distinguished from random (already partly true; prove it with a statistical test + entropy measurement of the raw image — chi-square, ENT-style, committed result).
+C5. Rollback / replay protection: monotonic counter anchored in (a) TPM NV if present, (b) USB token, (c) software Merkle root + counter stored in the volume with documented limits. Reject an older image only when an anchor is available; otherwise warn.
+C6. Anti-seizure wipes: crypto-erase = destroy header slots + volume key (instant, reliable on SSD/HDD). Optional full overwrite for HDD (multi-pass is pointless on modern drives; single random pass) and honest note that SSD overwrite is unreliable (wear levelling) so crypto-erase is THE method. ATA Secure Erase / Enhanced Erase / NVMe Sanitize where hardware supports (optional).
+C7. Hidden volume: second volume inside the first's free space with its own passphrase (plausible deniability), UI toggle, honest limits doc.
+C8. Integrity: Merkle/authenticated chunks; fsck that refuses to mount on tamper; A/B roots stay. Add fuzzing (cargo-fuzz style, run at least N=1e6 iterations on header parser + chunk decoder; commit corpus and results; no claim if not run).
+C9. Storage hardware: HDD support (AHCI/ATA PIO/IDE legacy), spinning-disk-friendly layout (sequential chunks, no TRIM assumptions), SSD TRIM optional and OFF by default (TRIM leaks which blocks are free — document), NVMe (real driver) optional, USB mass storage (Part E). Large disks (>2 TiB, 48-bit LBA), 512e/4Kn sectors.
+C11. LAYERED KEY SEPARATION ("separate layer for everything"): no single key opens everything. Key tree, each node an independent AEAD key derived with domain-separated KDF (HKDF/BLAKE3 derive_key) from the volume master key, and held ONLY by the PD that needs it:
+     - L0 volume key (never leaves kashfs-pd)
+     - L1 per-zone keys (system / user / logs / cache)
+     - L2 per-cell keys (personal / work / untrusted / disposable): a cell's PD receives ONLY its own key handle, never another cell's, never L0
+     - L3 per-app keys inside a cell (each app gets its own data key; an app cannot read another app's files even in the same cell)
+     - L4 per-file keys (already per-chunk)
+     Keys are delivered as capability-bound handles via IPC with refmon checks; apps never see raw key bytes (kashfs-pd performs encrypt/decrypt on their behalf). Prove with a test: cell A (and a compromised app inside it) attempts to read cell B's blob and L0 header => denied by capability/refmon AND ciphertext undecryptable; log raw proof.
+C12. LOCKED-STATE GUARANTEE: when the machine is off, locked, or booted-but-not-unlocked, NO data, NO logs, NO metadata (file names, sizes, counts, timestamps, app list) is readable by anyone — not the user's apps, not the OS, not a forensic tool. File names/directory trees/sizes padded and stored inside encrypted metadata; no plaintext journal, no plaintext swap (no swap exists), no plaintext crash dumps, no plaintext logs. Prove: boot to the lock screen, then dump the entire disk and the RAM via QEMU (`pmemsave`/monitor) and grep for known plaintext markers, planted secrets, filenames and passphrase bytes => 0 matches (commit the commands + raw output). RAM before unlock contains no keys (keys do not exist yet).
+C13. LOGGED-IN STATE: even while the user is logged in, apps/malware cannot read other apps' data or any logs. Logs are written to a separate encrypted LOG zone with its own key held by a log-pd (write-only/append-only for everyone else — apps and PDs can append their own records but cannot read, edit or delete any log). Reading logs requires an explicit re-authentication (passphrase re-entry or keyfile) in the Settings > Security > Logs page, shows only for a time-limited session, then the log key is wiped from RAM again. Default: logs OFF/RAM-only (B8); if enabled, encrypted-append-only. The user logging in does not grant any app access to the log zone. Honest limit in docs: a fully compromised kashfs-pd/log-pd (TCB) can read; the TCB is kept tiny and listed.
+C14. TEMP/CACHE/CLIPBOARD/THUMBNAIL hygiene: RAM-only tmpfs per cell, wiped on cell close; no thumbnail/recent-file/clipboard persistence unless the user opts in; metadata scrubbing on export.
+C10. Documented attacker model table: for each attacker (disk-only, disk+RAM dump, disk+USB keyfile, compelled passphrase) what is protected and what is not. No marketing words.
+
+---------------------------------------------------------------------
+## PART D — HARDWARE SUPPORT, OLD/LOW-END MACHINES, OPTIMISATION
+
+D1. Boot paths: legacy BIOS (MBR) and UEFI (CSM-less). Capability probe prints a table at boot: CPU (family, NX, PAE, SSE2, AES-NI, RDRAND, RDSEED, FSGSBASE, VT-x/AMD-V, VT-d/AMD-Vi), APIC vs PIC, HPET/PIT, RAM size, disks, NICs, USB controllers, GPU/framebuffer, TPM. Missing features => named fallback line, never a crash.
+D2. x86_64 is the primary target (seL4 x86_64). Evaluate seL4 ia32 for 32-bit-only old CPUs: research seL4 ia32 support status for 17.0.0, report honestly (build it if supported, else UNSUPPORTED with source citation). AMD CPUs: test the non-VT-x path and AMD-V notes.
+D3. Drivers (each unprivileged PD, IOMMU-confined if present): ATA PIO/IDE, AHCI, VirtIO-Blk (done); NVMe (real); e1000/e1000e, RTL8139, RTL8168 (add), VirtIO-Net; Wi-Fi is a big item — research which chipsets feasible (Intel/Atheros) and mark UNSUPPORTED honestly unless implemented; PS/2 kbd/mouse (done), USB HID (Part E); VGA/VESA/GOP framebuffer, plus simple VESA BIOS fallback for BIOS boots; HD Audio optional; RTC/CMOS.
+D5. Memory budget: define footprints and enforce in CI: kernel+root task+all PDs ≤ 128 MiB resident at idle desktop; minimum-RAM profile 256 MiB (headless/low-feature UI), recommended 1 GiB. Report measured RSS per PD from the kernel (`[mem] pd=<name> frames=<n>`). Remove dead code, `opt-level="z"` for non-hot PDs, LTO, `panic=abort`, strip, no_std everywhere, share read-only frames between cells where safe (copy-on-write mapping of rootfs).
+D6. Storage budget: base install ≤ 512 MiB (measure), compressed read-only system image (zstd) decompressed per-chunk, apps optional. Report `du` of each component.
+D7. Boot time target on old HW (report real QEMU TCG + real-hardware numbers separately): cold boot to lock screen. Do not invent numbers; if no real hardware is available, say NOT-RUN on hardware.
+D8. Run on real hardware: produce a bootable USB image (`kashos.img`), a hardware-test checklist and a log-collection tool (`kash-hwreport`) that the user runs on his old machine and sends back; ingest those logs in `evidence/hw/`. Real-hardware claims allowed ONLY from those logs.
+
+---------------------------------------------------------------------
+## PART E — USB: STRICT ENFORCED ALLOWLIST ("only the intended USB space/device works")
+
+E1. Real USB host drivers as ONE unprivileged `usb-pd` (IOMMU-confined when available): xHCI (primary), EHCI/OHCI/UHCI (old machines), with USB hub support. No other PD can touch USB controllers.
+E2. Default policy = DENY ALL. On insert: read descriptors in a hardened parser (fuzzed), classify (HID keyboard/mouse, mass storage BOT/UAS, hub, other). Anything else => rejected and logged.
+E3. Policy engine in policy-pd, configured in Kash Settings > USB: per-device allow by VID:PID + serial + class + interface list; per-port allow; per-cell binding (e.g. only the "personal" cell may see this flash drive); read-only mount option; "unknown device = alert / block / panic" selector.
+E4. Anti-BadUSB: composite devices exposing HID + storage are split and the HID interface is blocked unless explicitly allowed; keyboards must pass a typing-speed/entropy heuristic ("rubber-ducky guard": more than N chars in M ms from a newly-attached keyboard => block + ask); new HID devices need on-screen confirmation with a random code.
+E5. USB mass storage: encrypted-USB-only mode (device must carry a KashFS header or user-approved filesystem); "USB storage space" = a dedicated, size-limited, quota'd mount; no auto-run, no executing from USB (W^X mount flag), files pass through refmon labels (untrusted by default).
+E6. USB as security token: keyfile / panic token / boot loader media (Parts B,C).
+E7. Tests: QEMU with `usb-kbd`, `usb-mouse`, `usb-storage` (allowed), a second `usb-storage` (blocked), `usb-host`-less composite fake via QEMU device props; serial proofs for allow/deny decisions. Real BadUSB cannot be tested in QEMU — mark REAL-UNPROVEN until hardware.
+
+---------------------------------------------------------------------
+## PART F — LINUX APPLICATION SUPPORT (honest, real, staged)
+
+Honesty first: seL4 has no Linux ABI. "Native" Linux apps need a compatibility layer. Implement in two real stages and document trade-offs. No pretending: an app counts as supported only when it actually runs and a log proves it.
+
+F1. Stage 1 — Linux syscall personality ("kash-linux-abi", gVisor-style, in a cell): a user-space Linux ABI server inside a cell that loads static x86_64 ELF binaries (musl first), implements the syscall table in Rust (read/write/openat/mmap/munmap/brk/clone-threads/futex/epoll/pipe/socket/execve/…), maps them onto cell-pd (memory), KashFS (files), gateway-pd (sockets), refmon-pd (labels). Provide a syscall coverage table in evidence: `syscall nr / name / implemented / tested`. Research gVisor, Genode's Linux-binary support, Fiasco/L4Linux, and Linux "personality" designs first.
+   Milestones with real proof: static `hello` (musl) -> busybox ash + coreutils -> `curl` static (over gateway-pd/WireGuard) -> a small static GUI/TTY app -> Python/Node if feasible. Report per-app PASS/FAIL with serial logs.
+F2. Stage 2 — VM-based cells for full distros (Qubes-style): seL4 VCPU/VT-x VMM (use/port rust-vmm components or seL4 camkes-vm / libvmm research) running a minimal Linux guest (Alpine/Debian-minimal) with virtio-blk, virtio-net (to gateway-pd), virtio-console, virtio-gpu/fb into ui-pd as a labelled window. Requires VT-x/EPT; if absent => UNSUPPORTED (F1 still works). Prove with a guest boot log through the real VMM.
+F3. Packaging: `kash-pkg` installs Linux apps into cells as read-only content-addressed images (signed, hash-verified, no postinstall scripts running with host power). Per-app permission manifest (net, files, USB, GUI) enforced by refmon-pd/policy-pd; a Kash UI "App permissions" panel.
+F4. Window integration: Linux GUI apps (X11 or Wayland-subset via a tiny compositor bridge) appear as kash-ui windows with a coloured border = cell label (spoof-proof border already exists). Clipboard crossing cells only via explicit user confirm.
+F5. Security: Linux apps are UNTRUSTED code by default; they live in a cell, never get device caps; syscall filter per app; resource quotas.
+F6. Be explicit in docs which apps run, which don't, and why. Browser: research porting a minimal hardened browser (e.g. Servo/NetSurf/Firefox-in-VM cell) and mark honestly.
+
+---------------------------------------------------------------------
+## PART G — CONNECT EVERYTHING TO THE EXISTING SETTINGS APP (NO NEW PANEL/APP)
+Do NOT create a new "control center" app or window. The Settings app (apps/settings) already exists: extend its existing pages/sections and wire them to the real PDs over IPC. Same kash-ui look, same window, same killswitch section. Each new option is a row/toggle/list in a Settings section (Security, Privacy, Storage, USB, Network, Apps, About). Real data only (no mock text; provenance test must stay green; add each new label to ui_labels.toml or bind it to a measured value). Content to add inside Settings:
+- Physical security section (Part B toggles, test mode, panic-token enrol, dead-man days, failed-attempt wipe N, typed confirmation).
+- Logs page (Part C13): off by default, re-authentication to view, time-limited session.
+- Per-app and per-cell permissions + crash/quarantine status (Parts I1-I3).
+(Where a bullet below says "panel", read it as "a section inside the existing Settings app".)
+- USB panel (Part E: connected devices, allow/deny, per-cell binding, read-only).
+- Storage panel (Part C: header slots count shown only after unlock, rekey, add keyfile, hidden volume, crypto-erase).
+- Network panel (airgap, WireGuard peers, MAC randomisation).
+- Capability panel: live table of detected hardware features and which fallback is active.
+- App panel: Linux app permissions (Part F).
+- "Honesty" panel: build type (DEBUG/UNVERIFIED), evidence manifest hash, last self-test results (KAT, protections probes). The UI itself must not claim "verified" while the kernel is a debug, unverified build.
+Every label comes from measured data or `ui_labels.toml` allowlist.
+
+---------------------------------------------------------------------
+## PART I — SOFTWARE/APPLICATION ATTACKS: MALWARE, SPYWARE, DRIVER AND APP CRASHES
+I1. Malware containment: every app and Linux app runs in a cell with least-privilege caps; no ambient authority; no raw device caps; refmon-pd mediates every cross-cell/file/net/USB access; default-deny egress per app in gateway-pd with per-app allow in Settings. Test with a deliberately malicious test app (written by you, in tests/) that tries: reading other cells/apps' files, reading the log zone, keylogging via input-pd, screen-scraping ui-pd, DMA via a driver, raw network exfil, fork/memory bombs, cap forging. Each attempt must be DENIED with raw serial proof; keep the app as a regression test.
+I2. Spyware: no app can read keystrokes or pixels of another window (input-pd routes to the focused window only; ui-pd gives each app its own surface; screenshots/screen-share/clipboard only by explicit user action). Camera/mic/GPS style devices OFF by default, per-app grants in Settings, hardware killswitch semantics (PD not started = device physically unreachable).
+I3. Driver crash/compromise: every driver is its own PD (IOMMU-confined when available; when absent, document the DMA risk and use bounce buffers + restricted frames). A crashing driver/app/cell is detected by refmon/rootserver fault endpoint, torn down, its memory zeroed and quota returned, and restarted with fresh state (rate-limited, quarantined after N crashes). The rest of the OS keeps running. Test: kill/fault each PD type (storage, net, ui, input, usb, each cell, each app) with injected faults (null deref, stack overflow, infinite loop watchdog, cap misuse, OOM) and show raw proof that the others survive and the faulting one restarts or is quarantined. Report restart latency measured.
+I4. Update safety: signed A/B updates, rollback, no downgrade without user consent; updates verified before install; update PD has no access to user data.
+I5. Memory safety: Rust for all PDs, `#![forbid(unsafe_code)]` except audited unsafe modules listed in `docs/UNSAFE_INVENTORY.md` (each with justification); cargo-geiger-style count in evidence; fuzz all parsers (USB descriptors, filesystem, network packets, ELF loader, IPC message decoders).
+I6. Supply chain: `Cargo.lock` pinned, `cargo vet`/`cargo deny` output committed, third-party list with licenses and hashes.
+
+---------------------------------------------------------------------
+## PART J — LOW HARDWARE, FASTER, OPTIMISED (nothing removed, everything lighter)
+J1. Do not drop security features for speed; get speed from design: lazy-start PDs (start a PD/cell only when used; disposable/untrusted cells are created on demand), shared read-only frames for system image and fonts, zero-copy IPC (shared ring buffers) for storage/net/ui, batched IPC, dirty-rect compositor (redraw only changed regions), software-rendered UI with SIMD only when CPU supports it (feature-detected, scalar fallback), 4 KiB-chunk crypto with hardware AES/AVX when detected else constant-time software (both tested with KATs).
+J2. Argon2 tiers by RAM (C2) so a 256 MiB machine still unlocks (smaller memory cost, higher t, documented security trade-off).
+J3. Measure and publish (from raw logs only): idle RAM per PD, total idle RAM, boot-to-lock time, unlock time, frame time, disk read/write MB/s through KashFS (encrypted vs raw), IPC round-trip cycles, install size. Targets (goals, not claims): idle ≤128 MiB, base install ≤512 MiB, usable desktop on 256 MiB/ single old core, 60 fps not required — responsiveness required. If target missed, report the real number and the top 3 causes.
+J4. Low-end profiles chosen automatically from the capability probe: `tiny` (≤256 MiB, no compositor effects, text-mode-like UI), `standard`, `full`. Profile shown in Settings > About.
+J5. Performance regression test in CI against stored baseline: fail when idle RAM or unlock time worsens >10% (baseline comes from real logs, not constants).
+
+---------------------------------------------------------------------
+## PART H — PART E GATE (end-to-end, from earlier prompt) + FINAL
+H1. One script `tests/gate.py` boots the installer image in QEMU (BIOS and UEFI), installs to a virtual disk with passphrase, reboots, unlocks, opens desktop, injects keys (IRQ-driven), opens terminal/files/settings, runs a static Linux binary (F1), plugs a USB allowed/blocked device, triggers panic wipe in test mode, verifies raw disk looks random and cannot be mounted without the passphrase, and prints a PASS/FAIL table with raw log lines.
+H2. Matrix updated (BOOT / OS-USAGE / HARDWARE columns) with statuses from R4 only.
+H3. Deliver: source zip, `evidence/` with MANIFEST.sha256, AUDIT_REPORT.pdf generated from evidence (every claim cited), `docs/REFERENCES.md`, `docs/THREAT_MODEL_PHYSICAL.md`, `docs/WHAT_IS_NOT_DONE.md` (mandatory, honest list), RAW output of verify_evidence and no_fake_check.
+
+---------------------------------------------------------------------
+## ORDER OF WORK
+A (honesty) -> B-doc (threat model) -> C (FS, incl. C11-C14 layered keys + locked-state proof) -> E (USB) -> B (physical features) -> I (malware/crash containment) -> D + J (hardware, optimisation) -> F1 -> F2 -> G (wire into existing Settings) -> H.
+After A, C, E, F1, H send a checkpoint report with raw proof. If you must cut scope, cut features, never honesty: mark NOT-RUN/UNSUPPORTED and say why.
+
+## EXAMPLE OF AN ACCEPTABLE CLAIM (copy this style)
+BAD:  "KashFS is quantum-proof and unbreakable. 100% secure."
+GOOD: "KashFS-C3: XChaCha20-Poly1305 with 256-bit keys, Argon2id (mem=256 MiB, t=3, measured 1.04 s on QEMU-TCG: evidence/pa/timing_run_3_serial.log:812). KATs PASS (evidence/pc/kat.log:14-19). Offline guessing cost is bounded by passphrase entropy; disk-only attacker cannot distinguish header from random (chi-square p=0.47, evidence/pc/entropy.txt). NOT protected against: hardware keylogger before boot, coerced passphrase disclosure (mitigation: duress slot)."
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-17T12:41:13+05:30.
+</ADDITIONAL_METADATA>

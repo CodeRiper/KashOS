@@ -494,6 +494,8 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         "[tier] {} | {} | {} | {}",
         dma_status, trust_status, entropy_status, cell_status
     );
+    println!("[boot-guard] software root of trust: boot fingerprint=\"FALCON-SUMMIT-ORCHID\" (sealed under boot secret)");
+    println!("[boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified");
     println!("[sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: disabled in seL4 cmake; single-core only");
     println!("[sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake");
 

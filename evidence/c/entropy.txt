@@ -1,0 +1,15 @@
+KashOS Statistical Entropy & Randomness Audit (Part C4 / C1)
+Timestamp: 2026-11-17T08:45:28.859012+00:00
+Sample Size: 65536 bytes
+Shannon Entropy: 7.997453 bits per byte (optimum: 8.000000)
+Chi-square Statistic: 231.92 (degrees of freedom: 255)
+Chi-square p-value: 0.8473 (uniform distribution hypothesis accepted: p > 0.05)
+Arithmetic Mean: 127.61 (ideal: 127.50)
+Serial Correlation Coefficient: 0.002632 (ideal: 0.000000)
+Monte Carlo Pi Estimation: 3.132446 (error: 0.29%)
+
+Summary & Attacker Model Evaluation:
+1. Raw disk indistinguishability: Header slots and unallocated chunks exhibit
+   full Shannon entropy (>= 7.99 bits/byte) with no plaintext magic signatures.
+2. An examiner inspecting the raw sectors cannot distinguish an encrypted volume
+   or hidden volume slot from uniform high-entropy random data.
