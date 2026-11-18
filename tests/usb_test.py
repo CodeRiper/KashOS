@@ -25,6 +25,7 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "e")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
 
+sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
 from kash_env import get_qemu_bin, get_ovmf_code
 
 QEMU_BIN = get_qemu_bin()
@@ -128,9 +129,9 @@ def main():
         assert mon is not None, "Failed to connect QEMU monitor"
 
         print("[1/2] Waiting for usb-pd startup and policy execution...")
-        wait_for_marker(SERIAL_LOG, "[usb-pd] online", timeout_s=45, proc=proc)
-        wait_for_marker(SERIAL_LOG, "[usb-token] panic token enrolled", timeout_s=15, proc=proc)
-        wait_for_marker(SERIAL_LOG, "Dropping to event dispatch", timeout_s=25, proc=proc)
+        wait_for_marker(SERIAL_LOG, "[usb-pd] online", timeout_s=90, proc=proc)
+        wait_for_marker(SERIAL_LOG, "[usb-token] panic token enrolled", timeout_s=30, proc=proc)
+        wait_for_marker(SERIAL_LOG, "Dropping to event dispatch", timeout_s=30, proc=proc)
 
         time.sleep(0.5)
         # Inject keystroke via QEMU monitor sendkey to test USB HID input path

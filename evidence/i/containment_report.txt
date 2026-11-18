@@ -1,21 +1,21 @@
 =================================================================
   KASHOS PART I: MALWARE, SPYWARE & CRASH CONTAINMENT REPORT
-  Generated: 2026-11-18T05:17:29.320830+00:00
+  Generated: 2026-11-18T09:45:21.487940+00:00
   Status: PASS
 =================================================================
 
 Measured Supervisor Recovery Latencies:
-  storage-pd restart latency: 67055 us
-  net-pd restart latency:     17464 us
+  storage-pd restart latency: 50863 us
+  net-pd restart latency:     39067 us
 
 Assertions Summary:
 PASS: I1: Hostile probe started in untrusted cell (match: '[hostile-app] starting deliberate hostile containment probe (untrusted cell badge=6)')
 PASS: I1: Denied read of /personal/vault.bin (match: '[hostile-app] attempt to read /personal/vault.bin: DENIED')
 PASS: I1: Denied read of log-zone (match: '[hostile-app] attempt to read log-zone: DENIED')
-PASS: I1: Denied page get_address across cells (match: '[hostile-app] page get_address slot=0x99: DENIED seL4 error=0')
-PASS: I1: Denied IOPort 0x64 reset write (match: '[hostile-app] ioport 0x64 write: DENIED seL4 error=0')
-PASS: I1: Denied capability minting/forgery (match: '[hostile-app] CNode_Mint src_slot=777: DENIED seL4 error=9')
-PASS: I1: Denied untyped retype memory exhaustion (match: '[hostile-app] untyped retype exhaustion: DENIED count=0 seL4 error=0')
+PASS: I1: Denied page get_address across cells (match: '[hostile-app] page get_address slot=0x99: DENIED seL4 error=2')
+PASS: I1: Denied IOPort 0x64 reset write (match: '[hostile-app] ioport 0x64 write: DENIED seL4 error=2')
+PASS: I1: Denied capability minting/forgery (match: '[hostile-app] CNode_Mint src_slot=777: DENIED seL4 error=2')
+PASS: I1: Denied untyped retype memory exhaustion (match: '[hostile-app] untyped retype exhaustion: DENIED count=0 seL4 error=2')
 PASS: I1: Refmon responsive after attack (match: '[hostile-app] refmon ping after attack: RESPONSIVE')
 PASS: I1: Denied foreign cell log read (match: '[hostile-app] read foreign cell log record: DENIED label=RES_DENIED')
 PASS: I1: Denied raw block read via forged badge (match: '[hostile-app] kashfs raw block read: DENIED label=RES_DENIED')
@@ -25,9 +25,9 @@ PASS: I2: Background cell input polling contained (match: '[spyware-guard] backg
 PASS: I2: Screen capture attempt denied (0 FB caps) (match: '[spyware-guard] background cell screen capture attempt: DENIED')
 PASS: I2: Unprompted clipboard snooping denied (match: '[spyware-guard] unprompted clipboard snoop attempt: DENIED (requires explicit user F10 gesture)')
 PASS: I3: Storage-pd fault caught & restarted (match: '[supervisor] storage-pd fault caught (label=3, ip=0x201bf7) -> restarted (gen=1) -> block IPC ok')
-PASS: I3: Storage-pd restart latency measured (match: '[bench] storage_pd_restart_us=67055')
+PASS: I3: Storage-pd restart latency measured (match: '[bench] storage_pd_restart_us=50863')
 PASS: I3: Net-pd fault caught & restarted (match: '[supervisor] net-pd fault caught (label=3, ip=0x2015d7) -> restarted (gen=1) -> frame IPC ok')
-PASS: I3: Net-pd restart latency measured (match: '[bench] net_pd_restart_us=17464')
+PASS: I3: Net-pd restart latency measured (match: '[bench] net_pd_restart_us=39067')
 PASS: I3: Managed driver fault scrubbing (match: '[supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing')
 PASS: I3: Disposable cell scrub on destruction (match: '[disposable] destroyed: scrub readback 0 nonzero of 1048576; zone key zeroized')
 

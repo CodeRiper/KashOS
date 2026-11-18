@@ -100,7 +100,7 @@ def main():
         from create_efi_disk import create_fat32_esp_image
         uefi_img = os.path.join(root_dir, "kashos-uefi.img")
         bootx64 = os.path.join(root_dir, "esp", "EFI", "BOOT", "BOOTX64.EFI")
-        create_fat32_esp_image(bootx64, uefi_img, total_size_mb=128, rootsrv_path=dest2)
+        create_fat32_esp_image(bootx64, uefi_img, total_size_mb=160, rootsrv_path=dest2)
         print(f"Regenerated {uefi_img}")
     except Exception as e:
         print(f"Warning: Could not regenerate kashos-uefi.img: {e}")

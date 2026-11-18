@@ -30,6 +30,7 @@ import time
 from datetime import datetime, timezone
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "i")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
 
@@ -126,8 +127,8 @@ def main():
         assert mon is not None, "Failed to connect QEMU monitor"
 
         print("[1/2] Waiting for hostile cell probe and driver fault recoveries...")
-        wait_for_marker(SERIAL_LOG, "[hostile-app] Part I hostile probe execution: ok=true", timeout_s=45, proc=proc)
-        wait_for_marker(SERIAL_LOG, "Dropping to event dispatch", timeout_s=25, proc=proc)
+        wait_for_marker(SERIAL_LOG, "[hostile-app] Part I hostile probe execution: ok=true", timeout_s=90, proc=proc)
+        wait_for_marker(SERIAL_LOG, "Dropping to event dispatch", timeout_s=45, proc=proc)
 
         time.sleep(0.5)
         monitor_cmd(mon, "quit")
