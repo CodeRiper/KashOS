@@ -75,7 +75,7 @@ impl AhciDriver {
         let ghc = mmio_read32(AHCI_GHC);
         mmio_write32(AHCI_GHC, ghc | (1 << 31));
 
-        // Find first active SATA port
+        // Find first active SATA disk port (SATA_SIG_ATA = 0x00000101)
         let mut found_port: Option<usize> = None;
         for p in 0..32 {
             if (pi & (1 << p)) != 0 {
@@ -83,13 +83,18 @@ impl AhciDriver {
                 let ssts = mmio_read32(p_base + PORT_SSTS);
                 let det = ssts & 0x0F;
                 if det == 3 {
-                    found_port = Some(p);
-                    break;
+                    let sig = mmio_read32(p_base + 0x24); // PORT_SIG
+                    if sig == 0x0000_0101 {
+                        found_port = Some(p);
+                        break;
+                    }
                 }
             }
         }
 
-        let port = found_port.unwrap_or(0);
+        let Some(port) = found_port else {
+            return Err(());
+        };
         self.active_port = port;
         self.port_base = 0x100 + port * 0x80;
 
@@ -228,7 +233,7 @@ impl AhciDriver {
         mmio_write32(self.port_base + PORT_CI, 1);
 
         // Poll for completion
-        for i in 0..1_000_000 {
+        for i in 0..50_000 {
             let ci = mmio_read32(self.port_base + PORT_CI);
             if (ci & 1) == 0 {
                 compiler_fence(Ordering::SeqCst);
@@ -239,7 +244,7 @@ impl AhciDriver {
                 }
                 return Ok(());
             }
-            if i == 999_999 {
+            if i == 49_999 {
                 let tfd = mmio_read32(self.port_base + PORT_TFD);
                 let is = mmio_read32(self.port_base + PORT_IS);
                 let serr = mmio_read32(self.port_base + 0x30);

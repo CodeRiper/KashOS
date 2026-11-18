@@ -1,8 +1,8 @@
 # KashOS Master Regression Gate Report
-Date: 2026-11-18T09:46:33Z
+Date: 2026-11-18T10:40:25Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 
-Summary: PROVEN=29, UNPROVEN=0, UNSUPPORTED=3, NOT-RUN=0
+Summary: PROVEN=33, UNPROVEN=0, UNSUPPORTED=3, NOT-RUN=0
 
 CHECK ID                 | FEATURE / SUBSYSTEM                        | STATUS         | CITATION / REASON
 -------------------------------------------------------------------------------------------------------------------
@@ -17,6 +17,10 @@ A2_TIMING_CALIBRATION    | TSC Calibration against PIT/HPET           | REAL-PRO
 B1_PANIC_WIPE            | Panic Hotkey Key Zeroization (70.1 ms)     | REAL-PROVEN    | evidence/b/physical_security_serial.log:629 ([bench] panic_wipe_ms=70.1)
 B2_RAM_SCRUB             | DRAM Remanence Scrub (253 MB/s)            | REAL-PROVEN    | evidence/b/physical_security_serial.log:613 ([bench] scrub_mb_s=253)
 B3_STRING_PROVENANCE     | Zero Untracked UI String Literals          | REAL-PROVEN    | evidence/pb/provenance.json:5 ("untracked_strings": 0,)
+R6_B1_UEFI_ISO_BOOT      | UEFI DVD-ROM Boot from Hybrid ISO (-cdrom) | REAL-PROVEN    | evidence/iso/iso_report.txt:12 (PASS: B1: UEFI DVD-ROM boot from dist/kashos.iso (-cdrom) reached even)
+R6_B2_UEFI_USB_BOOT      | UEFI USB Disk Boot with GPT/ESP from dist/kashos.img | REAL-PROVEN    | evidence/iso/iso_report.txt:14 (PASS: B2: UEFI USB disk boot from dist/kashos.img reached event dispat)
+R6_B3_RAM_PROFILES       | Low (256MB) & High (4GB) RAM Boot Profile Verification | REAL-PROVEN    | evidence/iso/iso_report.txt:15 (PASS: B3: 256 MiB low-RAM profile booted to event dispatch (evidence/i)
+R6_B4_LEGACY_BIOS        | SeaBIOS Legacy Boot through Milestone M11  | REAL-PROVEN    | evidence/iso/iso_report.txt:17 (PASS: B4: SeaBIOS legacy BIOS booted through Milestone M11 (evidence/i)
 C1_LOCKED_STATE_L0_L4    | Layered Keys L0..L4 Cold-Boot Window Closure | REAL-PROVEN    | evidence/c/locked_state_serial.log:204 ([kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, d)
 C2_PLAUSIBLE_DENIABILITY | VeraCrypt-Style Plausible Deniability (No Magic) | REAL-PROVEN    | evidence/c/locked_state_serial.log:208 ([kashfs-pd] hidden volume: secondary header slot verified at derived o)
 C3_LAYERED_KEY_DERIVATION | Tier-Calibrated Argon2id Key Derivation    | REAL-PROVEN    | evidence/c/locked_state_serial.log:200 ([kat] argon2id PASS (RFC 9106 vector match))

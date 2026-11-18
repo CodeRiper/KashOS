@@ -1,0 +1,120 @@
+{
+  "sbom_version": "1.0.0",
+  "system": {
+    "name": "KashOS",
+    "version": "0.3.0",
+    "architecture": "x86_64",
+    "kernel": "seL4 17.0.0 + local patches, not the formally verified configuration",
+    "reproducible_timestamp": "2026-11-18T10:19:28.975368+00:00",
+    "distribution_modes": [
+      "LIVE (RAM-only, zero disk writes, completely non-persistent)",
+      "INSTALL (Guided encrypted installer, user-typed confirmation)"
+    ]
+  },
+  "deliverables": [
+    {
+      "file": "dist/kashos.iso",
+      "format": "ISO 9660 + El Torito Hybrid ISO",
+      "size_bytes": 73449472,
+      "sha256": "c698cb47cc9b4948f263e5a2e01cf8e9f40a0a755b5ab9e992809127f08396a2",
+      "boot_targets": [
+        "UEFI (OVMF / Physical PC / Apple EFI)",
+        "BIOS (SeaBIOS / CSM)"
+      ]
+    },
+    {
+      "file": "dist/kashos.img",
+      "format": "Raw USB Disk Image (GPT + Protective MBR)",
+      "size_bytes": 167772160,
+      "sha256": "f6bcdac620baeb04fd8a62701cdb9130633f7ce774d2e409b6621757a8d1fb01",
+      "boot_targets": [
+        "Direct USB write (dd) for UEFI and PC/MacBook boot"
+      ]
+    }
+  ],
+  "core_binaries": [
+    {
+      "name": "BOOTX64.EFI",
+      "role": "High-Assurance UEFI Staged Bootloader",
+      "size_bytes": 179712,
+      "sha256": "02a65f2b3735723056f1e5e5c91a852dec0d16126e3f462b7ab78dbb41491918",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "kernel.elf",
+      "role": "seL4 17.0.0 Microkernel",
+      "size_bytes": 2857568,
+      "sha256": "59d5799bd96d36385ca1e73d3f0fcb3fca0a3f3e79886509a58c992aeb16b4e6",
+      "license": "GPL-2.0-only (seL4 kernel)"
+    },
+    {
+      "name": "rootserver.elf",
+      "role": "seL4 Initial Root Task & PD Orchestrator",
+      "size_bytes": 5702144,
+      "sha256": "6560da1b3f50743c6afc7a8fe943d480ae1b2f70af26f6ed9eb807096bdb017d",
+      "license": "MIT/Apache-2.0"
+    }
+  ],
+  "protection_domains": [
+    {
+      "name": "rootserver",
+      "role": "Root Capability Allocator & System Supervisor",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "refmon-pd",
+      "role": "Cross-Domain Security Reference Monitor",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "policy-pd",
+      "role": "Declarative Capability Security Policy Engine",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "kashfs-pd",
+      "role": "Encrypted Multi-Zone Filesystem (unaudited)",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "ui-pd",
+      "role": "Zero-Ambient Authority Compositor (kash-ui)",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "input-pd",
+      "role": "Hardware Input Driver & Anti-Keylogger Guard",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "storage-pd",
+      "role": "Isolated AHCI/NVMe Block Driver",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "net-pd",
+      "role": "Isolated Network Driver & WireGuard Engine",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "gateway-pd",
+      "role": "Airgap & Killswitch Network Gateway",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "usb-pd",
+      "role": "xHCI Controller & Anti-BadUSB Filter",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "cell-pd",
+      "role": "Compartmentalized Application Cell Runtime",
+      "license": "MIT/Apache-2.0"
+    },
+    {
+      "name": "kash-linux-abi",
+      "role": "Static/Dynamic Linux ABI Translation Cell",
+      "license": "MIT/Apache-2.0"
+    }
+  ]
+}

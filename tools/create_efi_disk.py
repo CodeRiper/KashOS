@@ -2,7 +2,7 @@ import struct
 import os
 import sys
 
-def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, kernel_path=None, rootsrv_path=None):
+def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, kernel_path=None, rootsrv_path=None, raw_fat_only=False):
     if not os.path.exists(efi_file_path):
         raise FileNotFoundError(f"EFI file not found: {efi_file_path}")
 
@@ -29,11 +29,15 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
 
     SECTOR_SIZE = 512
     total_sectors = (total_size_mb * 1024 * 1024) // SECTOR_SIZE
-    part_lba_start = 2048  # 1 MiB alignment
-    if total_sectors >= 262144 + 64:
-        part_sectors = 262144 - part_lba_start
+    if raw_fat_only:
+        part_lba_start = 0
+        part_sectors = total_sectors
     else:
-        part_sectors = total_sectors - part_lba_start
+        part_lba_start = 2048  # 1 MiB alignment
+        if total_sectors >= 262144 + 64:
+            part_sectors = 262144 - part_lba_start
+        else:
+            part_sectors = total_sectors - part_lba_start
 
     # FAT32 geometry
     sectors_per_cluster = 2  # 1024 bytes per cluster
@@ -105,21 +109,22 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
     disk = bytearray(total_sectors * SECTOR_SIZE)
 
     # 1. MBR at Sector 0 (Protective + Hybrid MBR)
-    disk[510:512] = b"\x55\xAA"
-    # Entry 1: Protective MBR (0xEE)
-    disk[446] = 0x00
-    disk[447:450] = b"\x00\x02\x00"
-    disk[450] = 0xEE  # GPT Protective MBR
-    disk[451:454] = b"\xFF\xFF\xFF"
-    struct.pack_into("<I", disk, 454, 1)
-    struct.pack_into("<I", disk, 458, min(total_sectors - 1, 0xFFFFFFFF))
-    # Entry 2: Legacy MBR pointer to ESP (0xEF)
-    disk[462] = 0x80
-    disk[463:466] = b"\x00\x20\x21"
-    disk[466] = 0xEF  # EFI System Partition
-    disk[467:470] = b"\xFF\xFF\xFF"
-    struct.pack_into("<I", disk, 470, part_lba_start)
-    struct.pack_into("<I", disk, 474, part_sectors)
+    if not raw_fat_only:
+        disk[510:512] = b"\x55\xAA"
+        # Entry 1: Protective MBR (0xEE)
+        disk[446] = 0x00
+        disk[447:450] = b"\x00\x02\x00"
+        disk[450] = 0xEE  # GPT Protective MBR
+        disk[451:454] = b"\xFF\xFF\xFF"
+        struct.pack_into("<I", disk, 454, 1)
+        struct.pack_into("<I", disk, 458, min(total_sectors - 1, 0xFFFFFFFF))
+        # Entry 2: Legacy MBR pointer to ESP (0xEF)
+        disk[462] = 0x80
+        disk[463:466] = b"\x00\x20\x21"
+        disk[466] = 0xEF  # EFI System Partition
+        disk[467:470] = b"\xFF\xFF\xFF"
+        struct.pack_into("<I", disk, 470, part_lba_start)
+        struct.pack_into("<I", disk, 474, part_sectors)
 
     # 2. VBR at part_lba_start
     vbr_offset = part_lba_start * SECTOR_SIZE
@@ -262,7 +267,7 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
 
     # Synthesize GPT Header at LBA 1 and GPT Entries at LBA 2..33
     kashfs_part_start = 262144
-    if total_sectors >= kashfs_part_start + 64:
+    if not raw_fat_only and total_sectors >= kashfs_part_start + 64:
         import zlib
         kashfs_part_end = total_sectors - 34
         entries_buf = bytearray(16384)

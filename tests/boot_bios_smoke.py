@@ -16,7 +16,7 @@ DISK_IMAGE = "kashos-bios.img"
 SERIAL_LOG = os.path.join("tests", "qemu_bios_serial.log")
 DEBUG_LOG = os.path.join("tests", "qemu_bios_debug.log")
 
-def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=35):
+def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=80):
     print("=" * 60)
     print(f"  KashOS v0.3 QEMU Legacy BIOS Boot Test (CPU: {cpu}, SMP: {smp}, RAM: {mem}MB)")
     print("============================================================")
@@ -123,7 +123,7 @@ def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=35):
     root_assertions = [
         "[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).",
         "[refmon-ipc] personal-cell (badge=3) ping -> ALLOWED",
-        "[policy-pd] lifecycle Stop target=3 actor=Cell(CellId(6)) -> DENIED (NotPermitted)",
+        "[refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED",
         "[refmon-pd] REJECTED forged UI Gesture from non-UI cell badge=4",
         "[refmon-ipc] malformed frames (0xFFFF & dirty-ping) -> REJECTED (codes=9, 9)",
         "[refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)",

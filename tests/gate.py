@@ -125,6 +125,31 @@ def main():
             "file": "evidence/pb/provenance.json",
             "pattern": r'"untracked_strings":\s*0',
         },
+        # Part B (Round 6): Bootable Hybrid ISO & Raw USB Image Deliverables
+        {
+            "id": "R6_B1_UEFI_ISO_BOOT",
+            "name": "UEFI DVD-ROM Boot from Hybrid ISO (-cdrom)",
+            "file": "evidence/iso/iso_report.txt",
+            "pattern": r"PASS: B1: UEFI DVD-ROM boot from dist/kashos\.iso",
+        },
+        {
+            "id": "R6_B2_UEFI_USB_BOOT",
+            "name": "UEFI USB Disk Boot with GPT/ESP from dist/kashos.img",
+            "file": "evidence/iso/iso_report.txt",
+            "pattern": r"PASS: B2: UEFI USB disk boot from dist/kashos\.img",
+        },
+        {
+            "id": "R6_B3_RAM_PROFILES",
+            "name": "Low (256MB) & High (4GB) RAM Boot Profile Verification",
+            "file": "evidence/iso/iso_report.txt",
+            "pattern": r"PASS: B3: 256 MiB low-RAM profile booted to event dispatch",
+        },
+        {
+            "id": "R6_B4_LEGACY_BIOS",
+            "name": "SeaBIOS Legacy Boot through Milestone M11",
+            "file": "evidence/iso/iso_report.txt",
+            "pattern": r"PASS: B4: SeaBIOS legacy BIOS booted through Milestone M11",
+        },
         # Part C: KashFS & Layered Keys
         {
             "id": "C1_LOCKED_STATE_L0_L4",

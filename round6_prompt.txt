@@ -1,0 +1,150 @@
+<USER_REQUEST>
+# KASHOS — ROUND 6 MASTER PROMPT
+# Goal: a real, bootable, secure OS (ISO/USB) that runs on a MacBook mid-2012 AND on the latest laptops,
+# with GrapheneOS-class app isolation + Qubes-class compartmentalisation, extreme privacy, user control in Settings.
+# Core = seL4 + Rust PDs + KashFS + kash-ui. Linux apps run in isolation. NO fake, NO simulation. Everything below is code + proof.
+
+Workspace "Os Kash Try". Read this together with round4_prompt.txt and round5_prompt.txt (still in force). Where they conflict, THIS file wins.
+
+## 0. RULES (apply to every part)
+R1 No fake / no simulation / no hardcoded results. A log line "X ok / DENIED / online / mounted" is printed ONLY after the real operation returned that result.
+R2 Every claim cites `file:line` of a raw log. Every report label/number is built from the cited log line by code (regex group). No typed numbers or statuses.
+R3 Statuses only: REAL-PROVEN / REAL-UNPROVEN / NOT-RUN / UNSUPPORTED(one reason). A test that cannot run is NOT-RUN, never PASS.
+R4 TPM, VT-x, IOMMU, Secure Boot, AES-NI, RDRAND, APIC are OPTIONAL with logged software fallbacks (old machines must boot). A fallback must never silently weaken crypto (see S5).
+R5 DEEP RESEARCH before each part: search the web, read specs/docs, add every source to `docs/REFERENCES.md` (title, URL, what you used, date). Record licences in `third_party/MANIFEST.md`. Write own code from specs; do not copy GPL code into KashOS PDs.
+R6 After each part run `tools/no_fake_check.py`, `tools/verify_evidence.py`, `tests/gate.py` and paste RAW output.
+R7 Be honest where scope is bigger than possible ("all hardware", "all Linux apps", "all languages"): publish the exact supported and unsupported lists in `docs/WHAT_IS_NOT_DONE.md`.
+R8 Never put real secrets on test machines until Part S (security bug fixes) is PASS. KashFS must say "unaudited" in docs and UI until an external review exists.
+
+## 1. STATE FOUND IN THE LATEST ZIP (so you know what is real and what is not)
+REAL now: xHCI controller init + port reset + Enable Slot + Address Device + GET_DESCRIPTOR (evidence/e/usb_serial.log:322-352 shows real VID:PID 0627:0001 kbd, 46f4:0001 storage, 056a:0000 tablet read from QEMU devices); hostile probe attempts 3-6 are now real syscalls; SMP: `[smp] pd=worker core=1 apic=1`; Debian VM cell honestly NOT-RUN; timing benchmarks real; no_fake_check + manifest PASS.
+STILL WRONG (fix in Part A/S):
+ 1. Hostile probe prints `DENIED seL4 error=0` for page_get_address, ioport_out8 and retype, and `retype exhaustion count=0`. seL4_NoError is 0, so either the wrapper mis-decodes the error or the call never reached the kernel. `CNode_Mint` on a forged slot printed error=9 (RevokeFirst); a lookup of a slot you do not own should return FailedLookup(6)/InvalidCapability(2). Fix the syscall wrappers (read the real error from the IPC label, not from a default), use slots that are really empty/foreign, and make the retype test use the cell's OWN untyped quota so that count>0 and the final error is NotEnoughMemory(10).
+ 2. usb_pd/src/main.rs:439,448,453-456: "[anti-badusb] composite device ..." , "[anti-badusb] rapid keystroke flood ..." and "[usb-token] panic token enrolled (VID:PID=1050:0407 serial=KASH-NUKE-TOKEN-01)" are printed unconditionally with typed values. QEMU has no such device. Delete them or drive them from real events (see Part E).
+ 3. "ALLOWED -> attached to input-pd" and "usb-drive-0 mounted ro=true w^x=enforced" are policy decisions with NO data path: there is no HID interrupt-IN transfer and no mass-storage BOT (CBW/CSW/READ(10)) code. Implement or relabel NOT-RUN.
+ 4. tests/gate.py still hardcodes `"status": "REAL-PROVEN"` for every check and does not run any test (no subprocess). The gate must execute tests and derive status from exit code + fresh logs.
+ 5. "Untyped Retype: Insufficient memory" still appears 291 times (evidence/pb/qemu_serial.log, evidence/pa/iommu_serial.log). Find which retype fails and fix it.
+ 6. evidence/hw/kash_hwreport.txt was produced inside QEMU (Q35 devices). Real-hardware reports (MacBook 2012 + new laptop) are required before any real-hardware claim.
+ 7. smp_boot.log line ~318 has interleaved/garbled serial text from two cores. Add a serial lock so lines do not interleave.
+ 8. No ISO/IMG exists in the zip. Part B delivers one.
+ 9. The 9 security bugs S1-S9 below are NOT fixed yet (verified: panic wipe still not calling Fs::panic_wipe, TPM is_hardware()=true with no MMIO access, loader unchecked, boot fingerprint constant, entropy fallback, fixed passphrase RAM fallback, gate static, portable paths).
+
+## PART S — SECURITY BUG FIXES (DO FIRST, nothing else starts until S passes)
+S1 Panic lock (pd/kashfs_pd/src/main.rs ~line 539-575; lines 1158 too): `kash.lock(z)` only commits and drops keys. Call the real `Fs::panic_wipe` (crates/kashfs/src/fs.rs:584 -> Store::panic_wipe) for every mounted zone BEFORE dropping device handles; check write+flush results; overwrite the header slots and volume key on the DEVICE. Print "crypto-erase" only after the writes succeeded. Same on the duress path. Test (tests/panic_wipe_test.py): install, unlock, panic, reboot, try the original passphrase -> must fail ("wrong passphrase" look-alike); also read the raw disk header and show it is random.
+```rust
+// example shape
+for z in ZONES {
+    match kash.take_fs(z) {                // take ownership of the zone filesystem
+        Some(fs) => { let dev = fs.panic_wipe()?;   // overwrites header slots + key on device
+                      dev.flush()?; wiped += 1; }
+        None => {}
+    }
+}
+println!("[kashfs-pd] crypto-erase: {} zones header-wiped and flushed", wiped);  // only now
+```
+S2 TPM (crates/kash-trust/src/lib.rs, pd/rootserver/src/p9_hardware.rs): implement real TPM 2.0 TIS/CRB transport (locality request, command/response via MMIO, TPM2_Startup, PCR_Extend, PCR_Read, Create/Load/Unseal with a policy over PCRs) OR rename `Tpm2Backend` to `SoftwareTrust`, make `is_hardware()` return false, remove the fixed 0x5A/0x42 test values from the boot path. If no TPM is detected report UNSUPPORTED. Never print "Hardware root of trust" unless TPM2_GetCapability was answered by a device.
+S3 UEFI loader (kash-os-uefi/src/loader.rs ~lines 294-300 and 478-492): checked arithmetic (`checked_add/mul`), `e_phentsize == size_of::<Phdr>()`, `p_filesz <= p_memsz`, `offset+filesz` inside the file (error out instead of silently skipping), destination range inside Conventional memory from the UEFI memory map and not overlapping the loader/other segments, file size caps, then verify SHA-256 of kernel/rootserver/storage images against a hash record written by the installer (and optionally signed by a user key). Refuse to boot on mismatch. Add fuzz tests (malformed ELF corpus) with iteration counts logged.
+S4 Boot fingerprint (pd/rootserver/src/main.rs:502): compute from the real SHA-256 over loader+kernel+rootserver+storage images mapped to words from a fixed wordlist. Delete the constant "FALCON-SUMMIT-ORCHID". Test: flip one byte -> different words. Replace tests/fingerprint.py (it hashes two identical hardcoded dicts) with a test that boots two images in QEMU and compares real values.
+S5 Entropy (pd/pd_rt/src/entropy.rs): use RDSEED/RDRAND with retry + CF check, run SP 800-90B style health tests (repetition count, adaptive proportion) on the raw source, condition with SHA-256/ChaCha DRBG. If no trustworthy source (old CPU without RDRAND) use a documented fallback that requires USER-supplied entropy (keyboard timing + user-typed random characters at install, plus keyfile) and refuse to create keys otherwise. `CpuEntropyRng::fill` must return Err when health tests fail. Never rely on rdtsc/LCG alone. Log the source and health result.
+S6 pd/kashfs_pd/src/main.rs:1005-1016: delete the fallback that creates a RAM zone with passphrase `kashos-passphrase-v1` and reports success. A failed write returns an explicit error to the app. Remove the literal. Add a test where the device write fails and the app sees an error.
+S7 tests/gate.py: run each test via subprocess, take status from exit code + fresh log lines, fail on any "[FATAL]" / "panic" / "fault" lines in serial logs, build labels from the matched log line. No status literals.
+S8 smp_boot_test.py must fail on "[FATAL]" and require the rootserver + all required PDs to finish init. Fix any VSpace scratch/DMA mapping error on the SMP kernel. Add a serial print lock.
+S9 Portability: remove hardcoded `C:\Users\Akash.J\...` (tests/boot_smoke.py:13-14, tools/build_rust_rootserver.py:40) and the wrong `kash-ui (2)/kash-ui` path in run_tests.sh/.bat; use env vars / PATH / a `tools/config.toml`.
+
+## PART A — FINISH ROUND 5 HONESTY ITEMS
+A1 USB data path: (a) HID boot keyboard/mouse: Configure Endpoint, SET_PROTOCOL(boot), SET_IDLE, interrupt-IN transfer ring polling (event-ring driven), parse 8-byte boot reports, forward key events to input-pd. QEMU test: `-device qemu-xhci -device usb-kbd -device usb-mouse`, inject keys with the QEMU monitor `sendkey` and assert the scancode arrived via USB (log `[usb-hid] report=...` and `[input] src=usb`), not PS/2. (b) Mass storage BOT: bulk-IN/OUT rings, CBW/CSW, INQUIRY, READ CAPACITY(10), READ(10); show first sector bytes from a QEMU `usb-storage` image; enforce ro + no-exec flags in the mount path. (c) Remove the fake anti-badusb/token prints; implement the keystroke-burst guard from REAL HID report timing (QEMU `sendkey` bursts) and the panic token from a real device VID:PID/serial read from descriptors (QEMU `-device usb-storage,serial=...`). Composite HID+storage cannot be built in plain QEMU: mark NOT-RUN. (d) EHCI/UHCI/OHCI for old machines: implement EHCI at least (MacBook 2012 internal bus; research), else NOT-RUN.
+A2 Hostile probe (see section 1.1): real error codes, 9 attempts, any SUCCEEDED = gate FAIL.
+A3 Per-label seL4 syscall meter (Call/Send/Recv/Reply/Signal/Wait/Poll/Yield + invocation labels). Print table at idle and at shutdown.
+A4 Fix "Insufficient memory" retypes (target 0).
+A5 hwreport on real hardware (Part E).
+
+## PART B — BOOTABLE ISO + USB IMAGE (a real deliverable)
+B1 `tools/build_iso.py` produces `dist/kashos.iso` (hybrid: BIOS El Torito/MBR stage + UEFI ESP image `BOOTX64.EFI`) and `dist/kashos.img` (raw USB image with GPT/MBR + ESP). Use `xorriso`/`mkisofs` + `mtools`/own FAT writer. Print SHA-256 of both; reproducible build (fixed timestamps), SBOM in `dist/SBOM.json`.
+```bash
+# shape only
+xorriso -as mkisofs -iso-level 3 -o dist/kashos.iso \
+  -b boot/bios/eltorito.img -no-emul-boot -boot-load-size 4 -boot-info-table \
+  -eltorito-alt-boot -e EFI/BOOT/efiboot.img -no-emul-boot -isohybrid-gpt-basdat iso_root/
+```
+B2 Two modes on the same media: LIVE (RAM only, no disk writes, nothing persisted) and INSTALL (installer UI). The installer refuses to touch any disk except the one the user selects by typing its model name + size. Installer writes an encrypted KashFS volume and the boot hash record (S3).
+B3 Tests (tests/iso_test.py): boot the ISO in QEMU BIOS (SeaBIOS) and UEFI (OVMF) with `-cdrom`, and the IMG as a USB disk; assert serial lines through "Dropping to event dispatch" + desktop screenshot hash. Record in evidence/iso/. Also test a 256 MiB RAM profile and a 4 GiB profile.
+B4 Apple EFI note: the mid-2012 MacBook boots EFI binaries from an ESP via the Option-key boot menu; the ESP must contain `EFI/BOOT/BOOTX64.EFI`. Provide `docs/BOOT_ON_MACBOOK.md` (how to write the USB with dd on macOS/Linux/Windows, and what to expect). Mark as REAL-UNPROVEN until a real MacBook log exists.
+
+## PART C — DISPLAY: ADAPTIVE SCALING + RESOLUTIONS
+C1 Loader/kernel handoff: read GOP mode list (UEFI) / VBE modes (BIOS), choose the native or user-selected mode, pass width/height/stride/pixel format. Never assume 1280x800. Log the mode list.
+C2 EDID: read physical size when available (GOP/VBE or ACPI) to compute DPI; compute a scale factor (1.0/1.25/1.5/2.0/3.0) and apply to fonts, icons, dock, windows, cursor. User override in Settings > Display (scale slider, resolution list = modes actually available). If runtime mode switching is not possible without a native GPU driver, say UNSUPPORTED and require reboot.
+C3 kash-ui must be resolution independent: layout tests at 1024x768, 1280x800 (13" MacBook mid-2012), 1440x900 (15"), 1920x1080, 2560x1440, 3840x2160 and 16:9/16:10/4:3. No clipped windows, no overlapping bars, hit-test accuracy within 1 px, text legible. Screenshots + automated geometry assertions in evidence/display/.
+C4 Performance: dirty-rect compositing, SIMD only when detected (scalar fallback), frame time measured (`[bench] frame_ms`) per resolution; on a 256 MiB profile the compositor must not allocate more than the budget.
+```rust
+// scale from EDID/physical size (shape)
+let dpi = (px_w as f32) / (mm_w as f32 / 25.4);
+let scale = match dpi { d if d < 130.0 => 1.0, d if d < 170.0 => 1.5, d if d < 240.0 => 2.0, _ => 3.0 };
+```
+
+## PART D — INPUT: KEYBOARD, MOUSE, TRACKPAD, ALL REAL
+D1 Keyboards: PS/2 (done) + USB HID boot and report protocol (A1) + layout files (US, UK, DE, FR, ES, IN... selectable in Settings > Keyboard), modifiers, repeat rate/delay, dead keys, caps/num lock LED output reports, hotkeys (panic, lock) work from both sources.
+D2 Pointers: PS/2 mouse (done), USB HID mouse, USB tablet (absolute), scroll wheel, acceleration curve setting, tap-to-click where the device reports it. Research Apple internal keyboard/trackpad on MacBooks: mid-2012 models are believed to attach over USB (confirm in the real hwreport); 2015+ MacBooks use SPI (UNSUPPORTED unless you implement it). Apple multitouch trackpads use vendor reports: implement basic pointer + click only if documented, otherwise use a USB mouse and mark multitouch NOT-RUN.
+D3 Tests: QEMU monitor `sendkey`, `mouse_move`, `mouse_button`; `-device usb-kbd,usb-mouse,usb-tablet`; assert UI focus changes, typed text arrives in Terminal, pointer position equals injected position at each scale factor.
+
+## PART E — HARDWARE: OLD (MacBook mid-2012) + NEW, RESEARCH-DRIVEN
+E1 Write `docs/HARDWARE_SUPPORT.md` from research (pci.ids, usb.ids, OSDev, vendor datasheets, Linux driver tree as documentation only): table class / chip / status (REAL-PROVEN/REAL-UNPROVEN/NOT-RUN/UNSUPPORTED) / how tested.
+E2 kash-hwreport on REAL machines (Part B USB boot): PCI list, CPUID (VT-x, VT-d, AES-NI, RDRAND, SSE/AVX), ACPI tables (MADT, DMAR, FADT, MCFG), memory map, GOP/VBE modes, USB controllers + attached devices, disks, NICs, battery/lid presence. Save `evidence/hw/<machine>_hwreport.txt`. Real-hardware claims allowed ONLY from these files.
+E3 Driver priority (each its own unprivileged PD, IOMMU-confined when present): storage: AHCI (done), NVMe (new laptops), USB mass storage (A1); network: e1000/e1000e, RTL8168, virtio-net, Broadcom tg3-family Ethernet (research: many Apple/PC laptops), and USB Ethernet (CDC-ECM, RTL8152, ASIX) because Wi-Fi chips need firmware blobs; Wi-Fi: honest UNSUPPORTED unless you implement a specific chipset + firmware loading policy; input: A1/D; display: GOP/VBE framebuffer (done), no native GPU modesetting (UNSUPPORTED, say so); audio: HDA optional; power: ACPI (S5 shutdown, reboot, battery, lid, brightness/backlight where an ACPI/EC interface exists), RTC.
+E4 Old-machine profile: 256 MiB RAM tier, no APIC fallback (PIC/PIT), no RDRAND (S5 policy), no VT-x (Debian cell UNSUPPORTED), PAE/NX checks, BIOS (CSM) boot. Test each fallback in QEMU with `-cpu` models that lack features and `-m 256`.
+E5 MacBook mid-2012 specifics (ASSUMPTIONS to verify with the real hwreport, do not state as fact): Ivy Bridge x86_64, Apple EFI (no Secure Boot, no TPM), internal USB keyboard/trackpad, Broadcom Ethernet + Wi-Fi, Intel HD 4000 (GOP framebuffer only), SATA AHCI, VT-x likely, VT-d firmware exposure unknown.
+
+## PART F — LINUX APPLICATIONS "NATIVE" BUT ISOLATED (honest, staged, each stage proven)
+Research summary (cite in docs/K_DEBIAN_CELL.md): seL4's official CAmkES VM on x86 requires Intel VT-x, runs guests in 32-bit mode with a custom guest kernel config (SMP, PAE, MSI, ACPI and power management disabled) — https://docs.sel4.systems/projects/camkes-vm/ ; libvmm (au-ts) is the Microkit VMM (mainly ARM/RISC-V; check x86 status) — https://github.com/au-ts/libvmm ; a funded x86-64 VMM for seL4 exists as a project goal (NLnet/NGI, Qubes-on-seL4 motivation) but its results are unclear — https://nlnet.nl/project/seL4-64bitVMM/ ; so a 64-bit Debian guest with Firefox on seL4 x86_64 is RESEARCH-GRADE work, not a guaranteed feature.
+F1 Static ELF personality (kash-linux-abi): prove the program's machine code runs at CPL3 in the cell VSpace and its `syscall` traps to the personality server: log RIP, bytes `0f 05`, cell VSpace id. Commit the build script + built ELFs + SHA-256 in MANIFEST (they were missing from the zip). Publish syscall coverage table (nr, name, implemented, tested-by). Unimplemented = -ENOSYS and counted.
+F2 Dynamic ELF + threads (next real step for big apps): ld.so/musl loader support (PT_INTERP, PT_TLS, relocations), mmap flags, mprotect, futex, clone (threads), epoll/eventfd/pipe2, signals (rt_sigaction, rt_sigprocmask), getrandom, prlimit64, memfd, shm. Milestones with real proof: static busybox -> dynamic busybox -> python3 (dynamic) hello -> a small GUI app via kash-ui surface API. Report per-app PASS/FAIL logs.
+F3 VM cell spike (time-boxed, needs REAL VT-x hardware, not QEMU TCG): decide between (i) porting/using libvmm or camkes-vm components for x86 (32-bit guest limitation), (ii) writing a minimal 64-bit VMM on the seL4 x86 VCPU API (large), (iii) skipping VMs and extending F2. Spike goal: boot a 64-bit Linux kernel + initramfs in an seL4 VCPU on a real VT-x machine and print the guest console. Until that log exists, Debian/Firefox = NOT-RUN.
+F4 Firefox from Debian: ONLY after F2 or F3 works. `apt install firefox-esr` through gateway-pd (WireGuard/policy), package signatures verified with the Debian archive keyring, network permission default OFF, one shared import/export folder, no camera/mic/USB unless granted. If it can't run: UNSUPPORTED with reason; do not fake a browser.
+F5 Languages: Rust + C native (kash-sdk); other languages only via F2/F3 and only after a real program prints real output per language.
+F6 Every Linux app is UNTRUSTED code: own cell, own KashFS key, per-app syscall filter, quotas, no device caps.
+
+## PART G — SECURITY MODEL: GRAPHENEOS-CLASS + QUBES-CLASS (map, implement, prove)
+Research and cite GrapheneOS features (https://grapheneos.org/features) and Qubes architecture (https://doc.qubes-os.org/ , qubes architecture docs). Produce `docs/SECURITY_MAP.md`: a table feature -> KashOS mechanism -> test -> status.
+G1 App capsule (.kapp): signed package + manifest; each install = its own cell + own data zone + own key; right-click menu: Open, Show data (requires passphrase re-entry, time-limited), Permissions, Export, Delete (typed confirmation) -> destroys the capsule key = data and logs gone (crypto-erase). Delete also removes registry entries. Test: delete then show the zone is unreadable.
+```toml
+# apps/example.kapp/manifest.toml (shape)
+name = "notes"
+version = "1.0.0"
+cell = "personal"
+[permissions]            # all default deny; user grants in Settings
+network = "none"         # none | gateway | direct
+files   = ["/personal/notes"]   # scoped storage only
+sensors = []             # camera, mic, location, motion
+usb     = "none"
+clipboard = "ask"
+gui     = "window"
+```
+G2 Permissions are ENFORCED, not decorative: Settings (Registry) -> policy-pd -> refmon-pd on every access. Today the Registry lives only inside kash-ui (verified: nothing else reads it). Wire it: Allow/Ask/Deny per app per permission; Ask shows a real prompt; Deny returns a real error. Test: flip a toggle in Settings, then the app's access result changes (log both sides).
+G3 GrapheneOS-style: storage scopes (app sees only its folder), per-app network on/off, sensor permissions, USB port control (off when locked / always off / allow list), auto-reboot after N hours locked (clears RAM), scrambled PIN pad option, duress passphrase (done, finish S1), hardened allocator for native Rust apps (guard pages, canaries, zero-on-free), stack protector/ASLR/NX/W^X for PD and app address spaces, verified boot chain with user-visible fingerprint (S4), signed A/B updates with rollback protection.
+G4 Qubes-style: disposable cells (created per task, destroyed on close, RAM-only), network cell (net-pd + gateway) separated from apps, USB cell (usb-pd only, apps never touch controllers), vault cell for keys (split-key: an app can request a signature but never read the key), inter-cell clipboard/file copy only by explicit user action with a coloured-border confirmation, clearly labelled windows (spoof-proof borders, already present).
+G5 Privacy: no telemetry, no hostnames in DHCP (done), MAC randomisation, DNS only through the tunnel when enabled, airgap toggle, metadata scrubbing on export, no persistent logs by default. Optional encrypted append-only security log (Round 4 N2) viewed only after re-auth.
+G6 Crash containment: any PD/cell/app/driver crash is caught by the supervisor, memory zeroed, restarted or quarantined; the rest keeps running. Inject faults into EVERY PD type and log restart latency.
+
+## PART H — SETTINGS IS THE CONTROL CENTER (no new app)
+Everything above is controlled from the existing Settings app: Display (scale/resolution), Keyboard/Mouse, Hardware (each device on/off = real PD stop/start, assign to cell), USB (allow-list, per-cell, read-only), Network (airgap, WireGuard peers, per-app), Apps (capsule permissions, data, delete), Privacy & Security (physical triggers, panic, duress, dead-man, auto-reboot), Storage (keys, hidden volume, crypto-erase), Logs (off by default, re-auth to view), About (build type DEBUG/UNVERIFIED, hash of boot images, capability table). Every label is bound to measured data or `ui_labels.toml`; provenance test stays green. Show live proof: toggle a device off -> `[hw] net-pd stopped by user` and a follow-up probe shows it unreachable.
+
+## PART T — TESTS AND EVIDENCE
+T1 `tests/run_all.py` runs every suite (boot BIOS/UEFI/ISO, drivers, USB, storage+KATs+panic wipe, isolation hostile probe, crash/restart per PD, network/WireGuard/killswitch, UI provenance + resolution matrix, input, permissions enforcement, capsules, entropy health, loader fuzz, performance vs baseline) and prints PASS/FAIL/NOT-RUN with `file:line`.
+T2 Fuzz: descriptor parser, kashfs header, IPC decoders, ELF loaders (UEFI + Linux personality); log iteration counts. No claim without a run.
+T3 Matrix (docs + PDF): machines x features, statuses from R3 only, one reason per UNSUPPORTED, identical in table/JSON/PDF.
+T4 `docs/WHAT_IS_NOT_DONE.md` (mandatory) and AUDIT_REPORT.pdf generated from evidence only.
+
+## ORDER OF WORK
+S -> A -> B (ISO) -> C + D (display + input) -> E (hwreport, drivers) -> G + H (permissions enforced, capsules, Settings wiring) -> F1/F2 -> F3 spike -> F4/F5 only if proven -> T.
+Checkpoint with RAW output after S, A, B, E, G. If you must cut scope, cut features, never honesty: mark NOT-RUN/UNSUPPORTED and say why.
+
+## EXAMPLES
+BAD : "[hostile-app] ioport 0x64 write: DENIED seL4 error=0"   (0 means NoError; the call may not have reached the kernel)
+GOOD: "[hostile-app] ioport out8 slot=0x98 port=0x64: DENIED seL4 error=6 (FailedLookup) -> evidence/i/hostile_denials.log:350"
+BAD : "[usb-storage] usb-drive-0: mounted ro=true"          (no bulk transfers exist)
+GOOD: "[usb-bot] INQUIRY ok vendor='QEMU' ... [usb-bot] READ(10) lba=0 len=512 sig=0x55AA ... [usb-storage] mounted ro=true"
+BAD : "[kashfs-pd] crypto-erase: header slots zeroized"      (printed without writing the device)
+GOOD: "[kashfs-pd] panic_wipe zone=Personal wrote 8 header slots flushed=ok; reopen with old passphrase -> WRONG_PASSPHRASE" 
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-18T13:41:41+05:30.
+</ADDITIONAL_METADATA>
