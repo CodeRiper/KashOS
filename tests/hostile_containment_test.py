@@ -33,8 +33,10 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "i")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
 
-QEMU_BIN = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe")
-OVMF_CODE = os.path.expanduser(r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd")
+from kash_env import get_qemu_bin, get_ovmf_code
+
+QEMU_BIN = get_qemu_bin()
+OVMF_CODE = get_ovmf_code()
 UEFI_DISK = os.path.join(ROOT_DIR, "kashos-uefi.img")
 
 SERIAL_LOG = os.path.join(EVIDENCE_DIR, "hostile_denials.log")

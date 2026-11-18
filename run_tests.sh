@@ -15,7 +15,7 @@ cargo test --manifest-path kash-os-v0.3/kash-os/Cargo.toml
 
 echo ""
 echo "[3/5] Running Desktop UI Compositor Tests (kash-ui)..."
-cargo test --manifest-path "kash-ui (2)/kash-ui/Cargo.toml"
+cargo test --manifest-path "kash-ui/kash-ui/Cargo.toml"
 
 echo ""
 echo "[4/5] Compiling Pure Rust seL4 Root Task (pd/rootserver)..."

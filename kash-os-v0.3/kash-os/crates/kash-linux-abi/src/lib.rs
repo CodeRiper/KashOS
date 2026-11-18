@@ -35,14 +35,14 @@ mod tests {
         let mem_base = 0x1000;
 
         // Test sys_uname
-        let ret = ctx.dispatch(SYS_UNAME, 0x1100, 0, 0, 0, 0, 0, &mut mem, mem_base);
+        let ret = ctx.dispatch(0x1000, SYS_UNAME, 0x1100, 0, 0, 0, 0, 0, &mut mem, mem_base);
         assert_eq!(ret, 0);
         assert_eq!(&mem[0x100..0x105], b"Linux");
 
         // Test sys_write to stdout (fd=1)
         let msg = b"Hello KashOS Linux ABI!\n";
         mem[0x200..0x200 + msg.len()].copy_from_slice(msg);
-        let ret_w = ctx.dispatch(SYS_WRITE, 1, 0x1200, msg.len() as u64, 0, 0, 0, &mut mem, mem_base);
+        let ret_w = ctx.dispatch(0x1000, SYS_WRITE, 1, 0x1200, msg.len() as u64, 0, 0, 0, &mut mem, mem_base);
         assert_eq!(ret_w, msg.len() as i64);
         assert_eq!(&ctx.stdout_buf[..ctx.stdout_len], msg);
     }
@@ -55,11 +55,11 @@ mod tests {
         let mem_base = 0x1000;
 
         // Try socket -> should be denied with EPERM
-        let sock = ctx.dispatch(SYS_SOCKET, 2, 1, 0, 0, 0, 0, &mut mem, mem_base);
+        let sock = ctx.dispatch(0x1000, SYS_SOCKET, 2, 1, 0, 0, 0, 0, &mut mem, mem_base);
         assert_eq!(sock, EPERM);
 
         // Try openat -> should be denied with EPERM
-        let fd = ctx.dispatch(SYS_OPENAT, 0, 0x1200, 0, 0, 0, 0, &mut mem, mem_base);
+        let fd = ctx.dispatch(0x1000, SYS_OPENAT, 0, 0x1200, 0, 0, 0, 0, &mut mem, mem_base);
         assert_eq!(fd, EPERM);
     }
 

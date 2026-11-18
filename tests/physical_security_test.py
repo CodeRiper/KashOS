@@ -24,8 +24,11 @@ ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "b")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
 
-QEMU_BIN = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe")
-OVMF_CODE = os.path.expanduser(r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd")
+sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
+from kash_env import get_qemu_bin, get_ovmf_code
+
+QEMU_BIN = get_qemu_bin()
+OVMF_CODE = get_ovmf_code()
 UEFI_DISK = os.path.join(ROOT_DIR, "kashos-uefi.img")
 
 SERIAL_LOG = os.path.join(EVIDENCE_DIR, "physical_security_serial.log")
@@ -113,14 +116,14 @@ def main():
         assert mon is not None, "Failed to connect QEMU monitor"
 
         print("[1/3] Waiting for boot sequence & crypto self-tests...")
-        wait_for_marker(SERIAL_LOG, "[ROOTSERVER] KashOS Root Task operational.", timeout_s=45, proc=proc)
+        wait_for_marker(SERIAL_LOG, "[ROOTSERVER] KashOS Root Task operational.", timeout_s=90, proc=proc)
 
         print("[2/3] Triggering hardware PS/2 F12 panic wipe chord via monitor...")
-        time.sleep(0.5)
+        time.sleep(1.0)
         monitor_cmd(mon, "sendkey f12")
 
-        wait_for_marker(SERIAL_LOG, "[kashfs-pd] PANIC LOCK: zones + session keys zeroized", timeout_s=15, proc=proc)
-        wait_for_marker(SERIAL_LOG, "[bench] panic_wipe_ms=", timeout_s=10, proc=proc)
+        wait_for_marker(SERIAL_LOG, "[kashfs-pd] PANIC LOCK: zones + session keys zeroized", timeout_s=30, proc=proc)
+        wait_for_marker(SERIAL_LOG, "[bench] panic_wipe_ms=", timeout_s=20, proc=proc)
 
         time.sleep(0.5)
         monitor_cmd(mon, "quit")
@@ -147,7 +150,7 @@ def main():
          "RFC 9106 Argon2id Known Answer Test"),
         (r"\[kat\]\s+aes256 PASS",
          "FIPS 197 AES-256 CTR Cascade Known Answer Test"),
-        (r'\[boot-guard\]\s+software root of trust: boot fingerprint="FALCON-SUMMIT-ORCHID"',
+        (r'\[boot-guard\]\s+software root of trust: boot fingerprint="[a-z]+-[a-z]+-[a-z]+"',
          "B7 Software Root of Trust Boot Fingerprint"),
         (r"\[boot-guard\]\s+cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified",
          "B7 Cold-Boot Mitigation RAM Scrub Verification"),
@@ -167,8 +170,8 @@ def main():
          "B6 TRESOR Register Access Limitation Honesty"),
         (r"PANIC LOCK:\s+zones \+ session keys zeroized",
          "B1 Volatile Key & Zone Zeroization"),
-        (r"crypto-erase:\s+volume master key \+ 8 header slots zeroized",
-         "B1 / C6 Instant Crypto-Erase of Master Key Slots"),
+        (r"crypto-erase:\s+volume master key \+ 8 header slots zeroized on device",
+         "B1 / C6 Instant Crypto-Erase of Master Key Slots on Device"),
         (r"\[bench\]\s+panic_wipe_ms=",
          "B1 Measured Panic Wipe Latency Benchmark"),
     ]

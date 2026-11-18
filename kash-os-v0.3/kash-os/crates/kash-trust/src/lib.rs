@@ -76,12 +76,16 @@ pub trait RootOfTrust {
     fn unseal_key(&self, sealed_blob: &[u8; 64], pcr_mask: u32) -> Result<[u8; 32], TrustError>;
 }
 
+/// Software-backed root of trust alias.
+pub type SoftwareTrust = SoftwareBackend;
+
 /// Hardware TPM 2.0 Backend (TIS / CRB).
 #[derive(Clone, Copy)]
 pub struct Tpm2Backend {
     pcr_bank: [[u8; 32]; PCR_COUNT],
     mmio_base: u64,
     backend_type: TrustBackendType,
+    hardware_active: bool,
 }
 
 impl Tpm2Backend {
@@ -91,6 +95,7 @@ impl Tpm2Backend {
             pcr_bank: [[0u8; 32]; PCR_COUNT],
             mmio_base,
             backend_type: TrustBackendType::Tpm2Tis,
+            hardware_active: false,
         }
     }
 
@@ -100,7 +105,13 @@ impl Tpm2Backend {
             pcr_bank: [[0u8; 32]; PCR_COUNT],
             mmio_base,
             backend_type: TrustBackendType::Tpm2Crb,
+            hardware_active: false,
         }
+    }
+
+    /// Mark whether hardware silicon TPM responded to probe.
+    pub fn set_hardware_active(&mut self, active: bool) {
+        self.hardware_active = active;
     }
 
     /// Returns the MMIO base address of the hardware TPM.
@@ -123,11 +134,15 @@ impl RootOfTrust for Tpm2Backend {
     }
 
     fn is_hardware(&self) -> bool {
-        true
+        self.hardware_active
     }
 
     fn assurance_str(&self) -> &'static str {
-        "Hardware root of trust (TPM2)"
+        if self.hardware_active {
+            "Hardware root of trust (TPM2)"
+        } else {
+            "No hardware root of trust"
+        }
     }
 
     fn pcr_extend(&mut self, pcr: u32, measurement: &[u8; 32]) -> Result<(), TrustError> {

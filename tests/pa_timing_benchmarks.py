@@ -25,8 +25,10 @@ import statistics
 from datetime import datetime, timezone
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-QEMU_PATH = r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe"
-OVMF_PATH = r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd"
+from kash_env import get_qemu_bin, get_ovmf_code
+
+QEMU_PATH = get_qemu_bin()
+OVMF_PATH = get_ovmf_code()
 DISK_IMAGE = os.path.join(ROOT_DIR, "kashos-uefi.img")
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "pa")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)

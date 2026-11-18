@@ -2,16 +2,20 @@
 //! without IOPort capabilities on debug-enabled seL4 builds).
 
 use core::fmt::{self, Write};
+use core::sync::atomic::{AtomicBool, Ordering};
+
+static RT_CONSOLE_LOCK: AtomicBool = AtomicBool::new(false);
+static RT_DEBUG_PRINT_ENABLED: AtomicBool = AtomicBool::new(true);
+
+pub fn set_debug_print_enabled(enabled: bool) {
+    RT_DEBUG_PRINT_ENABLED.store(enabled, Ordering::Release);
+}
 
 struct DebugConsole;
 
 impl Write for DebugConsole {
     fn write_str(&mut self, s: &str) -> fmt::Result {
-        // SAFETY: Check if debug printing is permitted via IPC buffer user_data flag.
-        // In hardened release builds (KernelPrinting=OFF), SysDebugPutChar is not present
-        // in the microkernel and will trigger an UnknownSyscall fault; user_data=0 suppresses it.
-        let ipc = unsafe { &*(crate::syscall::IPC_BUFFER_VADDR as *const crate::syscall::IpcBuffer) };
-        if ipc.user_data != 1 {
+        if !RT_DEBUG_PRINT_ENABLED.load(Ordering::Relaxed) {
             return Ok(());
         }
         for &b in s.as_bytes() {
@@ -25,8 +29,15 @@ impl Write for DebugConsole {
 }
 
 pub fn _print(args: fmt::Arguments<'_>) {
+    while RT_CONSOLE_LOCK
+        .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+        .is_err()
+    {
+        core::hint::spin_loop();
+    }
     let mut con = DebugConsole;
     let _ = con.write_fmt(args);
+    RT_CONSOLE_LOCK.store(false, Ordering::Release);
 }
 
 #[macro_export]

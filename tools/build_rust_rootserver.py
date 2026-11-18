@@ -37,7 +37,9 @@ def main():
     pd_dir = os.path.join(root_dir, "kash-os-v0.3", "kash-os", "pd")
     rel_dir = os.path.join(pd_dir, "target", "x86_64-unknown-none", "release")
     out_elf = os.path.join(root_dir, "build-sel4-test", "rootserver.elf")
-    strip_bin = r"C:\Users\Akash.J\llvm-mingw\llvm-mingw-20260908-ucrt-x86_64\bin\llvm-strip.exe"
+    sys.path.insert(0, os.path.join(root_dir, "tools"))
+    from kash_env import get_llvm_tool
+    strip_bin = get_llvm_tool("llvm-strip")
 
     os.makedirs(os.path.dirname(out_elf), exist_ok=True)
 
@@ -93,6 +95,16 @@ def main():
     dest2 = os.path.join(root_dir, "esp", "EFI", "BOOT", "rootserver.elf")
     shutil.copy2(out_elf, dest2)
     print(f"Copied to {dest2}")
+
+    try:
+        from create_efi_disk import create_fat32_esp_image
+        uefi_img = os.path.join(root_dir, "kashos-uefi.img")
+        bootx64 = os.path.join(root_dir, "esp", "EFI", "BOOT", "BOOTX64.EFI")
+        create_fat32_esp_image(bootx64, uefi_img, total_size_mb=128, rootsrv_path=dest2)
+        print(f"Regenerated {uefi_img}")
+    except Exception as e:
+        print(f"Warning: Could not regenerate kashos-uefi.img: {e}")
+
     return True
 
 

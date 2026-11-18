@@ -1,6 +1,29 @@
 //! Console output for KashOS seL4 Root Task via COM1 UART IOPort capability (and debug put-char fallback).
 
 use core::fmt::{self, Write};
+use core::sync::atomic::{AtomicBool, Ordering};
+
+static CONSOLE_LOCK: AtomicBool = AtomicBool::new(false);
+
+pub struct ConsoleLockGuard;
+
+impl ConsoleLockGuard {
+    pub fn acquire() -> Self {
+        while CONSOLE_LOCK
+            .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
+            .is_err()
+        {
+            core::hint::spin_loop();
+        }
+        ConsoleLockGuard
+    }
+}
+
+impl Drop for ConsoleLockGuard {
+    fn drop(&mut self) {
+        CONSOLE_LOCK.store(false, Ordering::Release);
+    }
+}
 
 #[no_mangle]
 static mut CONSOLE_SAVED_RSP: usize = 0;
@@ -82,22 +105,30 @@ impl Write for ConsoleWriter {
     }
 }
 
+pub fn print_locked(args: fmt::Arguments<'_>) {
+    let _guard = ConsoleLockGuard::acquire();
+    let _ = ConsoleWriter.write_fmt(args);
+}
+
+pub fn println_locked(args: fmt::Arguments<'_>) {
+    let _guard = ConsoleLockGuard::acquire();
+    let _ = ConsoleWriter.write_fmt(args);
+    putc(b'\n');
+}
+
 #[macro_export]
 macro_rules! print {
     ($($arg:tt)*) => {{
-        use core::fmt::Write as _;
-        let _ = $crate::console::ConsoleWriter.write_fmt(core::format_args!($($arg)*));
+        $crate::console::print_locked(core::format_args!($($arg)*));
     }};
 }
 
 #[macro_export]
 macro_rules! println {
     () => {
-        $crate::console::putc(b'\n');
+        $crate::console::println_locked(core::format_args!(""));
     };
     ($($arg:tt)*) => {{
-        use core::fmt::Write as _;
-        let _ = $crate::console::ConsoleWriter.write_fmt(core::format_args!($($arg)*));
-        $crate::console::putc(b'\n');
+        $crate::console::println_locked(core::format_args!($($arg)*));
     }};
 }

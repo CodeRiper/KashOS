@@ -10,8 +10,12 @@ import subprocess
 import sys
 import time
 
-QEMU_BIN = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe")
-OVMF_CODE = os.path.expanduser(r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd")
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
+from kash_env import get_qemu_bin, get_ovmf_code
+
+QEMU_BIN = get_qemu_bin()
+OVMF_CODE = get_ovmf_code()
 DISK_IMG = os.path.abspath("kashos-uefi.img")
 SERIAL_LOG = os.path.abspath(os.path.join("tests", "qemu_serial.log"))
 DEBUG_LOG = os.path.abspath(os.path.join("tests", "qemu_debug.log"))

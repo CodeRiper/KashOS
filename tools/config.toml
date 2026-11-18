@@ -1,0 +1,16 @@
+# KashOS Toolchain & Environment Configuration
+# Override any of these via environment variables (e.g. QEMU_BIN, OVMF_CODE, LLVM_BIN)
+
+[qemu]
+# Path to qemu-system-x86_64 binary
+qemu_bin = "C:\\Users\\Akash.J\\qemu\\qemu-system-x86_64.exe"
+# Path to OVMF / EDK2 code image
+ovmf_code = "C:\\Users\\Akash.J\\qemu\\share\\edk2-x86_64-code.fd"
+
+[llvm]
+# Path to LLVM / Clang binaries directory
+llvm_bin = "C:\\Users\\Akash.J\\llvm-mingw\\llvm-mingw-20260908-ucrt-x86_64\\bin"
+
+[build]
+# Workspace root
+workspace_root = "."

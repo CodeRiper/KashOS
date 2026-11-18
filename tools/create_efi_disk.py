@@ -2,7 +2,7 @@ import struct
 import os
 import sys
 
-def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128, kernel_path=None, rootsrv_path=None):
+def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, kernel_path=None, rootsrv_path=None):
     if not os.path.exists(efi_file_path):
         raise FileNotFoundError(f"EFI file not found: {efi_file_path}")
 
@@ -30,7 +30,10 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128, ke
     SECTOR_SIZE = 512
     total_sectors = (total_size_mb * 1024 * 1024) // SECTOR_SIZE
     part_lba_start = 2048  # 1 MiB alignment
-    part_sectors = total_sectors - part_lba_start
+    if total_sectors >= 262144 + 64:
+        part_sectors = 262144 - part_lba_start
+    else:
+        part_sectors = total_sectors - part_lba_start
 
     # FAT32 geometry
     sectors_per_cluster = 2  # 1024 bytes per cluster
@@ -101,14 +104,22 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128, ke
     # Build Disk Image Buffer
     disk = bytearray(total_sectors * SECTOR_SIZE)
 
-    # 1. MBR at Sector 0
+    # 1. MBR at Sector 0 (Protective + Hybrid MBR)
     disk[510:512] = b"\x55\xAA"
-    disk[446] = 0x80
-    disk[447:450] = b"\x00\x20\x21"
-    disk[450] = 0xEF  # EFI System Partition
+    # Entry 1: Protective MBR (0xEE)
+    disk[446] = 0x00
+    disk[447:450] = b"\x00\x02\x00"
+    disk[450] = 0xEE  # GPT Protective MBR
     disk[451:454] = b"\xFF\xFF\xFF"
-    struct.pack_into("<I", disk, 454, part_lba_start)
-    struct.pack_into("<I", disk, 458, part_sectors)
+    struct.pack_into("<I", disk, 454, 1)
+    struct.pack_into("<I", disk, 458, min(total_sectors - 1, 0xFFFFFFFF))
+    # Entry 2: Legacy MBR pointer to ESP (0xEF)
+    disk[462] = 0x80
+    disk[463:466] = b"\x00\x20\x21"
+    disk[466] = 0xEF  # EFI System Partition
+    disk[467:470] = b"\xFF\xFF\xFF"
+    struct.pack_into("<I", disk, 470, part_lba_start)
+    struct.pack_into("<I", disk, 474, part_sectors)
 
     # 2. VBR at part_lba_start
     vbr_offset = part_lba_start * SECTOR_SIZE
@@ -249,6 +260,56 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=128, ke
     startup_off = cluster_offset(startup_start_cluster)
     disk[startup_off:startup_off+len(startup_data)] = startup_data
 
+    # Synthesize GPT Header at LBA 1 and GPT Entries at LBA 2..33
+    kashfs_part_start = 262144
+    if total_sectors >= kashfs_part_start + 64:
+        import zlib
+        kashfs_part_end = total_sectors - 34
+        entries_buf = bytearray(16384)
+        # Entry 0: ESP
+        esp_type_guid = bytes([0x28, 0x73, 0x2A, 0xC1, 0x1F, 0xF8, 0xD2, 0x11, 0xBA, 0x4B, 0x00, 0xA0, 0xC9, 0x3E, 0xC9, 0x3B])
+        esp_unique_guid = bytes([0x53, 0x45, 0x4C, 0x34, 0x5F, 0x4B, 0x41, 0x53, 0x48, 0x5F, 0x45, 0x53, 0x50, 0x5F, 0x30, 0x31])
+        entries_buf[0:16] = esp_type_guid
+        entries_buf[16:32] = esp_unique_guid
+        struct.pack_into("<Q", entries_buf, 32, part_lba_start)
+        struct.pack_into("<Q", entries_buf, 40, kashfs_part_start - 1)
+        name_esp = "EFI System Partition".encode("utf-16le")
+        entries_buf[56:56+len(name_esp)] = name_esp
+
+        # Entry 1: KashFS Partition 2
+        kashfs_type_guid = bytes([0x6B, 0x61, 0x73, 0x68, 0x66, 0x73, 0x2D, 0x7A, 0x6F, 0x6E, 0x65, 0x2D, 0x70, 0x65, 0x72, 0x73])
+        kashfs_unique_guid = bytes([0x70, 0x65, 0x72, 0x73, 0x6F, 0x6E, 0x61, 0x6C, 0x2D, 0x7A, 0x6F, 0x6E, 0x65, 0x2D, 0x30, 0x31])
+        entries_buf[128:144] = kashfs_type_guid
+        entries_buf[144:160] = kashfs_unique_guid
+        struct.pack_into("<Q", entries_buf, 160, kashfs_part_start)
+        struct.pack_into("<Q", entries_buf, 168, kashfs_part_end)
+        name_kfs = "KashOS-Root-Encrypted".encode("utf-16le")
+        entries_buf[184:184+len(name_kfs)] = name_kfs
+
+        entries_crc = zlib.crc32(entries_buf) & 0xFFFFFFFF
+        disk[2 * SECTOR_SIZE : (2 + 32) * SECTOR_SIZE] = entries_buf
+
+        # Primary GPT Header at LBA 1
+        gpt_hdr = bytearray(512)
+        gpt_hdr[0:8] = b"EFI PART"
+        struct.pack_into("<I", gpt_hdr, 8, 0x00010000)
+        struct.pack_into("<I", gpt_hdr, 12, 92)
+        struct.pack_into("<I", gpt_hdr, 16, 0)
+        struct.pack_into("<I", gpt_hdr, 20, 0)
+        struct.pack_into("<Q", gpt_hdr, 24, 1)
+        struct.pack_into("<Q", gpt_hdr, 32, total_sectors - 1)
+        struct.pack_into("<Q", gpt_hdr, 40, 34)
+        struct.pack_into("<Q", gpt_hdr, 48, total_sectors - 34)
+        gpt_hdr[56:72] = bytes([0x4B, 0x41, 0x53, 0x48, 0x2D, 0x4F, 0x53, 0x2D, 0x44, 0x49, 0x53, 0x4B, 0x2D, 0x30, 0x30, 0x31])
+        struct.pack_into("<Q", gpt_hdr, 72, 2)
+        struct.pack_into("<I", gpt_hdr, 80, 128)
+        struct.pack_into("<I", gpt_hdr, 84, 128)
+        struct.pack_into("<I", gpt_hdr, 88, entries_crc)
+        hdr_crc = zlib.crc32(gpt_hdr[0:92]) & 0xFFFFFFFF
+        struct.pack_into("<I", gpt_hdr, 16, hdr_crc)
+
+        disk[1 * SECTOR_SIZE : 2 * SECTOR_SIZE] = gpt_hdr
+
     # Write to image file
     with open(output_img_path, "wb") as f:
         f.write(disk)
@@ -266,4 +327,4 @@ if __name__ == "__main__":
         k_path = os.path.abspath(sys.argv[2])
     if len(sys.argv) > 3:
         r_path = os.path.abspath(sys.argv[3])
-    create_fat32_esp_image(efi_src, out_img, total_size_mb=128, kernel_path=k_path, rootsrv_path=r_path)
+    create_fat32_esp_image(efi_src, out_img, total_size_mb=160, kernel_path=k_path, rootsrv_path=r_path)

@@ -23,7 +23,7 @@ if %ERRORLEVEL% neq 0 (
 
 echo.
 echo [3/5] Running Desktop UI Compositor Tests (kash-ui)...
-cargo test --manifest-path "kash-ui (2)\kash-ui\Cargo.toml"
+cargo test --manifest-path "kash-ui\kash-ui\Cargo.toml"
 if %ERRORLEVEL% neq 0 (
     echo FAIL: kash-ui tests failed!
     exit /b 1

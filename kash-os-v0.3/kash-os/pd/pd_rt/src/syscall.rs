@@ -455,11 +455,12 @@ pub unsafe fn sel4_x86_ioport_in8(ioport_cap: usize, port: u16) -> Result<u8, us
     let alt_inv = if inv == 45 { 48 } else { 45 };
     let info_alt = message_info_new(alt_inv, 0, 0, 1);
     let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
-    if message_info_label(ret_info_alt) == 0 {
+    let err_alt = message_info_label(ret_info_alt);
+    if err_alt == 0 {
         set_iommu_enabled(alt_inv == 48);
         Ok((mr0_alt & 0xFF) as u8)
     } else {
-        Err(mr0)
+        Err(err_alt)
     }
 }
 
@@ -470,7 +471,7 @@ pub unsafe fn sel4_x86_ioport_in8(ioport_cap: usize, port: u16) -> Result<u8, us
 pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Result<(), usize> {
     let inv = inv_ioport_out8();
     let info = message_info_new(inv, 0, 0, 2);
-    let (_dest, ret_info, mr0, _, _, _) =
+    let (_dest, ret_info, _mr0, _, _, _) =
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
         return Ok(());
@@ -479,11 +480,12 @@ pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Res
     let info_alt = message_info_new(alt_inv, 0, 0, 2);
     let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
         unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
-    if message_info_label(ret_info_alt) == 0 {
+    let err_alt = message_info_label(ret_info_alt);
+    if err_alt == 0 {
         set_iommu_enabled(alt_inv == 51);
         Ok(())
     } else {
-        Err(mr0)
+        Err(err_alt)
     }
 }
 
@@ -501,11 +503,12 @@ pub unsafe fn sel4_x86_ioport_in16(ioport_cap: usize, port: u16) -> Result<u16, 
     let alt_inv = if inv == 46 { 49 } else { 46 };
     let info_alt = message_info_new(alt_inv, 0, 0, 1);
     let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
-    if message_info_label(ret_info_alt) == 0 {
+    let err_alt = message_info_label(ret_info_alt);
+    if err_alt == 0 {
         set_iommu_enabled(alt_inv == 49);
         Ok((mr0_alt & 0xFFFF) as u16)
     } else {
-        Err(mr0)
+        Err(err_alt)
     }
 }
 
@@ -516,7 +519,7 @@ pub unsafe fn sel4_x86_ioport_in16(ioport_cap: usize, port: u16) -> Result<u16, 
 pub unsafe fn sel4_x86_ioport_out16(ioport_cap: usize, port: u16, val: u16) -> Result<(), usize> {
     let inv = inv_ioport_out16();
     let info = message_info_new(inv, 0, 0, 2);
-    let (_dest, ret_info, mr0, _, _, _) =
+    let (_dest, ret_info, _mr0, _, _, _) =
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
         return Ok(());
@@ -525,11 +528,12 @@ pub unsafe fn sel4_x86_ioport_out16(ioport_cap: usize, port: u16, val: u16) -> R
     let info_alt = message_info_new(alt_inv, 0, 0, 2);
     let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
         unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
-    if message_info_label(ret_info_alt) == 0 {
+    let err_alt = message_info_label(ret_info_alt);
+    if err_alt == 0 {
         set_iommu_enabled(alt_inv == 52);
         Ok(())
     } else {
-        Err(mr0)
+        Err(err_alt)
     }
 }
 
@@ -547,11 +551,12 @@ pub unsafe fn sel4_x86_ioport_in32(ioport_cap: usize, port: u16) -> Result<u32, 
     let alt_inv = if inv == 47 { 50 } else { 47 };
     let info_alt = message_info_new(alt_inv, 0, 0, 1);
     let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
-    if message_info_label(ret_info_alt) == 0 {
+    let err_alt = message_info_label(ret_info_alt);
+    if err_alt == 0 {
         set_iommu_enabled(alt_inv == 50);
         Ok(mr0_alt as u32)
     } else {
-        Err(mr0)
+        Err(err_alt)
     }
 }
 
@@ -562,7 +567,7 @@ pub unsafe fn sel4_x86_ioport_in32(ioport_cap: usize, port: u16) -> Result<u32, 
 pub unsafe fn sel4_x86_ioport_out32(ioport_cap: usize, port: u16, val: u32) -> Result<(), usize> {
     let inv = inv_ioport_out32();
     let info = message_info_new(inv, 0, 0, 2);
-    let (_dest, ret_info, mr0, _, _, _) =
+    let (_dest, ret_info, _mr0, _, _, _) =
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
         return Ok(());
@@ -571,11 +576,12 @@ pub unsafe fn sel4_x86_ioport_out32(ioport_cap: usize, port: u16, val: u32) -> R
     let info_alt = message_info_new(alt_inv, 0, 0, 2);
     let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
         unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
-    if message_info_label(ret_info_alt) == 0 {
+    let err_alt = message_info_label(ret_info_alt);
+    if err_alt == 0 {
         set_iommu_enabled(alt_inv == 53);
         Ok(())
     } else {
-        Err(mr0)
+        Err(err_alt)
     }
 }
 
@@ -587,10 +593,11 @@ pub unsafe fn sel4_x86_page_get_address(page_cap: usize) -> Result<usize, usize>
     let inv = inv_page_get_address();
     let info = message_info_new(inv, 0, 0, 0);
     let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(page_cap, info, 0, 0, 0, 0) };
-    if message_info_label(ret_info) == 0 {
+    let label = message_info_label(ret_info);
+    if label == 0 {
         Ok(mr0)
     } else {
-        Err(mr0)
+        Err(label)
     }
 }
 
@@ -614,7 +621,7 @@ pub unsafe fn sel4_tcb_configure(
     ipc.caps_or_badges[2] = buffer_frame;
     let info = message_info_new(INVOCATION_TCB_CONFIGURE, 0, 3, 4);
     // SAFETY: Matches `decodeTCBConfigure` non-MCS argument order (`faultEP`, `cRootData`, `vRootData`, `bufferAddr`).
-    let (_dest, ret_info, mr0, _, _, _) = unsafe {
+    let (_dest, ret_info, _mr0, _, _, _) = unsafe {
         sel4_call(
             tcb,
             info,
@@ -624,10 +631,11 @@ pub unsafe fn sel4_tcb_configure(
             buffer_vaddr,
         )
     };
-    if message_info_label(ret_info) == 0 {
+    let label = message_info_label(ret_info);
+    if label == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(label)
     }
 }
 
@@ -648,7 +656,7 @@ pub unsafe fn sel4_cnode_mint(
     ipc.msg[5] = badge;
 
     let info = message_info_new(INVOCATION_CNODE_MINT, 0, 1, 6);
-    let (_dest, ret_info, mr0, _, _, _) = sel4_call(
+    let (_dest, ret_info, _mr0, _, _, _) = sel4_call(
         dest_cnode,
         info,
         dest_index,
@@ -661,7 +669,7 @@ pub unsafe fn sel4_cnode_mint(
     if err_label == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(err_label)
     }
 }
 
@@ -680,7 +688,7 @@ pub unsafe fn sel4_untyped_retype(
     ipc.msg[5] = num_objects;
 
     let info = message_info_new(INVOCATION_UNTYPED_RETYPE, 0, 1, 6);
-    let (_dest, ret_info, mr0, _, _, _) = sel4_call(
+    let (_dest, ret_info, _mr0, _, _, _) = sel4_call(
         untyped_cap,
         info,
         obj_type,
@@ -693,7 +701,7 @@ pub unsafe fn sel4_untyped_retype(
     if err_label == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(err_label)
     }
 }
 

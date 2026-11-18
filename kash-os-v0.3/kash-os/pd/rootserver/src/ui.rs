@@ -9,9 +9,9 @@ use crate::supervisor::P2SharedHandles;
 use crate::syscall::sel4_recv;
 use pd_rt::proto::{BADGE_INPUT_TO_UI, BADGE_UI_TO_KASHFS, CELL_ID_UI, CELL_SURF_PAGES};
 
-static UI_PD_ELF: &[u8] =
+pub static UI_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/ui_pd.stripped");
-static INPUT_PD_ELF: &[u8] =
+pub static INPUT_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/input_pd.stripped");
 
 /// Execute Milestone M6 + P2 UI: spawn isolated `ui-pd` (only GOP FB + EP_UI Recv + EP_KASHFS Send + shm_pass)

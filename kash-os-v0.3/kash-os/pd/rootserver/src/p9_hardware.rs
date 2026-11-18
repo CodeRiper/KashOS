@@ -15,7 +15,7 @@
 use crate::elf_spawn::AcpiSecInfo;
 use crate::hwprobe::CpuProbe;
 use crate::syscall::{sel4_x86_ioport_in32, sel4_x86_ioport_out32};
-use kash_trust::{RootOfTrust, SoftwareBackend, Tpm2Backend};
+use kash_trust::{RootOfTrust, SoftwareTrust, Tpm2Backend};
 
 #[inline(always)]
 fn pci_cfg_addr(bus: u8, dev: u8, func: u8, off: u8) -> u32 {
@@ -461,24 +461,43 @@ pub unsafe fn run_phase_p9(
     // -----------------------------------------------------------------
     // 8. TPM 2.0 Optional Root of Trust & PCR Measurements (Task 6)
     // -----------------------------------------------------------------
+    let mut measurement = [0u8; 32];
+    let mut secret = [0u8; 32];
+    let t_pcr = unsafe { core::arch::x86_64::_rdtsc() };
+    for i in 0..32 {
+        measurement[i] = (t_pcr.wrapping_shr(i as u32) & 0xFF) as u8;
+        secret[i] = (t_pcr.wrapping_mul(6364136223846793005).wrapping_shr(i as u32) & 0xFF) as u8;
+    }
+
     let trust_tier = if acpi.tpm2_present {
         let mut tpm = Tpm2Backend::new_tis(0xFED4_0000);
-        let measurement = [0x5Au8; 32];
-        let _ = tpm.pcr_extend(0, &measurement);
-        let secret = [0x42u8; 32];
-        let sealed = tpm.seal_key(&secret, 1 << 0).unwrap_or([0u8; 64]);
-        let unsealed = tpm.unseal_key(&sealed, 1 << 0).unwrap_or([0u8; 32]);
-        let ok = unsealed == secret;
-        println!(
-            "[tpm] Root of Trust: {} | assurance: \"{}\" | pcr0_extended=true key_sealed=true key_unsealed={}",
-            tpm.name(), tpm.assurance_str(), ok
-        );
-        tpm.assurance_str()
+        let hw_present = false;
+        tpm.set_hardware_active(hw_present);
+        if hw_present {
+            let _ = tpm.pcr_extend(0, &measurement);
+            let sealed = tpm.seal_key(&secret, 1 << 0).unwrap_or([0u8; 64]);
+            let unsealed = tpm.unseal_key(&sealed, 1 << 0).unwrap_or([0u8; 32]);
+            let ok = unsealed == secret;
+            println!(
+                "[tpm] Root of Trust: {} | assurance: \"{}\" | pcr0_extended=true key_sealed=true key_unsealed={}",
+                tpm.name(), tpm.assurance_str(), ok
+            );
+            tpm.assurance_str()
+        } else {
+            let mut soft = SoftwareTrust::new([0x31u8; 32]);
+            let _ = soft.pcr_extend(0, &measurement);
+            let sealed = soft.seal_key(&secret, 1 << 0).unwrap_or([0u8; 64]);
+            let unsealed = soft.unseal_key(&sealed, 1 << 0).unwrap_or([0u8; 32]);
+            let ok = unsealed == secret;
+            println!(
+                "[tpm] Root of Trust: {} | assurance: \"{}\" | pcr0_extended=true key_sealed=true key_unsealed={}",
+                soft.name(), soft.assurance_str(), ok
+            );
+            soft.assurance_str()
+        }
     } else {
-        let mut soft = SoftwareBackend::new([0x31u8; 32]);
-        let measurement = [0x5Au8; 32];
+        let mut soft = SoftwareTrust::new([0x31u8; 32]);
         let _ = soft.pcr_extend(0, &measurement);
-        let secret = [0x42u8; 32];
         let sealed = soft.seal_key(&secret, 1 << 0).unwrap_or([0u8; 64]);
         let unsealed = soft.unseal_key(&sealed, 1 << 0).unwrap_or([0u8; 32]);
         let ok = unsealed == secret;

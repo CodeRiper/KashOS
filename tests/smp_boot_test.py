@@ -20,8 +20,10 @@ from create_efi_disk import create_fat32_esp_image
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "d")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
 
-QEMU_BIN = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe")
-OVMF_CODE = os.path.expanduser(r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd")
+from kash_env import get_qemu_bin, get_ovmf_code
+
+QEMU_BIN = get_qemu_bin()
+OVMF_CODE = get_ovmf_code()
 BOOTX64 = os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "BOOTX64.EFI")
 SMP_KERNEL = os.path.join(ROOT_DIR, "build-sel4-eval-smp", "kernel.elf")
 ROOTSRV = os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "rootserver.elf")
@@ -152,6 +154,7 @@ def main():
         ("D3: Rootserver reports multicore Num Nodes = 2", "Num Nodes: 2" in log_content),
         ("D3: seL4 SMP config ON derived from bootinfo", "[sel4-config] KernelEnableSMPSupport=ON" in log_content),
         ("D3: seL4_TCB_SetAffinity pins PD to core 1 with real APIC ID", "[smp] pd=worker core=1 apic=1" in log_content),
+        ("D3: Zero fatal errors in SMP boot log", "[FATAL]" not in log_content),
         ("D3: SMP multicore boot log captured", os.path.exists(SERIAL_LOG) and os.path.getsize(SERIAL_LOG) > 1000),
     ]
 

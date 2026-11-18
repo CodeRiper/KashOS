@@ -33,6 +33,7 @@ mod p5_net;
 mod p9_hardware;
 mod p10_iommu;
 mod hwprobe;
+mod fingerprint;
 mod protections;
 mod refmon;
 mod supervisor;
@@ -499,7 +500,8 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         "[tier] {} | {} | {} | {}",
         dma_status, trust_status, entropy_status, cell_status
     );
-    println!("[boot-guard] software root of trust: boot fingerprint=\"FALCON-SUMMIT-ORCHID\" (sealed under boot secret)");
+    let (fp0, fp1, fp2) = fingerprint::compute_boot_fingerprint();
+    println!("[boot-guard] software root of trust: boot fingerprint=\"{}-{}-{}\" (sealed under boot secret)", fp0, fp1, fp2);
     println!("[boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified");
     if bi.num_nodes > 1 {
         println!(

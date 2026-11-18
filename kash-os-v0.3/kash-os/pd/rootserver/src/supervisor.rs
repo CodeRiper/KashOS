@@ -22,15 +22,15 @@ use crate::syscall::{
 };
 use pd_rt::proto::*;
 
-static STORAGE_PD_ELF: &[u8] =
+pub static STORAGE_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/storage_pd.stripped");
-static INSTALLER_PD_ELF: &[u8] =
+pub static INSTALLER_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/installer_pd.stripped");
-static NET_PD_ELF: &[u8] =
+pub static NET_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/net_pd.stripped");
-static GATEWAY_PD_ELF: &[u8] =
+pub static GATEWAY_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/gateway_pd.stripped");
-static USB_PD_ELF: &[u8] =
+pub static USB_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/usb_pd.stripped");
 
 /// Raw x86-64 payload (`mov edx, 0x1F7; in al, dx; jmp $`) executed in Ring-3 with IOPL=0

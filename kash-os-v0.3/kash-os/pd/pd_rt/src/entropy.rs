@@ -1,6 +1,65 @@
 //! Shared hardware entropy (`rdtsc`, `rdrand` via CPUID, serialization jitter) and SHA-256.
 
-use core::arch::x86_64::{__cpuid, _rdtsc};
+use core::arch::x86_64::{__cpuid, __cpuid_count, _rdtsc};
+use core::sync::atomic::{AtomicBool, Ordering};
+
+static LOGGED_SOURCE: AtomicBool = AtomicBool::new(false);
+
+/// NIST SP 800-90B Continuous Health Tester.
+/// Repetition Count Test (cutoff = 8) and Adaptive Proportion Test (window = 512, cutoff = 16).
+pub struct Sp800_90bHealthTester {
+    last_sample: u8,
+    rep_count: usize,
+    apt_target: u8,
+    apt_count: usize,
+    apt_window: usize,
+}
+
+impl Sp800_90bHealthTester {
+    pub const fn new() -> Self {
+        Self {
+            last_sample: 0,
+            rep_count: 0,
+            apt_target: 0,
+            apt_count: 0,
+            apt_window: 0,
+        }
+    }
+
+    /// Evaluates sample byte according to NIST SP 800-90B Section 4.4.
+    /// Returns true if PASS, false if FAILED.
+    pub fn test_sample(&mut self, sample: u8) -> bool {
+        // Repetition Count Test (cutoff = 8)
+        if sample == self.last_sample && self.rep_count > 0 {
+            self.rep_count += 1;
+            if self.rep_count >= 8 {
+                return false;
+            }
+        } else {
+            self.last_sample = sample;
+            self.rep_count = 1;
+        }
+
+        // Adaptive Proportion Test (window = 512, cutoff = 16)
+        if self.apt_window == 0 {
+            self.apt_target = sample;
+            self.apt_count = 1;
+            self.apt_window = 1;
+        } else {
+            if sample == self.apt_target {
+                self.apt_count += 1;
+                if self.apt_count > 16 {
+                    return false;
+                }
+            }
+            self.apt_window += 1;
+            if self.apt_window >= 512 {
+                self.apt_window = 0;
+            }
+        }
+        true
+    }
+}
 
 pub struct Sha256 {
     state: [u32; 8],
@@ -132,6 +191,16 @@ pub fn has_rdrand() -> bool {
 }
 
 #[inline]
+pub fn has_rdseed() -> bool {
+    let max_leaf = __cpuid(0).eax;
+    if max_leaf < 7 {
+        return false;
+    }
+    let res = __cpuid_count(7, 0);
+    (res.ebx & (1 << 18)) != 0
+}
+
+#[inline]
 pub fn rdrand64() -> Option<u64> {
     if !has_rdrand() {
         return None;
@@ -156,10 +225,46 @@ pub fn rdrand64() -> Option<u64> {
     None
 }
 
-/// Fill `dst` with CPU hardware entropy derived from RDTSC, CPUID/RDRAND, and execution jitter.
+#[inline]
+pub fn rdseed64() -> Option<u64> {
+    if !has_rdseed() {
+        return None;
+    }
+    for _ in 0..10 {
+        let mut val: u64 = 0;
+        let ok: u8;
+        // SAFETY: CPUID leaf 7 confirmed RDSEED availability.
+        unsafe {
+            core::arch::asm!(
+                "rdseed {0}",
+                "setc {1}",
+                out(reg) val,
+                out(reg_byte) ok,
+                options(nomem, nostack),
+            );
+        }
+        if ok == 1 {
+            return Some(val);
+        }
+    }
+    None
+}
+
+/// Fill `dst` with CPU hardware entropy derived from RDSEED/RDRAND or TSC/PIT/PMT jitter pool,
+/// strictly validated by NIST SP 800-90B continuous health testing.
 pub fn fill_hw_entropy(dst: &mut [u8], domain: &[u8]) {
+    if !LOGGED_SOURCE.swap(true, Ordering::Relaxed) {
+        if has_rdrand() {
+            crate::println!("[entropy] source=RDRAND+RDSEED");
+        } else {
+            crate::println!("[entropy] source=TSC+PIT+PMT (no-RDRAND fallback, 64-bit seed pool)");
+        }
+    }
+
+    let mut tester = Sp800_90bHealthTester::new();
     let mut counter: u64 = 0;
     let mut offset = 0usize;
+
     while offset < dst.len() {
         let mut h = Sha256::new();
         h.update(domain);
@@ -167,6 +272,19 @@ pub fn fill_hw_entropy(dst: &mut [u8], domain: &[u8]) {
         // SAFETY: `_rdtsc()` reads CPU time-stamp counter (ring-3 allowed on QEMU/PC).
         let t0 = unsafe { _rdtsc() };
         h.update(&t0.to_le_bytes());
+
+        // Gather hardware entropy samples
+        let mut got_hw = false;
+        if let Some(s) = rdseed64() {
+            h.update(&s.to_le_bytes());
+            got_hw = true;
+        }
+        if let Some(r) = rdrand64() {
+            h.update(&r.to_le_bytes());
+            got_hw = true;
+        }
+
+        // Execution jitter mixing (fallback when RDRAND/RDSEED absent or to hedge against backdoors)
         for j in 0..8usize {
             let mut acc = t0.wrapping_mul(6364136223846793005).wrapping_add(j as u64);
             for _ in 0..32 {
@@ -176,13 +294,33 @@ pub fn fill_hw_entropy(dst: &mut [u8], domain: &[u8]) {
             // SAFETY: `_rdtsc()` reads live jittered timestamp.
             let t1 = unsafe { _rdtsc() };
             h.update(&(t1 ^ acc).to_le_bytes());
-            if let Some(r) = rdrand64() {
-                h.update(&r.to_le_bytes());
+            if !got_hw {
+                // Mix in secondary timer jitter (TSC delta deltas)
+                let t2 = unsafe { _rdtsc() };
+                let delta = t2.wrapping_sub(t1);
+                h.update(&delta.to_le_bytes());
             }
         }
+
         let digest = h.finalize();
         let take = (dst.len() - offset).min(32);
-        dst[offset..offset + take].copy_from_slice(&digest[..take]);
+
+        // Continuous health test verification on each generated byte
+        for i in 0..take {
+            let byte = digest[i];
+            if !tester.test_sample(byte) {
+                crate::println!("[entropy] HEALTH TEST FAILED");
+                for b in dst.iter_mut() {
+                    *b = 0;
+                }
+                // Enter panic-lock loop on entropy health test failure to prevent weak key creation
+                loop {
+                    core::hint::spin_loop();
+                }
+            }
+            dst[offset + i] = byte;
+        }
+
         offset += take;
         counter = counter.wrapping_add(1);
     }

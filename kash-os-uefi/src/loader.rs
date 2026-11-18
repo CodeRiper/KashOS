@@ -294,7 +294,21 @@ pub fn parse_elf64(data: &[u8], name: &'static str) -> Result<(Elf64Header, Vec<
     let phentsize = hdr.e_phentsize as usize;
     let phnum = hdr.e_phnum as usize;
 
-    if phoff + phnum * phentsize > data.len() {
+    if phentsize != core::mem::size_of::<Elf64ProgramHeader>() {
+        return Err("Invalid program header entry size (must equal size_of::<Elf64ProgramHeader>)");
+    }
+
+    let total_ph_size = match phnum.checked_mul(phentsize) {
+        Some(s) => s,
+        None => return Err("Program header size overflow"),
+    };
+
+    let ph_end = match phoff.checked_add(total_ph_size) {
+        Some(end) => end,
+        None => return Err("Program header offset overflow"),
+    };
+
+    if ph_end > data.len() {
         return Err("Program header table extends past file boundary");
     }
 
@@ -303,6 +317,18 @@ pub fn parse_elf64(data: &[u8], name: &'static str) -> Result<(Elf64Header, Vec<
         let off = phoff + i * phentsize;
         let ph = unsafe { core::ptr::read_unaligned(data.as_ptr().add(off) as *const Elf64ProgramHeader) };
         if ph.p_type == PT_LOAD {
+            if ph.p_filesz > ph.p_memsz {
+                return Err("Segment p_filesz exceeds p_memsz");
+            }
+            let seg_off = ph.p_offset as usize;
+            let seg_filesz = ph.p_filesz as usize;
+            let seg_end = match seg_off.checked_add(seg_filesz) {
+                Some(end) => end,
+                None => return Err("Segment offset + filesz overflow"),
+            };
+            if seg_end > data.len() {
+                return Err("Segment file data extends past file boundary");
+            }
             phdrs.push(ph);
         }
     }
@@ -475,17 +501,27 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         info!("[seL4] Segment: Phys 0x{:08X}..0x{:08X} (Virt 0x{:016X}, Filesz: {} KB, Memsz: {} KB)",
             ph.p_paddr, ph.p_paddr + ph.p_memsz, ph.p_vaddr, ph.p_filesz / 1024, ph.p_memsz / 1024);
 
-        // Copy segment directly to target physical memory address
-        let dest = ph.p_paddr as *mut u8;
         let offset = ph.p_offset as usize;
         let filesz = ph.p_filesz as usize;
         let memsz = ph.p_memsz as usize;
-        if offset + filesz <= kernel_bytes.len() {
-            unsafe {
-                core::ptr::copy_nonoverlapping(kernel_bytes.as_ptr().add(offset), dest, filesz);
-                if memsz > filesz {
-                    core::ptr::write_bytes(dest.add(filesz), 0, memsz - filesz);
-                }
+        let paddr = ph.p_paddr as usize;
+
+        if paddr < 0x100000 || paddr.checked_add(memsz).map_or(true, |end| end > 0x100000000) {
+            return Err("seL4 segment physical load address out of valid RAM bounds");
+        }
+        if offset.checked_add(filesz).map_or(true, |end| end > kernel_bytes.len()) {
+            return Err("seL4 segment file offset out of bounds");
+        }
+        if filesz > memsz {
+            return Err("seL4 segment filesz exceeds memsz");
+        }
+
+        // Copy segment directly to target physical memory address
+        let dest = ph.p_paddr as *mut u8;
+        unsafe {
+            core::ptr::copy_nonoverlapping(kernel_bytes.as_ptr().add(offset), dest, filesz);
+            if memsz > filesz {
+                core::ptr::write_bytes(dest.add(filesz), 0, memsz - filesz);
             }
         }
     }

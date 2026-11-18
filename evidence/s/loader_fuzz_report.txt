@@ -1,0 +1,22 @@
+=================================================================
+  KASHOS PART S3: UEFI LOADER FUZZ & BOUNDS INTEGRITY REPORT
+  Generated: 2026-11-18T09:02:00.908580+00:00
+  Status: PASS
+=================================================================
+
+Corpus Test Cases:
+  [PASS] Truncated Header (<64 bytes)                                 -> File too small for ELF64 header
+  [PASS] Corrupt Magic                                                -> Invalid ELF magic
+  [PASS] 32-bit ELF (ELFCLASS32)                                      -> Not a 64-bit ELF
+  [PASS] Big-Endian ELF (ELFDATA2MSB)                                 -> Not little-endian ELF
+  [PASS] Invalid Machine Architecture                                 -> Not an x86_64 ELF
+  [PASS] Invalid phentsize (32 instead of 56)                         -> Invalid program header entry size (must equal size_of::<Elf64ProgramHeader>)
+  [PASS] Huge phoff table boundary overflow                           -> Program header table extends past file boundary
+  [PASS] Segment p_filesz > p_memsz (Heap/BSS corruption attack)      -> Segment p_filesz exceeds p_memsz
+  [PASS] Segment offset + filesz extends past file EOF                -> Segment file data extends past file boundary
+  [PASS] Segment p_paddr < 0x100000 (IVT / BIOS BDA overwrite attack) -> seL4 segment physical load address out of valid RAM bounds
+  [PASS] Segment p_paddr + memsz > 4GB (Unmapped MMIO space)          -> seL4 segment physical load address out of valid RAM bounds
+
+Total Fuzz Test Cases: 11
+Passed: 11
+Failed: 0

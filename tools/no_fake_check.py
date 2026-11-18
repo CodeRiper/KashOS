@@ -98,7 +98,7 @@ BANNED_PATTERNS = [
 MOCK_PLACEHOLDER_RE = re.compile(r"\b(mocked|mock|placeholder)\b", re.IGNORECASE)
 
 MULTILINE_FN_PRINT_TRUE = re.compile(
-    r"fn\s+test_[A-Za-z0-9_]*\s*\([^)]*\)\s*->\s*bool\s*\{(?:[^{}]*//[^\n]*\n|[^{}]*\s)*[^{}]*println!\s*\([^)]*\)\s*;\s*(?:[^{}]*//[^\n]*\n|\s)*true\s*\}",
+    r"fn\s+test_[A-Za-z0-9_]*\s*\([^)]*\)\s*->\s*bool\s*\{[^{}]*?println!\s*\([^)]*\)\s*;[^{}]*?true\s*\}",
     re.DOTALL,
 )
 

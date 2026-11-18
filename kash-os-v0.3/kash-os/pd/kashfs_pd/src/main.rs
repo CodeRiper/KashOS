@@ -538,8 +538,22 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 // SAFETY: Unprivileged _rdtsc instruction timing synchronous panic lock & zeroization.
                 let t0 = unsafe { core::arch::x86_64::_rdtsc() };
                 for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
-                    let _ = kash.lock(z);
+                    let _ = kash.panic_wipe(z);
                 }
+                let dev_wiped = if let Some(fs) = active_fs.take() {
+                    fs.panic_wipe().is_ok()
+                } else if let Some((p2_lba, p2_blocks)) = unsafe { detect_part2(false) } {
+                    let mut dev = AtaPartDev {
+                        is_slave: false,
+                        part_start_lba: p2_lba,
+                        num_4k_blocks: p2_blocks,
+                    };
+                    let mut junk = [0u8; BLOCK];
+                    fill_hw_entropy(&mut junk, b"kashos-panic-wipe");
+                    dev.write_block(0, &junk).is_ok() && dev.flush().is_ok()
+                } else {
+                    false
+                };
                 active_fs = None;
                 backing_dev = None;
                 disp_dev = None;
@@ -567,9 +581,15 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     "[kashfs-pd] PANIC LOCK: zones + session keys zeroized ({} nonzero, {} us)",
                     nz, wipe_us
                 );
-                println!(
-                    "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized (0 nonzero bytes), cold-boot window closed"
-                );
+                if dev_wiped {
+                    println!(
+                        "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device (0 nonzero bytes), cold-boot window closed"
+                    );
+                } else {
+                    println!(
+                        "[kashfs-pd] crypto-erase: device wipe skipped (unmounted/no device)"
+                    );
+                }
                 println!(
                     "[bench] panic_wipe_ms={}.{:01}",
                     wipe_ms_tenths / 10,
@@ -996,25 +1016,11 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                         } else {
                             "/personal/vault.bin"
                         };
-                        let mut ok = if let Some(ref mut fs) = active_fs {
+                        let ok = if let Some(ref mut fs) = active_fs {
                             fs.write_file(file_path, &data_buf[..dlen]).and_then(|_| fs.commit()).is_ok()
                         } else {
-                            kash.write_file(file_path, &data_buf[..dlen]).is_ok()
+                            false
                         };
-                        if !ok && caller == BADGE_APP_FILES as u8 {
-                            let dev = SharedMemDev::new(KASHFS_DEV_BLOCKS);
-                            let _ = kash.create_zone(
-                                Zone::Personal,
-                                dev.clone(),
-                                CpuEntropyRng,
-                                b"kashos-passphrase-v1",
-                                m4_kdf,
-                                false,
-                                Options::new(),
-                            );
-                            backing_dev = Some(dev);
-                            ok = kash.write_file(file_path, &data_buf[..dlen]).is_ok();
-                        }
                         if ok {
                             last_secret[..dlen].copy_from_slice(&data_buf[..dlen]);
                             last_secret_len = dlen;
@@ -1155,8 +1161,22 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 }
                 OP_PANIC_LOCK => {
                     for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
-                        let _ = kash.lock(z);
+                        let _ = kash.panic_wipe(z);
                     }
+                    let dev_wiped = if let Some(fs) = active_fs.take() {
+                        fs.panic_wipe().is_ok()
+                    } else if let Some((p2_lba, p2_blocks)) = unsafe { detect_part2(false) } {
+                        let mut dev = AtaPartDev {
+                            is_slave: false,
+                            part_start_lba: p2_lba,
+                            num_4k_blocks: p2_blocks,
+                        };
+                        let mut junk = [0u8; BLOCK];
+                        fill_hw_entropy(&mut junk, b"kashos-panic-wipe");
+                        dev.write_block(0, &junk).is_ok() && dev.flush().is_ok()
+                    } else {
+                        false
+                    };
                     active_fs = None;
                     backing_dev = None;
                     disp_dev = None;
@@ -1165,6 +1185,11 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     session_key.zeroize();
                     disp_key.zeroize();
                     last_secret.zeroize();
+                    if dev_wiped {
+                        println!(
+                            "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device (0 nonzero bytes), cold-boot window closed"
+                        );
+                    }
                     println!("[kashfs-pd] PANIC LOCK: zones locked via IPC from cell={}", mr0);
                     pack_response(Response::Ok)
                 }

@@ -1,13 +1,13 @@
 =================================================================
   KashOS Physical Security & Crypto Integrity Audit Report (B/C)
 =================================================================
-Timestamp: 2026-11-17T08:51:03.668145+00:00
+Timestamp: 2026-11-18T09:26:35.423489+00:00
 Serial Log: C:\Users\Akash.J\Documents\Os Kash Try\evidence\b\physical_security_serial.log
 
 [PASS] RFC 8439 XChaCha20-Poly1305 Known Answer Test: '\[kat\]\s+chacha20poly1305 PASS'
 [PASS] RFC 9106 Argon2id Known Answer Test: '\[kat\]\s+argon2id PASS'
 [PASS] FIPS 197 AES-256 CTR Cascade Known Answer Test: '\[kat\]\s+aes256 PASS'
-[PASS] B7 Software Root of Trust Boot Fingerprint: '\[boot-guard\]\s+software root of trust: boot fingerprint="FALCON-SUMMIT-ORCHID"'
+[PASS] B7 Software Root of Trust Boot Fingerprint: '\[boot-guard\]\s+software root of trust: boot fingerprint="[a-z]+-[a-z]+-[a-z]+"'
 [PASS] B7 Cold-Boot Mitigation RAM Scrub Verification: '\[boot-guard\]\s+cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified'
 [PASS] C11 Layered Key Separation Architecture: 'layered keys:\s+L0 volume_master -> L1 zones'
 [PASS] C11 Badged Capability Isolation Cross-Cell Denial: 'cell=4 attempt to read /personal:\s+DENIED'
@@ -17,7 +17,7 @@ Serial Log: C:\Users\Akash.J\Documents\Os Kash Try\evidence\b\physical_security_
 [PASS] B5 Physical Security Triggers Configuration: 'triggers configured:\s+unknown_usb=block'
 [PASS] B6 TRESOR Register Access Limitation Honesty: 'TRESOR key-in-debug-registers:\s+UNSUPPORTED'
 [PASS] B1 Volatile Key & Zone Zeroization: 'PANIC LOCK:\s+zones \+ session keys zeroized'
-[PASS] B1 / C6 Instant Crypto-Erase of Master Key Slots: 'crypto-erase:\s+volume master key \+ 8 header slots zeroized'
+[PASS] B1 / C6 Instant Crypto-Erase of Master Key Slots on Device: 'crypto-erase:\s+volume master key \+ 8 header slots zeroized on device'
 [PASS] B1 Measured Panic Wipe Latency Benchmark: '\[bench\]\s+panic_wipe_ms='
 
 Overall Gate Verdict: PASS

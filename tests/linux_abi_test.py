@@ -28,8 +28,10 @@ SERIAL_LOG = os.path.join(EVIDENCE_F, "linux_abi.log")
 SYSCALL_TABLE = os.path.join(EVIDENCE_F, "syscall_table.txt")
 REPORT_TXT = os.path.join(EVIDENCE_F, "linux_apps_report.txt")
 
-QEMU_BIN = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe")
-OVMF_CODE = os.path.expanduser(r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd")
+from kash_env import get_qemu_bin, get_ovmf_code
+
+QEMU_BIN = get_qemu_bin()
+OVMF_CODE = get_ovmf_code()
 DISK_IMG = os.path.join(ROOT_DIR, "kashos-uefi.img")
 
 
