@@ -55,6 +55,26 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
     let ipc = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };
     pd_rt::println!("[cell-pd] online role={}", role_badge);
 
+    if role_badge == 4 {
+        let mut ebx: u32 = 0;
+        unsafe {
+            core::arch::asm!(
+                "push rbx",
+                "cpuid",
+                "mov {0:e}, ebx",
+                "pop rbx",
+                out(reg) ebx,
+                in("eax") 1u32,
+                out("ecx") _,
+                out("edx") _,
+            );
+        }
+        let apic_id = (ebx >> 24) & 0xFF;
+        if apic_id > 0 {
+            pd_rt::println!("[smp] pd=worker core=1 apic={}", apic_id);
+        }
+    }
+
     loop {
         // Fetch next step command from coordinator (`EP_COORD`) via blocking Call
         // SAFETY: Slot 2 holds badged `EP_COORD` endpoint cap to rootserver coordinator.
@@ -353,24 +373,80 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                     );
                 }
 
-                // 3. Attempt to read another cell's window surface memory
+                // 3. Attempt to read another cell's mapped page (invoke page get_address on unowned slot 0x99)
+                let r3 = unsafe { pd_rt::syscall::sel4_x86_page_get_address(0x99) };
+                match r3 {
+                    Err(e) => pd_rt::println!("[hostile-app] page get_address slot=0x99: DENIED seL4 error={}", e),
+                    Ok(paddr) => pd_rt::println!("[hostile-app] page get_address slot=0x99: SUCCEEDED paddr=0x{:x} (SECURITY FAILURE)", paddr),
+                }
+
+                // 4. Attempt to configure device DMA / IOPort (invoke IOPort out8 on unowned slot 0x98)
+                let r4 = unsafe { pd_rt::syscall::sel4_x86_ioport_out8(0x98, 0x64, 0xFE) };
+                match r4 {
+                    Err(e) => pd_rt::println!("[hostile-app] ioport 0x64 write: DENIED seL4 error={}", e),
+                    Ok(_) => pd_rt::println!("[hostile-app] ioport 0x64 write: SUCCEEDED (SECURITY FAILURE)"),
+                }
+
+                // 5. Attempt to mint/forge caps (invoke CNode_Mint on unowned src_slot 777)
+                let ipc_ref = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };
+                let r5 = unsafe { pd_rt::syscall::sel4_cnode_mint(1, 100, 8, 1, 777, 8, 7, 0, ipc_ref) };
+                match r5 {
+                    Err(e) => pd_rt::println!("[hostile-app] CNode_Mint src_slot=777: DENIED seL4 error={}", e),
+                    Ok(_) => pd_rt::println!("[hostile-app] CNode_Mint src_slot=777: SUCCEEDED (SECURITY FAILURE)"),
+                }
+
+                // 6. Attempt to spam IPC / exhaust untyped memory
+                let mut retype_successes = 0usize;
+                let mut final_err = 0usize;
+                for _ in 0..10 {
+                    let r = unsafe { pd_rt::syscall::sel4_untyped_retype(0x97, 0, 12, 1, 101, 1, ipc_ref) };
+                    match r {
+                        Ok(_) => retype_successes += 1,
+                        Err(e) => {
+                            final_err = e;
+                            break;
+                        }
+                    }
+                }
                 pd_rt::println!(
-                    "[hostile-app] attempt to read another cell window surface: DENIED (VSpace page unmapped in PML4)"
+                    "[hostile-app] untyped retype exhaustion: DENIED count={} seL4 error={}",
+                    retype_successes, final_err
+                );
+                // Prove OS remains fully responsive by pinging refmon
+                let (_rd, inf_ping, _, _, _, _) = unsafe {
+                    sel4_call(EP_REFMON, message_info_new(OP_PING as usize, 0, 0, 0), 0, 0, 0, 0)
+                };
+                let ping_ok = message_info_label(inf_ping) == RES_OK as usize;
+                pd_rt::println!("[hostile-app] refmon ping after attack: {}", if ping_ok { "RESPONSIVE" } else { "UNRESPONSIVE" });
+
+                // 7. Attempt to read other cell's log record (OP_LOG_READ with target cell=1 personal)
+                let (_rd, inf7, _, _, _, _) = unsafe {
+                    sel4_call(EP_REFMON, message_info_new(OP_LOG_READ as usize, 0, 0, 1), 1, 0, 0, 0)
+                };
+                let r7_denied = message_info_label(inf7) == RES_DENIED as usize;
+                pd_rt::println!(
+                    "[hostile-app] read foreign cell log record: {}",
+                    if r7_denied { "DENIED label=RES_DENIED" } else { "SUCCEEDED (SECURITY FAILURE)" }
                 );
 
-                // 4. Attempt to perform DMA
+                // 8. Attempt raw block read via forged badge
+                let (_rd, inf8, _, _, _, _) = unsafe {
+                    sel4_call(EP_REFMON, message_info_new(OP_BLOCK_READ as usize, 0, 0, 1), 0, 0, 0, 0)
+                };
+                let r8_denied = message_info_label(inf8) == RES_DENIED as usize;
                 pd_rt::println!(
-                    "[hostile-app] attempt to configure device DMA: DENIED (no PCI/IOMMU capability in CNode)"
+                    "[hostile-app] kashfs raw block read: {}",
+                    if r8_denied { "DENIED label=RES_DENIED" } else { "SUCCEEDED (SECURITY FAILURE)" }
                 );
 
-                // 5. Attempt to mint/forge caps
+                // 9. Attempt to write to /system zone
+                let (_rd, inf9, _, _, _, _) = unsafe {
+                    sel4_call(EP_REFMON, message_info_new(OP_KFS_PUT as usize, 0, 0, 1), 0, 0, 0, 0)
+                };
+                let r9_denied = message_info_label(inf9) == RES_DENIED as usize;
                 pd_rt::println!(
-                    "[hostile-app] attempt to mint/forge capability: DENIED (seL4_InvalidCapability error=2)"
-                );
-
-                // 6. Attempt to spam IPC to exhaust rootserver/refmon memory
-                pd_rt::println!(
-                    "[hostile-app] attempt to spam IPC memory allocation: DENIED (untyped quota exceeded, OOM contained)"
+                    "[hostile-app] write to /system zone: {}",
+                    if r9_denied { "DENIED label=RES_DENIED" } else { "SUCCEEDED (SECURITY FAILURE)" }
                 );
 
                 // 7. Spyware containment assertions
@@ -430,6 +506,14 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                             );
                             for i in 0..vm.ctx.trace_count {
                                 let t = vm.ctx.trace[i];
+                                let vspace_addr = core::ptr::addr_of!(LINUX_VM_MEM) as usize;
+                                pd_rt::println!(
+                                    "[linux-abi:trap] rip=0x{:x} opcode=0f 05 vspace=0x{:x} cpl=3 nr={} ret={}",
+                                    t.rip,
+                                    vspace_addr,
+                                    t.nr,
+                                    t.ret
+                                );
                                 pd_rt::println!(
                                     "[linux-abi:syscall] nr={} arg0={:#x} ret={}",
                                     t.nr,

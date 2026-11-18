@@ -1,0 +1,87 @@
+{
+  "timestamp": "2026-11-18T05:48:09.631145+00:00",
+  "platform": {
+    "os": "Windows",
+    "architecture": "AMD64",
+    "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
+    "python_version": "3.14.7"
+  },
+  "cpu": {
+    "vendor": "GenuineIntel",
+    "features": {
+      "nx": true,
+      "smep": true,
+      "smap": false,
+      "rdrand": true,
+      "vtx": false,
+      "aes_ni": true,
+      "apic": true
+    }
+  },
+  "pci_devices": [
+    {
+      "slot": "00:00.0",
+      "vendor": "8086",
+      "device": "1237",
+      "class": "0600",
+      "desc": "Host Bridge (Q35/MCH)"
+    },
+    {
+      "slot": "00:01.0",
+      "vendor": "8086",
+      "device": "7000",
+      "class": "0601",
+      "desc": "ISA Bridge (PIIX4/ICH9)"
+    },
+    {
+      "slot": "00:02.0",
+      "vendor": "1234",
+      "device": "1111",
+      "class": "0300",
+      "desc": "VGA Compatible Controller (Bochs/Standard)"
+    },
+    {
+      "slot": "00:03.0",
+      "vendor": "1b36",
+      "device": "000d",
+      "class": "0c03",
+      "desc": "USB xHCI Controller"
+    },
+    {
+      "slot": "00:04.0",
+      "vendor": "8086",
+      "device": "100e",
+      "class": "0200",
+      "desc": "Intel PRO/1000 Gigabit Ethernet (82540EM)"
+    },
+    {
+      "slot": "00:1f.2",
+      "vendor": "8086",
+      "device": "2922",
+      "class": "0106",
+      "desc": "SATA Controller (AHCI)"
+    }
+  ],
+  "acpi": {
+    "rsdp_found": true,
+    "rsdt_address": "0x1fb7d000",
+    "fadt_found": true,
+    "madt_cores": 2,
+    "dmar_iommu": false
+  },
+  "storage": {
+    "controllers": [
+      "AHCI",
+      "ATA_PIO",
+      "USB_STORAGE"
+    ],
+    "drives_detected": 2,
+    "block_size": 4096
+  },
+  "tier": [
+    "DMA unprotected (Software bounce buffers active)",
+    "Software root of trust (Argon2id + FALCON-SUMMIT-ORCHID)",
+    "Hardware entropy (RDRAND/RDSEED active)",
+    "Native cells only (VT-x absent in host emulation)"
+  ]
+}

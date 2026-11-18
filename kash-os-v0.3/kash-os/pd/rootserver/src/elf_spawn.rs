@@ -517,8 +517,53 @@ pub unsafe fn unmap_and_scrub_4k_frames(
     Ok((dirty_seen, nz_total))
 }
 
+/// Allocate a single RAM object across available non-device untypeds,
+/// seamlessly rotating to the next untyped when one is exhausted.
+pub unsafe fn retype_ram_object(
+    bi: &BootInfo,
+    primary_untyped: usize,
+    obj_type: usize,
+    size_bits: usize,
+    target_slot: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    static mut CUR_UT_IDX: usize = 0;
+    static mut PRIMARY_EXHAUSTED: bool = false;
+
+    if !PRIMARY_EXHAUSTED {
+        if sel4_untyped_retype(primary_untyped, obj_type, size_bits, CAP_INIT_THREAD_CNODE, target_slot, 1, ipc).is_ok() {
+            return Ok(());
+        }
+        PRIMARY_EXHAUSTED = true;
+    }
+
+    let ut_count = bi.untyped.count().min(crate::bootinfo::MAX_NUM_BOOTINFO_UNTYPED_CAPS);
+    while CUR_UT_IDX < ut_count {
+        let desc = &bi.untyped_list[CUR_UT_IDX];
+        let cap = bi.untyped.start + CUR_UT_IDX;
+        if !desc.is_device_mem() && cap != primary_untyped && desc.size_bits >= 12 {
+            if sel4_untyped_retype(cap, obj_type, size_bits, CAP_INIT_THREAD_CNODE, target_slot, 1, ipc).is_ok() {
+                return Ok(());
+            }
+        }
+        CUR_UT_IDX += 1;
+    }
+    Err(10) // seL4_NotEnoughMemory
+}
+
+/// Allocate a single 4 KiB RAM page across available non-device untypeds.
+pub unsafe fn retype_ram_4k_page(
+    bi: &BootInfo,
+    primary_untyped: usize,
+    target_slot: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    retype_ram_object(bi, primary_untyped, OBJ_X86_4K, 0, target_slot, ipc)
+}
+
 /// Allocate `256 x 4 KiB` (1 MiB) RAM frames and map them RW at `CHILD_HEAP_VADDR` in `pml4`.
 pub unsafe fn alloc_and_map_disp_1m(
+    bi: &BootInfo,
     untyped_cap: usize,
     pml4: usize,
     out_frames: &mut [usize; 256],
@@ -527,16 +572,16 @@ pub unsafe fn alloc_and_map_disp_1m(
 ) -> Result<(), usize> {
     let pd = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+    retype_ram_object(bi, untyped_cap, OBJ_X86_PAGE_DIR, 0, pd, ipc)?;
     sel4_x86_page_directory_map(pd, pml4, CHILD_HEAP_VADDR, 0, ipc)?;
     let pt = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+    retype_ram_object(bi, untyped_cap, OBJ_X86_PAGE_TABLE, 0, pt, ipc)?;
     sel4_x86_page_table_map(pt, pml4, CHILD_HEAP_VADDR, 0, ipc)?;
     for i in 0..256usize {
         let f = *dest_slot;
         *dest_slot += 1;
-        sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
+        retype_ram_4k_page(bi, untyped_cap, f, ipc)?;
         sel4_x86_page_map(f, pml4, CHILD_HEAP_VADDR + i * 4096, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
         out_frames[i] = f;
     }
@@ -1461,17 +1506,9 @@ pub unsafe fn spawn_elf_domain(
     if cfg.dma_4k_pages > 0 {
         let f_base = *dest_slot;
         *dest_slot += cfg.dma_4k_pages;
-        sel4_untyped_retype(
-            untyped_cap,
-            OBJ_X86_4K,
-            0,
-            CAP_INIT_THREAD_CNODE,
-            f_base,
-            cfg.dma_4k_pages,
-            ipc,
-        )?;
         for d in 0..cfg.dma_4k_pages {
             let f = f_base + d;
+            retype_ram_4k_page(bi, untyped_cap, f, ipc)?;
             ensure_pt(CHILD_DMA_VADDR + d * 4096, &mut pt_slots, dest_slot, ipc)?;
             sel4_x86_page_map(f, pml4, CHILD_DMA_VADDR + d * 4096, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
             let dst = cfg.dma_child_slot_base + d;

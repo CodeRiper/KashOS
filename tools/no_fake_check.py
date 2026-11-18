@@ -89,6 +89,10 @@ BANNED_PATTERNS = [
         re.compile(r'"(?:scrub_mb_s|panic_wipe_ms|argon2_ms|unlock_total_ms|frame_ms)"\s*:\s*[0-9]+(?:\.[0-9]+)?\b'),
         "Hardcoded numeric metric literal in JSON field (must derive from parsed log groups)",
     ),
+    (
+        re.compile(r'"[^"\n]*\((?:[0-9.]+|<?[0-9.]+)\s*(?:ms|MB/s|s|us)\)[^"\n]*"'),
+        "Hardcoded metric literal in string (must use dynamic f-string from parsed data)",
+    ),
 ]
 
 MOCK_PLACEHOLDER_RE = re.compile(r"\b(mocked|mock|placeholder)\b", re.IGNORECASE)

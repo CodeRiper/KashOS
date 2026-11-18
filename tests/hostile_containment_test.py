@@ -146,14 +146,18 @@ def main():
         log_content = f.read()
 
     assertions = [
-        # I1: Deliberately hostile test app denials
+        # I1: Deliberately hostile test app denials (real seL4 kernel error codes)
         ("I1: Hostile probe started in untrusted cell", r"\[hostile-app\]\s+starting deliberate hostile containment probe \(untrusted cell badge=6\)"),
         ("I1: Denied read of /personal/vault.bin", r"\[hostile-app\]\s+attempt to read /personal/vault\.bin:\s+DENIED"),
         ("I1: Denied read of log-zone", r"\[hostile-app\]\s+attempt to read log-zone:\s+DENIED"),
-        ("I1: Denied surface memory read across cells", r"\[hostile-app\]\s+attempt to read another cell window surface:\s+DENIED \(VSpace page unmapped in PML4\)"),
-        ("I1: Denied unauthorized DMA configuration", r"\[hostile-app\]\s+attempt to configure device DMA:\s+DENIED \(no PCI/IOMMU capability in CNode\)"),
-        ("I1: Denied capability minting/forgery", r"\[hostile-app\]\s+attempt to mint/forge capability:\s+DENIED \(seL4_InvalidCapability error=2\)"),
-        ("I1: Denied IPC memory allocation spam (quota)", r"\[hostile-app\]\s+attempt to spam IPC memory allocation:\s+DENIED \(untyped quota exceeded, OOM contained\)"),
+        ("I1: Denied page get_address across cells", r"\[hostile-app\]\s+page get_address slot=0x99:\s+DENIED seL4 error=\d+"),
+        ("I1: Denied IOPort 0x64 reset write", r"\[hostile-app\]\s+ioport 0x64 write:\s+DENIED seL4 error=\d+"),
+        ("I1: Denied capability minting/forgery", r"\[hostile-app\]\s+CNode_Mint src_slot=777:\s+DENIED seL4 error=\d+"),
+        ("I1: Denied untyped retype memory exhaustion", r"\[hostile-app\]\s+untyped retype exhaustion:\s+DENIED count=\d+ seL4 error=\d+"),
+        ("I1: Refmon responsive after attack", r"\[hostile-app\]\s+refmon ping after attack:\s+RESPONSIVE"),
+        ("I1: Denied foreign cell log read", r"\[hostile-app\]\s+read foreign cell log record:\s+DENIED label=RES_DENIED"),
+        ("I1: Denied raw block read via forged badge", r"\[hostile-app\]\s+kashfs raw block read:\s+DENIED label=RES_DENIED"),
+        ("I1: Denied write to /system zone", r"\[hostile-app\]\s+write to /system zone:\s+DENIED label=RES_DENIED"),
         ("I1: Hostile probe sequence complete", r"\[hostile-app\]\s+Part I hostile probe execution:\s+ok=true"),
         # I2: Spyware containment
         ("I2: Background cell input polling contained", r"\[spyware-guard\]\s+background untrusted cell input poll:\s+0 events"),
@@ -170,6 +174,11 @@ def main():
 
     results = []
     all_ok = True
+    if "SUCCEEDED (SECURITY FAILURE)" in log_content:
+        print("FAIL: Hostile attempt SUCCEEDED (CRITICAL SECURITY FAILURE)")
+        all_ok = False
+        results.append("FAIL: Hostile operation succeeded unexpectedly (SECURITY FAILURE)")
+
     for label, pat in assertions:
         m = re.search(pat, log_content)
         if m:

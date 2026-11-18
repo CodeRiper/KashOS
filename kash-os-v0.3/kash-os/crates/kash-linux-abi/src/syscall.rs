@@ -23,6 +23,8 @@ pub struct SyscallTraceEntry {
     pub arg1: u64,
     pub arg2: u64,
     pub ret: i64,
+    pub rip: u64,
+    pub opcode: u16,
 }
 
 pub struct LinuxProcessContext {
@@ -59,7 +61,7 @@ impl LinuxProcessContext {
             fds,
             stdout_buf: [0u8; STDOUT_CAPACITY],
             stdout_len: 0,
-            trace: [SyscallTraceEntry { nr: 0, arg0: 0, arg1: 0, arg2: 0, ret: 0 }; TRACE_CAPACITY],
+            trace: [SyscallTraceEntry { nr: 0, arg0: 0, arg1: 0, arg2: 0, ret: 0, rip: 0, opcode: 0 }; TRACE_CAPACITY],
             trace_count: 0,
             network_allowed,
             storage_allowed,
@@ -67,15 +69,16 @@ impl LinuxProcessContext {
         }
     }
 
-    pub fn record_trace(&mut self, nr: u64, arg0: u64, arg1: u64, arg2: u64, ret: i64) {
+    pub fn record_trace(&mut self, nr: u64, arg0: u64, arg1: u64, arg2: u64, ret: i64, rip: u64, opcode: u16) {
         if self.trace_count < TRACE_CAPACITY {
-            self.trace[self.trace_count] = SyscallTraceEntry { nr, arg0, arg1, arg2, ret };
+            self.trace[self.trace_count] = SyscallTraceEntry { nr, arg0, arg1, arg2, ret, rip, opcode };
             self.trace_count += 1;
         }
     }
 
     pub fn dispatch(
         &mut self,
+        rip: u64,
         nr: u64,
         a0: u64,
         a1: u64,
@@ -118,7 +121,7 @@ impl LinuxProcessContext {
             _ => ENOSYS,
         };
 
-        self.record_trace(nr, a0, a1, a2, ret);
+        self.record_trace(nr, a0, a1, a2, ret, rip, 0x050f);
         ret
     }
 

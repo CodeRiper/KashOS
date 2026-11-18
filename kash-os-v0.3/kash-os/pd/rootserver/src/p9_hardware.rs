@@ -127,6 +127,8 @@ pub struct PciDeviceInventory {
     pub virtio_blk_io: u16,
     pub rtl8139_io: u16,
     pub e1000_bar0: u64,
+    pub xhci_bar0: u64,
+    pub ehci_bar0: u64,
 }
 
 pub static mut RECORDED_PCI: PciDeviceInventory = PciDeviceInventory {
@@ -146,6 +148,8 @@ pub static mut RECORDED_PCI: PciDeviceInventory = PciDeviceInventory {
     virtio_blk_io: 0,
     rtl8139_io: 0,
     e1000_bar0: 0,
+    xhci_bar0: 0,
+    ehci_bar0: 0,
 };
 
 pub static mut RECORDED_ACPI: AcpiSecInfo = AcpiSecInfo {
@@ -253,8 +257,29 @@ pub unsafe fn enumerate_pci(tmp_io: usize) -> PciDeviceInventory {
                     (0x02, 0x80) => inv.has_wifi = true,
                     (0x0C, 0x03) => match prog_if {
                         0x00 => inv.has_uhci = true,
-                        0x20 => inv.has_ehci = true,
-                        0x30 => inv.has_xhci = true,
+                        0x20 => {
+                            inv.has_ehci = true;
+                            if !bar0_io && bar0_orig != 0 {
+                                inv.ehci_bar0 = (bar0_orig & 0xFFFF_FFF0) as u64;
+                                let _ = pci_write32(tmp_io, bus, dev, func, 0x04, pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0) | 0x06);
+                            }
+                        }
+                        0x30 => {
+                            inv.has_xhci = true;
+                            let bar_addr = if (bar0_orig & 0xFFFF_FFF0) != 0 {
+                                (bar0_orig & 0xFFFF_FFF0) as u64
+                            } else {
+                                let assigned = 0x8109_0000u32;
+                                let _ = pci_write32(tmp_io, bus, dev, func, 0x10, assigned | (bar0_orig & 0x0F));
+                                let _ = pci_write32(tmp_io, bus, dev, func, 0x14, 0); // Upper 32-bits for 64-bit BAR
+                                assigned as u64
+                            };
+                            inv.xhci_bar0 = bar_addr;
+                            let _ = pci_write32(tmp_io, bus, dev, func, 0x04, pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0) | 0x07);
+                            let rb10 = pci_read32(tmp_io, bus, dev, func, 0x10).unwrap_or(0);
+                            let rb04 = pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0);
+                            println!("[xhci-pci] assigned BAR0=0x{:08x} readback=0x{:08x} cmd=0x{:04x}", bar_addr, rb10, rb04);
+                        }
                         _ => {}
                     },
                     _ => {}

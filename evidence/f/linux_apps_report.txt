@@ -1,5 +1,5 @@
 # KashOS Linux Application Compatibility Report (Part F)
-Date: 2026-11-17T10:38:33Z
+Date: 2026-11-18T05:48:09Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 Subsystem: kash-linux-abi (gVisor-style user-space personality server in cell-pd)
 

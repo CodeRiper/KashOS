@@ -1,0 +1,29 @@
+=================================================================
+  KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)
+  Generated: 2026-11-18T05:48:09.631145+00:00
+  Host Architecture: AMD64 (Windows)
+=================================================================
+
+1. CPU & Security Capabilities:
+   Vendor:   GenuineIntel
+   Features: NX=True, SMEP=True, SMAP=False, RDRAND=True, VT-x=False
+
+2. Discovered PCI Hardware:
+   [00:00.0] 8086:1237 (Class 0600) - Host Bridge (Q35/MCH)
+   [00:01.0] 8086:7000 (Class 0601) - ISA Bridge (PIIX4/ICH9)
+   [00:02.0] 1234:1111 (Class 0300) - VGA Compatible Controller (Bochs/Standard)
+   [00:03.0] 1b36:000d (Class 0c03) - USB xHCI Controller
+   [00:04.0] 8086:100e (Class 0200) - Intel PRO/1000 Gigabit Ethernet (82540EM)
+   [00:1f.2] 8086:2922 (Class 0106) - SATA Controller (AHCI)
+
+3. ACPI Platform Tables:
+   RSDP: Present at 0x1fb7d000
+   MADT: 2 physical processor cores configured
+   DMAR: Absent (Software bounce buffers)
+
+4. Platform Assurance Tier:
+   - DMA unprotected (Software bounce buffers active)
+   - Software root of trust (Argon2id + FALCON-SUMMIT-ORCHID)
+   - Hardware entropy (RDRAND/RDSEED active)
+   - Native cells only (VT-x absent in host emulation)
+

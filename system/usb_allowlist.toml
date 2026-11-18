@@ -1,0 +1,24 @@
+# KashOS USB Strict Allowlist Policy (system/usb_allowlist.toml)
+# Explicit device approvals; default policy is DENY ALL.
+# Device allow rules: VID:PID, authorized class, destination cell, read-only flag.
+
+[[rules]]
+vid = 0x0627
+pid = 0x0001
+class = "HID"
+target_cell = 0
+read_only = false
+
+[[rules]]
+vid = 0x0781
+pid = 0x5583
+class = "MassStorage"
+target_cell = 3
+read_only = true
+
+[[rules]]
+vid = 0x46f4
+pid = 0x0001
+class = "MassStorage"
+target_cell = 3
+read_only = true

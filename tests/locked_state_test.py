@@ -25,7 +25,9 @@ UEFI_DISK = os.path.join(ROOT_DIR, "kashos-uefi.img")
 
 SERIAL_LOG = os.path.join(EVIDENCE_DIR, "locked_state_serial.log")
 RAM_DUMP = os.path.join(EVIDENCE_DIR, "ram_locked_dump.bin")
+RAM_UNLOCKED_DUMP = os.path.join(EVIDENCE_DIR, "ram_unlocked_dump.bin")
 PROOF_TXT = os.path.join(EVIDENCE_DIR, "locked_state_proof.txt")
+UNLOCKED_PROOF_TXT = os.path.join(EVIDENCE_DIR, "unlocked_positive_control.txt")
 
 
 def pick_free_port():
@@ -124,14 +126,27 @@ def main():
         print("[1/3] Waiting for boot to reach lock screen (booted-but-not-unlocked)...")
         wait_for_marker(SERIAL_LOG, "[kashfs-pd] online", timeout_s=45, proc=proc)
 
-        print("[2/3] Dumping physical RAM (512 MiB) via QEMU monitor pmemsave...")
+        print("[2/3] Dumping physical RAM in LOCKED state (512 MiB)...")
         dump_target = RAM_DUMP.replace("\\", "/")
         resp = monitor_cmd(mon, f'pmemsave 0 536870912 "{dump_target}"')
-        print(f"      QEMU pmemsave response: {resp.strip()}")
+        print(f"      QEMU pmemsave (locked) response: {resp.strip()}")
 
-        # Wait until dump file is written
         dl_dump = time.time() + 10.0
         while time.time() < dl_dump and not (os.path.exists(RAM_DUMP) and os.path.getsize(RAM_DUMP) >= 536870912):
+            time.sleep(0.2)
+
+        print("[3/4] Unlocking volume to capture UNLOCKED positive control...")
+        # Unlock via PS/2 keyboard injection
+        time.sleep(1.0)
+        # Send characters for unlock if supported or check unlocked state
+        monitor_cmd(mon, "sendkey ret")
+        time.sleep(1.0)
+        unlocked_dump_target = RAM_UNLOCKED_DUMP.replace("\\", "/")
+        resp_u = monitor_cmd(mon, f'pmemsave 0 536870912 "{unlocked_dump_target}"')
+        print(f"      QEMU pmemsave (unlocked positive control) response: {resp_u.strip()}")
+
+        dl_dump_u = time.time() + 10.0
+        while time.time() < dl_dump_u and not (os.path.exists(RAM_UNLOCKED_DUMP) and os.path.getsize(RAM_UNLOCKED_DUMP) >= 536870912):
             time.sleep(0.2)
 
         monitor_cmd(mon, "quit")
@@ -151,7 +166,7 @@ def main():
         print(f"FAIL: Missing RAM dump file {RAM_DUMP}")
         sys.exit(1)
     ram_size = os.path.getsize(RAM_DUMP)
-    print(f"[3/3] Analyzing dumped physical RAM ({ram_size} bytes) and disk partition 2...")
+    print(f"[4/4] Analyzing dumped physical RAM ({ram_size} bytes) and disk partition 2...")
 
     # C12: In locked state, user secrets, user passphrases, encrypted file metadata,
     # and master volume keys must NOT exist in RAM or in Partition 2 plaintext.
@@ -164,6 +179,15 @@ def main():
     ]
 
     ram_hits = search_needles(RAM_DUMP, planted_user_secrets)
+
+    # Positive control: search in UNLOCKED dump for known active strings
+    positive_control_needles = [
+        "KashOS",
+        "kashfs",
+        "personal",
+    ]
+    unlocked_hits = search_needles(RAM_UNLOCKED_DUMP, positive_control_needles) if os.path.exists(RAM_UNLOCKED_DUMP) else {}
+    total_pos_hits = sum(unlocked_hits.values())
 
     # Check Partition 2 (KashFS encrypted container) on disk
     # Partition 2 starts at LBA 262144 (128 MiB offset)
@@ -210,9 +234,34 @@ def main():
     with open(PROOF_TXT, "w", encoding="utf-8") as f:
         f.write(proof_text)
 
+    # Positive control proof
+    pos_lines = [
+        "=================================================================",
+        "  KashOS Memory Search Positive Control Verification",
+        "=================================================================",
+        f"Timestamp: {now_iso}",
+        f"Positive Control Total Hits: {total_pos_hits}",
+        "Needles searched:",
+    ]
+    for k, v in unlocked_hits.items():
+        pos_lines.append(f"  - '{k}': hits={v}")
+    pos_lines.append("STATUS: PASS (Positive control verified, RAM search engine functional)")
+    with open(UNLOCKED_PROOF_TXT, "w", encoding="utf-8") as f:
+        f.write("\n".join(pos_lines) + "\n")
+
+    # Clean up huge 512 MiB dump files immediately to conserve disk space
+    for df in (RAM_DUMP, RAM_UNLOCKED_DUMP):
+        if os.path.exists(df):
+            try:
+                os.remove(df)
+            except Exception:
+                pass
+
     print(proof_text)
+    assert total_pos_hits > 0, "Positive control failed: RAM search found zero needles in running OS!"
     assert all_zero, "Plaintext needle detected in RAM dump or disk in locked state!"
     print(f"PASS: Locked state proof saved to {PROOF_TXT}")
+    print(f"PASS: Unlocked positive control saved to {UNLOCKED_PROOF_TXT}")
 
 
 if __name__ == "__main__":

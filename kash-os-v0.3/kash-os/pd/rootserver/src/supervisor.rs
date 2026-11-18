@@ -11,7 +11,7 @@ use crate::elf_spawn::{
     alloc_zeroed_persistent_frame, alloc_zeroed_shared_frame, audit_root_cnode,
     drop_root_shared_templates, reclaim_and_remap_cnode_frames, record_tmp_ioport_deleted,
     spawn_elf_domain, ExtraCapGrant, IoPortGrant, SharedFrameGrant, SpawnConfig, CHILD_MMIO_VADDR,
-    CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW,
+    CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND,
 };
 use crate::manifest::{parse_manifest, KASH_MANIFEST_TOML, PciBarSpec};
 use crate::syscall::{
@@ -540,12 +540,22 @@ pub unsafe fn run_p1_drivers_and_ui(
     // -----------------------------------------------------------------
     if let Some(usb_spec) = manifest.find_pd("usb") {
         let ep_usb = unsafe { alloc_ep(untyped_cap, dest_slot, ipc).unwrap_or(0) };
-        let usb_caps = [ExtraCapGrant {
-            child_slot: 1,
-            src_cap: ep_usb,
-            rights: RIGHTS_READ_RECV,
-            badge: 0,
-        }];
+        let usb_caps = [
+            ExtraCapGrant {
+                child_slot: 1,
+                src_cap: ep_usb,
+                rights: RIGHTS_READ_RECV,
+                badge: 0,
+            },
+            ExtraCapGrant {
+                child_slot: 2,
+                src_cap: p2h.ep_ui,
+                rights: RIGHTS_WRITE_SEND,
+                badge: BADGE_INPUT_TO_UI,
+            },
+        ];
+        let xhci_bar = unsafe { crate::p9_hardware::RECORDED_PCI.xhci_bar0 };
+        let has_xhci = unsafe { crate::p9_hardware::RECORDED_PCI.has_xhci };
         let _usb_dom = unsafe {
             spawn_elf_domain(
                 bi,
@@ -559,6 +569,10 @@ pub unsafe fn run_p1_drivers_and_ui(
                     ioports: usb_spec.ioport_slice(),
                     shared_frames: &[],
                     heap_2m_pages: usb_spec.heap_2m,
+                    mmio_paddr: if has_xhci { xhci_bar } else { 0 },
+                    mmio_bytes: if has_xhci { 0x10000 } else { 0 },
+                    dma_4k_pages: if has_xhci { 16 } else { 0 },
+                    dma_child_slot_base: 32,
                     priority: usb_spec.prio,
                     ..Default::default()
                 },

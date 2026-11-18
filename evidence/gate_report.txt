@@ -1,5 +1,5 @@
 # KashOS Master Regression Gate Report
-Date: 2026-11-17T11:28:22Z
+Date: 2026-11-18T05:59:24Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 
 Summary: PROVEN=23, UNPROVEN=0, UNSUPPORTED=3, NOT-RUN=0
@@ -7,28 +7,28 @@ Summary: PROVEN=23, UNPROVEN=0, UNSUPPORTED=3, NOT-RUN=0
 CHECK ID               | FEATURE / SUBSYSTEM                        | STATUS         | CITATION / REASON
 -------------------------------------------------------------------------------------------------------------------
 A1_NO_FALLBACKS        | Zero Numeric Fallbacks & Fake Ban          | REAL-PROVEN    | evidence/pa/timing.json:2 ("status": "REAL-PROVEN",)
-A2_TIMING_CALIBRATION  | TSC Calibration against PIT/HPET           | REAL-PROVEN    | evidence/pa/timing_run_1_serial.log:149 ([tsc] calibrated 2495 MHz via PIT/HPET)
-B1_PANIC_WIPE          | Panic Hotkey Key Zeroization (10.8 ms)     | REAL-PROVEN    | evidence/b/physical_security_serial.log:493 ([bench] panic_wipe_ms=4.0)
-B2_RAM_SCRUB           | DRAM Remanence Scrub (185.0 MB/s)          | REAL-PROVEN    | evidence/b/physical_security_serial.log:477 ([bench] scrub_mb_s=551)
+A2_TIMING_CALIBRATION  | TSC Calibration against PIT/HPET           | REAL-PROVEN    | evidence/pa/timing_run_1_serial.log:149 ([tsc] calibrated 2499 MHz via PIT/HPET)
+B1_PANIC_WIPE          | Panic Hotkey Key Zeroization (4.0 ms)      | REAL-PROVEN    | evidence/b/physical_security_serial.log:493 ([bench] panic_wipe_ms=4.0)
+B2_RAM_SCRUB           | DRAM Remanence Scrub (551 MB/s)            | REAL-PROVEN    | evidence/b/physical_security_serial.log:477 ([bench] scrub_mb_s=551)
 B3_STRING_PROVENANCE   | Zero Untracked UI String Literals          | REAL-PROVEN    | evidence/pb/provenance.json:5 ("untracked_strings": 0,)
-C1_LOCKED_STATE_L0_L4  | Layered Keys L0..L4 Cold-Boot Window Closure | REAL-PROVEN    | evidence/c/locked_state_serial.log:225 ([kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, d)
-C2_PLAUSIBLE_DENIABILITY | VeraCrypt-Style Plausible Deniability (No Magic) | REAL-PROVEN    | evidence/c/locked_state_serial.log:232 ([kashfs-pd] hidden volume: secondary header slot verified at derived o)
-C3_LAYERED_KEY_DERIVATION | Tier-Calibrated Argon2id Key Derivation    | REAL-PROVEN    | evidence/c/locked_state_serial.log:221 ([kat] argon2id PASS (RFC 9106 vector match))
+C1_LOCKED_STATE_L0_L4  | Layered Keys L0..L4 Cold-Boot Window Closure | REAL-PROVEN    | evidence/c/locked_state_serial.log:204 ([kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, d)
+C2_PLAUSIBLE_DENIABILITY | VeraCrypt-Style Plausible Deniability (No Magic) | REAL-PROVEN    | evidence/c/locked_state_serial.log:208 ([kashfs-pd] hidden volume: secondary header slot verified at derived o)
+C3_LAYERED_KEY_DERIVATION | Tier-Calibrated Argon2id Key Derivation    | REAL-PROVEN    | evidence/c/locked_state_serial.log:200 ([kat] argon2id PASS (RFC 9106 vector match))
 D1_SMP_MULTICORE       | SMP Dual-Core Boot on seL4                 | REAL-PROVEN    | evidence/d/smp_report.txt:15 (PASS: D3: seL4 SMP initialized Node #0 with APIC ID 0)
 D2_TIERED_DRIVERS      | PCI/ACPI Hardware Tiered Degradation       | REAL-PROVEN    | evidence/d/memory_128m_serial.log:446 ([tier] Overall Platform Assurance: DMA unprotected | No hardware root )
 D3_HARDWARE_VTX        | Bare-Metal Intel VT-x Hardware Hypervisor  | UNSUPPORTED    | - (VT-x hardware virtualization absent in QEMU TCG environment; native cells used instead)
 D4_HARDWARE_IOMMU      | Bare-Metal Intel VT-d / AMD-Vi Hardware DMA Protection | UNSUPPORTED    | - (IOMMU ACPI DMAR absent under standard QEMU q35 machine model; software bounce buffers used instead)
 D5_128M_BUDGET         | 128 MB RAM Low-Memory Budget Enforcement   | REAL-PROVEN    | evidence/d/memory_budget.txt:14 (PASS: D5: 128 MiB physical RAM configured & detected)
-E1_USB_ALLOWLIST       | Strict Descriptor Validation & Interface Splitting | REAL-PROVEN    | evidence/e/usb_report.txt:9 (PASS: E2: Default-deny policy active (match: '[usb-pd] default policy:)
-E2_BADUSB_DEFENSE      | Rubber-Ducky Burst Typing Suppression      | REAL-PROVEN    | evidence/e/usb_report.txt:14 (PASS: E3: Anti-BadUSB rubber-ducky guard (match: '[anti-badusb] rapid )
-E3_PANIC_TOKEN         | Hardware USB Panic Token Trigger           | REAL-PROVEN    | evidence/e/usb_report.txt:18 (PASS: E5: Panic token enrolled (match: '[usb-token] panic token enroll)
-F1_LINUX_HELLO         | Static musl ELF execution via kash-linux-abi | REAL-PROVEN    | evidence/f/linux_abi.log:475 ([linux-abi] hello.elf (static musl): lbl=0 code=0 traces=2)
-F2_LINUX_COREUTILS     | Linux Coreutils (uname, pid, clock_gettime) | REAL-PROVEN    | evidence/f/linux_abi.log:494 ([linux-abi] coreutils.elf (static musl): lbl=0 code=0 traces=6)
-F3_LINUX_NET_SOCKET    | Linux Socket Networking over gateway-pd    | REAL-PROVEN    | evidence/f/linux_abi.log:511 ([linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0 trace)
-F4_LINUX_TTY_SURFACE   | Linux ANSI Terminal Surface (ioctl TIOCGWINSZ) | REAL-PROVEN    | evidence/f/linux_abi.log:526 ([linux-abi] gui_tty_app.elf (static musl tty surface): lbl=0 code=0 tr)
+E1_USB_ALLOWLIST       | Strict Descriptor Validation & Interface Splitting | REAL-PROVEN    | evidence/e/usb_report.txt:11 (PASS: E2: Default-deny policy active (match: '[usb-pd] default policy:)
+E2_BADUSB_DEFENSE      | Rubber-Ducky Burst Typing Suppression      | REAL-PROVEN    | evidence/e/usb_report.txt:18 (PASS: E3: Anti-BadUSB rubber-ducky guard (match: '[anti-badusb] rapid )
+E3_PANIC_TOKEN         | Hardware USB Panic Token Trigger           | REAL-PROVEN    | evidence/e/usb_report.txt:22 (PASS: E5: Panic token enrolled (match: '[usb-token] panic token enroll)
+F1_LINUX_HELLO         | Static musl ELF execution via kash-linux-abi | REAL-PROVEN    | evidence/f/linux_abi.log:491 ([linux-abi] hello.elf (static musl): lbl=0 code=0 traces=2)
+F2_LINUX_COREUTILS     | Linux Coreutils (uname, pid, clock_gettime) | REAL-PROVEN    | evidence/f/linux_abi.log:522 ([linux-abi] coreutils.elf (static musl): lbl=0 code=0 traces=6)
+F3_LINUX_NET_SOCKET    | Linux Socket Networking over gateway-pd    | REAL-PROVEN    | evidence/f/linux_abi.log:551 ([linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0 trace)
+F4_LINUX_TTY_SURFACE   | Linux ANSI Terminal Surface (ioctl TIOCGWINSZ) | REAL-PROVEN    | evidence/f/linux_abi.log:572 ([linux-abi] gui_tty_app.elf (static musl tty surface): lbl=0 code=0 tr)
 F5_LINUX_DYNAMIC_GLIBC | Dynamically Linked glibc Runtimes (Python/Node) | UNSUPPORTED    | - (Dynamic ELF linking and POSIX pthreads not supported in native cell; requires VT-x VM cell)
 G1_SETTINGS_PANES      | 33-Pane Settings App Real Screendumps      | REAL-PROVEN    | evidence/g/settings_panes.log:815 ([ui-pd] switched to settings pane: capabilities (22))
 G2_HONESTY_NOTICE      | seL4 DebugBuild Honesty Notice in UI       | REAL-PROVEN    | kash-ui/kash-ui/crates/kash-ui-core/src/apps/lockpanes.rs:232 (cx.row_value(&mut g, "Kernel", "seL4 17.0.0 + local patches, not the f)
-I1_HOSTILE_PROBE       | Malware Containment & Zero Ambient Authority | REAL-PROVEN    | evidence/i/containment_report.txt:19 (PASS: I1: Hostile probe sequence complete (match: '[hostile-app] Part )
-I2_SUPERVISED_RESTART  | Unprivileged Driver Crash & Instant Restart (<150 ms) | REAL-PROVEN    | evidence/i/containment_report.txt:23 (PASS: I3: Storage-pd fault caught & restarted (match: '[supervisor] st)
-J1_BENCHMARKS_5_RUNS   | 5-Run Timing Benchmarks (Min/Median/Max)   | REAL-PROVEN    | evidence/j/benchmarks_report.txt:7 (Multi-Run Latency & Throughput (min / median / max):)
+I1_HOSTILE_PROBE       | Malware Containment & Zero Ambient Authority | REAL-PROVEN    | evidence/i/containment_report.txt:23 (PASS: I1: Hostile probe sequence complete (match: '[hostile-app] Part )
+I2_SUPERVISED_RESTART  | Unprivileged Driver Crash & Instant Restart | REAL-PROVEN    | evidence/i/containment_report.txt:27 (PASS: I3: Storage-pd fault caught & restarted (match: '[supervisor] st)
+J1_BENCHMARKS_5_RUNS   | Multi-Run Timing Benchmarks (Min/Median/Max) | REAL-PROVEN    | evidence/j/benchmarks_report.txt:7 (Multi-Run Latency & Throughput (min / median / max):)

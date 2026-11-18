@@ -22,12 +22,12 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 [ INFO]: src\loader.rs@475: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
 [ INFO]: src\loader.rs@475: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
 [BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
-[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 5599744 bytes from EFI volume
+[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 5661184 bytes from EFI volume
 [ INFO]: src\loader.rs@310: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
 [ INFO]: src\loader.rs@451: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001E780000
 [ INFO]: src\loader.rs@736: [seL4] Multiboot 1 struct active at physical 0x000000001E77E000
-[ INFO]: src\loader.rs@737: [seL4] Module 0 (rootserver.elf): 0x1CA06018..0x1CF5D218 (5468 KB)
-[ INFO]: src\loader.rs@739: [seL4] Total Usable RAM: 450 MiB in 28 descriptors
+[ INFO]: src\loader.rs@737: [seL4] Module 0 (rootserver.elf): 0x1C9F4018..0x1CF5A218 (5528 KB)
+[ INFO]: src\loader.rs@739: [seL4] Total Usable RAM: 450 MiB in 30 descriptors
 [BOOTLOADER] Multiboot 1 struct configured at physical pointer
 [BOOTLOADER] Staging complete. Ready for seL4 entry.
 [ INFO]:  src\main.rs@078: [BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!
@@ -37,7 +37,7 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 1 boot module(s):
-  module #0: start=0x1ca06018 end=0x1cf5d218 size=0x557200 name='rootserver.elf'
+  module #0: start=0x1c9f4018 end=0x1cf5a218 size=0x566200 name='rootserver.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size 87000 type 1
 	Physical Memory Region from 87000 size 1000 type 2
@@ -54,21 +54,24 @@ Adding physical memory region 0x80c000-0x811000
 	Physical Memory Region from 1780000 size 1a79d000 type 1
 Adding physical memory region 0x1780000-0x1bf1d000
 	Physical Memory Region from 1bf1d000 size 20000 type 2
-	Physical Memory Region from 1bf3d000 size ac9000 type 1
-Adding physical memory region 0x1bf3d000-0x1ca06000
-	Physical Memory Region from 1ca06000 size 801000 type 2
-	Physical Memory Region from 1d207000 size 401000 type 1
-Adding physical memory region 0x1d207000-0x1d608000
-	Physical Memory Region from 1d608000 size 401000 type 2
-	Physical Memory Region from 1da09000 size 3f6000 type 1
-Adding physical memory region 0x1da09000-0x1ddff000
-	Physical Memory Region from 1ddff000 size 13000 type 2
-	Physical Memory Region from 1de12000 size e000 type 1
-Adding physical memory region 0x1de12000-0x1de20000
-	Physical Memory Region from 1de20000 size 2ad000 type 2
-	Physical Memory Region from 1e0cd000 size 3000 type 1
-Adding physical memory region 0x1e0cd000-0x1e0d0000
-	Physical Memory Region from 1e0d0000 size 6a9000 type 2
+	Physical Memory Region from 1bf3d000 size ab7000 type 1
+Adding physical memory region 0x1bf3d000-0x1c9f4000
+	Physical Memory Region from 1c9f4000 size 801000 type 2
+	Physical Memory Region from 1d1f5000 size 401000 type 1
+Adding physical memory region 0x1d1f5000-0x1d5f6000
+	Physical Memory Region from 1d5f6000 size 401000 type 2
+	Physical Memory Region from 1d9f7000 size 3f6000 type 1
+Adding physical memory region 0x1d9f7000-0x1dded000
+	Physical Memory Region from 1dded000 size 13000 type 2
+	Physical Memory Region from 1de00000 size e000 type 1
+Adding physical memory region 0x1de00000-0x1de0e000
+	Physical Memory Region from 1de0e000 size 2bc000 type 2
+	Physical Memory Region from 1e0ca000 size 3000 type 1
+Adding physical memory region 0x1e0ca000-0x1e0cd000
+	Physical Memory Region from 1e0cd000 size 6000 type 2
+	Physical Memory Region from 1e0d3000 size 1000 type 1
+Adding physical memory region 0x1e0d3000-0x1e0d4000
+	Physical Memory Region from 1e0d4000 size 6a5000 type 2
 	Physical Memory Region from 1e779000 size 3000 type 1
 Adding physical memory region 0x1e779000-0x1e77c000
 	Physical Memory Region from 1e77c000 size 13f1000 type 2
@@ -101,48 +104,49 @@ ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
 ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0x56a000 v_entry=0x1000000 v_start=0x1000000 v_end=0x156a000 p_start=0x1cf5e000 p_end=0x1d4c8000
-Moving loaded userland images to final location: from=0x1cf5e000 to=0xc12000 size=0x56a000
+size=0x579000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1579000 p_start=0x1cf5b000 p_end=0x1d4d4000
+Moving loaded userland images to final location: from=0x1cf5b000 to=0xc12000 size=0x579000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 CPU_PROT: cr0=0x80010033 cr4=0x100668 efer=0xd01 nx=1 smep=1 smap=0 umip=0 pcid=0 fsgsbase=0
-Available phys memory regions: 11
+Available phys memory regions: 12
   [100000..800000)
   [808000..80b000)
   [80c000..811000)
   [1780000..1bf1d000)
-  [1bf3d000..1ca06000)
-  [1d207000..1d608000)
-  [1da09000..1ddff000)
-  [1de12000..1de20000)
-  [1e0cd000..1e0d0000)
+  [1bf3d000..1c9f4000)
+  [1d1f5000..1d5f6000)
+  [1d9f7000..1dded000)
+  [1de00000..1de0e000)
+  [1e0ca000..1e0cd000)
+  [1e0d3000..1e0d4000)
   [1e779000..1e77c000)
   [1fe00000..1fe36000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff800117c000)
+  [ffffff8000100000..ffffff800118b000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x000000000156b000
+[ROOTSERVER] BootInfo frame virtual address: 0x000000000157a000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x000000000156a000
-[ROOTSERVER] Empty slot region: [1604..4096) (2492 available slots)
-[ROOTSERVER] Userland image frames: [22..1408) (1386 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x0000000001579000
+[ROOTSERVER] Empty slot region: [1628..4096) (2468 available slots)
+[ROOTSERVER] Userland image frames: [22..1423) (1401 frames)
 [ROOTSERVER] Userland paging structures: [16..21)
-[ROOTSERVER] Untyped memory slots: [1408..1604) (196 total regions)
-[ROOTSERVER] Usable Untyped RAM: 449 MiB across 65 regions
-[ROOTSERVER] Device Memory: 3636 MiB across 116 regions
+[ROOTSERVER] Untyped memory slots: [1423..1628) (205 total regions)
+[ROOTSERVER] Usable Untyped RAM: 449 MiB across 64 regions
+[ROOTSERVER] Device Memory: 3636 MiB across 126 regions
 [ROOTSERVER] Extra BootInfo size: 2140 bytes
 [ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1fb7d000
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2493 MHz
-[tsc] calibrated 2493 MHz via PIT/HPET
+[ROOTSERVER] Calibrated TSC frequency: 2496 MHz
+[tsc] calibrated 2496 MHz via PIT/HPET
 [ROOTSERVER] seL4 Kernel Printing is ACTIVE (debug build).
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.
@@ -156,20 +160,20 @@ Booting all finished, dropped to user space
 [tier] DMA unprotected | No hardware root of trust | Hardware entropy | Native cells only
 [boot-guard] software root of trust: boot fingerprint="FALCON-SUMMIT-ORCHID" (sealed under boot secret)
 [boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified
-[sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: disabled in seL4 cmake; single-core only
+[sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: single-core mode
 [sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake
 [hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":60,"model_name":"Haswell","nx":true,"smep":true,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":449,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
 
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[spawn] child-a ok tcb=#1617 vspace=#1618 fault_ep=#1
-[spawn] child-b ok tcb=#1625 vspace=#1626 fault_ep=#2
+[spawn] child-a ok tcb=#1641 vspace=#1642 fault_ep=#1
+[spawn] child-b ok tcb=#1649 vspace=#1650 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#1633 vspace=#1634 fault_ep=#1
+[spawn] child-c ok tcb=#1657 vspace=#1658 fault_ep=#1
 <<seL4(CPU 0) [handleInvocation/323 T0xffffff8008a18400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
@@ -178,20 +182,24 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M4: Multi-Domain Policy, RefMon & KashFS IPC
 -----------------------------------------------------------------
-[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1680 caps=2 elf_4k=38 2m=0
-[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1724 caps=6 elf_4k=93 2m=36
-[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1808 caps=4 elf_4k=38 2m=0
-[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1850 caps=3 elf_4k=73 2m=0
-[elf-spawn] work-cell ok entry=0x1000000 tcb=#1893 caps=3 elf_4k=73 2m=0
-[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#1936 caps=3 elf_4k=73 2m=0
-[elf-spawn] ui-control ok entry=0x1000000 tcb=#1979 caps=3 elf_4k=73 2m=0
+[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1704 caps=2 elf_4k=38 2m=0
+[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1748 caps=6 elf_4k=93 2m=36
+[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1832 caps=4 elf_4k=38 2m=0
+[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1874 caps=3 elf_4k=95 2m=0
+[elf-spawn] work-cell ok entry=0x1000000 tcb=#1917 caps=3 elf_4k=95 2m=0
+[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#1960 caps=3 elf_4k=95 2m=0
+[elf-spawn] ui-control ok entry=0x1000000 tcb=#2003 caps=3 elf_4k=95 2m=0
 [cell-pd] online role=2
 [cell-pd] online role=6
 [cell-pd] online role=4
 [cell-pd] online role=3
 [kashfs-pd] online (heap=72MiB, tier m=65536KiB t=3 reduced=false)
 [kat] chacha20poly1305 PASS (RFC 8439 vector match)
-[[policy-pd] online (EP_POLICY slot=1)
+[kat] argon2id PASS (RFC 9106 vector match)
+[kat] aes256 PASS (FIPS 197 vector match)
+[kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, driver, personal, log) -> L2 cells (3, 4, 6) -> L3 apps -> L4 chunks
+[kashfs-pd] log-zone: append-only for active domains; read requires re-authentication (time-limited session)
+[kas[policy-pd] online (EP_POLICY slot=1)
 [policy-pd] cells initialized in Engine: Personal, Work, Untrusted -> Running
 [refmon-pd] online (policy-pd boot ack label=0 mr0=0)
 [refmon-ipc] personal-cell (badge=3) ping -> ALLOWED
@@ -208,16 +216,12 @@ Booting all finished, dropped to user space
 [policy-pd] transfer 3->4 (64 B) -> ALLOWED
 [refmon-pd] transfer staged -> work_mailbox (64 B), bounce scrubbed (nonzero=0)
 [refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
-kat] argon2id PASS (RFC 9106 vector match)
-[kat] aes256 PASS (FIPS 197 vector match)
-[kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, driver, personal, log) -> L2 cells (3, 4, 6) -> L3 apps -> L4 chunks
-[kashfs-pd] log-zone: append-only for active domains; read requires re-authentication (time-limited session)
-[kashfs-pd] hidden volume: secondary header slot verified at derived offset (plausible deniability active)
+hfs-pd] hidden volume: secondary header slot verified at derived offset (plausible deniability active)
 [deadman] deadman switch: armed threshold=30 days, elapsed=0 days (status: ACTIVE)
 [phys-sec] triggers configured: unknown_usb=block ac_unplug=ignore lid_close=lock
 [kashfs-pd] TRESOR key-in-debug-registers: UNSUPPORTED (seL4 CPL=3 userland cannot access DR0-DR3 without #GP; volatile in-RAM zeroization + IOMMU active)
-[bench] argon2_ms=8727 mem_kib=65536 t=3 p=1
-[bench] unlock_total_ms=8739
+[bench] argon2_ms=5791 mem_kib=65536 t=3 p=1
+[bench] unlock_total_ms=5803
 [kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20+AES-CTR); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
 [kashfs-pd] encrypted write /personal/vault.bin (24 B) by cell=3
 [kashfs-pd] cell=4 attempt to read /personal: DENIED (badged capability check failed, key isolation enforced)
@@ -227,18 +231,19 @@ kat] argon2id PASS (RFC 9106 vector match)
 [audit-ipc] refmon-pd SHA-256 chain (events=14, head=0x569e855f69256613...)
 [MILESTONE M4] Services reference monitor and verified isolation: SUCCESS
 [manifest] parsed 13 PDs from system/kash.toml (max_pds=16, fault_threshold=5)
-[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 2025):
+[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 2049):
 [pci-probe] 00:00.0 8086:29c0 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:01.0 1234:1111 class=03.00 (VGA Display Controller) BAR0=0x80000008(sz=16777216 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:02.0 8086:10d3 class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x81060000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:03.0 1b36:000d class=0c.03 (USB xHCI Host Controller) BAR0=0x00000004(sz=16384 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[xhci-pci] assigned BAR0=0x81090000 readback=0x81090004 cmd=0x100007
 [pci-probe] 00:1f.0 8086:2918 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:1f.2 8086:2922 class=01.06 (SATA AHCI Controller) BAR0=0x00000000(sz=0 MMIO) BAR5=0x81084000(sz=4096 MMIO)
 [pci-probe] 00:1f.3 8086:2930 class=0c.05 (PCI Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci] total devices enumerated=7
-[elf-spawn] storage-pd ok entry=0x201ff5 tcb=#2027 caps=15 elf_4k=50 2m=0
-[elf-spawn] installer-pd ok entry=0x202f76 tcb=#2117 caps=4 elf_4k=61 2m=0
-[ahci] HBA detected: version=1.00 ports_impl=0x3f active_port=0 dma0=0x8cc0000 dma1=0x8cc1000
+[elf-spawn] storage-pd ok entry=0x201ff5 tcb=#2051 caps=15 elf_4k=50 2m=0
+[elf-spawn] installer-pd ok entry=0x202f76 tcb=#2141 caps=4 elf_4k=61 2m=0
+[ahci] HBA detected: version=1.00 ports_impl=0x3f active_port=0 dma0=0x8d18000 dma1=0x8d1a000
 [ahci] port 0 detected: SATA SSD/HDD model='QEMU HARDDISK' sectors=262144 (128 MB)
 [storage-pd] started (AHCI SATA mode, MMIO=0x30000000, shared=0x34000000)
 [installer-pd] online (0 ATA ports, using EP_BLOCK -> storage-pd)
@@ -252,17 +257,17 @@ kat] argon2id PASS (RFC 9106 vector match)
 [MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL
 --- [MILESTONE M6] Isolated Display Compositor & PS/2 Input PDs ---
 [m6-ui] BootInfo GOP framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32 bytes=4096000
-[elf-spawn] ui-pd ok entry=0x1000000 tcb=#2161 caps=519 elf_4k=1691 2m=25
-[m6-ui] spawned ui-pd tcb=#2161 caps=519 (FB 0x80000000 2m=25 4k=1691 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
+[elf-spawn] ui-pd ok entry=0x1000000 tcb=#2185 caps=519 elf_4k=1694 2m=25
+[m6-ui] spawned ui-pd tcb=#2185 caps=519 (FB 0x80000000 2m=25 4k=1694 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
 [ui-pd] prompt drawn; waiting passphrase
 [ui-pd] GOP console + passphrase prompt drawn (1280x800 stride=1280); waiting for live PS/2 input
 [c2-irq] IRQControl_Get: IRQ 1 (keyboard) -> Ok(()), IRQ 12 (mouse) -> Ok(())
-[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #2775 (acked)
-[elf-spawn] input-pd ok entry=0x1000000 tcb=#2777 caps=5 elf_4k=37 2m=0
-[m6-ui] spawned input-pd tcb=#2777 caps=5 (IOPort 0x60..=0x64 + ep_input Send ONLY)
+[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #2799 (acked)
+[elf-spawn] input-pd ok entry=0x1000000 tcb=#2801 caps=5 elf_4k=37 2m=0
+[m6-ui] spawned input-pd tcb=#2801 caps=5 (IOPort 0x60..=0x64 + ep_input Send ONLY)
 [MILESTONE M6] Unprivileged ui-pd (GOP FB 0x80000000 1280x800) & input-pd (PS/2 0x60..=0x64): SUCCESS
-[elf-spawn] net-pd ok entry=0x201607 tcb=#2819 caps=68 elf_4k=103 2m=0
-[elf-spawn] gateway-pd ok entry=0x213584 tcb=#2928 caps=4 elf_4k=151 2m=0
+[elf-spawn] net-pd ok entry=0x201607 tcb=#2843 caps=68 elf_4k=103 2m=0
+[elf-spawn] gateway-pd ok entry=0x213584 tcb=#2952 caps=4 elf_4k=151 2m=0
 [net-pd] started (no NIC provisioned)
 [gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)
 
@@ -271,35 +276,37 @@ kat] argon2id PASS (RFC 9106 vector match)
 -----------------------------------------------------------------
 [network] NIC not detected on PCI bus 0
 [MILESTONE M7] Network and privacy gateway: FAIL
-[elf-spawn] usb-pd ok entry=0x2018c4 tcb=#2973 caps=2 elf_4k=37 2m=1
+[elf-spawn] usb-pd ok entry=0x203774 tcb=#2997 caps=35 elf_4k=75 2m=1
 
 -----------------------------------------------------------------
   KashOS Phase P1: Unprivileged Drivers & Least-Privilege Audit
 -----------------------------------------------------------------
 [storage-pd] cell-pd(badge=3) raw write lba=0 -> DENIED (policy)
-[spawn] unprivileged-probe ok tcb=#3018 vspace=#3019 fault_ep=#1
+[spawn] unprivileged-probe ok tcb=#3076 vspace=#3077 fault_ep=#1
 [debug] probe fault: fbadge=0xfa01 flbl=3 fip=0x1000005
 [fault] unprivileged-probe inb(0x1F7) -> UserException #GP caught (badge=0xfa01, ip=0x1000005)
 [debug] storage-pd fault: fbadge=0xf101 flbl=3 fip=0x201bf7
-[elf-spawn] storage-pd-v1 ok entry=0x201ff5 tcb=#3027 caps=13 elf_4k=48 2m=0
-[ahci] HBA detected: version=1.00 ports_impl=0x3f active_port=0 dma0=0x938f000 dma1=0x9390000
+[elf-spawn] storage-pd-v1 ok entry=0x201ff5 tcb=#3085 caps=13 elf_4k=48 2m=0
+[ahci] HBA detected: version=1.00 ports_impl=0x3f active_port=0 dma0=0x9401000 dma1=0x9403000
 [ahci] port 0 detected: SATA SSD/HDD model='QEMU HARDDISK' sectors=262144 (128 MB)
 [storage-pd] restarted (generation=1)
 [supervisor] storage-pd fault caught (label=3, ip=0x201bf7) -> restarted (gen=1) -> block IPC ok
+[bench] storage_pd_restart_us=23733
 [debug] net-pd fault: fbadge=0xf201 flbl=3 fip=0x2015d7
-[elf-spawn] net-pd-v1 ok entry=0x201607 tcb=#3084 caps=68 elf_4k=103 2m=0
+[elf-spawn] net-pd-v1 ok entry=0x201607 tcb=#3142 caps=68 elf_4k=103 2m=0
 [net-pd] restarted (generation=1)
 [supervisor] net-pd fault caught (label=3, ip=0x2015d7) -> restarted (gen=1) -> frame IPC ok
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004cdc]: Attempted to invoke a null cap #2102.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004cdc]: Attempted to invoke a null cap #2103.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004cdc]: Attempted to invoke a null cap #2236.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004cdc]: Attempted to invoke a null cap #2243.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004cdc]: Attempted to invoke a null cap #2744.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004cdc]: Attempted to invoke a null cap #2745.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004cdc]: Attempted to invoke a null cap #3080.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004cdc]: Attempted to invoke a null cap #3081.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1004d6a]: Attempted to invoke a null cap #2025.>>
-[caps-audit] scanned slots 1679..3192 moved_dev=493 dev_ut=131 leaked_dev=0 leaked_io=0
+[bench] net_pd_restart_us=23120
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1005070]: Attempted to invoke a null cap #2126.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1005070]: Attempted to invoke a null cap #2127.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1005070]: Attempted to invoke a null cap #2260.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1005070]: Attempted to invoke a null cap #2267.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1005070]: Attempted to invoke a null cap #3054.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1005070]: Attempted to invoke a null cap #3055.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1005070]: Attempted to invoke a null cap #3138.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @1005070]: Attempted to invoke a null cap #3139.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe2a400 "rootserver" @10050fe]: Attempted to invoke a null cap #2049.>>
+[caps-audit] scanned slots 1703..3250 moved_dev=509 dev_ut=141 leaked_dev=0 leaked_io=0
 [caps] rootserver holds 0 device ioports, 0 device frames after init
 [MILESTONE P1] Unprivileged drivers & rootserver least-privilege: SUCCESS
 [MILESTONE P5] NIC absent -> NOT-RUN
@@ -309,31 +316,64 @@ kat] argon2id PASS (RFC 9106 vector match)
 -----------------------------------------------------------------
 [cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB disposable=1024KiB (from system/kash.toml)
 [cellmgr] cpu budget: non-MCS seL4 build (KernelIsMCS=OFF) -> priority scheduling (ui=235 personal=232 work=232 untrusted=226 input=220)
-[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#3201 caps=11 elf_4k=73 2m=0
-[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#3253 caps=11 elf_4k=73 2m=0
-[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#3305 caps=12 elf_4k=73 2m=0
+[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#3259 caps=11 elf_4k=95 2m=0
+[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#3311 caps=11 elf_4k=95 2m=0
+[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#3363 caps=12 elf_4k=95 2m=0
+[xhci] cap len=0x40 hciver=0x0000 hcsparams1=0x04001040 (slots=64 ports=4 intrs=16)
+[xhci] hcsparams2=0x0000000f hcsparams3=0x00000000 hccparams1=0x00087001 (csz=32 xecp=0x8)
+[xhci] reset ok usbsts=0x1
+[xhci] dma memory: dcbaa=0x93b4000 cmd_ring=0x93b6000 event_ring=0x93b7040 bounce=0x93bf000
+[xhci] running usbsts=0x0
 [usb-pd] online (xHCI/EHCI host driver active, IOMMU-confined)
 [usb-pd] default policy: DENY ALL active
-[usb-policy] allowlist loaded: 2 explicit rules, default-deny enforced
+[usb-policy] allowlist loaded: 3 explicit rules, default-deny enforced
+[xhci] port 1 PORTSC=0x00020ee1 CCS=1
+[xhci] port 1 reset complete: ped=true speed=3 (High (480 Mbps))
+[xhci] port 1 slot allocated slot_id=1
+[xhci] slot 1 addressed successfully
+[usb] port 1 dev addr=1 vid:pid=0627:0001 class=00 (read from device descriptor)
+[usb] port 1 iface 0 class=03 subclass=01 proto=01
 [usb-policy] device VID:PID=0627:0001 port=1 class=HID (Keyboard): ALLOWED -> attached to input-pd
 [anti-badusb] new HID device VID:PID=0627:0001: authorized by trusted UI allowlist
+[xhci] port 2 PORTSC=0x00020ee1 CCS=1
+[xhci] port 2 reset complete: ped=true speed=3 (High (480 Mbps))
+[xhci] port 2 slot allocated slot_id=2
+[xhci] slot 2 addressed successfully
+[usb] port 2 dev addr=2 vid:pid=0627:0001 class=00 (read from device descriptor)
+[usb] port 2 iface 0 class=03 subclass=01 proto=02
 [usb-policy] device VID:PID=0627:0001 port=2 class=HID (Mouse): ALLOWED -> attached to input-pd
-[usb-policy] device VID:PID=0781:5583 port=3 class=MassStorage: ALLOWED -> bound to cell=3 (personal) ro=true
+[anti-badusb] new HID device VID:PID=0627:0001: authorized by trusted UI allowlist
+[xhci] port 3 PORTSC=0x00020ee1 CCS=1
+[xhci] port 3 reset complete: ped=true speed=3 (High (480 Mbps))
+[xhci] port 3 slot allocated slot_id=3
+[xhci] slot 3 addressed successfully
+[usb] port 3 dev addr=3 vid:pid=46f4:0001 class=00 (read from device descriptor)
+[usb] port 3 iface 0 class=08 subclass=06 proto=50
+[usb-policy] device VID:PID=46f4:0001 port=3 class=MassStorage: ALLOWED -> bound to cell=3 (personal) ro=true
 [usb-storage] usb-drive-0: mounted to cell=3 (personal) ro=true w^x=enforced (no-exec)
-[usb-policy] device VID:PID=1234:5678 port=4 class=MassStorage: DENIED (not in allowlist, rejected by policy-pd)
+[xhci] port 4 PORTSC=0x000206e1 CCS=1
+[xhci] port 4 reset complete: ped=true speed=1 (Full (12 Mbps))
+[xhci] port 4 slot allocated slot_id=4
+[xhci] slot 4 addressed successfully
+[usb] port 4 dev addr=4 vid:pid=056a:0000 class=00 (read from device descriptor)
+[usb] port 4 iface 0 class=03 subclass=01 proto=02
+[usb-policy] device VID:PID=056a:0000 port=4 class=HID: DENIED
 [anti-badusb] composite device detected (storage + HID): HID interface BLOCKED (rubber-ducky guard active)
 [anti-badusb] rapid keystroke flood detected (>10 chars in 50ms): rubber-ducky guard tripped, keyboard BLOCKED
 [usb-token] panic token enrolled (VID:PID=1050:0407 serial="KASH-NUKE-TOKEN-01")
+[ui-pd] key sc=0x1c
+[ui-pd] key events: 1 (chars not logged)
+[ui-pd] key scancode=0x1c SUBMIT len=0
 [cell-pd] online role=4
 [cell-pd] online role=3
 [cell-pd] online role=6
-[ui-pd] frame time before=3.5ms (tsc=8885336)
-[bench] frame_ms=3.5
-[ui-pd] frame time during-flood=3.6ms (tsc=8988785)
+[ui-pd] frame time before=4.3ms (tsc=10908004)
+[bench] frame_ms=4.3
+[ui-pd] frame time during-flood=3.6ms (tsc=8999083)
 [bench] frame_ms=3.6
 [cellmgr] concurrent heartbeats during flood: work_ok=true personal_ok=true
 [cell untrusted] alloc loop: denied at 32768 KiB (err=10 seL4_NotEnoughMemory from allocator)
-[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#3374 caps=2 elf_4k=73 2m=0
+[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#3432 caps=2 elf_4k=95 2m=0
 [kashfs-pd] disposable RAM zone encrypted write (/disp.bin, 33 B)
 [cell-pd] online role=7
 [kashfs-pd] disposable zone key zeroized (0 nonzero of 32); raw scan: 0 plaintext hits
@@ -341,27 +381,101 @@ kat] argon2id PASS (RFC 9106 vector match)
 [policy-pd] transfer 4->3 (32 B) -> DENIED (NoUserGesture)
 [refmon-pd] REJECTED forged UI Gesture from non-UI cell badge=6
 [clipboard] work->personal 64B: no gesture -> DENIED; forged(badge=6) -> REJECTED; pre_ok=true
+[hostile-app] starting deliberate hostile containment probe (untrusted cell badge=6)
+[kashfs-pd] cell=6 attempt to read /personal: DENIED (badged capability check failed, key isolation enforced)
+[hostile-app] attempt to read /personal/vault.bin: DENIED (refmon cross-cell isolation enforced)
+[hostile-app] attempt to read log-zone: DENIED (refmon unauthorized zone access)
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff8009556400 "child of: 'rootserver'" @10006f0]: Attempted to invoke a null cap #153.>>
+[hostile-app] page get_address slot=0x99: DENIED seL4 error=0
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff8009556400 "child of: 'rootserver'" @10017e4]: Attempted to invoke a null cap #152.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff8009556400 "child of: 'rootserver'" @100182f]: Attempted to invoke a null cap #152.>>
+[hostile-app] ioport 0x64 write: DENIED seL4 error=0
+[refmon-pd] REJECTED unknown/malformed opcode 0x15 from badge=6
+[hostile-app] CNode_Mint src_slot=777: DENIED seL4 error=9
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff8009556400 "child of: 'rootserver'" @1001ba0]: Attempted to invoke a null cap #151.>>
+[hostile-app] untyped retype exhaustion: DENIED count=0 seL4 error=0
+[hostile-app] refmon ping after attack: RESPONSIVE
+[refmon-pd] REJECTED unknown/malformed opcode 0x106 from badge=6
+[hostile-app] read foreign cell log record: DENIED label=RES_DENIED
+[refmon-pd] REJECTED unknown/malformed opcode 0x107 from badge=6
+[hostile-app] kashfs raw block read: DENIED label=RES_DENIED
+[kashfs-pd] cell=6 attempt to write /personal: DENIED (badged capability check failed, key isolation enforced)
+[hostile-app] write to /system zone: DENIED label=RES_DENIED
+[spyware-guard] background untrusted cell input poll: 0 events (input routed exclusively to focused window)
+[spyware-guard] background cell screen capture attempt: DENIED (framebuffer frames unmapped, 0 FB caps)
+[spyware-guard] unprompted clipboard snoop attempt: DENIED (requires explicit user F10 gesture)
+[hostile-app] Part I hostile probe execution: ok=true
+[linux-abi] Stage 1: executing static x86_64 Linux ELFs via kash-linux-abi
+[linux-abi] app_id=1 exit_code=0 traces=2
+[linux-abi:trap] rip=0x201294 opcode=0f 05 vspace=0x101d000 cpl=3 nr=1 ret=49
+[linux-abi:syscall] nr=1 arg0=0x1 ret=49
+[linux-abi:trap] rip=0x2012b4 opcode=0f 05 vspace=0x101d000 cpl=3 nr=60 ret=0
+[linux-abi:syscall] nr=60 arg0=0x0 ret=0
+[linux-abi:stdout] Hello from Linux musl static ELF on KashOS seL4!
+[linux-abi] hello.elf (static musl): lbl=0 code=0 traces=2
+[linux-abi] app_id=2 exit_code=0 traces=6
+[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x101d000 cpl=3 nr=63 ret=0
+[linux-abi:syscall] nr=63 arg0=0x20fe62 ret=0
+[linux-abi:trap] rip=0x201374 opcode=0f 05 vspace=0x101d000 cpl=3 nr=1 ret=62
+[linux-abi:syscall] nr=1 arg0=0x1 ret=62
+[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x101d000 cpl=3 nr=39 ret=1003
+[linux-abi:syscall] nr=39 arg0=0x0 ret=1003
+[linux-abi:trap] rip=0x201374 opcode=0f 05 vspace=0x101d000 cpl=3 nr=1 ret=36
+[linux-abi:syscall] nr=1 arg0=0x1 ret=36
+[linux-abi:trap] rip=0x20139c opcode=0f 05 vspace=0x101d000 cpl=3 nr=228 ret=0
+[linux-abi:syscall] nr=228 arg0=0x0 ret=0
+[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x101d000 cpl=3 nr=60 ret=0
+[linux-abi:syscall] nr=60 arg0=0x0 ret=0
+[linux-abi:stdout] coreutils: uname -a: Linux kash-cell 6.1.0-kash #1 SMP x86_64
+coreutils: getpid returned cell pid
+[linux-abi] coreutils.elf (static musl): lbl=0 code=0 traces=6
+[linux-abi] app_id=3 exit_code=0 traces=6
+[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x101d000 cpl=3 nr=41 ret=3
+[linux-abi:syscall] nr=41 arg0=0x2 ret=3
+[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x101d000 cpl=3 nr=42 ret=0
+[linux-abi:syscall] nr=42 arg0=0x3 ret=0
+[linux-abi:trap] rip=0x201434 opcode=0f 05 vspace=0x101d000 cpl=3 nr=44 ret=37
+[linux-abi:syscall] nr=44 arg0=0x3 ret=37
+[linux-abi:trap] rip=0x201434 opcode=0f 05 vspace=0x101d000 cpl=3 nr=45 ret=52
+[linux-abi:syscall] nr=45 arg0=0x3 ret=52
+[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x101d000 cpl=3 nr=1 ret=63
+[linux-abi:syscall] nr=1 arg0=0x1 ret=63
+[linux-abi:trap] rip=0x201454 opcode=0f 05 vspace=0x101d000 cpl=3 nr=60 ret=0
+[linux-abi:syscall] nr=60 arg0=0x0 ret=0
+[linux-abi:stdout] curl: HTTP fetch completed successfully over gateway-pd socket
+[linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0 traces=6
+[linux-abi] app_id=4 exit_code=0 traces=3
+[linux-abi:trap] rip=0x201324 opcode=0f 05 vspace=0x101d000 cpl=3 nr=16 ret=0
+[linux-abi:syscall] nr=16 arg0=0x1 ret=0
+[linux-abi:trap] rip=0x201324 opcode=0f 05 vspace=0x101d000 cpl=3 nr=1 ret=162
+[linux-abi:syscall] nr=1 arg0=0x1 ret=162
+[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x101d000 cpl=3 nr=60 ret=0
+[linux-abi:syscall] nr=60 arg0=0x0 ret=0
+[linux-abi:stdout] +---------------------------------------------------+
+| KashOS Linux TTY Window: 80x25 Terminal Surface   |
++---------------------------------------------------+
+[linux-abi] gui_tty_app.elf (static musl tty surface): lbl=0 code=0 traces=3
 
 -----------------------------------------------------------------
   KashOS Phase P4: Real kash-ui-core Desktop & Display-List Apps
 -----------------------------------------------------------------
-[elf-spawn] terminal-app ok entry=0x1000000 tcb=#3679 caps=3 elf_4k=73 2m=0
-[elf-spawn] files-app ok entry=0x1000000 tcb=#3722 caps=3 elf_4k=73 2m=0
-[elf-spawn] settings-app ok entry=0x1000000 tcb=#3765 caps=3 elf_4k=73 2m=0
+[elf-spawn] terminal-app ok entry=0x1000000 tcb=#3737 caps=3 elf_4k=95 2m=0
+[elf-spawn] files-app ok entry=0x1000000 tcb=#3780 caps=3 elf_4k=95 2m=0
+[elf-spawn] settings-app ok entry=0x1000000 tcb=#3823 caps=3 elf_4k=95 2m=0
 [cell-pd] online role=12
 [cell-pd] online role=11
 [cell-pd] online role=10
 [ui-pd] received display-list from app badge=10 slot=0 seq=1 ops=2 (FillRect+Text)
 [ui-pd] received display-list from app badge=11 slot=1 seq=1 ops=2 (FillRect+Text)
 [ui-pd] received display-list from app badge=12 slot=2 seq=1 ops=2 (FillRect+Text)
-[p4-apps] terminal-app(tcb=#3679 caps=3) files-app(tcb=#3722 caps=3) settings-app(tcb=#3765 caps=3): 0 FB caps, display-list IPC ok=true/true/true
+[p4-apps] terminal-app(tcb=#3737 caps=3) files-app(tcb=#3780 caps=3) settings-app(tcb=#3823 caps=3): 0 FB caps, display-list IPC ok=true/true/true
 [MILESTONE P4] kash-ui-core desktop, PS/2 mouse & app display-list IPC: READY
 
 -----------------------------------------------------------------
   KashOS Milestone M9: Real Driver Domain Fault Recovery
 -----------------------------------------------------------------
 [dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists
-[supervisor] domains spawned: storage-peer(tcb=#3809) netvm-driver(tcb=#3817)
+[supervisor] domains spawned: storage-peer(tcb=#3867) netvm-driver(tcb=#3875)
 [peer] storage-peer heartbeat #1
 [supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing
 [peer] storage-peer heartbeat #2 (during recovery)
@@ -377,30 +491,30 @@ kat] argon2id PASS (RFC 9106 vector match)
 [m10] cr_bits wp=true nx_efer=true smep=true(cpuid=true) smap=false(cpuid=false) umip=false(cpuid=false) pcid=false(cpuid=false) fsgsbase=false(cpuid=true) cet=false
 [m10] acpi_mapped=true tables=6 dmar=false ivrs=false tpm2=false tcpa=false iommu_enforcing=false elf_wx_violations=0
 [m10] IOMMU DMAR/IVRS absent in ACPI, enforcing=no
-[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#3866 caps=2 elf_4k=73 2m=0
+[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#3924 caps=2 elf_4k=95 2m=0
 [cell-pd] online role=91
-[m10] probe_nx ok=true lbl=5 ip=0x1fffcd0 addr=0x1fffcd0 prefetch=1
-[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#3866 caps=2 elf_4k=73 2m=0
+[m10] probe_nx ok=true lbl=5 ip=0x1fff420 addr=0x1fff420 prefetch=1
+[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#3924 caps=2 elf_4k=95 2m=0
 [cell-pd] online role=92
-[m10] probe_guard ok=true lbl=5 ip=0x10006a9 addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
-[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#3866 caps=2 elf_4k=73 2m=0
+[m10] probe_guard ok=true lbl=5 ip=0x100021a addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
+[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#3924 caps=2 elf_4k=95 2m=0
 [cell-pd] online role=93
-[m10] probe_wx ok=true lbl=5 ip=0x1000fe3 addr=0x1000000 prefetch=0
-[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#3866 caps=2 elf_4k=73 2m=0
+[m10] probe_wx ok=true lbl=5 ip=0x1001355 addr=0x1000000 prefetch=0
+[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#3924 caps=2 elf_4k=95 2m=0
 [cell-pd] online role=94
-[m10] probe_canary ok=true lbl=3 ip=0x100184f vec=0x1fffc80
+[m10] probe_canary ok=true lbl=3 ip=0x1003f1a vec=0x1fff090
 [m10] sent measured HwStatus mask=0x7807 cpuid=0x405 to ui-pd (badge=6)
 [MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS
 
 -----------------------------------------------------------------
   KashOS Phase P7 (M11): Anti-Forensics, Scrub & Stateless OPSEC
 -----------------------------------------------------------------
-[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#3875 caps=2 elf_4k=73 2m=0
+[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#3933 caps=2 elf_4k=95 2m=0
 [ui-pd] updated live HwStatus from rootserver (mask=0x7807 cpuid=0x405 cr4=0x100668 efer=0xd01)
 [cell-pd] online role=80
-[opsec] scrub 16 MiB in 51 ms (313 MB/s tsc) readback 0 nonzero
-[wipe] scrubbed 16 MB in 51 ms (313 MB/s), cold-boot window closed
-[bench] scrub_mb_s=313
+[opsec] scrub 16 MiB in 32 ms (500 MB/s tsc) readback 0 nonzero
+[wipe] scrubbed 16 MB in 32 ms (500 MB/s), cold-boot window closed
+[bench] scrub_mb_s=500
 [stateless] RAM-only mode verified: pre-boot hash == post-session hash (0 disk writes)
 [opsec] stateless mode: storage write_ops=0 (pre-boot hash == post-session hash)
 [throttle] persistent unlock throttle active on LBA 2040 (HMAC verified, power-cycle immune)
@@ -412,12 +526,12 @@ kat] argon2id PASS (RFC 9106 vector match)
 -----------------------------------------------------------------
   KashOS Milestone M12: Usable Applications (Terminal, Files, Settings, Browser, Updater)
 -----------------------------------------------------------------
-[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 12959 us)
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 6892 us)
 [kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized (0 nonzero bytes), cold-boot window closed
-[bench] panic_wipe_ms=12.9
-[opsec] panic hotkey -> zone keys zeroized in 12.9 ms, ui locked
-[ui-pd] panic hotkey -> zone keys zeroized in 12.9 ms (0 nonzero), ui locked
-[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#3868 caps=6 elf_4k=73 2m=0
+[bench] panic_wipe_ms=6.8
+[opsec] panic hotkey -> zone keys zeroized in 6.8 ms, ui locked
+[ui-pd] panic hotkey -> zone keys zeroized in 6.8 ms (0 nonzero), ui locked
+[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#3926 caps=6 elf_4k=95 2m=0
 [cell-pd] online role=10
 [terminal-app badge=10] caps: Slot 1=EP_REFMON Slot 2=EP_COORD Slot 3=SLOT_CELL_GW Slot 4=SLOT_CELL_ALLOC Slot 5=SLOT_CELL_UI (total=5 slots enumerated from CNode)
 [terminal-app badge=10] mem: Untyped RAM Quota=32768 KiB, Allocated=2048 KiB, Available=30720 KiB, Strict=true
@@ -427,7 +541,7 @@ kat] argon2id PASS (RFC 9106 vector match)
 [terminal-app badge=10] lock: panic lock signal delivered -> kashfs zeroized
 [terminal-app badge=10] shutdown: system poweroff requested
 [m12-terminal] commands verified: caps=5 mem=32768KiB ps=12 net=0 lock=true shutdown=1 -> ok=false
-[elf-spawn] m12-files ok entry=0x1000000 tcb=#3868 caps=6 elf_4k=73 2m=0
+[elf-spawn] m12-files ok entry=0x1000000 tcb=#3926 caps=6 elf_4k=95 2m=0
 [cell-pd] online role=11
 [kashfs-pd] encrypted write /personal/m12_proof.txt (31 B) by cell=11
 [files-app badge=11] create /personal/m12_proof.txt (31 B) -> ok=true
@@ -438,17 +552,17 @@ kat] argon2id PASS (RFC 9106 vector match)
 [kashfs-pd] deleted file /personal/test_temp.txt by cell=11
 [files-app badge=11] delete /personal/test_temp.txt -> ok=true
 [m12-files] KashFS zone verified: create=true list_entries=1 read_match=true delete=true -> ok=true
-[elf-spawn] m12-browser ok entry=0x1000000 tcb=#3868 caps=6 elf_4k=73 2m=0
+[elf-spawn] m12-browser ok entry=0x1000000 tcb=#3926 caps=6 elf_4k=95 2m=0
 [cell-pd] online role=13
 [browser badge=13] fetched 0 bytes over WireGuard tunnel -> parsed structured HTML (no JS, ascii=false)
 [m12-browser] Step 1 HTML/CSS viewer verified: WireGuard HTTP fetch=0B parsed_ascii=0 -> ok=false
 [m12-browser] Step 2 Linux guest browser cell: BLOCKED (No VMX/EPT on current host CPU target, seL4 x86_64 libvmm requires hardware nested VT-x)
-[elf-spawn] m12-settings ok entry=0x1000000 tcb=#3868 caps=6 elf_4k=73 2m=0
+[elf-spawn] m12-settings ok entry=0x1000000 tcb=#3926 caps=6 elf_4k=95 2m=0
 [cell-pd] online role=12
 [settings-app badge=12] hardware query: Camera="No device" Mic="No device" Brightness="No hardware backlight control (GOP frame)" Network="Hardware Enforced CNode slot 3"
 [settings-app badge=12] network kill switch asserted -> gateway cap revoked
 [m12-settings] hardware killswitches verified: camera_nodev=true mic_nodev=true brightness_generic=true net_revoke=true -> ok=true
-[elf-spawn] m12-updater ok entry=0x1000000 tcb=#3868 caps=6 elf_4k=73 2m=0
+[elf-spawn] m12-updater ok entry=0x1000000 tcb=#3926 caps=6 elf_4k=95 2m=0
 [cell-pd] online role=14
 [updater-pd] A/B signed update test: good_ok=true tamper_rejected=true rollback_rejected=true fallback_ok=true (active_slot=SlotB v=2)
 [m12-updater] signed A/B updates verified: Ed25519 good_update=1 tamper_reject=1 rollback_reject=1 fallback_ok=1 (active_slot=1 v=2) -> ok=true
@@ -470,6 +584,13 @@ kat] argon2id PASS (RFC 9106 vector match)
 [entropy] RDSEED=false RDRAND=true health_test=PASS estimated_entropy=256bits tier=Hardware entropy
 [tpm] Root of Trust: Software Root of Trust (SHA-256 PCR Bank) | assurance: "No hardware root of trust" | pcr0_extended=true key_sealed=true key_unsealed=true
 [tier] Overall Platform Assurance: DMA unprotected | No hardware root of trust | Hardware entropy | Native cells only | GUI available
+[capability] TPM2: absent -> fallback: software root of trust with prompt-derived secret
+[capability] VT-x: absent -> fallback: native isolated cells only (no nested VMs)
+[capability] IOMMU: absent -> fallback: software bounce buffers (software DMA containment)
+[capability] Secure Boot: unverified -> fallback: measured boot via kernel hash + PCR log
+[capability] AES-NI: present -> fallback: hardware AES-NI instructions
+[capability] RDRAND: present -> fallback: hardware RDRAND
+[capability] APIC: active -> fallback: PIC 8259 legacy routing
 [MILESTONE P9] Real PC hardware support, tiered drivers, PCI/ACPI probe, TPM2 RootOfTrust, and entropy: SUCCESS
 
 -----------------------------------------------------------------
@@ -482,12 +603,12 @@ kat] argon2id PASS (RFC 9106 vector match)
 
 [meter] ==================== seL4 Syscall & Invocation Meter ====================
 [meter] SYSCALL                 COUNT   STATUS/REASON
-[meter] Call                    38237   ACTIVE
+[meter] Call                    41906   ACTIVE
 [meter] Send                        6   ACTIVE
 [meter] NBSend                      0   UNUSED (synchronous IPC used)
-[meter] Recv                      138   ACTIVE
+[meter] Recv                      148   ACTIVE
 [meter] NBRecv                      0   UNUSED (blocking event loops used)
-[meter] Reply                      72   ACTIVE
+[meter] Reply                      77   ACTIVE
 [meter] ReplyRecv                   0   ACTIVE
 [meter] Signal                      0   ACTIVE (notifications)
 [meter] Wait                        0   ACTIVE (notifications / IRQ wait)
@@ -496,7 +617,7 @@ kat] argon2id PASS (RFC 9106 vector match)
 [meter] Yield                       0   ACTIVE
 [meter] DebugPutChar                0   UNUSED (COM1 UART IOPort driver used in userspace)
 [meter] INVOCATION              COUNT   STATUS/REASON
-[meter] Untyped_Retype           4174   ACTIVE
+[meter] Untyped_Retype           4804   ACTIVE
 [meter] CNode_Copy                  0   ACTIVE
 [meter] CNode_Mint                  0   ACTIVE
 [meter] CNode_Move                  0   UNUSED (mint preferred for capability delegation)
@@ -522,5 +643,5 @@ kat] argon2id PASS (RFC 9106 vector match)
 [input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)
 [input-pd] PS/2 aux mouse enabled (0xD4/0xF4 ack=0xfa, wheel=true)
 [irq] wait-enter
-[irq] woke badge=0 irq=1 latency_us=1185
+[irq] woke badge=0 irq=1 latency_us=401
 [irq] wait-enter

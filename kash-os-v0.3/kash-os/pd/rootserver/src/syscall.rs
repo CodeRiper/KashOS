@@ -11,17 +11,10 @@ pub const INVOCATION_TCB_SET_PRIORITY: usize = 6;
 pub const INVOCATION_TCB_SET_SPACE: usize = 10;
 pub const INVOCATION_TCB_SUSPEND: usize = 11;
 pub const INVOCATION_TCB_RESUME: usize = 12;
-pub const INVOCATION_CNODE_REVOKE: usize = 17;
-pub const INVOCATION_CNODE_DELETE: usize = 18;
-pub const INVOCATION_CNODE_COPY: usize = 20;
-pub const INVOCATION_CNODE_MINT: usize = 21;
-pub const INVOCATION_CNODE_MOVE: usize = 22;
-pub const INVOCATION_X86_PDPT_MAP: usize = 33;
-pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
-pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
-
-// Dynamic invocation labels depending on whether seL4 was compiled with CONFIG_IOMMU
+pub const INVOCATION_TCB_SET_AFFINITY: usize = 15;
+// Dynamic invocation labels depending on whether seL4 was compiled with SMP and/or IOMMU
 static mut IOMMU_ACTIVE: bool = false;
+static mut SMP_ACTIVE: bool = false;
 
 pub fn set_iommu_enabled(enabled: bool) {
     unsafe {
@@ -33,59 +26,114 @@ pub fn is_iommu_enabled() -> bool {
     unsafe { IOMMU_ACTIVE }
 }
 
+pub fn set_smp_enabled(enabled: bool) {
+    unsafe {
+        SMP_ACTIVE = enabled;
+    }
+}
+
+pub fn is_smp_enabled() -> bool {
+    unsafe { SMP_ACTIVE }
+}
+
+#[inline(always)]
+pub fn smp_offset() -> usize {
+    if is_smp_enabled() { 1 } else { 0 }
+}
+
+#[inline(always)]
+pub fn inv_cnode_revoke() -> usize {
+    17 + smp_offset()
+}
+
+#[inline(always)]
+pub fn inv_cnode_delete() -> usize {
+    18 + smp_offset()
+}
+
+#[inline(always)]
+pub fn inv_cnode_copy() -> usize {
+    20 + smp_offset()
+}
+
+#[inline(always)]
+pub fn inv_cnode_mint() -> usize {
+    21 + smp_offset()
+}
+
+#[inline(always)]
+pub fn inv_cnode_move() -> usize {
+    22 + smp_offset()
+}
+
+#[inline(always)]
+pub fn inv_x86_pdpt_map() -> usize {
+    33 + smp_offset()
+}
+
+#[inline(always)]
+pub fn inv_x86_page_directory_map() -> usize {
+    35 + smp_offset()
+}
+
+#[inline(always)]
+pub fn inv_x86_page_table_map() -> usize {
+    37 + smp_offset()
+}
+
 #[inline(always)]
 pub fn inv_x86_page_map() -> usize {
-    if is_iommu_enabled() { 41 } else { 39 }
+    (if is_iommu_enabled() { 41 } else { 39 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_page_unmap() -> usize {
-    if is_iommu_enabled() { 42 } else { 40 }
+    (if is_iommu_enabled() { 42 } else { 40 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_page_get_address() -> usize {
-    if is_iommu_enabled() { 44 } else { 41 }
+    (if is_iommu_enabled() { 44 } else { 41 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_asid_pool_assign() -> usize {
-    if is_iommu_enabled() { 46 } else { 43 }
+    (if is_iommu_enabled() { 46 } else { 43 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_control_issue() -> usize {
-    if is_iommu_enabled() { 47 } else { 44 }
+    (if is_iommu_enabled() { 47 } else { 44 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in8() -> usize {
-    if is_iommu_enabled() { 48 } else { 45 }
+    (if is_iommu_enabled() { 48 } else { 45 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in16() -> usize {
-    if is_iommu_enabled() { 49 } else { 46 }
+    (if is_iommu_enabled() { 49 } else { 46 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in32() -> usize {
-    if is_iommu_enabled() { 50 } else { 47 }
+    (if is_iommu_enabled() { 50 } else { 47 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out8() -> usize {
-    if is_iommu_enabled() { 51 } else { 48 }
+    (if is_iommu_enabled() { 51 } else { 48 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out16() -> usize {
-    if is_iommu_enabled() { 52 } else { 49 }
+    (if is_iommu_enabled() { 52 } else { 49 }) + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out32() -> usize {
-    if is_iommu_enabled() { 53 } else { 50 }
+    (if is_iommu_enabled() { 53 } else { 50 }) + smp_offset()
 }
 
 pub const INVOCATION_X86_IO_PAGE_TABLE_MAP: usize = 39;
@@ -500,6 +548,28 @@ pub unsafe fn sel4_tcb_set_priority(
     }
 }
 
+/// Set thread core affinity in SMP configuration.
+pub unsafe fn sel4_tcb_set_affinity(
+    tcb_cap: usize,
+    affinity: usize,
+    _ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let info = message_info_new(INVOCATION_TCB_SET_AFFINITY, 0, 0, 1);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
+        tcb_cap,
+        info,
+        affinity,
+        0,
+        0,
+        0,
+    );
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
 /// Copy a capability from `src_root[src_index]` into `dest_cnode[dest_index]`.
 pub unsafe fn sel4_cnode_copy(
     dest_cnode: usize,
@@ -514,7 +584,7 @@ pub unsafe fn sel4_cnode_copy(
     ipc.caps_or_badges[0] = src_root;
     ipc.msg[4] = rights;
 
-    let info = message_info_new(INVOCATION_CNODE_COPY, 0, 1, 5);
+    let info = message_info_new(inv_cnode_copy(), 0, 1, 5);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         dest_cnode,
         info,
@@ -547,7 +617,7 @@ pub unsafe fn sel4_cnode_mint(
     ipc.msg[4] = rights;
     ipc.msg[5] = badge;
 
-    let info = message_info_new(INVOCATION_CNODE_MINT, 0, 1, 6);
+    let info = message_info_new(inv_cnode_mint(), 0, 1, 6);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         dest_cnode,
         info,
@@ -575,7 +645,7 @@ pub unsafe fn sel4_cnode_move(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = src_root;
-    let info = message_info_new(INVOCATION_CNODE_MOVE, 0, 1, 4);
+    let info = message_info_new(inv_cnode_move(), 0, 1, 4);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         dest_cnode,
         info,
@@ -597,7 +667,7 @@ pub unsafe fn sel4_cnode_revoke(
     index: usize,
     depth: usize,
 ) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_CNODE_REVOKE, 0, 0, 2);
+    let info = message_info_new(inv_cnode_revoke(), 0, 0, 2);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(cnode, info, index, depth, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
@@ -612,7 +682,7 @@ pub unsafe fn sel4_cnode_delete(
     index: usize,
     depth: usize,
 ) -> Result<(), usize> {
-    let info = message_info_new(INVOCATION_CNODE_DELETE, 0, 0, 2);
+    let info = message_info_new(inv_cnode_delete(), 0, 0, 2);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(cnode, info, index, depth, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
@@ -767,7 +837,7 @@ pub unsafe fn sel4_x86_pdpt_map(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = pml4;
-    let info = message_info_new(INVOCATION_X86_PDPT_MAP, 0, 1, 2);
+    let info = message_info_new(inv_x86_pdpt_map(), 0, 1, 2);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(pdpt, info, vaddr, attr, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
@@ -785,7 +855,7 @@ pub unsafe fn sel4_x86_page_directory_map(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = pml4;
-    let info = message_info_new(INVOCATION_X86_PAGE_DIRECTORY_MAP, 0, 1, 2);
+    let info = message_info_new(inv_x86_page_directory_map(), 0, 1, 2);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(pd, info, vaddr, attr, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
@@ -803,7 +873,7 @@ pub unsafe fn sel4_x86_page_table_map(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = pml4;
-    let info = message_info_new(INVOCATION_X86_PAGE_TABLE_MAP, 0, 1, 2);
+    let info = message_info_new(inv_x86_page_table_map(), 0, 1, 2);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(pt, info, vaddr, attr, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())

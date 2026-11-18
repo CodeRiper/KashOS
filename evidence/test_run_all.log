@@ -1,0 +1,18 @@
+=== Linux ABI Personality (CPL=3 trap 0f 05) ===
+[Part F] Launching QEMU to execute Linux ABI applications...
+[1/2] Waiting for Linux ABI applications execution...
+[2/2] Waiting for root task event dispatch...
+Log size: 43109 bytes
+All Linux ABI assertions passed!
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\f\syscall_table.txt
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\f\linux_apps_report.txt
+
+
+=== Hardware Inventory & Assurance Tier ===
+=================================================================
+  KashOS Hardware Inventory & Platform Audit Report
+=================================================================
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\hw\kash_hwreport.txt (SHA-256: a9877733c2debca4...)
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\hw\kash_hwreport.json
+Hardware audit complete: PASS
+

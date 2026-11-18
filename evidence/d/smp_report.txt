@@ -1,6 +1,6 @@
 =================================================================
   KASHOS PART D3: SEL4 SMP MULTICORE VERIFICATION REPORT
-  Generated: 2026-11-17T09:54:25.382764+00:00
+  Generated: 2026-11-18T05:26:51.593797+00:00
   Status: PASS
 =================================================================
 
@@ -15,8 +15,10 @@ PASS: D3: ACPI detected 2 physical CPU cores
 PASS: D3: seL4 SMP initialized Node #0 with APIC ID 0
 PASS: D3: seL4 SMP initialized Node #1 with APIC ID 1
 PASS: D3: Rootserver reports multicore Num Nodes = 2
+PASS: D3: seL4 SMP config ON derived from bootinfo
+PASS: D3: seL4_TCB_SetAffinity pins PD to core 1 with real APIC ID
 PASS: D3: SMP multicore boot log captured
 
-Total assertions: 5
-Passed: 5
+Total assertions: 7
+Passed: 7
 Failed: 0

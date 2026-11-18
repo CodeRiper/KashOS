@@ -630,3 +630,70 @@ pub unsafe fn sel4_tcb_configure(
         Err(mr0)
     }
 }
+
+/// Perform `seL4_CNode_Mint` on a CNode capability.
+pub unsafe fn sel4_cnode_mint(
+    dest_cnode: usize,
+    dest_index: usize,
+    dest_depth: usize,
+    src_root: usize,
+    src_index: usize,
+    src_depth: usize,
+    rights: usize,
+    badge: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = src_root;
+    ipc.msg[4] = rights;
+    ipc.msg[5] = badge;
+
+    let info = message_info_new(INVOCATION_CNODE_MINT, 0, 1, 6);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_call(
+        dest_cnode,
+        info,
+        dest_index,
+        dest_depth,
+        src_index,
+        src_depth,
+    );
+
+    let err_label = message_info_label(ret_info);
+    if err_label == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+
+/// Perform `seL4_Untyped_Retype` on an untyped memory capability.
+pub unsafe fn sel4_untyped_retype(
+    untyped_cap: usize,
+    obj_type: usize,
+    size_bits: usize,
+    root_cnode: usize,
+    dest_offset: usize,
+    num_objects: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = root_cnode;
+    ipc.msg[4] = dest_offset;
+    ipc.msg[5] = num_objects;
+
+    let info = message_info_new(INVOCATION_UNTYPED_RETYPE, 0, 1, 6);
+    let (_dest, ret_info, mr0, _, _, _) = sel4_call(
+        untyped_cap,
+        info,
+        obj_type,
+        size_bits,
+        0,
+        0,
+    );
+
+    let err_label = message_info_label(ret_info);
+    if err_label == 0 {
+        Ok(())
+    } else {
+        Err(mr0)
+    }
+}
+

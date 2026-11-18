@@ -47,6 +47,12 @@ KashOS is a working capability-based microkernel operating system with real user
 - **Current State:** KashOS provides an isolated structured HTML/CSS text and document viewer.
 - **What Is NOT Done:** KashOS does not bundle or port a modern web engine (Blink / Chromium, Gecko / Firefox, WebKit). Modern browser engines require multi-gigabyte virtual address spaces, JIT compilers (which violate cell W^X memory security policies), dynamic library loaders, and complex GPU rendering backends. Running full web browsers requires hardware-isolated VM cells (Stage 2) once bare-metal VT-x hardware is present.
 
+### 3.3 Infeasible Application Runtimes (.NET GUI & Android ART)
+- **Current State:** Native Rust (`no_std`), static C (`musl`), and x86_64 assembly are supported natively in native cells. General purpose dynamic languages (Python, Node, Go, Java, Rust) are supported inside isolated Debian VM cells.
+- **What Is NOT Done:** KashOS explicitly does not support:
+  1. **Microsoft .NET GUI (WPF / Windows Forms / .NET MAUI):** Requires Windows GDI/DirectX subsystems, COM interop, and unconfined JIT compilers fundamentally incompatible with microkernel isolation.
+  2. **Android Runtime (ART) & Android Framework:** Requires Linux Binder IPC driver, SurfaceFlinger graphics compositor, ashmem shared memory, and multi-gigabyte Android system framework overhead unsuitable for a high-assurance microkernel.
+
 ---
 
 ## 4. Formal Verification Scope

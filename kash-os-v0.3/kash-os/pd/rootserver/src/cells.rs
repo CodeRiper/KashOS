@@ -282,6 +282,11 @@ pub unsafe fn run_milestone_m8(
         return None;
     };
 
+    if bi.num_nodes > 1 {
+        let _ = unsafe { crate::syscall::sel4_tcb_set_affinity(work_dom.tcb, 1, ipc) };
+        println!("[smp] pinned work-cell tcb=#{} to core 1", work_dom.tcb);
+    };
+
     let Ok(untrusted_dom) = (unsafe {
         spawn_elf_domain(
             bi,
@@ -457,7 +462,7 @@ pub unsafe fn run_milestone_m8(
         )
     } {
         let mut disp_frames = [0usize; 256];
-        if unsafe { alloc_and_map_disp_1m(untyped_cap, disp_dom.pml4, &mut disp_frames, dest_slot, ipc) }.is_ok() {
+        if unsafe { alloc_and_map_disp_1m(bi, untyped_cap, disp_dom.pml4, &mut disp_frames, dest_slot, ipc) }.is_ok() {
             let _ = unsafe { crate::syscall::sel4_tcb_resume(disp_dom.tcb) };
             // Create ephemeral disposable encrypted zone inside kashfs-pd
             let (_kd, kw_inf, _, _, _, _) = unsafe {

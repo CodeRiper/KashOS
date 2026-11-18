@@ -160,7 +160,9 @@ impl<'a> LinuxVm<'a> {
                 let b1 = self.mem[pc + 1];
                 // SYSCALL: 0x0F 0x05
                 if b1 == 0x05 {
+                    let rip_at_trap = self.regs.rip;
                     let ret = self.ctx.dispatch(
+                        rip_at_trap,
                         self.regs.rax,
                         self.regs.rdi,
                         self.regs.rsi,

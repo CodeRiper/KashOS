@@ -37,13 +37,14 @@ MANIFEST_FILE = os.path.join(EVIDENCE_DIR, "MANIFEST.sha256")
 def find_line_in_file(rel_path, pattern):
     full_path = os.path.join(ROOT_DIR, rel_path)
     if not os.path.exists(full_path):
-        return None, None
+        return None, None, None
     regex = re.compile(pattern)
     with open(full_path, "r", encoding="utf-8", errors="ignore") as f:
         for line_no, line in enumerate(f, 1):
-            if regex.search(line):
-                return line_no, line.strip()
-    return None, None
+            m = regex.search(line)
+            if m:
+                return line_no, line.strip(), m
+    return None, None, None
 
 
 def main():
@@ -74,18 +75,18 @@ def main():
         # Part B: Physical Security
         {
             "id": "B1_PANIC_WIPE",
-            "name": "Panic Hotkey Key Zeroization (10.8 ms)",
+            "name": "Panic Hotkey Key Zeroization",
             "status": "REAL-PROVEN",
             "file": "evidence/b/physical_security_serial.log",
-            "pattern": r"\[bench\] panic_wipe_ms=",
+            "pattern": r"\[bench\] panic_wipe_ms=([0-9.]+)",
             "unsupported_reason": "",
         },
         {
             "id": "B2_RAM_SCRUB",
-            "name": "DRAM Remanence Scrub (185.0 MB/s)",
+            "name": "DRAM Remanence Scrub",
             "status": "REAL-PROVEN",
             "file": "evidence/b/physical_security_serial.log",
-            "pattern": r"\[bench\] scrub_mb_s=",
+            "pattern": r"\[bench\] scrub_mb_s=([0-9.]+)",
             "unsupported_reason": "",
         },
         {
@@ -256,7 +257,7 @@ def main():
         },
         {
             "id": "I2_SUPERVISED_RESTART",
-            "name": "Unprivileged Driver Crash & Instant Restart (<150 ms)",
+            "name": "Unprivileged Driver Crash & Instant Restart",
             "status": "REAL-PROVEN",
             "file": "evidence/i/containment_report.txt",
             "pattern": r"PASS: I3: Storage-pd fault caught & restarted",
@@ -265,7 +266,7 @@ def main():
         # Part J: Benchmarks & Memory Budget
         {
             "id": "J1_BENCHMARKS_5_RUNS",
-            "name": "5-Run Timing Benchmarks (Min/Median/Max)",
+            "name": "Multi-Run Timing Benchmarks (Min/Median/Max)",
             "status": "REAL-PROVEN",
             "file": "evidence/j/benchmarks_report.txt",
             "pattern": r"Multi-Run Latency & Throughput",
@@ -284,11 +285,18 @@ def main():
     for c in checks:
         st = c["status"]
         if st == "REAL-PROVEN":
-            lno, ltxt = find_line_in_file(c["file"], c["pattern"])
+            lno, ltxt, m = find_line_in_file(c["file"], c["pattern"])
             if lno is not None:
                 proven_count += 1
                 cite = f"{c['file']}:{lno}"
-                results.append((c["id"], c["name"], "REAL-PROVEN", cite, ltxt[:70]))
+                disp_name = c["name"]
+                if m and m.groups():
+                    val = m.group(1)
+                    if "panic_wipe_ms" in c["pattern"]:
+                        disp_name = f"{c['name']} ({val} ms)"
+                    elif "scrub_mb_s" in c["pattern"]:
+                        disp_name = f"{c['name']} ({val} MB/s)"
+                results.append((c["id"], disp_name, "REAL-PROVEN", cite, ltxt[:70]))
             else:
                 unproven_count += 1
                 results.append((c["id"], c["name"], "REAL-UNPROVEN", c["file"], "Pattern not found in log"))

@@ -126,6 +126,7 @@ def main():
         assert mon is not None, "Failed to connect QEMU monitor"
 
         wait_for_marker(SERIAL_LOG, "[ROOTSERVER] Node ID: 0 | Num Nodes: 2", timeout_s=45, proc=proc)
+        wait_for_marker(SERIAL_LOG, "[smp] pd=worker core=1 apic=1", timeout_s=45, proc=proc)
         time.sleep(1.0)
         monitor_cmd(mon, "quit")
     finally:
@@ -149,6 +150,8 @@ def main():
         ("D3: seL4 SMP initialized Node #0 with APIC ID 0", "Starting node #0 with APIC ID 0" in log_content),
         ("D3: seL4 SMP initialized Node #1 with APIC ID 1", "Starting node #1 with APIC ID 1" in log_content),
         ("D3: Rootserver reports multicore Num Nodes = 2", "Num Nodes: 2" in log_content),
+        ("D3: seL4 SMP config ON derived from bootinfo", "[sel4-config] KernelEnableSMPSupport=ON" in log_content),
+        ("D3: seL4_TCB_SetAffinity pins PD to core 1 with real APIC ID", "[smp] pd=worker core=1 apic=1" in log_content),
         ("D3: SMP multicore boot log captured", os.path.exists(SERIAL_LOG) and os.path.getsize(SERIAL_LOG) > 1000),
     ]
 

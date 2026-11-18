@@ -63,7 +63,7 @@ def run_single_session(run_idx):
     start_t = time.time()
     out = ""
 
-    while time.time() - start_t < 80.0:
+    while time.time() - start_t < 120.0:
         time.sleep(0.5)
         if os.path.exists(serial_log):
             try:

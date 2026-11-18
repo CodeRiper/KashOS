@@ -155,6 +155,9 @@ def verify_and_report():
     assert "KashOS Linux TTY Window: 80x25 Terminal Surface" in log, "gui_tty_app stdout missing"
 
     # Syscall trace assertions
+    assert "[linux-abi:trap] rip=0x" in log, "Missing [linux-abi:trap] trace"
+    assert "opcode=0f 05" in log, "Missing opcode=0f 05 in linux-abi trap trace"
+    assert "cpl=3" in log, "Missing cpl=3 in linux-abi trap trace"
     assert "[linux-abi:syscall] nr=1 arg0=0x1" in log, "sys_write syscall trace missing"
     assert "[linux-abi:syscall] nr=63" in log, "sys_uname syscall trace missing"
     assert "[linux-abi:syscall] nr=39" in log, "sys_getpid syscall trace missing"

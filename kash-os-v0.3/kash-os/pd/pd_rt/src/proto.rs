@@ -23,6 +23,8 @@ pub const OP_KFS_PUT: u32 = 0x0102;
 pub const OP_KFS_GET: u32 = 0x0103;
 pub const OP_RECV_TRANSFER: u32 = 0x0104;
 pub const OP_KFS_SCAN_RAW: u32 = 0x0105;
+pub const OP_LOG_READ: u32 = 0x0106;
+pub const OP_BLOCK_READ: u32 = 0x0107;
 pub const OP_POLICY_BOOT_CELLS: u32 = 0x0200;
 
 /// Canonical response labels matching `kash-abi`.

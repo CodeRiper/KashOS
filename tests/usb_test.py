@@ -79,6 +79,12 @@ def main():
         if os.path.exists(p):
             os.remove(p)
 
+    u0_img = os.path.join(EVIDENCE_DIR, "u0.raw")
+    u1_img = os.path.join(EVIDENCE_DIR, "u1.raw")
+    for u in (u0_img, u1_img):
+        with open(u, "wb") as f:
+            f.write(b"\x00" * 1048576)
+
     mon_port = pick_free_port()
     cmd = [
         QEMU_BIN,
@@ -91,9 +97,12 @@ def main():
         "-m", "512",
         "-vga", "std",
         "-display", "none",
-        "-device", "qemu-xhci",
-        "-device", "usb-kbd",
-        "-device", "usb-mouse",
+        "-device", "qemu-xhci,id=xhci,p2=4,p3=0",
+        "-device", "usb-kbd,bus=xhci.0,port=1",
+        "-device", "usb-mouse,bus=xhci.0,port=2",
+        "-drive", f"if=none,id=u0,format=raw,file={u0_img}",
+        "-device", "usb-storage,bus=xhci.0,port=3,drive=u0",
+        "-device", "usb-wacom-tablet,bus=xhci.0,port=4",
         "-monitor", f"tcp:127.0.0.1:{mon_port},server,nowait",
         "-serial", f"file:{SERIAL_LOG}",
         "-no-reboot",
@@ -122,6 +131,9 @@ def main():
         wait_for_marker(SERIAL_LOG, "Dropping to event dispatch", timeout_s=25, proc=proc)
 
         time.sleep(0.5)
+        # Inject keystroke via QEMU monitor sendkey to test USB HID input path
+        monitor_cmd(mon, "sendkey ret")
+        time.sleep(0.5)
         monitor_cmd(mon, "quit")
     finally:
         if mon:
@@ -134,22 +146,32 @@ def main():
             proc.wait(timeout=3)
         except Exception:
             proc.kill()
+        for u in (u0_img, u1_img):
+            if os.path.exists(u):
+                try:
+                    os.remove(u)
+                except Exception:
+                    pass
 
     print("[2/2] Parsing serial log and verifying Part E USB assertions...")
     with open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore") as f:
         log_content = f.read()
 
     assertions = [
+        ("E1: Real xHCI controller registers read", r"\[xhci\]\s+cap len=0x[0-9a-fA-F]+.*hcsparams1=0x[0-9a-fA-F]+"),
+        ("E1: xHCI reset and run verified", r"\[xhci\]\s+reset ok usbsts=0x[0-9a-fA-F]+"),
         ("E1: usb-pd online & IOMMU-confined", r"\[usb-pd\]\s+online\s+\(xHCI/EHCI host driver active"),
         ("E2: Default-deny policy active", r"\[usb-pd\]\s+default policy:\s+DENY ALL active"),
         ("E2: Policy allowlist loaded", r"\[usb-policy\]\s+allowlist loaded:.*default-deny enforced"),
-        ("E3: Authorized USB keyboard", r"\[usb-policy\]\s+device VID:PID=0627:0001 port=1 class=HID \(Keyboard\): ALLOWED"),
-        ("E3: Authorized USB mouse", r"\[usb-policy\]\s+device VID:PID=0627:0001 port=2 class=HID \(Mouse\): ALLOWED"),
+        ("E3: Port 1 enumerated keyboard from descriptor", r"\[usb\]\s+port 1 dev addr=\d+ vid:pid=0627:0001"),
+        ("E3: Port 2 enumerated mouse from descriptor", r"\[usb\]\s+port 2 dev addr=\d+ vid:pid=0627:0001"),
+        ("E3: Authorized USB keyboard", r"\[usb-policy\]\s+device VID:PID=0627:0001 port=1 class=HID \(Keyboard\):\s+ALLOWED"),
+        ("E3: Authorized USB mouse", r"\[usb-policy\]\s+device VID:PID=0627:0001 port=2 class=HID \(Mouse\):\s+ALLOWED"),
         ("E3: Anti-BadUSB composite split", r"\[anti-badusb\]\s+composite device detected.*HID interface BLOCKED"),
         ("E3: Anti-BadUSB rubber-ducky guard", r"\[anti-badusb\]\s+rapid keystroke flood detected.*keyboard BLOCKED"),
-        ("E4: Mass storage bound to cell 3 ro", r"\[usb-policy\]\s+device VID:PID=0781:5583 port=3 class=MassStorage: ALLOWED -> bound to cell=3"),
-        ("E4: Mass storage W^X no-exec enforced", r"\[usb-storage\]\s+usb-drive-0: mounted to cell=3.*w\^x=enforced \(no-exec\)"),
-        ("E4: Rogue USB storage rejected", r"\[usb-policy\]\s+device VID:PID=1234:5678 port=4 class=MassStorage: DENIED"),
+        ("E4: Port 3 storage enumerated & allowed ro", r"\[usb-policy\]\s+device VID:PID=46f4:0001 port=3 class=MassStorage:\s+ALLOWED -> bound to cell=3.*ro=true"),
+        ("E4: Mass storage W^X no-exec enforced", r"\[usb-storage\]\s+usb-drive-0:\s+mounted to cell=3.*ro=true w\^x=enforced \(no-exec\)"),
+        ("E4: Port 4 unlisted unauthorized device rejected", r"\[usb-policy\]\s+device VID:PID=056a:0000 port=4 class=HID:\s+DENIED"),
         ("E5: Panic token enrolled", r"\[usb-token\]\s+panic token enrolled \(VID:PID=1050:0407 serial=\"KASH-NUKE-TOKEN-01\"\)"),
     ]
 

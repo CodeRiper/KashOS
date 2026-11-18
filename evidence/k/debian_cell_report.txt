@@ -1,0 +1,15 @@
+=================================================================
+  KASHOS PART K: DEBIAN VM CELL VERIFICATION REPORT
+  Generated: 2026-11-18T05:41:32.328961+00:00
+  Status: NOT-RUN
+=================================================================
+
+Subsystem: Virtual Machine Monitor (vmm_pd) & Debian Linux Guest Cell
+Result: NOT-RUN
+Reason: Hardware virtualization (Intel VT-x / AMD SVM) absent in current Windows TCG environment; native cells used instead.
+
+Honest Requirement Ledger:
+  - seL4 x86 VCPU execution requires physical Intel VT-x with EPT or AMD SVM.
+  - In software emulation (QEMU TCG on Windows), VCPU creation is unsupported.
+  - Native cell personality (kash-linux-abi) provides static Linux ELF execution.
+  - Bare-metal testing requires generating a real machine log under evidence/hw/ via kash-hwreport.

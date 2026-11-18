@@ -1,0 +1,129 @@
+<USER_REQUEST>
+# KASHOS — ROUND 5: HONESTY FIX + DEBIAN LINUX CELL (FIREFOX) + LANGUAGES + FULL HARDWARE + HARDENED STORAGE
+
+Workspace "Os Kash Try". All rules of Round 4 stay in force. Read `round4_prompt.txt` and this file together.
+
+## 0. RULES (every part)
+R1. NO fake, NO simulation, NO hardcoded results. A line like "[x] DENIED" or "[x] online" may be printed ONLY after the real operation returned that result. If you cannot do it for real: status NOT-RUN or UNSUPPORTED with the exact cause, and delete the claim.
+R2. Every claim cites `file:line` of a raw log. Every label in gate/report is BUILT from the cited log line (regex group), never typed.
+R3. Four statuses only: REAL-PROVEN / REAL-UNPROVEN / NOT-RUN / UNSUPPORTED(one reason).
+R4. TPM, VT-x, IOMMU, Secure Boot stay OPTIONAL with logged fallbacks. Features that need VT-x are marked UNSUPPORTED on machines without it, never faked.
+R5. Before each part, SEARCH THE INTERNET and add sources to `docs/REFERENCES.md` (title, URL, what you used, date). Licenses of reused code go in `third_party/MANIFEST.md`. Do not copy GPL code into KashOS-owned PDs; study it, write your own from the spec.
+R6. After each part: run `tools/no_fake_check.py`, `tools/verify_evidence.py`, `tests/gate.py` and paste RAW output.
+R7. Be honest where a request is bigger than possible ("all hardware", "all languages"): implement the stated subset, publish the exact supported list and the exact unsupported list.
+
+---------------------------------------------------------------------
+## PART A — HONESTY ROUND 5 (do first, nothing else starts until A passes)
+
+A1 USB (pd/usb_pd/src/main.rs): delete the hardcoded descriptor arrays (kbd_desc_bytes, mouse_desc_bytes, storage arrays), the "Live demonstration" comment and the unconditional `[usb-pd] online (xHCI/EHCI host driver active ...)` print.
+   Implement real controller drivers, in this order: xHCI (QEMU `-device qemu-xhci`), then EHCI/UHCI/OHCI for old machines.
+   Required real steps (each logs the register values it read):
+   1. PCI scan: class 0x0C03 (prog-if 0x30 xHCI, 0x20 EHCI, 0x00 UHCI, 0x10 OHCI). Map BAR0 MMIO frame into usb-pd only (cap from rootserver).
+   2. xHCI: read CAPLENGTH/HCSPARAMS1-3/HCCPARAMS, take BIOS ownership (USBLEGSUP), halt + reset (USBCMD.HCRST, wait CNR=0), set MaxSlotsEn, allocate DCBAA, command ring, event ring + ERST, set CRCR, run (USBCMD.R/S), enable interrupter.
+   3. Ports: read PORTSC, detect CCS, reset port (PR), wait PED, read speed, Enable Slot, Address Device, GET_DESCRIPTOR(device, config) with REAL control transfers over the transfer ring.
+   4. Pass the REAL descriptor bytes to `HardenedDescriptorParser`, then to policy. Class HID boot keyboard -> interrupt-IN endpoint -> input-pd; mass storage BOT -> bulk-in/out -> usb-storage.
+   5. DMA memory for rings comes from frames only usb-pd owns; with IOMMU present map them through the IOSpace, otherwise bounce buffers (log which).
+   Print `[usb-pd] online` only after the controller reports `USBSTS.HCH=0` (running). Log lines must contain real VID:PID read from the device (QEMU kbd 0627:0001, storage 46f4:0001 etc.) — do not type VID:PIDs in source except in the allowlist config file read from kashfs.
+   Test (tests/usb_test.py): QEMU with `-device qemu-xhci -device usb-kbd -device usb-mouse -device usb-storage,drive=u0` plus a second unlisted `usb-storage`. Assert: enumerated devices' VID:PID come from serial lines containing the register-read trace; allowed storage mounts ro; unlisted storage DENIED; keystrokes injected with QEMU `sendkey` arrive via the real USB HID path (not PS/2). If xHCI cannot be finished, mark E1-E3 NOT-RUN and delete the claims.
+   Example (shape only; write it in your own words, from the xHCI spec rev 1.2):
+   ```rust
+   // crates/kash-driver/src/xhci.rs
+   pub fn reset(op: &mut OpRegs) -> Result<(), XhciError> {
+       op.usbcmd.write(op.usbcmd.read() & !CMD_RUN);
+       wait_until(|| op.usbsts.read() & STS_HCH != 0, 20_000_000)?;   // halted
+       op.usbcmd.write(CMD_HCRST);
+       wait_until(|| op.usbcmd.read() & CMD_HCRST == 0 && op.usbsts.read() & STS_CNR == 0, 100_000_000)?;
+       log!("[xhci] reset ok usbsts={:#x}", op.usbsts.read());       // value really read
+       Ok(())
+   }
+   ```
+
+A2 Hostile probe (pd/cell_pd/src/main.rs ~line 317-372): attempts 3-6 currently only print "DENIED". Replace each with a REAL attempt and print the kernel result:
+   - 3 read another cell's mapped page: try `seL4_X86_Page_GetAddress`/touch a VA the cell was never given -> catch the VM fault via the fault endpoint (supervisor logs `[fault] cell=6 vmfault addr=... ip=...`) and print DENIED only after the fault is received.
+   - 4 DMA/IOPort: invoke `seL4_X86_IOPort_Out8` on a slot that holds no IOPort cap -> print `seL4 error=<n> (FailedLookup/InvalidCapability)` from the return code.
+   - 5 forge a cap: `seL4_CNode_Mint`/`Copy` on a source slot you do not own -> print real error code.
+   - 6 exhaust untyped: loop `seL4_Untyped_Retype` on the cell's quota until the kernel returns `NotEnoughMemory`; print how many succeeded and the error code; then show the rest of the OS still responds (ping refmon).
+   Add attempts 7-9: read other cell's log record, read kashfs raw block via IPC with a forged badge, write to /system. Each prints the actual `label/error`.
+   Example:
+   ```rust
+   let r = unsafe { sel4_ioport_out8(SLOT_NO_CAP, 0x64, 0xFE) };   // try to reset the machine
+   match r { Err(e) => println!("[hostile-app] ioport 0x64 write: DENIED seL4 error={}", e as usize),
+             Ok(_)  => println!("[hostile-app] ioport 0x64 write: SUCCEEDED (SECURITY FAILURE)") }
+   ```
+   The gate FAILS if any "SUCCEEDED" line appears.
+
+A3 tests/gate.py: remove all literals like "(10.8 ms)", "(185.0 MB/s)", "<150 ms". Build each label from the matched log line (regex group) and show `file:line`. Extend `tools/no_fake_check.py` to scan tests/gate.py and every tests/*.py and fail on any number inside a string that is not produced by an f-string from parsed data. Add planted-violation tests.
+
+A4 SMP: run the 2-core kernel and prove a PD pinned to core 1: `seL4_TCB_SetAffinity(tcb, 1)` then PD prints `[smp] pd=worker core=1 apic=1` using the real APIC ID (CPUID leaf 1 or `rdtscp` IA32_TSC_AUX). Fix the contradictory `[sel4-config] KernelEnableSMPSupport=OFF` print: the rootserver must derive it from the actual build (kernel-provided config / boot info node count), not a compile-time constant that disagrees with the kernel. MCS: run the MCS kernel, create a SchedContext (budget/period), run a busy loop and show the kernel enforces the budget (`[mcs] overrun detected`); if it cannot run, label NOT-RUN with the blocker.
+
+A5 Locked-state test (tests/locked_state_test.py): (a) unlock the volume, write planted secrets + filenames through kashfs; (b) lock; (c) power off; (d) dump RAM via QEMU `pmemsave` and read the raw disk image; (e) grep needles -> 0 hits. POSITIVE CONTROL: dump RAM while UNLOCKED and show the grep FINDS the needles; if it finds none there the test is invalid and FAILS. Commit both outputs.
+
+A6 Linux ABI (crates/kash-linux-abi, pd/cell_pd): commit the build script (`tests/fixtures/linux_bin/build.sh`, musl-gcc -static -nostdlib or real musl) and the built ELFs with SHA-256 in MANIFEST. Prove the program's machine code executes at CPL3 in the cell's own VSpace and its `syscall` instruction traps into the personality server (log RIP, the instruction bytes at the trap `0f 05`, and cell VSpace address) — not that a Rust function decodes a list of syscalls. Publish `evidence/f/syscall_table.txt` with: nr, name, implemented?, tested-by. Unimplemented = returns -ENOSYS and is counted.
+
+A7 (a) Fix "Untyped Retype: Insufficient memory" (211-291 lines per log): find the failing retype (log object type, size bits, parent untyped), fix allocator splitting/ordering, rerun; target 0 warnings. (b) Per-label syscall meter: count Call/Send/NBSend/Recv/NBRecv/Reply/ReplyRecv/Signal/Wait/NBWait/Poll/Yield and invocation labels (Untyped_Retype, CNode_*, TCB_*, IRQ*, X86_Page_*, X86_IOPort_*, IOSpace/IOPageTable); print the table at idle and shutdown. (c) Matrix: one reason per UNSUPPORTED, identical in table/JSON/PDF.
+
+A8 Regenerate gate/report. Any check lacking a real log line becomes NOT-RUN. The report's count must equal the number of real citations.
+
+---------------------------------------------------------------------
+## PART K — DEBIAN LINUX IN AN ISOLATED CELL + FIREFOX FROM THE INTERNET
+
+Honest design (state it in docs/K_DEBIAN_CELL.md): seL4 has no Linux ABI. Native Firefox needs a full glibc userland (dynamic linker, threads, futex, epoll, mmap, shm, X11/Wayland). The realistic, secure way is a VM cell (Qubes-style): a Debian guest running in a VT-x/EPT virtual machine managed by a user-space VMM on seL4, with ONLY the devices you grant.
+
+K1 Research first (cite in REFERENCES): seL4 libvmm / camkes-vm / seL4 Microkit VMM examples (x86 VT-x support status for seL4 17.0.0 — report honestly; if x86 VT-x VCPU is not usable, say so and fall back to K6), rust-vmm crates (vm-memory, kvm-ioctls not usable; virtio-queue, vm-virtio), Debian installer / debootstrap / cloud images, Firefox ESR in Debian, APT signed-by keyring.
+K2 VMM PD (`pd/vmm_pd`, unprivileged): creates a VCPU with `seL4_X86_VCPU_*`, EPT mapping for guest RAM (quota-limited, e.g. 1 GiB default, configurable), loads kernel+initrd, emulates only: virtio-blk (backed by a per-VM encrypted KashFS zone), virtio-net (frames go ONLY to gateway-pd, never to net-pd directly), virtio-console, virtio-gpu or simple framebuffer (surface goes to ui-pd as a window with a coloured cell border), virtio-input (keyboard/mouse routed ONLY when the window is focused). No USB, no PCI passthrough unless the user grants it in Settings.
+K3 Debian guest: a minimal Debian (stable) image built by `tools/build_debian_guest.sh` with debootstrap (pinned snapshot.debian.org date), read-only root + writable overlay in the VM's zone, kernel from Debian, no ssh server, no cron phone-home, apt signed (Release.gpg verified with the Debian archive keyring; fingerprints recorded).
+K4 Install Firefox from the internet: inside the guest `apt install firefox-esr` through gateway-pd (WireGuard/policy-controlled; the VM's network permission in Settings must be ON, default OFF). Show in serial/console log: apt update, package hashes verified, `firefox-esr --version`, and a real page load (HTTP 200 from a test server on the host network) with a screenshot of the window in kash-ui. Add a Settings row "Debian cell > Install/Update Firefox" that triggers it.
+K5 Isolation & permissions (user grants only what is needed, in Settings > Apps > Debian cell): network (off/gateway/tor-optional), clipboard in/out (explicit per-use confirm), file import/export folder (one shared folder only, nothing else), camera/mic/USB/GPU (all off by default), persistent storage size, RAM limit, CPU cores. A hostile-guest test: a malicious program inside the guest tries to reach the host disk, other cells, the log zone, raw NIC — all must fail; log the VMM's refusal lines produced by real checks.
+K6 No VT-x machines: mark the VM cell UNSUPPORTED with a hardware-probe line; document the alternative (Linux ABI personality for static binaries, Part F of Round 4). Do NOT pretend Firefox runs without VT-x unless a dynamic-ELF personality really runs it (if you attempt: ld.so, futex, clone threads, epoll, mmap flags, eventfd, shm, prlimit, getrandom, plus a Wayland/X11 shim to ui-pd — publish the syscall coverage table and ONLY claim Firefox if the real browser binary starts and renders).
+K7 Tests: `tests/debian_cell_test.py` boots KashOS in QEMU with `-cpu host,+vmx` under KVM (Linux host) or a nested-virt capable host; if the Windows/TCG environment cannot do it, the test says NOT-RUN with the reason, and a `kash-hwreport` run on a real VT-x machine is requested. No simulated guest output.
+
+---------------------------------------------------------------------
+## PART L — PROGRAMMING LANGUAGES
+
+Honest scope: "all languages natively" is not literally possible. Deliver in this order and publish the exact list:
+L1 Native on KashOS (no VM): Rust (`no_std` + a `kash-sdk` crate for apps), C (clang/gcc cross toolchain targeting KashOS via the Linux ABI personality + musl, static), assembly. Provide `kash-sdk` docs and a "hello" app built on the device or cross-built.
+L2 Inside the Debian cell (full distro, isolated): `apt install` for python3, nodejs/npm, golang, openjdk, gcc/g++/clang, rustc/cargo, ruby, php, perl, lua, and others the user chooses; verified by running a real program per language in the guest and logging its output (`python3 -c 'print(2+2)'` etc.). Do not claim a language until its test prints real output.
+L3 Settings > Developer: toggle "Debian cell dev tools", pick languages to install (checklist), disk quota. Terminal app gets a "Debian cell shell" tab (console of the guest) with the cell's coloured border.
+L4 Anything not feasible (e.g. .NET GUI, Android runtime) is listed in docs/WHAT_IS_NOT_DONE.md with the reason.
+
+---------------------------------------------------------------------
+## PART M — HARDWARE SUPPORT (research-driven) + HARDWARE CONTROL IN SETTINGS
+
+M1 Research and publish `docs/HARDWARE_SUPPORT.md`: use PCI/USB ID databases (pci.ids, usb.ids), QEMU device list, Linux driver tree (as a documentation reference, not code to copy), OSDev wiki, vendor datasheets. Table: class / chip / driver status (REAL-PROVEN / REAL-UNPROVEN / NOT-RUN / UNSUPPORTED) / how tested.
+M2 Drivers to implement for real, each its own unprivileged PD, IOMMU-confined when present: storage (ATA PIO/IDE, AHCI, VirtIO-Blk — done; NVMe; USB mass storage via A1), network (e1000, RTL8139 — done; RTL8168/8169, virtio-net, e1000e; Wi-Fi: research Intel iwlwifi/Atheros feasibility — if firmware-blob-dependent and too large, mark UNSUPPORTED honestly), input (PS/2 done, USB HID via A1, I2C-HID touchpads research), display (GOP/VBE framebuffer done; virtio-gpu; Intel/AMD native modesetting research -> UNSUPPORTED unless done), audio (HDA, AC97 — optional), RTC/HPET/PIT, ACPI (power button, battery, lid via real AML/EC reading — research ACPICA/own parser), power (ACPI S5 shutdown, reboot), SMBIOS info.
+M3 Test each driver with its QEMU device and show the real probe + I/O lines; for hardware QEMU lacks, produce `kash-hwreport` and require real-machine logs under `evidence/hw/`.
+M4 Settings (existing Settings app, NO new app): a "Hardware" section listing every detected device (from hwprobe, real data) with per-device controls: enable/disable (starts/stops the driver PD = real killswitch), assign to cell (e.g. USB controller only to usb-pd), "allow Debian cell to use" (passthrough OFF by default), IOMMU/DMA status, firmware/microcode info. Toggling must really change system state; log `[hw] net-pd stopped by user` and show the device becoming unreachable in a follow-up probe.
+Example binding (Settings -> policy-pd):
+   ```rust
+   // apps/settings.rs
+   if cx.row_toggle(&mut g, "hw_net", "Network adapter", &hw.net_status, &mut s.hw.net_enabled) {
+       ipc::send(EP_POLICY, Cmd::HwSet { dev: Dev::Net, on: s.hw.net_enabled });   // real PD call
+   }
+   ```
+   Label text comes from measured data or ui_labels.toml; the provenance test must stay green.
+
+---------------------------------------------------------------------
+## PART N — ENCRYPTED STORAGE + OPTIONAL ENCRYPTED SECURITY LOG (hardening)
+N1 Keep Round 4 Part C (layered keys L0-L4, raw-disk randomness, KATs, hidden volume, crypto-erase). Add: every Debian VM disk is its own L2/L3 zone with its own key; deleting the VM destroys its key (instant wipe).
+N2 Security log (optional, default OFF): append-only, encrypted with its own log key held by log-pd; each record = AEAD with counter nonce + hash chain (tamper-evident). Apps/VMs can append their own events but cannot read/modify/delete. Viewing needs passphrase re-entry in Settings > Security > Logs for a limited session. Events: denied access, USB decisions, crash/restart, physical-security triggers, VM start/stop, network permission changes. Tests: tamper a record -> chain verification fails; app tries to read the log -> DENIED (real error).
+N3 Optional "log to RAM only" and "log disabled"; panic wipe also destroys the log key.
+N4 Everything shown in Settings (no new app).
+
+---------------------------------------------------------------------
+## PART O — TEST SUITE (many tests, all real)
+O1 `tests/run_all.py` runs every test, prints PASS/FAIL/NOT-RUN with `file:line` citations. Categories: boot (BIOS/UEFI), drivers (each), usb (A1), storage/crypto (KATs, fuzz, locked-state with positive control), isolation (hostile probe 1-9), crash/restart (inject fault in each PD), network (WireGuard, killswitch, DHCP), UI (provenance, screenshots compared by hash of rendered output), physical security (panic, duress, dead-man in test mode), VM/Debian (K7), languages (L2), performance (benchmarks vs baseline from logs), fuzzers (descriptor parser, kashfs header, IPC decoder, ELF loader) with iteration counts logged.
+O2 CI rule: a test that cannot run is NOT-RUN, never PASS.
+
+---------------------------------------------------------------------
+## ORDER
+A -> M1 (research doc) -> N -> K1-K3 -> K4-K5 -> L -> M2-M4 -> O -> final gate. Checkpoint with RAW output after A, K4, M4, O.
+
+## EXAMPLE OF AN ACCEPTABLE LOG/CLAIM
+BAD : "[usb-pd] online (xHCI host driver active)" printed at start of main().
+GOOD: "[xhci] cap len=0x20 hcsparams1=0x08000840 ... [xhci] reset ok usbsts=0x0 ... [xhci] port 1 CCS=1 speed=High ... [usb] dev addr=1 vid:pid=0627:0001 class=03 (read from device descriptor)  -> evidence/e/usb_serial.log:412"
+BAD : "[hostile-app] attempt to forge capability: DENIED" (no attempt made).
+GOOD: "[hostile-app] CNode_Mint src_slot=777 -> seL4 error=2 (FailedLookup)  evidence/i/hostile_denials.log:361"
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-18T09:23:21+05:30.
+</ADDITIONAL_METADATA>

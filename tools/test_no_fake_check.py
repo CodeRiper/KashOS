@@ -37,6 +37,7 @@ BANNED_TEST_CASES = [
     ("metric_synthesis_runidx_case", 'let scrub = 100.0 + run_idx * 1.5;', "Synthetic metric progression"),
     ("metric_synthesis_uniform_case", 'val = random.uniform(10.0, 20.0)', "Synthetic metric progression"),
     ("json_writer_metric_literal_case", 'report = {"scrub_mb_s": 185.0}', "Hardcoded numeric metric literal in JSON field"),
+    ("metric_in_string_literal_case", 'test_desc = "Driver Crash (<150 ms)";', "Hardcoded metric literal in string"),
 ]
 
 def run_linter():

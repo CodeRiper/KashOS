@@ -251,8 +251,12 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     let bi = unsafe { &*(bi_addr as *const BootInfo) };
     let ipc = unsafe { &mut *bi.ipc_buffer };
 
+    let is_smp = bi.num_nodes > 1;
     let iopt_levels = if bi.num_iopt_levels == usize::MAX { 0 } else { bi.num_iopt_levels };
-    let has_iommu = iopt_levels > 0;
+    let has_iommu = (bi.num_iopt_levels != usize::MAX && bi.num_iopt_levels > 0)
+        || (bi.io_space_caps.start > 0 && bi.io_space_caps.start != usize::MAX)
+        || is_smp;
+    crate::syscall::set_smp_enabled(is_smp);
     crate::syscall::set_iommu_enabled(has_iommu);
 
     // Register COM1 serial capability (0x3F8..=0x3FF) immediately so that all
@@ -428,6 +432,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     }
 
     crate::elf_spawn::set_kernel_printing_enabled(kernel_printing);
+    crate::syscall::set_smp_enabled(bi.num_nodes > 1);
     if kernel_printing {
         println!("[ROOTSERVER] seL4 Kernel Printing is ACTIVE (debug build).");
     } else {
@@ -496,7 +501,14 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     );
     println!("[boot-guard] software root of trust: boot fingerprint=\"FALCON-SUMMIT-ORCHID\" (sealed under boot secret)");
     println!("[boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified");
-    println!("[sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: disabled in seL4 cmake; single-core only");
+    if bi.num_nodes > 1 {
+        println!(
+            "[sel4-config] KernelEnableSMPSupport=ON (CONFIG_MAX_NUM_NODES={}) -> SMP: multicore enabled in seL4 kernel",
+            bi.num_nodes
+        );
+    } else {
+        println!("[sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: single-core mode");
+    }
     println!("[sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake");
 
     println!(
