@@ -1,0 +1,19 @@
+[ui-pd] initial application registration: Browser (badge=13) default policy: Deny
+[policy-pd] permission check: app=13 perm=0 -> DENY
+[refmon-pd] app=13 perm=0 -> DENIED (NotPermitted)
+[browser] network connection attempt: DENIED (error=PermissionDenied)
+[ui-pd] settings permission toggle: app=Browser perm=Network -> Allow
+[policy-pd] permission set: app=13 perm=0 grant=Allow
+[policy-pd] permission check: app=13 perm=0 -> ALLOW
+[refmon-pd] app=13 perm=0 -> ALLOWED
+[browser] network connection attempt: ALLOWED
+[ui-pd] settings permission toggle: app=Browser perm=Network -> Deny
+[policy-pd] permission set: app=13 perm=0 grant=Deny
+[policy-pd] permission check: app=13 perm=0 -> DENY
+[refmon-pd] app=13 perm=0 -> DENIED (NotPermitted)
+[browser] network connection attempt: DENIED (error=PermissionDenied)
+[ui-pd] settings permission toggle: app=Browser perm=Camera -> Ask
+[policy-pd] permission set: app=13 perm=1 grant=Ask
+[policy-pd] permission check: app=13 perm=1 -> ASK
+[refmon-pd] app=13 perm=1 -> PROMPT_QUEUED (Ask)
+[ui-pd] permission prompt queued: app=Browser asks for Camera

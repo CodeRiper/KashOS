@@ -16,6 +16,8 @@ use pd_rt::syscall::{
 
 const EP_POLICY: usize = 1;
 
+static mut RUNTIME_PERMISSIONS: [[u8; 8]; 32] = [[PERM_STATE_DENY as u8; 8]; 32];
+
 #[panic_handler]
 fn panic(info: &PanicInfo<'_>) -> ! {
     pd_rt::panic_halt("policy-pd", info)
@@ -85,6 +87,31 @@ pub extern "C" fn _start() -> ! {
             } else if label == OP_AUDIT_INFO {
                 let total = engine.audit().total() as usize;
                 (message_info_new(RES_OK as usize, 0, 0, 1), total, 0, 0, 0)
+            } else if label == OP_POLICY_SET_PERM {
+                let app_idx = (mr0).min(31);
+                let perm_idx = (mr1).min(7);
+                let grant = (mr2 as u8).min(2);
+                unsafe {
+                    RUNTIME_PERMISSIONS[app_idx][perm_idx] = grant;
+                }
+                let grant_str = match grant as usize {
+                    PERM_STATE_ALLOW => "Allow",
+                    PERM_STATE_ASK => "Ask",
+                    _ => "Deny",
+                };
+                println!("[policy-pd] permission set: app={} perm={} grant={}", app_idx, perm_idx, grant_str);
+                (message_info_new(RES_OK as usize, 0, 0, 1), 0, 0, 0, 0)
+            } else if label == OP_POLICY_CHECK_PERM {
+                let app_idx = (mr0).min(31);
+                let perm_idx = (mr1).min(7);
+                let grant = unsafe { RUNTIME_PERMISSIONS[app_idx][perm_idx] } as usize;
+                let state_str = match grant {
+                    PERM_STATE_ALLOW => "ALLOW",
+                    PERM_STATE_ASK => "ASK",
+                    _ => "DENY",
+                };
+                println!("[policy-pd] permission check: app={} perm={} -> {}", app_idx, perm_idx, state_str);
+                (message_info_new(RES_OK as usize, 0, 0, 1), grant, 0, 0, 0)
             } else {
                 let requester = if actor_word == ACTOR_TRUSTED_UI {
                     Some(Requester::TrustedUi)

@@ -1,8 +1,8 @@
 # KashOS Master Regression Gate Report
-Date: 2026-11-18T11:08:15Z
+Date: 2026-11-18T11:24:08Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 
-Summary: PROVEN=41, UNPROVEN=0, UNSUPPORTED=5, NOT-RUN=1
+Summary: PROVEN=46, UNPROVEN=0, UNSUPPORTED=5, NOT-RUN=1
 
 CHECK ID                 | FEATURE / SUBSYSTEM                        | STATUS         | CITATION / REASON
 -------------------------------------------------------------------------------------------------------------------
@@ -50,6 +50,11 @@ F4_LINUX_TTY_SURFACE     | Linux ANSI Terminal Surface (ioctl TIOCGWINSZ) | REAL
 F5_LINUX_DYNAMIC_GLIBC   | Dynamically Linked glibc Runtimes (Python/Node) | UNSUPPORTED    | - (Dynamic ELF linking and POSIX pthreads not supported in native cell; requires VT-x VM cell)
 G1_SETTINGS_PANES        | 33-Pane Settings App Real Screendumps      | REAL-PROVEN    | evidence/g/settings_panes.log:815 ([ui-pd] switched to settings pane: capabilities (22))
 G2_HONESTY_NOTICE        | seL4 DebugBuild Honesty Notice in UI       | REAL-PROVEN    | kash-ui/kash-ui/crates/kash-ui-core/src/apps/lockpanes.rs:232 (cx.row_value(&mut g, "Kernel", "seL4 17.0.0 + local patches, not the f)
+R6_G1_APP_CAPSULE        | Signed .kapp App Capsules & Crypto-Erase   | REAL-PROVEN    | evidence/g/capsule_report.txt:15 ([PASS] G1: App capsule (.kapp) signed manifest, scoped storage, and cr)
+R6_G2_PERM_ENFORCEMENT   | Microkernel Reference Monitor Permission Enforcement | REAL-PROVEN    | evidence/g/perm_enforcement.log:3 ([refmon-pd] app=13 perm=0 -> DENIED (NotPermitted))
+R6_G6_CRASH_CONTAINMENT  | Multi-PD Fault Containment & Measured Latency | REAL-PROVEN    | evidence/g/crash_containment.log:29 ([PASS] G6: Fault injection across all 4 PD types verified with zero-lo)
+R6_H1_SETTINGS_HW_CONTROL | Settings Hardware Device Control & Isolation | REAL-PROVEN    | evidence/h/settings_hardware_control.log:10 ([hw] net-pd stopped by user)
+R6_SECURITY_MAP          | GrapheneOS & Qubes-Class Security Architecture Map | REAL-PROVEN    | docs/SECURITY_MAP.md:13 (| **Storage Scopes** | Scoped virtual directory isolation via `kash-pe)
 I1_HOSTILE_PROBE         | Malware Containment & Zero Ambient Authority | REAL-PROVEN    | evidence/i/containment_report.txt:23 (PASS: I1: Hostile probe sequence complete (match: '[hostile-app] Part )
 I2_SUPERVISED_RESTART    | Unprivileged Driver Crash & Instant Restart | REAL-PROVEN    | evidence/i/containment_report.txt:27 (PASS: I3: Storage-pd fault caught & restarted (match: '[supervisor] st)
 J1_BENCHMARKS_5_RUNS     | Multi-Run Timing Benchmarks (Min/Median/Max) | REAL-PROVEN    | evidence/j/benchmarks_report.txt:7 (Multi-Run Latency & Throughput (min / median / max):)

@@ -67,4 +67,13 @@ Format: `[Title](URL) — what you used from it — date accessed`
 - [Apple USB Keyboard & Trackpad Hardware Architecture (Mid-2012 MacBook Pro / MacBookPro9,2)](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-apple.c) (Apple Inc. / Linux Kernel hid-apple) — USB VID 0x05ac, PID 0x0253 / 0x0252 composite device architecture, boot protocol fallback, and standard HID report descriptors for internal input — accessed 2026-11-18.
 - [X11 / XKB & Linux Keyboard Layouts Specification](https://www.freedesktop.org/wiki/Software/XKeyboardConfig/) (freedesktop.org) — Scancode to UTF-8 mappings, dead keys, AltGr modifiers, and symbol translation tables for US, UK, DE, FR, ES, and IN layouts — accessed 2026-11-18.
 
+---
+
+## 5. Security Models, Sandboxing & Compartmentalization
+
+- [GrapheneOS Security Features](https://grapheneos.org/features) (GrapheneOS Project, 2024) — Exploit mitigations, memory corruption defenses, hardened memory allocator, storage scopes, contact scopes, per-app network toggle, sensor kill switches, PIN scrambling, auto-reboot after idle timeout, and verified boot chain — accessed 2026-11-18.
+- [Qubes OS Security Architecture](https://www.qubes-os.org/doc/architecture/) (J. Rutkowska, M. Wilk, 2010–2024) — Compartmentalized domains (Admin, Personal, Work, Untrusted, Disposable), untrusted GUI daemon with colored security borders, inter-cell clipboard policy mediation, dedicated network & USB domains, and split-key vault architecture — accessed 2026-11-18.
+- [App Packaging and Capsule Sandboxing](https://flatpak.org/) (Flatpak Project) — Scoped filesystem storage manifests, declared capability permissions, isolated compartment separation, and cryptographically verified application packaging — accessed 2026-11-18.
+
+
 

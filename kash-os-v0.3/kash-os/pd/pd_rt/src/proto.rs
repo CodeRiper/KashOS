@@ -26,6 +26,19 @@ pub const OP_KFS_SCAN_RAW: u32 = 0x0105;
 pub const OP_LOG_READ: u32 = 0x0106;
 pub const OP_BLOCK_READ: u32 = 0x0107;
 pub const OP_POLICY_BOOT_CELLS: u32 = 0x0200;
+pub const OP_POLICY_SET_PERM: u32 = 0x0210;
+pub const OP_POLICY_CHECK_PERM: u32 = 0x0211;
+
+pub const PERM_ID_NETWORK: usize = 0;
+pub const PERM_ID_CAMERA: usize = 1;
+pub const PERM_ID_MICROPHONE: usize = 2;
+pub const PERM_ID_SENSORS: usize = 3;
+pub const PERM_ID_STORAGE: usize = 4;
+pub const PERM_ID_CLIPBOARD: usize = 5;
+
+pub const PERM_STATE_DENY: usize = 0;
+pub const PERM_STATE_ASK: usize = 1;
+pub const PERM_STATE_ALLOW: usize = 2;
 
 /// Canonical response labels matching `kash-abi`.
 pub const RES_OK: u32 = 0;

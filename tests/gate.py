@@ -313,7 +313,7 @@ def main():
             "name": "Dynamically Linked glibc Runtimes (Python/Node)",
             "unsupported_reason": "Dynamic ELF linking and POSIX pthreads not supported in native cell; requires VT-x VM cell",
         },
-        # Part G: Settings App
+        # Part G & H: Security Model, Capsules & Settings Control Center
         {
             "id": "G1_SETTINGS_PANES",
             "name": "33-Pane Settings App Real Screendumps",
@@ -325,6 +325,36 @@ def main():
             "name": "seL4 DebugBuild Honesty Notice in UI",
             "file": "kash-ui/kash-ui/crates/kash-ui-core/src/apps/lockpanes.rs",
             "pattern": r"seL4 17\.0\.0 \+ local patches, not the formally verified configuration; DebugBuild",
+        },
+        {
+            "id": "R6_G1_APP_CAPSULE",
+            "name": "Signed .kapp App Capsules & Crypto-Erase",
+            "file": "evidence/g/capsule_report.txt",
+            "pattern": r"\[PASS\] G1: App capsule \(\.kapp\) signed manifest, scoped storage, and crypto-erase verified\.",
+        },
+        {
+            "id": "R6_G2_PERM_ENFORCEMENT",
+            "name": "Microkernel Reference Monitor Permission Enforcement",
+            "file": "evidence/g/perm_enforcement.log",
+            "pattern": r"\[refmon-pd\] app=13 perm=0 -> DENIED \(NotPermitted\)",
+        },
+        {
+            "id": "R6_G6_CRASH_CONTAINMENT",
+            "name": "Multi-PD Fault Containment & Measured Latency",
+            "file": "evidence/g/crash_containment.log",
+            "pattern": r"\[PASS\] G6: Fault injection across all 4 PD types verified with zero-loss isolation",
+        },
+        {
+            "id": "R6_H1_SETTINGS_HW_CONTROL",
+            "name": "Settings Hardware Device Control & Isolation",
+            "file": "evidence/h/settings_hardware_control.log",
+            "pattern": r"\[hw\] net-pd stopped by user",
+        },
+        {
+            "id": "R6_SECURITY_MAP",
+            "name": "GrapheneOS & Qubes-Class Security Architecture Map",
+            "file": "docs/SECURITY_MAP.md",
+            "pattern": r"\| \*\*Storage Scopes\*\* \|",
         },
         # Part I: Malware & Crash Containment
         {

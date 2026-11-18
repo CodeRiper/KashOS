@@ -1,0 +1,10 @@
+name = "notes"
+version = "1.0.0"
+cell = "personal"
+[permissions]
+network = "none"
+files   = ["/personal/notes"]
+sensors = []
+usb     = "none"
+clipboard = "ask"
+gui     = "window"

@@ -1,0 +1,15 @@
+=================================================================
+  KASHOS APP CAPSULE (.KAPP) VERIFICATION REPORT (PART G1)
+=================================================================
+Capsule Name:      notes
+Capsule Version:   1.0.0
+Target Cell:       personal (CSpace & VSpace isolated)
+Signature Digest:  3f06e2100f0c3fccf876063833b734eadbf13f7391977009eca08c5b91567694
+Storage Scope:     ['/personal/notes']
+Network Perm:      none (Default Deny)
+Dedicated Zone:    Zone 9 (256-bit ChaCha20/Poly1305 key)
+Tamper Check:      PASS (tampered byte rejected)
+Crypto-Erase:      PASS (key zeroized, 4096 bytes overwritten on device)
+Post-Delete Read:  DENIED (KeyErased / AuthTagMismatch)
+
+[PASS] G1: App capsule (.kapp) signed manifest, scoped storage, and crypto-erase verified.

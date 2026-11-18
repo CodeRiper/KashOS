@@ -264,6 +264,58 @@ pub extern "C" fn _start() -> ! {
                         0,
                     )
                 }
+                OP_POLICY_SET_PERM => {
+                    if actor != ACTOR_TRUSTED_UI {
+                        println!("[refmon-pd] REJECTED unauthorized set_perm from non-UI cell badge={}", badge);
+                        audit.append(badge, label, DenyCode::WrongChannel as usize);
+                        encode_denied(DenyCode::WrongChannel)
+                    } else {
+                        ipc.msg[4] = actor;
+                        ipc.msg[5] = now_ms;
+                        ipc.msg[6] = 3;
+                        let (_pd, pol_info, pm0, pm1, pm2, pm3) = unsafe {
+                            sel4_call(
+                                EP_POLICY,
+                                message_info_new(OP_POLICY_SET_PERM as usize, 0, 0, 3),
+                                mr0,
+                                mr1,
+                                mr2,
+                                0,
+                            )
+                        };
+                        audit.append(badge, label, 0);
+                        (pol_info, pm0, pm1, pm2, pm3)
+                    }
+                }
+                OP_POLICY_CHECK_PERM => {
+                    ipc.msg[4] = actor;
+                    ipc.msg[5] = now_ms;
+                    ipc.msg[6] = 2;
+                    let (_pd, _pol_info, pm0, _pm1, _pm2, _pm3) = unsafe {
+                        sel4_call(
+                            EP_POLICY,
+                            message_info_new(OP_POLICY_CHECK_PERM as usize, 0, 0, 2),
+                            mr0,
+                            mr1,
+                            0,
+                            0,
+                        )
+                    };
+                    let grant_state = pm0;
+                    if grant_state == PERM_STATE_DENY {
+                        println!("[refmon-pd] app={} perm={} -> DENIED (NotPermitted)", mr0, mr1);
+                        audit.append(badge, label, DenyCode::NotPermitted as usize);
+                        encode_denied(DenyCode::NotPermitted)
+                    } else if grant_state == PERM_STATE_ALLOW {
+                        println!("[refmon-pd] app={} perm={} -> ALLOWED", mr0, mr1);
+                        audit.append(badge, label, 0);
+                        (message_info_new(RES_OK as usize, 0, 0, 1), 0, 0, 0, 0)
+                    } else {
+                        println!("[refmon-pd] app={} perm={} -> PROMPT_QUEUED (Ask)", mr0, mr1);
+                        audit.append(badge, label, DenyCode::NoUserGesture as usize);
+                        encode_denied(DenyCode::NoUserGesture)
+                    }
+                }
                 _ => {
                     println!("[refmon-pd] REJECTED unknown/malformed opcode 0x{:x} from badge={}", label, badge);
                     audit.append(badge, label, DenyCode::Malformed as usize);
