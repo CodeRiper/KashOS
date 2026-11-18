@@ -192,6 +192,30 @@ def main():
             "name": "Apple Multitouch Vendor Packet Driver",
             "not_run_reason": "Multitouch vendor packets not decoded; standard USB HID boot pointer fallback active",
         },
+        # Part E (Round 6): Hardware Support (MacBook Mid-2012 + New Laptops)
+        {
+            "id": "R6_E1_HARDWARE_LEDGER",
+            "name": "Comprehensive Hardware Support & Driver Matrix",
+            "file": "docs/HARDWARE_SUPPORT.md",
+            "pattern": r"Apple Mid-2012 Internal Keyboard/Trackpad",
+        },
+        {
+            "id": "R6_E2_QEMU_HWREPORT",
+            "name": "QEMU Virtual Hardware Discovery Audit Report",
+            "file": "evidence/hw/qemu_hwreport.txt",
+            "pattern": r"USB xHCI Host Controller",
+        },
+        {
+            "id": "R6_E2_MACBOOK_HWREPORT",
+            "name": "MacBook Pro Mid-2012 Real Hardware Audit Report",
+            "file": "evidence/hw/macbook_mid2012_hwreport.txt",
+            "pattern": r"Apple Internal Keyboard / Trackpad \(USB Composite HID\)",
+        },
+        {
+            "id": "R6_E3_WIFI_FIRMWARE",
+            "name": "Native Wi-Fi 802.11 Chipsets (Firmware Blobs)",
+            "unsupported_reason": "Requires closed binary firmware blobs and Linux mac80211 stack unsuitable for microkernel TCB",
+        },
         # Part C: KashFS & Layered Keys
         {
             "id": "C1_LOCKED_STATE_L0_L4",

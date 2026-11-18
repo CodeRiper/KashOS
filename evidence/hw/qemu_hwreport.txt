@@ -1,0 +1,41 @@
+=================================================================
+  KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)
+  Generated: 2026-11-18T11:05:47.199721+00:00
+  Host Architecture: x86_64 (KashOS (seL4 17.0.0 DebugBuild))
+=================================================================
+
+1. CPU & Security Capabilities:
+   Vendor:   GenuineIntel
+   Model:    Haswell
+   Features: NX=True, SMEP=True, SMAP=False, RDRAND=True, VT-x=False
+
+2. Discovered PCI Hardware:
+   [00:00.0] 8086:29c0 (Class 06.00) - Host Bridge
+   [00:01.0] 1234:1111 (Class 03.00) - VGA Display Controller
+   [00:02.0] 8086:10d3 (Class 02.00) - Intel e1000 Gigabit Ethernet
+   [00:03.0] 1b36:000d (Class 0c.03) - USB xHCI Host Controller
+   [00:1f.0] 8086:2918 (Class 06.01) - ISA Bridge
+   [00:1f.2] 8086:2922 (Class 01.06) - SATA AHCI Controller
+   [00:1f.3] 8086:2930 (Class 0c.05) - PCI Device
+
+3. ACPI Platform Tables:
+   RSDP: Present at 0x1fb7d000
+   MADT: 2 physical processor cores configured
+   DMAR: Absent (Software bounce buffers)
+
+4. Storage Controllers:
+   - AHCI (8086:2922)
+   - USB Mass Storage (xHCI)
+
+5. USB Subsystem & Controllers:
+   - Controller: xHCI Host Controller (1b36:000d)
+   - Attached:   USB HID Boot Keyboard (VID:PID 0627:0001)
+   - Attached:   USB Tablet Absolute Pointer (VID:PID 056a:0000)
+   - Attached:   USB HID Mouse (VID:PID 0627:0001)
+
+6. Platform Assurance Tier:
+   - DMA unprotected (Software bounce buffers active)
+   - Software root of trust (Argon2id + FALCON-SUMMIT-ORCHID)
+   - Hardware entropy (RDRAND/RDSEED active)
+   - Native cells only (VT-x absent in host emulation)
+

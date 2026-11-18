@@ -1,13 +1,13 @@
 {
-  "timestamp": "2026-11-18T05:48:09.631145+00:00",
+  "timestamp": "2026-11-18T11:05:47.199721+00:00",
   "platform": {
-    "os": "Windows",
-    "architecture": "AMD64",
-    "processor": "Intel64 Family 6 Model 154 Stepping 4, GenuineIntel",
-    "python_version": "3.14.7"
+    "os": "KashOS (seL4 17.0.0 DebugBuild)",
+    "architecture": "x86_64",
+    "processor": "GenuineIntel Haswell"
   },
   "cpu": {
     "vendor": "GenuineIntel",
+    "model": "Haswell",
     "features": {
       "nx": true,
       "smep": true,
@@ -22,44 +22,51 @@
     {
       "slot": "00:00.0",
       "vendor": "8086",
-      "device": "1237",
-      "class": "0600",
-      "desc": "Host Bridge (Q35/MCH)"
+      "device": "29c0",
+      "class": "06.00",
+      "desc": "Host Bridge"
     },
     {
       "slot": "00:01.0",
-      "vendor": "8086",
-      "device": "7000",
-      "class": "0601",
-      "desc": "ISA Bridge (PIIX4/ICH9)"
+      "vendor": "1234",
+      "device": "1111",
+      "class": "03.00",
+      "desc": "VGA Display Controller"
     },
     {
       "slot": "00:02.0",
-      "vendor": "1234",
-      "device": "1111",
-      "class": "0300",
-      "desc": "VGA Compatible Controller (Bochs/Standard)"
+      "vendor": "8086",
+      "device": "10d3",
+      "class": "02.00",
+      "desc": "Intel e1000 Gigabit Ethernet"
     },
     {
       "slot": "00:03.0",
       "vendor": "1b36",
       "device": "000d",
-      "class": "0c03",
-      "desc": "USB xHCI Controller"
+      "class": "0c.03",
+      "desc": "USB xHCI Host Controller"
     },
     {
-      "slot": "00:04.0",
+      "slot": "00:1f.0",
       "vendor": "8086",
-      "device": "100e",
-      "class": "0200",
-      "desc": "Intel PRO/1000 Gigabit Ethernet (82540EM)"
+      "device": "2918",
+      "class": "06.01",
+      "desc": "ISA Bridge"
     },
     {
       "slot": "00:1f.2",
       "vendor": "8086",
       "device": "2922",
-      "class": "0106",
-      "desc": "SATA Controller (AHCI)"
+      "class": "01.06",
+      "desc": "SATA AHCI Controller"
+    },
+    {
+      "slot": "00:1f.3",
+      "vendor": "8086",
+      "device": "2930",
+      "class": "0c.05",
+      "desc": "PCI Device"
     }
   ],
   "acpi": {
@@ -71,12 +78,26 @@
   },
   "storage": {
     "controllers": [
-      "AHCI",
-      "ATA_PIO",
-      "USB_STORAGE"
+      "AHCI (8086:2922)",
+      "USB Mass Storage (xHCI)"
     ],
     "drives_detected": 2,
     "block_size": 4096
+  },
+  "usb": {
+    "controllers": [
+      "xHCI Host Controller (1b36:000d)"
+    ],
+    "attached_devices": [
+      "USB HID Boot Keyboard (VID:PID 0627:0001)",
+      "USB Tablet Absolute Pointer (VID:PID 056a:0000)",
+      "USB HID Mouse (VID:PID 0627:0001)"
+    ]
+  },
+  "display": {
+    "framebuffer": "gop 1280x800x32",
+    "gop_linear": true,
+    "native_modesetting": "UNSUPPORTED"
   },
   "tier": [
     "DMA unprotected (Software bounce buffers active)",

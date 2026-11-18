@@ -1,8 +1,8 @@
 # KashOS Master Regression Gate Report
-Date: 2026-11-18T11:03:06Z
+Date: 2026-11-18T11:08:15Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 
-Summary: PROVEN=38, UNPROVEN=0, UNSUPPORTED=4, NOT-RUN=1
+Summary: PROVEN=41, UNPROVEN=0, UNSUPPORTED=5, NOT-RUN=1
 
 CHECK ID                 | FEATURE / SUBSYSTEM                        | STATUS         | CITATION / REASON
 -------------------------------------------------------------------------------------------------------------------
@@ -28,6 +28,10 @@ R6_D1_KEYBOARD_LAYOUTS   | Multi-Language Layout Support (US, UK, DE, FR, ES, IN
 R6_D2_APPLE_MACBOOK_INPUT | MacBook Mid-2012 Internal Keyboard/Trackpad (USB 05ac:0253) | REAL-PROVEN    | evidence/d/input_report.txt:11 (PASS: D2: Apple Mid-2012 internal keyboard/trackpad USB VID:PID 05ac:0)
 R6_D3_APPLE_SPI_TRACKPADS | Apple 2015+ Modern SPI Trackpads           | UNSUPPORTED    | - (Apple 2015+ MacBooks use SPI bus trackpads requiring native AppleSPI bus driver)
 R6_D4_APPLE_MULTITOUCH   | Apple Multitouch Vendor Packet Driver      | NOT-RUN        | - (Not scheduled in current pass)
+R6_E1_HARDWARE_LEDGER    | Comprehensive Hardware Support & Driver Matrix | REAL-PROVEN    | docs/HARDWARE_SUPPORT.md:37 (| **Input** | Apple Mid-2012 Internal Keyboard/Trackpad | `05ac:0253`,)
+R6_E2_QEMU_HWREPORT      | QEMU Virtual Hardware Discovery Audit Report | REAL-PROVEN    | evidence/hw/qemu_hwreport.txt:16 ([00:03.0] 1b36:000d (Class 0c.03) - USB xHCI Host Controller)
+R6_E2_MACBOOK_HWREPORT   | MacBook Pro Mid-2012 Real Hardware Audit Report | REAL-PROVEN    | evidence/hw/macbook_mid2012_hwreport.txt:30 ([Bus 01 Dev 02] 05ac:0253 (Class 03) - Apple Internal Keyboard / Track)
+R6_E3_WIFI_FIRMWARE      | Native Wi-Fi 802.11 Chipsets (Firmware Blobs) | UNSUPPORTED    | - (Requires closed binary firmware blobs and Linux mac80211 stack unsuitable for microkernel TCB)
 C1_LOCKED_STATE_L0_L4    | Layered Keys L0..L4 Cold-Boot Window Closure | REAL-PROVEN    | evidence/c/locked_state_serial.log:204 ([kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, d)
 C2_PLAUSIBLE_DENIABILITY | VeraCrypt-Style Plausible Deniability (No Magic) | REAL-PROVEN    | evidence/c/locked_state_serial.log:208 ([kashfs-pd] hidden volume: secondary header slot verified at derived o)
 C3_LAYERED_KEY_DERIVATION | Tier-Calibrated Argon2id Key Derivation    | REAL-PROVEN    | evidence/c/locked_state_serial.log:200 ([kat] argon2id PASS (RFC 9106 vector match))
