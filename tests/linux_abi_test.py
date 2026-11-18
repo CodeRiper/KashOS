@@ -23,6 +23,7 @@ import sys
 import time
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
 EVIDENCE_F = os.path.join(ROOT_DIR, "evidence", "f")
 SERIAL_LOG = os.path.join(EVIDENCE_F, "linux_abi.log")
 SYSCALL_TABLE = os.path.join(EVIDENCE_F, "syscall_table.txt")

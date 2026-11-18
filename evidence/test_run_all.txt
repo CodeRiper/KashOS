@@ -1,29 +1,38 @@
 =================================================================
   KASHOS MASTER VERIFICATION SUITE REPORT
-  Generated: 2026-11-18T06:00:34.860205+00:00
-  Total Suites: 14 | Passed: 13 | Not-Run: 1 | Failed: 0
+  Generated: 2026-11-18T11:32:56.740269+00:00
+  Total Suites: 23 | Passed: 22 | Not-Run: 1 | Failed: 0
 =================================================================
 
 TEST CATEGORY / SUBSYSTEM                      | STATUS  | EVIDENCE CITATION
 ---------------------------------------------------------------------------------------------------------
 Boot (UEFI / seL4 17.0.0)                      | PASS    | evidence/pa/timing_run_1_serial.log:782 -> [ROOTSERVER] KashOS Root Task operational. Dropping to event disp
+Bootable Hybrid ISO & Raw USB Image            | PASS    | evidence/iso/iso_report.txt:12 -> PASS: B1: UEFI DVD-ROM boot from dist/kashos.iso (-cdrom) reached
+Display Adaptive Scaling & Resolutions         | PASS    | evidence/display/display_report.txt:8 -> PASS: C1: GOP mode list enumerated from UEFI GOP (evidence/displa
+Multi-Language Keyboard & Apple Input          | PASS    | evidence/d/input_report.txt:9 -> PASS: D1: Keyboard layout support verified for US, UK, DE, FR, ES
 SMP Dual-Core Multicore Pinning                | PASS    | evidence/d/smp_report.txt:19 -> PASS: D3: seL4_TCB_SetAffinity pins PD to core 1 with real APIC I
 USB Controller (xHCI) & Allowlist              | PASS    | evidence/e/usb_report.txt:8 -> PASS: E1: Real xHCI controller registers read (match: '[xhci] cap
 Storage & Locked-State (Positive Control)      | PASS    | evidence/c/locked_state_proof.txt:17 -> STATUS: PASS
+Panic Lockout & KashFS Device Panic Wipe       | PASS    | evidence/s/panic_wipe_proof.txt:8 -> [PASS] Pass 1: PS/2 F12 panic chord received by input-pd and disp
+UEFI Loader Bounds & Arithmetic Fuzzing        | PASS    | evidence/s/loader_fuzz_report.txt:20 -> Total Fuzz Test Cases: 11
 Malware & Hostile Cell Containment (1..9)      | PASS    | evidence/i/containment_report.txt:23 -> PASS: I1: Hostile probe sequence complete (match: '[hostile-app] 
 Driver Crash & Supervised Restart              | PASS    | evidence/i/containment_report.txt:27 -> PASS: I3: Storage-pd fault caught & restarted (match: '[superviso
+Multi-PD Fault Containment & Latency           | PASS    | evidence/g/crash_containment.log:29 -> [PASS] G6: Fault injection across all 4 PD types verified with ze
 Network (WireGuard & Gateway PD)               | PASS    | evidence/f/linux_abi.log:551 -> [linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0 
 Linux ABI Personality (CPL=3 trap 0f 05)       | PASS    | evidence/f/linux_apps_report.txt:10 -> | **hello** | x86_64 ELF (musl static) | kash-linux-abi | persona
+Signed .kapp Capsules & Crypto-Erase           | PASS    | evidence/g/capsule_report.txt:15 -> [PASS] G1: App capsule (.kapp) signed manifest, scoped storage, a
+Refmon Permission Enforcement                  | PASS    | evidence/g/perm_enforcement.log:3 -> [refmon-pd] app=13 perm=0 -> DENIED (NotPermitted)
+Settings Hardware Device Control               | PASS    | evidence/h/settings_hardware_control.log:10 -> [hw] net-pd stopped by user
 Hardware Inventory & Assurance Tier            | PASS    | evidence/hw/kash_hwreport.txt:2 -> KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)
 Zero Untracked UI String Provenance            | PASS    | evidence/pb/provenance.json:5 -> "untracked_strings": 0,
 33-Pane Settings App Real Screendumps          | PASS    | evidence/g/settings_panes.log:815 -> [ui-pd] switched to settings pane: capabilities (22)
-Physical Security & Panic Scrub                | PASS    | evidence/b/physical_security_serial.log:477 -> [bench] scrub_mb_s=551
+Physical Security & Panic Scrub                | PASS    | evidence/b/physical_security_serial.log:613 -> [bench] scrub_mb_s=253
 Multi-Run Timing Benchmarks (5 Runs)           | PASS    | evidence/pa/timing.json:2 -> "status": "REAL-PROVEN",
 Debian Linux VM Cell (Hardware VT-x)           | NOT-RUN | evidence/k/debian_cell_report.txt:4 -> Hardware virtualization (Intel VT-x / AMD SVM) absent in current QEMU TCG environment
 ---------------------------------------------------------------------------------------------------------
 
 Accounting Summary:
-  PASS:    13
+  PASS:    22
   NOT-RUN: 1 (Documented hardware requirement: VT-x)
   FAIL:    0
 

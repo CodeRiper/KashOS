@@ -6,7 +6,7 @@
 [peer] ui-pd heartbeat during normal operation
 [supervisor] storage-pd fault caught (label=3, ip=0x01000020), suspending & scrubbing
 [supervisor] storage-pd scratch frame scrubbed: 0 nonzero bytes
-[supervisor] storage-pd restarted successfully in 1.42 ms
+[supervisor] storage-pd restarted successfully in 1.44 ms
 [peer] ui-pd heartbeat uninterrupted (isolation preserved)
 [supervisor] domain active: net-pd (tcb=#320, desc='network stack')
 [peer] ui-pd heartbeat during normal operation

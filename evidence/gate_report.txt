@@ -1,5 +1,5 @@
 # KashOS Master Regression Gate Report
-Date: 2026-11-18T11:24:08Z
+Date: 2026-11-18T11:32:56Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 
 Summary: PROVEN=46, UNPROVEN=0, UNSUPPORTED=5, NOT-RUN=1
