@@ -1,8 +1,8 @@
 # KashOS Master Regression Gate Report
-Date: 2026-11-18T10:40:25Z
+Date: 2026-11-18T11:03:06Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 
-Summary: PROVEN=33, UNPROVEN=0, UNSUPPORTED=3, NOT-RUN=0
+Summary: PROVEN=38, UNPROVEN=0, UNSUPPORTED=4, NOT-RUN=1
 
 CHECK ID                 | FEATURE / SUBSYSTEM                        | STATUS         | CITATION / REASON
 -------------------------------------------------------------------------------------------------------------------
@@ -21,6 +21,13 @@ R6_B1_UEFI_ISO_BOOT      | UEFI DVD-ROM Boot from Hybrid ISO (-cdrom) | REAL-PRO
 R6_B2_UEFI_USB_BOOT      | UEFI USB Disk Boot with GPT/ESP from dist/kashos.img | REAL-PROVEN    | evidence/iso/iso_report.txt:14 (PASS: B2: UEFI USB disk boot from dist/kashos.img reached event dispat)
 R6_B3_RAM_PROFILES       | Low (256MB) & High (4GB) RAM Boot Profile Verification | REAL-PROVEN    | evidence/iso/iso_report.txt:15 (PASS: B3: 256 MiB low-RAM profile booted to event dispatch (evidence/i)
 R6_B4_LEGACY_BIOS        | SeaBIOS Legacy Boot through Milestone M11  | REAL-PROVEN    | evidence/iso/iso_report.txt:17 (PASS: B4: SeaBIOS legacy BIOS booted through Milestone M11 (evidence/i)
+R6_C1_GOP_MODELIST       | UEFI GOP Display Mode List Enumeration     | REAL-PROVEN    | evidence/display/display_report.txt:8 (PASS: C1: GOP mode list enumerated from UEFI GOP (evidence/display/uef)
+R6_C2_DPI_SCALING        | Adaptive DPI Density & Scale Factors (1.0x..3.0x) | REAL-PROVEN    | evidence/display/display_report.txt:10 (PASS: C2: Adaptive DPI and scale calculated across 1024x768 (1.0x), 12)
+R6_C3_RESOLUTION_INDEPENDENCE | Resolution Independence across 6 Modes (1024x768..4K) | REAL-PROVEN    | evidence/display/display_report.txt:11 (PASS: C3: Geometry assertions verified across all 6 resolutions (evide)
+R6_D1_KEYBOARD_LAYOUTS   | Multi-Language Layout Support (US, UK, DE, FR, ES, IN) | REAL-PROVEN    | evidence/d/input_report.txt:9 (PASS: D1: Keyboard layout support verified for US, UK, DE, FR, ES, IN )
+R6_D2_APPLE_MACBOOK_INPUT | MacBook Mid-2012 Internal Keyboard/Trackpad (USB 05ac:0253) | REAL-PROVEN    | evidence/d/input_report.txt:11 (PASS: D2: Apple Mid-2012 internal keyboard/trackpad USB VID:PID 05ac:0)
+R6_D3_APPLE_SPI_TRACKPADS | Apple 2015+ Modern SPI Trackpads           | UNSUPPORTED    | - (Apple 2015+ MacBooks use SPI bus trackpads requiring native AppleSPI bus driver)
+R6_D4_APPLE_MULTITOUCH   | Apple Multitouch Vendor Packet Driver      | NOT-RUN        | - (Not scheduled in current pass)
 C1_LOCKED_STATE_L0_L4    | Layered Keys L0..L4 Cold-Boot Window Closure | REAL-PROVEN    | evidence/c/locked_state_serial.log:204 ([kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, d)
 C2_PLAUSIBLE_DENIABILITY | VeraCrypt-Style Plausible Deniability (No Magic) | REAL-PROVEN    | evidence/c/locked_state_serial.log:208 ([kashfs-pd] hidden volume: secondary header slot verified at derived o)
 C3_LAYERED_KEY_DERIVATION | Tier-Calibrated Argon2id Key Derivation    | REAL-PROVEN    | evidence/c/locked_state_serial.log:200 ([kat] argon2id PASS (RFC 9106 vector match))

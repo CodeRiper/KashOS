@@ -501,10 +501,36 @@ impl Settings {
         cx.row_toggle(&mut g, "night", "Night Shift", "Warmer colours after sunset", &mut ns); cx.sys.night_shift = ns;
         let mut tt = true;
         cx.row_toggle(&mut g, "truetone", "True Tone", "", &mut tt);
-        cx.heading(f, "Resolution");
-        let mut g = cx.group_begin(f, 2, 44.0);
-        cx.row_value(&mut g, "Resolution", "1440 × 900 (Default)");
-        cx.row_value(&mut g, "Refresh rate", "60 Hz");
+
+        cx.heading(f, "Resolution & Scaling");
+        let mut g = cx.group_begin(f, 4, 44.0);
+        let rw = cx.sys.screen.w as i32;
+        let rh = cx.sys.screen.h as i32;
+        let res_str = alloc::format!("{} × {}", rw, rh);
+        cx.row_value(&mut g, "Resolution", &res_str);
+        let dpi_str = alloc::format!("{:.1} DPI", cx.sys.display_dpi);
+        cx.row_value(&mut g, "Display Density", &dpi_str);
+        let scale_label = if cx.sys.display_scale <= 1.0 {
+            "Standard (1.0x)"
+        } else if cx.sys.display_scale <= 1.5 {
+            "Medium (1.5x)"
+        } else if cx.sys.display_scale <= 2.0 {
+            "Retina (2.0x)"
+        } else {
+            "High DPI (3.0x)"
+        };
+        cx.row_value(&mut g, "UI Scale", scale_label);
+        cx.row_value(&mut g, "Refresh Rate", "60 Hz");
+
+        cx.heading(f, "Hardware Modes");
+        let mut g = cx.group_begin(f, 3, 40.0);
+        cx.row_value(&mut g, "1280 × 800", "MacBook 13\" Mid-2012 (Native 16:10)");
+        cx.row_value(&mut g, "1440 × 900", "MacBook 15\" Mid-2012 (Native 16:10)");
+        cx.row_value(&mut g, "1920 × 1080", "Full HD Display (16:9)");
+
+        cx.heading(f, "Display Driver Status");
+        let mut g = cx.group_begin(f, 1, 48.0);
+        cx.row_note(&mut g, "Runtime mode switching", "UNSUPPORTED (requires native GPU driver; restart required for mode change)");
     }
 
     fn pane_wallpaper(&mut self, cx: &mut Ctx, f: &mut Form) {

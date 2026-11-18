@@ -22,3 +22,31 @@ pid = 0x0001
 class = "MassStorage"
 target_cell = 3
 read_only = true
+
+[[rules]]
+vid = 0x056a
+pid = 0x0000
+class = "HID"
+target_cell = 0
+read_only = false
+
+[[rules]]
+vid = 0x05ac
+pid = 0x0253
+class = "HID"
+target_cell = 0
+read_only = false
+
+[[rules]]
+vid = 0x05ac
+pid = 0x0252
+class = "HID"
+target_cell = 0
+read_only = false
+
+[[rules]]
+vid = 0x1050
+pid = 0x0407
+class = "HID"
+target_cell = 0
+read_only = true

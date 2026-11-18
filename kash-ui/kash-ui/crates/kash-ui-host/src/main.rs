@@ -1067,6 +1067,68 @@ fn run_mem(w: i32, h: i32) {
     println!("steady state after all: {:.1} MiB, process peak {:.1} MiB", mib(CUR.load(Ordering::Relaxed) - base), mib(PEAK.load(Ordering::Relaxed) - base));
 }
 
+fn run_resolutions(out_dir: &str) {
+    let modes: &[(i32, i32, &str, f32)] = &[
+        (1024, 768, "1024x768_4x3", 1.0),
+        (1280, 800, "1280x800_16x10_macbook13", 1.0),
+        (1440, 900, "1440x900_16x10_macbook15", 1.0),
+        (1920, 1080, "1920x1080_16x9_fhd", 1.5),
+        (2560, 1440, "2560x1440_16x9_qhd", 2.0),
+        (3840, 2160, "3840x2160_16x9_4k", 3.0),
+    ];
+
+    std::fs::create_dir_all(out_dir).ok();
+    let dt = 1.0 / 60.0;
+
+    for &(w, h, tag, expected_scale) in modes {
+        let mut d = Desktop::with_profile(w, h, false, MemProfile::Balanced);
+        let (dpi, scale) = kash_ui_core::desktop::compute_dpi_scale(w as u32, 0);
+        assert!((scale - expected_scale).abs() < 0.01, "Scale mismatch for {}x{}", w, h);
+
+        // Step desktop for 30 frames to settle
+        let far = Pt::new(w as f32 * 0.5, 120.0);
+        for _ in 0..30 {
+            d.frame(&Input { mouse: far, left: false, wheel: Pt::new(0.0, 0.0), keys: vec![], dt, right: false, alt: None });
+        }
+
+        // Open Files and Terminal to test window placement
+        d.open_app(AppKind::Files);
+        d.open_app(AppKind::Terminal);
+        for _ in 0..30 {
+            d.frame(&Input { mouse: far, left: false, wheel: Pt::new(0.0, 0.0), keys: vec![], dt, right: false, alt: None });
+        }
+
+        // Geometry checks:
+        let bar_h = d.sys.shell.bar_height;
+        assert!(bar_h >= 24.0 && bar_h <= 38.0);
+
+        let dock_r = d.dock_rect();
+        assert!(dock_r.w > 100.0 && dock_r.w < w as f32, "Dock width bounds check");
+        assert!(dock_r.bottom() <= h as f32, "Dock clipped at bottom");
+        let dock_cx = dock_r.cx();
+        assert!((dock_cx - (w as f32 * 0.5)).abs() <= 2.0, "Dock centering within 2px");
+
+        // Measure frame time
+        let mut frame_times = Vec::new();
+        for _ in 0..10 {
+            let t0 = std::time::Instant::now();
+            d.frame(&Input { mouse: far, left: false, wheel: Pt::new(0.0, 0.0), keys: vec![], dt, right: false, alt: None });
+            frame_times.push(t0.elapsed().as_secs_f32() * 1000.0);
+        }
+        frame_times.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let median_ms = frame_times[frame_times.len() / 2];
+
+        // Save screenshot
+        let shot_path = format!("{}/{}.png", out_dir, tag);
+        save_png(&shot_path, &d.screen);
+
+        println!(
+            "[display-res] mode={}x{} aspect={} dpi={:.1} scale={:.1}x median_ms={:.2} dock_w={:.0} shot={}",
+            w, h, tag, dpi, scale, median_ms, dock_r.w, shot_path
+        );
+    }
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let mode = a.get(1).map(|s| s.as_str()).unwrap_or("video");
@@ -1078,6 +1140,7 @@ fn main() {
         "dockshot" => run_dockshot(w, h),
         "logo" => run_logo(),
         "verify" => run_verify(w, h),
+        "resolutions" => run_resolutions(a.get(2).map(|s| s.as_str()).unwrap_or("evidence/display")),
         "features" => run_video_steps(a.get(2).map(|s| s.as_str()).unwrap_or("features.mp4"), w, h, feature_steps(), false),
         "sec" => run_video_steps(a.get(2).map(|s| s.as_str()).unwrap_or("sec.mp4"), w, h, sec_steps(), false),
         "presets" => run_video_steps(a.get(2).map(|s| s.as_str()).unwrap_or("presets.mp4"), w, h, preset_steps(), false),

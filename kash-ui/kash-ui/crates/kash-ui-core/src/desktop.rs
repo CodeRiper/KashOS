@@ -334,6 +334,27 @@ impl MemProfile {
 pub struct MemReport { pub screen: usize, pub scene: usize, pub wallpaper: usize, pub window_layers: usize, pub window_snaps: usize, pub overview_bg: usize, pub glyphs: usize, pub icons: usize }
 impl MemReport { pub fn total(&self) -> usize { self.screen + self.scene + self.wallpaper + self.window_layers + self.window_snaps + self.overview_bg + self.glyphs + self.icons } }
 
+pub fn compute_dpi_scale(px_w: u32, mm_w: u32) -> (f32, f32) {
+    let mm = if mm_w > 0 { mm_w as f32 } else {
+        match px_w {
+            w if w <= 1024 => 305.0, // ~15" 4:3
+            w if w <= 1280 => 287.0, // 13.3" 16:10 MacBook Pro
+            w if w <= 1440 => 332.0, // 15.4" 16:10 MacBook Pro
+            w if w <= 1920 => 345.0, // 15.6" 16:9 Full HD
+            w if w <= 2560 => 295.0, // 13.3" Retina QHD
+            _ => 345.0,              // 15.6" 4K UHD
+        }
+    };
+    let dpi = (px_w as f32) / (mm / 25.4);
+    let scale = match dpi {
+        d if d < 130.0 => 1.0,
+        d if d < 170.0 => 1.5,
+        d if d < 240.0 => 2.0,
+        _ => 3.0,
+    };
+    (dpi, scale)
+}
+
 impl Desktop {
     pub fn new(w: i32, h: i32, boot: bool) -> Desktop { Desktop::with_profile(w, h, boot, MemProfile::Balanced) }
     /// Pass the machine's RAM (MiB) and the shell picks its cache policy: `Desktop::with_memory(w, h, true, 100)` → Low.
@@ -349,6 +370,9 @@ impl Desktop {
             power: Spring::new(0.0, 0.6, 1.0), anims: Anims::new(),
             scene: Canvas::new(w, h), scene_valid: false, last_clock_min: 0, base_chain: 1, seen_rev: (0, 0, 0), state_dirty: false, last_clock_min_dirty: false, wid_seen: 0, chain_ctr: 1, th_sig: 0, cfg_seen: 0, stats_win_cached: 0, owed_frames: 0, dbg_reasons: [0; 17], clock: None, prof: [0.0; 8], windows_force_dirty: false, cfg_dirty: false, dark_seen: -1.0, blocked_seen: false, stats_win_drawn: 0, stats_full: 0, stats_fast: 0,
         };
+        let (dpi, scale) = compute_dpi_scale(w as u32, 0);
+        d.sys.display_dpi = dpi;
+        d.sys.display_scale = scale;
         d.sys.screen = Rect::new(0.0, 0.0, w as f32, h as f32);
         d.sys.mem_tier = match mem { MemProfile::Low => 0, MemProfile::Balanced => 1, MemProfile::High => 2 };
 
@@ -376,6 +400,14 @@ impl Desktop {
         d.ensure_wallpaper();
         d.prewarm();
         d
+    }
+
+    /// Set physical display metrics and recompute DPI and adaptive scale factor.
+    pub fn set_display_metrics(&mut self, px_w: u32, px_h: u32, mm_w: u32, _mm_h: u32) {
+        let (dpi, scale) = compute_dpi_scale(px_w, mm_w);
+        self.sys.display_dpi = dpi;
+        self.sys.display_scale = scale;
+        self.sys.screen = Rect::new(0.0, 0.0, px_w as f32, px_h as f32);
     }
 
     /// Fill the glyph + dock-icon caches for both themes so the first window/dock frame doesn't hitch.

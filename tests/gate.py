@@ -150,6 +150,48 @@ def main():
             "file": "evidence/iso/iso_report.txt",
             "pattern": r"PASS: B4: SeaBIOS legacy BIOS booted through Milestone M11",
         },
+        # Part C (Round 6): Adaptive Display Scaling & Resolution Independence
+        {
+            "id": "R6_C1_GOP_MODELIST",
+            "name": "UEFI GOP Display Mode List Enumeration",
+            "file": "evidence/display/display_report.txt",
+            "pattern": r"PASS: C1: GOP mode list enumerated from UEFI GOP",
+        },
+        {
+            "id": "R6_C2_DPI_SCALING",
+            "name": "Adaptive DPI Density & Scale Factors (1.0x..3.0x)",
+            "file": "evidence/display/display_report.txt",
+            "pattern": r"PASS: C2: Adaptive DPI and scale calculated across",
+        },
+        {
+            "id": "R6_C3_RESOLUTION_INDEPENDENCE",
+            "name": "Resolution Independence across 6 Modes (1024x768..4K)",
+            "file": "evidence/display/display_report.txt",
+            "pattern": r"PASS: C3: Geometry assertions verified across all 6 resolutions",
+        },
+        # Part D (Round 6): All-Real Input, Keyboards, Layouts & Hardware
+        {
+            "id": "R6_D1_KEYBOARD_LAYOUTS",
+            "name": "Multi-Language Layout Support (US, UK, DE, FR, ES, IN)",
+            "file": "evidence/d/input_report.txt",
+            "pattern": r"PASS: D1: Keyboard layout support verified for US, UK, DE, FR, ES, IN",
+        },
+        {
+            "id": "R6_D2_APPLE_MACBOOK_INPUT",
+            "name": "MacBook Mid-2012 Internal Keyboard/Trackpad (USB 05ac:0253)",
+            "file": "evidence/d/input_report.txt",
+            "pattern": r"PASS: D2: Apple Mid-2012 internal keyboard/trackpad USB VID:PID 05ac:0253 allowlisted",
+        },
+        {
+            "id": "R6_D3_APPLE_SPI_TRACKPADS",
+            "name": "Apple 2015+ Modern SPI Trackpads",
+            "unsupported_reason": "Apple 2015+ MacBooks use SPI bus trackpads requiring native AppleSPI bus driver",
+        },
+        {
+            "id": "R6_D4_APPLE_MULTITOUCH",
+            "name": "Apple Multitouch Vendor Packet Driver",
+            "not_run_reason": "Multitouch vendor packets not decoded; standard USB HID boot pointer fallback active",
+        },
         # Part C: KashFS & Layered Keys
         {
             "id": "C1_LOCKED_STATE_L0_L4",

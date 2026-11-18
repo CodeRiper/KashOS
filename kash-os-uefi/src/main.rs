@@ -69,6 +69,27 @@ fn main() -> Status {
     let pfmt = mode_info.pixel_format();
     info!("Display initialized: {}x{} (stride: {}, format: {:?})", w, h, stride, pfmt);
 
+    loader::serial_print("[gop] Querying available display modes from UEFI GOP:\n");
+    for (idx, m) in gop.modes().enumerate() {
+        let (mw, mh) = m.info().resolution();
+        let mstride = m.info().stride();
+        let mpfmt = m.info().pixel_format();
+        loader::serial_print(
+            alloc::format!(
+                "[gop] mode #{}: {}x{} stride={} format={:?}\n",
+                idx, mw, mh, mstride, mpfmt
+            )
+            .as_str(),
+        );
+    }
+    loader::serial_print(
+        alloc::format!(
+            "[gop] native selected mode: {}x{} stride={} format={:?}\n",
+            w, h, stride, pfmt
+        )
+        .as_str(),
+    );
+
     // Staged Secondary Bootloader: Load real seL4 microkernel & protection domains
     info!("==================================================");
     info!("  STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP ");

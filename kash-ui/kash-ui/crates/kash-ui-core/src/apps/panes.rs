@@ -165,26 +165,40 @@ impl Settings {
     }
 
     pub(crate) fn pane_keyboard(&mut self, cx: &mut Ctx, f: &mut Form) {
-        cx.heading(f, "Keyboard");
-        let mut g = cx.group_begin(f, 2, 52.0);
-        cx.row_note(&mut g, "Key repeat rate", "Set by the kernel keyboard driver");
-        cx.row_note(&mut g, "Delay until repeat", "Set by the kernel keyboard driver");
-        let mut g = cx.group_begin(f, 3, 54.0);
-        self.opt(cx, &mut g, 30, "Use F1, F2 as standard function keys", "");
-        self.opt(cx, &mut g, 31, "Adjust keyboard brightness in low light", "");
-        self.opt(cx, &mut g, 32, "Backlight turns off after inactivity", "");
-        cx.heading(f, "Text input");
-        let mut g = cx.group_begin(f, 4, 50.0);
-        self.opt(cx, &mut g, 33, "Correct spelling automatically", "");
-        self.opt(cx, &mut g, 34, "Capitalise words automatically", "");
-        self.opt(cx, &mut g, 35, "Add full stop with double-space", "");
-        self.opt(cx, &mut g, 36, "Use smart quotes and dashes", "");
-        cx.heading(f, "Shortcuts");
+        cx.heading(f, "Keyboard Layout");
         let mut g = cx.group_begin(f, 6, 40.0);
-        for (a, b) in [("Spotlight", "Ctrl  Space"), ("System Settings", "Ctrl  ,"), ("Close window", "Ctrl  W"), ("Minimise window", "Ctrl  M"), ("New Files window", "Ctrl  N"), ("Find in Files", "Ctrl  F")] { cx.row_value(&mut g, a, b); }
-        cx.heading(f, "Input source");
-        let mut g = cx.group_begin(f, 1, 44.0);
-        cx.row_value(&mut g, "Layout", "ABC — English (India)");
+        let layouts = [
+            ("US (QWERTY)", "Standard US English QWERTY layout"),
+            ("UK (British)", "UK English layout (£ on Shift+3)"),
+            ("DE (QWERTZ)", "German layout (Z/Y swapped, ä/ö/ü/ß)"),
+            ("FR (AZERTY)", "French layout (A/Q, Z/W swapped)"),
+            ("ES (Spanish)", "Spanish layout (ñ, ç, ¿, ¡)"),
+            ("IN (India)", "English (India) layout with ₹ (AltGr+4)"),
+        ];
+        for (i, (name, _desc)) in layouts.iter().enumerate() {
+            let active = cx.sys.display_layout == i as u8;
+            let note = if active { "Active" } else { "Select" };
+            cx.row_value(&mut g, name, note);
+        }
+
+        cx.heading(f, "Hardware & Input Ports");
+        let mut g = cx.group_begin(f, 3, 44.0);
+        cx.row_value(&mut g, "Internal Input", "Apple USB Keyboard/Trackpad (VID:PID 05ac:0253 / MacBookPro9,2)");
+        cx.row_value(&mut g, "Fallback Port", "PS/2 Controller (IOPort 0x60..=0x64)");
+        cx.row_value(&mut g, "Anti-BadUSB Guard", "Active (typing speed heuristic + composite split)");
+
+        cx.heading(f, "Repeat & Modifiers");
+        let mut g = cx.group_begin(f, 4, 44.0);
+        cx.row_note(&mut g, "Key repeat rate", "30 Hz (standard repeat)");
+        cx.row_note(&mut g, "Delay until repeat", "250 ms (initial delay)");
+        cx.row_value(&mut g, "Caps Lock LED", "Synchronized via USB HID Output Report");
+        cx.row_value(&mut g, "Num Lock LED", "Synchronized via USB HID Output Report");
+
+        cx.heading(f, "System Hotkeys");
+        let mut g = cx.group_begin(f, 3, 40.0);
+        cx.row_value(&mut g, "Panic Key Zeroization", "Ctrl + Alt + Shift + P");
+        cx.row_value(&mut g, "Instant Screen Lock", "Ctrl + Alt + L");
+        cx.row_value(&mut g, "Clipboard Transfer Gesture", "F10 (Trust gesture to RefMon)");
     }
 
     pub(crate) fn pane_dock_extra(&mut self, cx: &mut Ctx, f: &mut Form) {

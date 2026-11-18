@@ -285,6 +285,9 @@ pub struct SysState {
     pub sel4_recvs: u64,
     pub sel4_reply_recvs: u64,
     pub sel4_replies: u64,
+    pub display_dpi: f32,
+    pub display_scale: f32,
+    pub display_layout: u8,
 }
 
 /// Machine numbers only the kernel knows. Give them to `Desktop::set_host_stats`; the System widget shows what is present.
@@ -412,6 +415,7 @@ impl SysState {
             high_contrast: false, reduce_motion: false, bold_text: false, shake_locate: true, clock24: false,
             wid: crate::shell::widgetkit::WidgetSet::new(), host: None, ui_bytes: 0, ui_secs: 0.0, ui_windows: 0, app_dlists: [None, None, None], web_inbox: Vec::new(),
             sel4_invocations: 0, sel4_calls: 0, sel4_sends: 0, sel4_recvs: 0, sel4_reply_recvs: 0, sel4_replies: 0,
+            display_dpi: 113.0, display_scale: 1.0, display_layout: 0,
         }
     }
 }

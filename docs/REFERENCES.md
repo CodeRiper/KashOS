@@ -57,3 +57,14 @@ Format: `[Title](URL) — what you used from it — date accessed`
 - [RFC 1751: A Convention for Human-Readable 128-bit Keys](https://www.rfc-editor.org/rfc/rfc1751.html) (D. McDonald, IETF, 1994) / [PGP Word List](https://en.wikipedia.org/wiki/PGP_word_list) (P. Zimmermann, 1996) — Phonetically distinct word dictionaries for human-verifiable biometric and boot fingerprint displays — accessed 2026-11-18.
 - [Tool Interface Standard (TIS) Executable and Linking Format (ELF) Specification Version 1.2](https://refspecs.linuxfoundation.org/elf/elf.pdf) / [System V ABI AMD64 Architecture Processor Supplement](https://gitlab.com/x86-psABIs/x86-64-ABI) — Specification of 64-bit ELF headers, program header bounds, PT_LOAD segment alignment, and checked arithmetic for secure ELF loaders — accessed 2026-11-18.
 
+---
+
+## 4. Display, Graphics & Input Specifications
+
+- [Unified Extensible Firmware Interface (UEFI) Specification Version 2.10](https://uefi.org/specifications) (UEFI Forum, August 2022) — Graphics Output Protocol (GOP) mode query, PixelBlueGreenRedReserved8BitPerColor format, EDID protocol (`EFI_EDID_DISCOVERED_PROTOCOL`), and mode buffer handoff — accessed 2026-11-18.
+- [VESA Enhanced Extended Display Identification Data Standard (E-EDID) Release A, Rev 2](https://standards.ieee.org/) (VESA, 2006) — Standard 128-byte EDID data structure, horizontal/vertical screen dimensions in centimeters (bytes 21-22), preferred timing descriptors, and DPI calculation — accessed 2026-11-18.
+- [Device Class Definition for Human Interface Devices (HID) Version 1.11](https://www.usb.org/document-library/device-class-definition-hid-111) (USB-IF, 2001) — Boot keyboard and mouse protocol (subclass 1, protocols 1 and 2), standard 8-byte keyboard reports, 3/4-byte mouse reports, LED output reports, and feature descriptors — accessed 2026-11-18.
+- [Apple USB Keyboard & Trackpad Hardware Architecture (Mid-2012 MacBook Pro / MacBookPro9,2)](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-apple.c) (Apple Inc. / Linux Kernel hid-apple) — USB VID 0x05ac, PID 0x0253 / 0x0252 composite device architecture, boot protocol fallback, and standard HID report descriptors for internal input — accessed 2026-11-18.
+- [X11 / XKB & Linux Keyboard Layouts Specification](https://www.freedesktop.org/wiki/Software/XKeyboardConfig/) (freedesktop.org) — Scancode to UTF-8 mappings, dead keys, AltGr modifiers, and symbol translation tables for US, UK, DE, FR, ES, and IN layouts — accessed 2026-11-18.
+
+

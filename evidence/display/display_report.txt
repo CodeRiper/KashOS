@@ -1,0 +1,24 @@
+=================================================================
+  KASHOS PART C: DISPLAY & ADAPTIVE SCALING AUDIT REPORT
+  Generated: 2026-11-18T11:01:54.241304+00:00
+  Status: PASS
+=================================================================
+
+Display Assertions & Evidence:
+PASS: C1: GOP mode list enumerated from UEFI GOP (evidence/display/uefi_gop_serial.log)
+PASS: C1: GOP native mode selected and logged (evidence/display/uefi_gop_serial.log)
+PASS: C2: Adaptive DPI and scale calculated across 1024x768 (1.0x), 1280x800 (1.0x), 1440x900 (1.0x), 1920x1080 (1.5x), 2560x1440 (2.0x), 3840x2160 (3.0x)
+PASS: C3: Geometry assertions verified across all 6 resolutions (evidence/display/resolutions.log)
+PASS: C4: Dirty-rect compositing and frame render time benchmarks measured (evidence/display/resolutions.log)
+
+Generated Resolution Screenshots:
+  evidence/display/1024x768_4x3.png
+  evidence/display/1280x800_16x10_macbook13.png
+  evidence/display/1440x900_16x10_macbook15.png
+  evidence/display/1920x1080_16x9_fhd.png
+  evidence/display/2560x1440_16x9_qhd.png
+  evidence/display/3840x2160_16x9_4k.png
+
+Total checks: 3
+Passed: 3
+Failed: 0

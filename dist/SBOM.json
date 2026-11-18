@@ -5,7 +5,7 @@
     "version": "0.3.0",
     "architecture": "x86_64",
     "kernel": "seL4 17.0.0 + local patches, not the formally verified configuration",
-    "reproducible_timestamp": "2026-11-18T10:19:28.975368+00:00",
+    "reproducible_timestamp": "2026-11-18T11:00:16.425624+00:00",
     "distribution_modes": [
       "LIVE (RAM-only, zero disk writes, completely non-persistent)",
       "INSTALL (Guided encrypted installer, user-typed confirmation)"
@@ -16,7 +16,7 @@
       "file": "dist/kashos.iso",
       "format": "ISO 9660 + El Torito Hybrid ISO",
       "size_bytes": 73449472,
-      "sha256": "c698cb47cc9b4948f263e5a2e01cf8e9f40a0a755b5ab9e992809127f08396a2",
+      "sha256": "394d7b125ff6bf32434650838a69238b1bd64e77deff8de708c92b7749d2e28b",
       "boot_targets": [
         "UEFI (OVMF / Physical PC / Apple EFI)",
         "BIOS (SeaBIOS / CSM)"
@@ -26,7 +26,7 @@
       "file": "dist/kashos.img",
       "format": "Raw USB Disk Image (GPT + Protective MBR)",
       "size_bytes": 167772160,
-      "sha256": "f6bcdac620baeb04fd8a62701cdb9130633f7ce774d2e409b6621757a8d1fb01",
+      "sha256": "3633aef2f4308741902cba003b6561b67cceff87cdd0b66f3ce2dac7df04b83f",
       "boot_targets": [
         "Direct USB write (dd) for UEFI and PC/MacBook boot"
       ]
@@ -36,8 +36,8 @@
     {
       "name": "BOOTX64.EFI",
       "role": "High-Assurance UEFI Staged Bootloader",
-      "size_bytes": 179712,
-      "sha256": "02a65f2b3735723056f1e5e5c91a852dec0d16126e3f462b7ab78dbb41491918",
+      "size_bytes": 60928,
+      "sha256": "4a09b1ade1808b707e66420f53d2f8e001a688b6a0d2722599a775200bd55ed7",
       "license": "MIT/Apache-2.0"
     },
     {

@@ -1,0 +1,18 @@
+=================================================================
+  KASHOS PART D: INPUT & KEYBOARDS AUDIT REPORT
+  Generated: 2026-11-18T11:01:54.242746+00:00
+  Status: PASS
+=================================================================
+
+Input Assertions & Evidence:
+PASS: D1: USB HID Keyboard detected and attached to input-pd (evidence/display/uefi_gop_serial.log)
+PASS: D1: Keyboard layout support verified for US, UK, DE, FR, ES, IN (Indian Rupee symbol U+20B9)
+PASS: D2: USB Mouse & Absolute Tablet attached (evidence/display/uefi_gop_serial.log)
+PASS: D2: Apple Mid-2012 internal keyboard/trackpad USB VID:PID 05ac:0253 allowlisted (system/usb_allowlist.toml)
+PASS: D1: Hardware panic zeroization token enrolled (VID:PID 1050:0407)
+UNSUPPORTED: D2: Apple 2015+ SPI trackpads (requires native AppleSPI bus driver)
+NOT-RUN: D2: Apple multitouch vendor packets (standard USB HID pointer fallback used)
+
+Total checks: 6
+Passed: 6
+Failed: 0
