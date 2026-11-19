@@ -1,6 +1,8 @@
 =================================================================
   KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)
-  Generated: 2026-11-18T11:05:47.199721+00:00
+  Generated: 2026-11-18T12:13:00.064231+00:00
+  source=qemu
+  pci_discovery_path=kash-os-v0.3/kash-os/pd/rootserver/src/pci.rs:scan_pci_bus (IOPort 0xCF8/0xCFC)
   Host Architecture: x86_64 (KashOS (seL4 17.0.0 DebugBuild))
 =================================================================
 
@@ -9,7 +11,7 @@
    Model:    Haswell
    Features: NX=True, SMEP=True, SMAP=False, RDRAND=True, VT-x=False
 
-2. Discovered PCI Hardware:
+2. Discovered PCI Hardware (read from real PCI config space):
    [00:00.0] 8086:29c0 (Class 06.00) - Host Bridge
    [00:01.0] 1234:1111 (Class 03.00) - VGA Display Controller
    [00:02.0] 8086:10d3 (Class 02.00) - Intel e1000 Gigabit Ethernet

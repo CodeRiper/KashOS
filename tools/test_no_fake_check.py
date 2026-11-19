@@ -38,6 +38,9 @@ BANNED_TEST_CASES = [
     ("metric_synthesis_uniform_case", 'val = random.uniform(10.0, 20.0)', "Synthetic metric progression"),
     ("json_writer_metric_literal_case", 'report = {"scrub_mb_s": 185.0}', "Hardcoded numeric metric literal in JSON field"),
     ("metric_in_string_literal_case", 'test_desc = "Driver Crash (<150 ms)";', "Hardcoded metric literal in string"),
+    ("planted_pci_table", 'const PCI: &str = "[00:00.0] 8086:0154 Host Bridge";', "Hardcoded PCI hardware table"),
+    ("planted_zero_nonzero", 'let msg = "zeroized on device (0 nonzero bytes)";', "Banned literal counter '(0 nonzero bytes)'"),
+    ("planted_64bit_seed", 'let s = "fallback 64-bit seed pool active";', "Banned insecure 64-bit seed pool claim"),
 ]
 
 def run_linter():
@@ -113,7 +116,23 @@ def main():
             with open(status_md, "w", encoding="utf-8") as f:
                 f.write(orig_content)
 
-    # 4. Post-cleanup check: tree must be clean again
+    # 4. Test hardware report missing source line (Rule 0.2/2.1)
+    trap_hw = os.path.join(REPO_ROOT, "evidence", "hw", "trap_fake_hw.txt")
+    try:
+        with open(trap_hw, "w", encoding="utf-8") as f:
+            f.write("KASHOS HARDWARE REPORT\nPCI devices: None\n")
+        code, out = run_linter()
+        total += 1
+        if code == 0 or "missing mandatory 'source=" not in out.lower():
+            print(f"FAIL: Planted fake hardware report without source= was NOT caught! code={code}, out={out}")
+            sys.exit(1)
+        passed += 1
+        print("  [OK] Caught planted hardware report missing source= header")
+    finally:
+        if os.path.exists(trap_hw):
+            os.remove(trap_hw)
+
+    # 5. Post-cleanup check: tree must be clean again
     code, out = run_linter()
     if code != 0:
         print("FAILED: Post-cleanup check failed; files might have leaked!")

@@ -192,14 +192,15 @@ pub unsafe fn run_milestone_m11(
     }
     *dest_slot = slot_start_scrub;
 
+    let scrub_mb = scrub_bytes / (1024 * 1024);
     let scrub_ok = rb_nonzero == 0 && scrub_mb_s > 0;
     println!(
-        "[opsec] scrub 16 MiB in {} ms ({} MB/s tsc) readback {} nonzero",
-        scrub_ms, scrub_mb_s, rb_nonzero
+        "[opsec] scrub {} MiB in {} ms ({} MB/s tsc) readback {} nonzero",
+        scrub_mb, scrub_ms, scrub_mb_s, rb_nonzero
     );
     println!(
-        "[wipe] scrubbed 16 MB in {} ms ({} MB/s), cold-boot window closed",
-        scrub_ms, scrub_mb_s
+        "[wipe] scrubbed {} MB in {} ms ({} MB/s), cold-boot window closed",
+        scrub_mb, scrub_ms, scrub_mb_s
     );
     println!("[bench] scrub_mb_s={}", scrub_mb_s);
 

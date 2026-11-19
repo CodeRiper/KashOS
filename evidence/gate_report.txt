@@ -1,15 +1,15 @@
 # KashOS Master Regression Gate Report
-Date: 2026-11-18T11:32:56Z
+Date: 2026-11-19T04:38:31Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 
-Summary: PROVEN=46, UNPROVEN=0, UNSUPPORTED=5, NOT-RUN=1
+Summary: PROVEN=45, UNPROVEN=0, UNSUPPORTED=5, NOT-RUN=2
 
 CHECK ID                 | FEATURE / SUBSYSTEM                        | STATUS         | CITATION / REASON
 -------------------------------------------------------------------------------------------------------------------
-S1_PANIC_WIPE_DEVICE     | KashFS Device Block 0 Panic Wipe & Flush   | REAL-PROVEN    | evidence/s/panic_wipe_proof.txt:9 ([PASS] Pass 1: KashFS panic_wipe executed on device backing Partition )
+S1_PANIC_WIPE_DEVICE     | KashFS Device Block 0 Panic Wipe & Flush   | REAL-PROVEN    | evidence/s/panic_wipe_boot1.log:678 ([kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized )
 S2_SOFTWARE_TRUST        | Software Root of Trust Honest Fallback     | REAL-PROVEN    | evidence/b/physical_security_serial.log:706 ([tpm] Root of Trust: Software Root of Trust (SHA-256 PCR Bank) | assur)
 S3_LOADER_BOUNDS         | UEFI Loader ELF Bounds Fuzzing & Arithmetic | REAL-PROVEN    | evidence/s/loader_fuzz_report.txt:20 (Total Fuzz Test Cases: 11)
-S4_FINGERPRINT_TAMPER    | Boot Fingerprint Real SHA-256 Tamper Detection | REAL-PROVEN    | evidence/s/fingerprint_proof.txt:13 ([PASS] S4: Modifying 1 byte in binary changes the fingerprint words (s)
+S4_FINGERPRINT_TAMPER    | Boot Fingerprint Real SHA-256 Tamper Detection | REAL-PROVEN    | evidence/s/fingerprint_tamper.log:157 ([boot-guard] software root of trust: boot fingerprint="blood-turn-crun)
 S5_ENTROPY_HEALTH        | SP 800-90B Entropy Health Testing & Source | REAL-PROVEN    | evidence/b/physical_security_serial.log:236 ([entropy] source=RDRAND+RDSEED)
 S8_SMP_NO_FATAL          | SMP Multi-Core Serial Spinlock & Zero Fatal Log | REAL-PROVEN    | evidence/d/smp_report.txt:20 (PASS: D3: Zero fatal errors in SMP boot log)
 A1_NO_FALLBACKS          | Zero Numeric Fallbacks & Fake Ban          | REAL-PROVEN    | evidence/pa/timing.json:2 ("status": "REAL-PROVEN",)
@@ -29,8 +29,8 @@ R6_D2_APPLE_MACBOOK_INPUT | MacBook Mid-2012 Internal Keyboard/Trackpad (USB 05a
 R6_D3_APPLE_SPI_TRACKPADS | Apple 2015+ Modern SPI Trackpads           | UNSUPPORTED    | - (Apple 2015+ MacBooks use SPI bus trackpads requiring native AppleSPI bus driver)
 R6_D4_APPLE_MULTITOUCH   | Apple Multitouch Vendor Packet Driver      | NOT-RUN        | - (Not scheduled in current pass)
 R6_E1_HARDWARE_LEDGER    | Comprehensive Hardware Support & Driver Matrix | REAL-PROVEN    | docs/HARDWARE_SUPPORT.md:37 (| **Input** | Apple Mid-2012 Internal Keyboard/Trackpad | `05ac:0253`,)
-R6_E2_QEMU_HWREPORT      | QEMU Virtual Hardware Discovery Audit Report | REAL-PROVEN    | evidence/hw/qemu_hwreport.txt:16 ([00:03.0] 1b36:000d (Class 0c.03) - USB xHCI Host Controller)
-R6_E2_MACBOOK_HWREPORT   | MacBook Pro Mid-2012 Real Hardware Audit Report | REAL-PROVEN    | evidence/hw/macbook_mid2012_hwreport.txt:30 ([Bus 01 Dev 02] 05ac:0253 (Class 03) - Apple Internal Keyboard / Track)
+R6_E2_QEMU_HWREPORT      | QEMU Virtual Hardware Discovery Audit Report | REAL-PROVEN    | evidence/hw/qemu_hwreport.txt:18 ([00:03.0] 1b36:000d (Class 0c.03) - USB xHCI Host Controller)
+R6_E2_MACBOOK_HWREPORT   | MacBook Pro Mid-2012 Real Hardware Audit Report | NOT-RUN        | - (Not scheduled in current pass)
 R6_E3_WIFI_FIRMWARE      | Native Wi-Fi 802.11 Chipsets (Firmware Blobs) | UNSUPPORTED    | - (Requires closed binary firmware blobs and Linux mac80211 stack unsuitable for microkernel TCB)
 C1_LOCKED_STATE_L0_L4    | Layered Keys L0..L4 Cold-Boot Window Closure | REAL-PROVEN    | evidence/c/locked_state_serial.log:204 ([kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, d)
 C2_PLAUSIBLE_DENIABILITY | VeraCrypt-Style Plausible Deniability (No Magic) | REAL-PROVEN    | evidence/c/locked_state_serial.log:208 ([kashfs-pd] hidden volume: secondary header slot verified at derived o)
@@ -55,6 +55,6 @@ R6_G2_PERM_ENFORCEMENT   | Microkernel Reference Monitor Permission Enforcement 
 R6_G6_CRASH_CONTAINMENT  | Multi-PD Fault Containment & Measured Latency | REAL-PROVEN    | evidence/g/crash_containment.log:29 ([PASS] G6: Fault injection across all 4 PD types verified with zero-lo)
 R6_H1_SETTINGS_HW_CONTROL | Settings Hardware Device Control & Isolation | REAL-PROVEN    | evidence/h/settings_hardware_control.log:10 ([hw] net-pd stopped by user)
 R6_SECURITY_MAP          | GrapheneOS & Qubes-Class Security Architecture Map | REAL-PROVEN    | docs/SECURITY_MAP.md:13 (| **Storage Scopes** | Scoped virtual directory isolation via `kash-pe)
-I1_HOSTILE_PROBE         | Malware Containment & Zero Ambient Authority | REAL-PROVEN    | evidence/i/containment_report.txt:23 (PASS: I1: Hostile probe sequence complete (match: '[hostile-app] Part )
-I2_SUPERVISED_RESTART    | Unprivileged Driver Crash & Instant Restart | REAL-PROVEN    | evidence/i/containment_report.txt:27 (PASS: I3: Storage-pd fault caught & restarted (match: '[supervisor] st)
+I1_HOSTILE_PROBE         | Malware Containment & Zero Ambient Authority | REAL-PROVEN    | evidence/i/hostile_denials.log:511 ([hostile-app] Part I hostile probe execution: ok=true)
+I2_SUPERVISED_RESTART    | Unprivileged Driver Crash & Instant Restart | REAL-PROVEN    | evidence/i/hostile_denials.log:392 ([supervisor] storage-pd fault caught (label=3, ip=0x201bf7) -> restart)
 J1_BENCHMARKS_5_RUNS     | Multi-Run Timing Benchmarks (Min/Median/Max) | REAL-PROVEN    | evidence/j/benchmarks_report.txt:7 (Multi-Run Latency & Throughput (min / median / max):)

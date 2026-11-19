@@ -574,6 +574,7 @@ pub unsafe fn run_p1_drivers_and_ui(
                     dma_4k_pages: if has_xhci { 16 } else { 0 },
                     dma_child_slot_base: 32,
                     priority: usb_spec.prio,
+                    arg_rdi: if has_xhci { 1 } else { 0 },
                     ..Default::default()
                 },
                 untyped_cap,
@@ -885,7 +886,7 @@ pub unsafe fn run_p1_drivers_and_ui(
     // -----------------------------------------------------------------
     // 5. Phase P5: Per-Cell WireGuard+smoltcp, Firewall & Cap-Revoke KS
     // -----------------------------------------------------------------
-    if bar0_paddr != 0 {
+    if bar0_paddr != 0 && net_restart_ok {
         if let Ok(ref gd) = gw_dom {
             // SAFETY: Runs P5 per-cell tunnel & capability-revoke killswitch after P1 audit.
             unsafe {
@@ -903,6 +904,6 @@ pub unsafe fn run_p1_drivers_and_ui(
             }
         }
     } else {
-        println!("[MILESTONE P5] NIC absent -> NOT-RUN");
+        println!("[MILESTONE P5] NIC absent or net-pd inactive -> NOT-RUN");
     }
 }

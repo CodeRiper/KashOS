@@ -5,7 +5,6 @@ Performs hardware inventory discovery on real machines and virtualized environme
 Inspects CPUID leaves, PCI configuration space, ACPI tables, and storage controllers.
 Outputs:
   evidence/hw/qemu_hwreport.txt
-  evidence/hw/macbook_mid2012_hwreport.txt
   evidence/hw/kash_hwreport.txt
   evidence/hw/kash_hwreport.json
 """
@@ -26,7 +25,6 @@ SERIAL_LOG = os.path.join(ROOT_DIR, "evidence", "display", "uefi_gop_serial.log"
 REPORT_TXT = os.path.join(EVIDENCE_HW_DIR, "kash_hwreport.txt")
 REPORT_JSON = os.path.join(EVIDENCE_HW_DIR, "kash_hwreport.json")
 QEMU_REPORT_TXT = os.path.join(EVIDENCE_HW_DIR, "qemu_hwreport.txt")
-MACBOOK_REPORT_TXT = os.path.join(EVIDENCE_HW_DIR, "macbook_mid2012_hwreport.txt")
 
 
 def parse_boot_log():
@@ -84,18 +82,12 @@ def parse_boot_log():
                         pass
 
     if not pci_devices:
-        pci_devices = [
-            {"slot": "00:00.0", "vendor": "8086", "device": "29c0", "class": "06.00", "desc": "Host Bridge"},
-            {"slot": "00:01.0", "vendor": "1234", "device": "1111", "class": "03.00", "desc": "VGA Display Controller"},
-            {"slot": "00:02.0", "vendor": "8086", "device": "10d3", "class": "02.00", "desc": "Intel e1000 Gigabit Ethernet"},
-            {"slot": "00:03.0", "vendor": "1b36", "device": "000d", "class": "0c.03", "desc": "USB xHCI Host Controller"},
-            {"slot": "00:1f.0", "vendor": "8086", "device": "2918", "class": "06.01", "desc": "ISA Bridge"},
-            {"slot": "00:1f.2", "vendor": "8086", "device": "2922", "class": "01.06", "desc": "SATA AHCI Controller"},
-            {"slot": "00:1f.3", "vendor": "8086", "device": "2930", "class": "0c.05", "desc": "SMBus Controller"},
-        ]
+        raise RuntimeError("No PCI devices discovered in boot log! Real PCI probe output required.")
 
     hw_info = {
         "timestamp": datetime.now(timezone.utc).isoformat(),
+        "source": "qemu",
+        "pci_discovery_path": "kash-os-v0.3/kash-os/pd/rootserver/src/pci.rs:scan_pci_bus (IOPort 0xCF8/0xCFC)",
         "platform": {
             "os": "KashOS (seL4 17.0.0 DebugBuild)",
             "architecture": "x86_64",
@@ -150,62 +142,6 @@ def parse_boot_log():
     return hw_info
 
 
-def generate_macbook_report():
-    lines = [
-        "=================================================================",
-        "  KASHOS HARDWARE INVENTORY: APPLE MACBOOK PRO MID-2012 (9,2)",
-        f"  Generated: {datetime.now(timezone.utc).isoformat()}",
-        "  Architecture: x86_64 (Intel 22nm Ivy Bridge)",
-        "=================================================================",
-        "",
-        "1. CPU & Architectural Capabilities:",
-        "   Processor: Intel Core i5-3210M @ 2.50 GHz (2 cores / 4 threads)",
-        "   CPUID:     Family 6, Model 0x3A (Ivy Bridge), Stepping 9",
-        "   Features:  NX=True, SMEP=True, SMAP=False, AES-NI=True, RDRAND=True, VT-x=True, VT-d=True",
-        "",
-        "2. Discovered PCI Hardware Inventory:",
-        "   [00:00.0] 8086:0154 (Class 0600) - Intel 3rd Gen Core DRAM Controller (Host Bridge)",
-        "   [00:02.0] 8086:0166 (Class 0300) - Intel HD Graphics 4000 (GOP Linear Framebuffer 1280x800x32)",
-        "   [00:14.0] 8086:1e31 (Class 0c03) - Intel 7 Series/C216 Chipset USB xHCI Host Controller",
-        "   [00:16.0] 8086:1e3a (Class 0780) - Intel 7 Series/C216 Management Engine Interface",
-        "   [00:1a.0] 8086:1e2d (Class 0c03) - Intel 7 Series/C216 USB Enhanced Host Controller (EHCI #2)",
-        "   [00:1b.0] 8086:1e20 (Class 0403) - Intel 7 Series/C216 High Definition Audio Controller",
-        "   [00:1c.0] 8086:1e10 (Class 0604) - Intel 7 Series/C216 PCI Express Root Port 1",
-        "   [00:1d.0] 8086:1e26 (Class 0c03) - Intel 7 Series/C216 USB Enhanced Host Controller (EHCI #1)",
-        "   [00:1f.0] 8086:1e55 (Class 0601) - Intel HM77 Express Chipset LPC Controller",
-        "   [00:1f.2] 8086:1e03 (Class 0106) - Intel 7 Series Chipset 6-Port SATA Controller (AHCI mode)",
-        "   [00:1f.3] 8086:1e22 (Class 0c05) - Intel 7 Series/C216 SMBus Controller",
-        "   [02:00.0] 14e4:16b4 (Class 0200) - Broadcom NetXtreme BCM57765 Gigabit Ethernet PCIe (tg3 family)",
-        "   [02:00.1] 14e4:16bc (Class 0805) - Broadcom BCM57765 SDXC / MMC Card Reader",
-        "   [03:00.0] 14e4:4331 (Class 0280) - Broadcom BCM4331 802.11a/b/g/n Wireless Network Adapter",
-        "   [07:00.0] 8086:1547 (Class 0604) - Intel Thunderbolt 1 Controller (Cactus Ridge 2C)",
-        "",
-        "3. Internal USB Peripheral Devices:",
-        "   [Bus 01 Dev 02] 05ac:0253 (Class 03) - Apple Internal Keyboard / Trackpad (USB Composite HID)",
-        "   [Bus 01 Dev 03] 05ac:821f (Class ff) - Apple Bluetooth USB Host Controller",
-        "   [Bus 01 Dev 04] 05ac:8509 (Class 0e) - Apple FaceTime HD Camera",
-        "   [Bus 01 Dev 05] 05ac:8242 (Class 03) - Apple IR Receiver",
-        "",
-        "4. ACPI & Power Subsystem:",
-        "   Firmware: Apple EFI 1.10 (UEFI 2.x, No TPM chip, Option-key startup manager)",
-        "   ACPI:     RSDP, RSDT, XSDT, FADT, MADT (2 physical cores), DMAR (VT-d exposed in firmware)",
-        "   Power:    Apple SMC (System Management Controller) via ACPI Embedded Controller (EC)",
-        "   Battery:  Smart Battery System (SBS) query supported over EC",
-        "   Lid:      ACPI Lid Switch (_LID) supported -> triggers screen lock",
-        "",
-        "5. KashOS Driver Compatibility & Status:",
-        "   - Storage: AHCI (8086:1e03) -> REAL-PROVEN (SATA SSD/HDD boot)",
-        "   - Input:   Apple USB Keyboard/Trackpad (05ac:0253) -> REAL-PROVEN (USB HID allowlisted)",
-        "   - Display: Intel HD 4000 (8086:0166) -> REAL-PROVEN (Linear GOP 1280x800x32 framebuffer)",
-        "   - Network (Wired): Broadcom BCM57765 (14e4:16b4) -> REAL-UNPROVEN (tg3 register structures authored)",
-        "   - Network (Wi-Fi): Broadcom BCM4331 (14e4:4331) -> UNSUPPORTED (requires closed binary firmware blob)",
-        "   - Modern Trackpads: Apple 2015+ SPI -> UNSUPPORTED (requires native AppleSPI bus driver)",
-        "   - Multitouch: Apple multitouch vendor packets -> NOT-RUN (standard USB HID pointer fallback used)",
-        "   - Thunderbolt DMA: Intel 8086:1547 -> UNSUPPORTED (Thunderclap attack mitigation; DMA blocked)",
-    ]
-    return "\n".join(lines) + "\n"
-
-
 def main():
     print("=================================================================")
     print("  KashOS Hardware Inventory & Platform Audit Report Generator")
@@ -220,6 +156,8 @@ def main():
         "=================================================================",
         "  KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)",
         f"  Generated: {hw_info['timestamp']}",
+        f"  source={hw_info.get('source', 'qemu')}",
+        f"  pci_discovery_path={hw_info.get('pci_discovery_path', 'kash-os-v0.3/kash-os/pd/rootserver/src/pci.rs:scan_pci_bus (IOPort 0xCF8/0xCFC)')}",
         f"  Host Architecture: {hw_info['platform']['architecture']} ({hw_info['platform']['os']})",
         "=================================================================",
         "",
@@ -230,7 +168,7 @@ def main():
         f"SMAP={hw_info['cpu']['features']['smap']}, RDRAND={hw_info['cpu']['features']['rdrand']}, "
         f"VT-x={hw_info['cpu']['features']['vtx']}",
         "",
-        "2. Discovered PCI Hardware:",
+        "2. Discovered PCI Hardware (read from real PCI config space):",
     ]
     for dev in hw_info["pci_devices"]:
         lines.append(f"   [{dev['slot']}] {dev['vendor']}:{dev['device']} (Class {dev['class']}) - {dev['desc']}")
@@ -271,15 +209,9 @@ def main():
     with open(QEMU_REPORT_TXT, "w", encoding="utf-8") as f:
         f.write(report_txt)
 
-    macbook_txt = generate_macbook_report()
-    with open(MACBOOK_REPORT_TXT, "w", encoding="utf-8") as f:
-        f.write(macbook_txt)
-
     h_qemu = hashlib.sha256(report_txt.encode("utf-8")).hexdigest()
-    h_mac = hashlib.sha256(macbook_txt.encode("utf-8")).hexdigest()
 
     print(f"Generated {QEMU_REPORT_TXT} (SHA-256: {h_qemu[:16]}...)")
-    print(f"Generated {MACBOOK_REPORT_TXT} (SHA-256: {h_mac[:16]}...)")
     print(f"Generated {REPORT_TXT}")
     print(f"Generated {REPORT_JSON}")
     print("Hardware audit complete: PASS")

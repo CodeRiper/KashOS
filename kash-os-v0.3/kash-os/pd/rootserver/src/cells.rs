@@ -217,6 +217,30 @@ pub unsafe fn run_milestone_m8(
             badge: CELL_ID_WORK as usize,
         },
     ];
+    // Allocate a small 64 KiB Untyped for untrusted cell hostile testing (Rule 0.4)
+    let untrusted_ut_slot = *dest_slot;
+    *dest_slot += 1;
+    let ut_res = unsafe {
+        crate::syscall::sel4_untyped_retype(
+            untyped_cap,
+            0, // OBJ_UNTYPED
+            16, // 64 KiB (2^16 bytes)
+            CAP_INIT_THREAD_CNODE,
+            untrusted_ut_slot,
+            1,
+            ipc,
+        )
+    };
+    if let Err(e) = ut_res {
+        println!("[m8] untyped_retype 64KiB failed: seL4 error={}", e);
+    }
+
+    let untrusted_ioports = [crate::elf_spawn::IoPortGrant {
+        child_slot: 0x98,
+        first_port: 0x2F8,
+        last_port: 0x2FF,
+    }];
+
     let caps_untr = [
         ExtraCapGrant {
             child_slot: 1,
@@ -235,6 +259,12 @@ pub unsafe fn run_milestone_m8(
             src_cap: ep_alloc,
             rights: RIGHTS_ALL,
             badge: CELL_ID_UNTRUSTED as usize,
+        },
+        ExtraCapGrant {
+            child_slot: 0x97,
+            src_cap: untrusted_ut_slot,
+            rights: RIGHTS_ALL,
+            badge: 0,
         },
     ];
 
@@ -287,7 +317,7 @@ pub unsafe fn run_milestone_m8(
         println!("[smp] pinned work-cell tcb=#{} to core 1", work_dom.tcb);
     };
 
-    let Ok(untrusted_dom) = (unsafe {
+    let untrusted_dom = match unsafe {
         spawn_elf_domain(
             bi,
             &SpawnConfig {
@@ -296,6 +326,7 @@ pub unsafe fn run_milestone_m8(
                 fault_ep,
                 fault_badge: 0x806,
                 caps: &caps_untr,
+                ioports: &untrusted_ioports,
                 shared_frames: &surf2,
                 alloc_heap_pd: true,
                 priority: c_untr.prio,
@@ -306,8 +337,12 @@ pub unsafe fn run_milestone_m8(
             dest_slot,
             ipc,
         )
-    }) else {
-        return None;
+    } {
+        Ok(dom) => dom,
+        Err(e) => {
+            println!("[m8] spawn m8-untrusted-cell FAILED error={}", e);
+            return None;
+        }
     };
 
     // Drop rootserver's own frame aliases to cell window surfaces once mapped into ui-pd & cells

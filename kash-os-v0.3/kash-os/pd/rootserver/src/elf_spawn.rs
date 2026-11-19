@@ -1618,6 +1618,20 @@ pub unsafe fn spawn_elf_domain(
         cap_count += 1;
     }
 
+    // Mint child's own CNode cap into child_slot: 7 so child has a valid CNode capability (Rule 0.4)
+    let _ = sel4_cnode_mint(
+        cnode,
+        7,
+        cnode_bits,
+        CAP_INIT_THREAD_CNODE,
+        cnode,
+        64,
+        RIGHTS_ALL,
+        0,
+        ipc,
+    );
+    cap_count += 1;
+
     // Configure TCB CSpace, VSpace, Fault EP, and IPC Buffer simultaneously
     sel4_tcb_configure(
         tcb,

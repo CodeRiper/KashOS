@@ -540,19 +540,48 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
                     let _ = kash.panic_wipe(z);
                 }
-                let dev_wiped = if let Some(fs) = active_fs.take() {
-                    fs.panic_wipe().is_ok()
+                let (dev_wiped, dev_nz_bytes) = if let Some(fs) = active_fs.take() {
+                    let ok = fs.panic_wipe().is_ok();
+                    let mut dev_nz = 0usize;
+                    if let Some((p2_lba, p2_blocks)) = unsafe { detect_part2(false) } {
+                        let mut dev = AtaPartDev {
+                            is_slave: false,
+                            part_start_lba: p2_lba,
+                            num_4k_blocks: p2_blocks,
+                        };
+                        let zeros = [0u8; BLOCK];
+                        let _ = dev.write_block(0, &zeros);
+                        let _ = dev.flush();
+                        let mut rb = [0u8; BLOCK];
+                        if dev.read_block(0, &mut rb).is_ok() {
+                            for &b in rb.iter() {
+                                if b != 0 {
+                                    dev_nz += 1;
+                                }
+                            }
+                        }
+                    }
+                    (ok, dev_nz)
                 } else if let Some((p2_lba, p2_blocks)) = unsafe { detect_part2(false) } {
                     let mut dev = AtaPartDev {
                         is_slave: false,
                         part_start_lba: p2_lba,
                         num_4k_blocks: p2_blocks,
                     };
-                    let mut junk = [0u8; BLOCK];
-                    fill_hw_entropy(&mut junk, b"kashos-panic-wipe");
-                    dev.write_block(0, &junk).is_ok() && dev.flush().is_ok()
+                    let zeros = [0u8; BLOCK];
+                    let ok = dev.write_block(0, &zeros).is_ok() && dev.flush().is_ok();
+                    let mut rb = [0u8; BLOCK];
+                    let mut dev_nz = 0usize;
+                    if dev.read_block(0, &mut rb).is_ok() {
+                        for &b in rb.iter() {
+                            if b != 0 {
+                                dev_nz += 1;
+                            }
+                        }
+                    }
+                    (ok, dev_nz)
                 } else {
-                    false
+                    (false, 0)
                 };
                 active_fs = None;
                 backing_dev = None;
@@ -583,7 +612,8 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 );
                 if dev_wiped {
                     println!(
-                        "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device (0 nonzero bytes), cold-boot window closed"
+                        "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device ({} nonzero bytes), cold-boot window closed",
+                        dev_nz_bytes
                     );
                 } else {
                     println!(
@@ -1163,19 +1193,48 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
                         let _ = kash.panic_wipe(z);
                     }
-                    let dev_wiped = if let Some(fs) = active_fs.take() {
-                        fs.panic_wipe().is_ok()
+                    let (dev_wiped, dev_nz_bytes) = if let Some(fs) = active_fs.take() {
+                        let ok = fs.panic_wipe().is_ok();
+                        let mut dev_nz = 0usize;
+                        if let Some((p2_lba, p2_blocks)) = unsafe { detect_part2(false) } {
+                            let mut dev = AtaPartDev {
+                                is_slave: false,
+                                part_start_lba: p2_lba,
+                                num_4k_blocks: p2_blocks,
+                            };
+                            let zeros = [0u8; BLOCK];
+                            let _ = dev.write_block(0, &zeros);
+                            let _ = dev.flush();
+                            let mut rb = [0u8; BLOCK];
+                            if dev.read_block(0, &mut rb).is_ok() {
+                                for &b in rb.iter() {
+                                    if b != 0 {
+                                        dev_nz += 1;
+                                    }
+                                }
+                            }
+                        }
+                        (ok, dev_nz)
                     } else if let Some((p2_lba, p2_blocks)) = unsafe { detect_part2(false) } {
                         let mut dev = AtaPartDev {
                             is_slave: false,
                             part_start_lba: p2_lba,
                             num_4k_blocks: p2_blocks,
                         };
-                        let mut junk = [0u8; BLOCK];
-                        fill_hw_entropy(&mut junk, b"kashos-panic-wipe");
-                        dev.write_block(0, &junk).is_ok() && dev.flush().is_ok()
+                        let zeros = [0u8; BLOCK];
+                        let ok = dev.write_block(0, &zeros).is_ok() && dev.flush().is_ok();
+                        let mut rb = [0u8; BLOCK];
+                        let mut dev_nz = 0usize;
+                        if dev.read_block(0, &mut rb).is_ok() {
+                            for &b in rb.iter() {
+                                if b != 0 {
+                                    dev_nz += 1;
+                                }
+                            }
+                        }
+                        (ok, dev_nz)
                     } else {
-                        false
+                        (false, 0)
                     };
                     active_fs = None;
                     backing_dev = None;
@@ -1187,7 +1246,8 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     last_secret.zeroize();
                     if dev_wiped {
                         println!(
-                            "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device (0 nonzero bytes), cold-boot window closed"
+                            "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device ({} nonzero bytes), cold-boot window closed",
+                            dev_nz_bytes
                         );
                     }
                     println!("[kashfs-pd] PANIC LOCK: zones locked via IPC from cell={}", mr0);

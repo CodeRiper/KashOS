@@ -93,6 +93,18 @@ BANNED_PATTERNS = [
         re.compile(r'"[^"\n]*\((?:[0-9.]+|<?[0-9.]+)\s*(?:ms|MB/s|s|us)\)[^"\n]*"'),
         "Hardcoded metric literal in string (must use dynamic f-string from parsed data)",
     ),
+    (
+        re.compile(r'zeroized on device \(0 nonzero bytes\)'),
+        "Banned literal counter '(0 nonzero bytes)' in log format/string",
+    ),
+    (
+        re.compile(r'\[00:00\.0\]\s*8086:0154'),
+        "Hardcoded PCI hardware table (MacBook fake inventory)",
+    ),
+    (
+        re.compile(r'64-bit seed pool'),
+        "Banned insecure 64-bit seed pool claim for entropy fallback",
+    ),
 ]
 
 MOCK_PLACEHOLDER_RE = re.compile(r"\b(mocked|mock|placeholder)\b", re.IGNORECASE)
@@ -360,6 +372,47 @@ def check_manifest_coverage(root):
     return violations
 
 
+def check_hardware_reports(root):
+    violations = []
+    hw_dir = os.path.join(root, "evidence", "hw")
+    if not os.path.exists(hw_dir):
+        return violations
+
+    for fname in os.listdir(hw_dir):
+        if not fname.endswith(".txt"):
+            continue
+        fpath = os.path.join(hw_dir, fname)
+        with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+            content = f.read()
+
+        source_match = re.search(r"^\s*source=(qemu|baremetal|virtualbox)\b", content, re.MULTILINE)
+        if not source_match:
+            violations.append({
+                "file": os.path.join("evidence", "hw", fname),
+                "line": 1,
+                "content": content.splitlines()[0] if content else "",
+                "reason": "Hardware report missing mandatory 'source=<qemu|baremetal|virtualbox>' header line (Rule 0.2/2.1)",
+            })
+
+        if "pci_discovery_path=" not in content:
+            violations.append({
+                "file": os.path.join("evidence", "hw", fname),
+                "line": 1,
+                "content": content.splitlines()[0] if content else "",
+                "reason": "Hardware report missing mandatory 'pci_discovery_path=' citation",
+            })
+
+        if "macbook" in fname.lower():
+            if not source_match or source_match.group(1) != "baremetal":
+                violations.append({
+                    "file": os.path.join("evidence", "hw", fname),
+                    "line": 1,
+                    "content": fname,
+                    "reason": "MacBook hardware report present without baremetal source verification (Rule 0.2/2.1)",
+                })
+    return violations
+
+
 def main():
     root = os.path.abspath(".")
 
@@ -370,8 +423,9 @@ def main():
     code_violations, total_files, total_lines = check_code_files(root)
     doc_violations = check_docs(root)
     manifest_violations = check_manifest_coverage(root)
+    hw_violations = check_hardware_reports(root)
 
-    violations = code_violations + doc_violations + manifest_violations
+    violations = code_violations + doc_violations + manifest_violations + hw_violations
 
     print(f"Scanned {total_files} source/test files ({total_lines} lines) and documentation ledgers.\n")
 

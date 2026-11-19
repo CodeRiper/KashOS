@@ -5,7 +5,7 @@ tests/panic_wipe_test.py - Part S1: KashFS Device Panic-Wipe & Reboot Rejection 
 Verifies:
 1. System boots and initial unlock succeeds or reaches locked state.
 2. PS/2 F12 panic wipe triggers device crypto-erase:
-   Logs: `[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device (0 nonzero bytes), cold-boot window closed`.
+   Logs: `[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device (<computed> nonzero bytes), cold-boot window closed`.
 3. Physical raw disk image Partition 2 Block 0 is verified to contain zeroized/randomized key material (no valid header magic).
 4. System is rebooted in QEMU:
    Subsequent unlock attempt MUST FAIL because the volume master key and header slots on disk are erased.

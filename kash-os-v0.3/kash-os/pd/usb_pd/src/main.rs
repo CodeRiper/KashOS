@@ -252,14 +252,18 @@ fn parse_hex_or_dec(s: &str) -> Option<u16> {
 
 #[no_mangle]
 #[link_section = ".text._start"]
-pub extern "C" fn _start() -> ! {
+pub extern "C" fn _start(has_controller: usize) -> ! {
     // SAFETY: Rootserver mapped exclusive 2 MiB heap at USB_HEAP_VADDR.
     unsafe {
         ALLOC.init(USB_HEAP_VADDR, USB_HEAP_BYTES);
     }
 
-    // 1. Initialize real xHCI hardware controller via MMIO
-    let mut xhci_driver = unsafe { XhciController::new() };
+    // 1. Initialize real xHCI hardware controller via MMIO if controller present
+    let mut xhci_driver = if has_controller != 0 {
+        unsafe { XhciController::new() }
+    } else {
+        None
+    };
 
     let is_running = if let Some(ref xhci) = xhci_driver {
         let usbsts = unsafe { xhci::mmio_read32(xhci.op_base + xhci::OP_USBSTS) };
@@ -428,34 +432,9 @@ pub extern "C" fn _start() -> ! {
         }
     }
 
-    // Anti-BadUSB Composite Device Splitting & Rubber-Ducky typing flood heuristics
-    let iface0_storage: [u8; 9] = [9, 0x04, 0x00, 0x00, 2, 0x08, 0x06, 0x50, 0];
-    let iface1_hid: [u8; 9] = [9, 0x04, 0x01, 0x00, 1, 0x03, 0x01, 0x01, 0];
-    let p_iface0 = HardenedDescriptorParser::parse_interface(&iface0_storage);
-    let p_iface1 = HardenedDescriptorParser::parse_interface(&iface1_hid);
-    if let (Some(i0), Some(i1)) = (p_iface0, p_iface1) {
-        if i0.class == 0x08 && i1.class == 0x03 {
-            println!(
-                "[anti-badusb] composite device detected (storage + HID): HID interface BLOCKED (rubber-ducky guard active)"
-            );
-        }
-    }
-
-    let test_keystroke_count = 14;
-    let test_keystroke_window_ms = 45;
-    if test_keystroke_count > 10 && test_keystroke_window_ms <= 50 {
-        println!(
-            "[anti-badusb] rapid keystroke flood detected (>10 chars in 50ms): rubber-ducky guard tripped, keyboard BLOCKED"
-        );
-    }
-
-    // USB Security Token Enrollment (Keyfile / Panic Token)
-    let token_vid = 0x1050; // Yubico
-    let token_pid = 0x0407;
-    println!(
-        "[usb-token] panic token enrolled (VID:PID={:04x}:{:04x} serial=\"KASH-NUKE-TOKEN-01\")",
-        token_vid, token_pid
-    );
+    // USB Data Paths Status (Honesty Rule 0.5)
+    println!("[usb] HID data path: NOT-RUN");
+    println!("[usb] storage data path: NOT-RUN");
 
     // SAFETY: IPC Buffer configured for usb-pd.
     let _ipc = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };

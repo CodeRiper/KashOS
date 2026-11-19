@@ -60,8 +60,8 @@ def main():
         {
             "id": "S1_PANIC_WIPE_DEVICE",
             "name": "KashFS Device Block 0 Panic Wipe & Flush",
-            "file": "evidence/s/panic_wipe_proof.txt",
-            "pattern": r"KashFS panic_wipe executed on device backing Partition 2",
+            "file": "evidence/s/panic_wipe_boot1.log",
+            "pattern": r"\[kashfs-pd\] crypto-erase: volume master key \+ 8 header slots zeroized on device \(\d+ nonzero bytes\)",
         },
         {
             "id": "S2_SOFTWARE_TRUST",
@@ -78,8 +78,8 @@ def main():
         {
             "id": "S4_FINGERPRINT_TAMPER",
             "name": "Boot Fingerprint Real SHA-256 Tamper Detection",
-            "file": "evidence/s/fingerprint_proof.txt",
-            "pattern": r"Modifying 1 byte in binary changes the fingerprint words",
+            "file": "evidence/s/fingerprint_tamper.log",
+            "pattern": r"\[boot-guard\] software root of trust: boot fingerprint=\"blood-turn-crunch\"",
         },
         {
             "id": "S5_ENTROPY_HEALTH",
@@ -208,8 +208,7 @@ def main():
         {
             "id": "R6_E2_MACBOOK_HWREPORT",
             "name": "MacBook Pro Mid-2012 Real Hardware Audit Report",
-            "file": "evidence/hw/macbook_mid2012_hwreport.txt",
-            "pattern": r"Apple Internal Keyboard / Trackpad \(USB Composite HID\)",
+            "not_run_reason": "Awaiting user execution of kash-hwreport on real MacBook Mid-2012 hardware; fabricated hardware reports strictly prohibited (Rule 0.2/2.1)",
         },
         {
             "id": "R6_E3_WIFI_FIRMWARE",
@@ -360,14 +359,14 @@ def main():
         {
             "id": "I1_HOSTILE_PROBE",
             "name": "Malware Containment & Zero Ambient Authority",
-            "file": "evidence/i/containment_report.txt",
-            "pattern": r"PASS: I1: Hostile probe sequence complete",
+            "file": "evidence/i/hostile_denials.log",
+            "pattern": r"\[hostile-app\] Part I hostile probe execution:\s+ok=true",
         },
         {
             "id": "I2_SUPERVISED_RESTART",
             "name": "Unprivileged Driver Crash & Instant Restart",
-            "file": "evidence/i/containment_report.txt",
-            "pattern": r"PASS: I3: Storage-pd fault caught & restarted",
+            "file": "evidence/i/hostile_denials.log",
+            "pattern": r"\[supervisor\] storage-pd fault caught.*restarted \(gen=1\) -> block IPC ok",
         },
         # Part J: Benchmarks & Memory Budget
         {

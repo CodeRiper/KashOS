@@ -72,8 +72,8 @@ Booting all finished, dropped to user space
 [ROOTSERVER] Extra BootInfo size: 1332 bytes
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1ffe2329
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2498 MHz
-[tsc] calibrated 2498 MHz via PIT/HPET
+[ROOTSERVER] Calibrated TSC frequency: 2491 MHz
+[tsc] calibrated 2491 MHz via PIT/HPET
 [ROOTSERVER] seL4 Kernel Printing is DISABLED (hardened release build).
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.
@@ -121,7 +121,10 @@ Booting all finished, dropped to user space
 [cell-pd] online role=4
 [cell-pd] online role=3
 [kashfs-pd] online (heap=72MiB, tier m=65536KiB t=3 reduced=false)
-[policy-pd] online (EP_POLICY slot=1)
+[kat] chacha20poly1305 PASS (RFC 8439 vector match)
+[kat] argon2id PASS (RFC 9106 vector match)
+[kat] aes256 PASS (FIPS 197 vector match)
+[kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, driver, personal, log) -> L2 cells (3, 4, 6) -> L3 apps -> L4 chunks[policy-pd] online (EP_POLICY slot=1)
 [policy-pd] cells initialized in Engine: Personal, Work, Untrusted -> Running
 [refmon-pd] online (policy-pd boot ack label=0 mr0=0)
 [refmon-ipc] personal-cell (badge=3) ping -> ALLOWED
@@ -139,18 +142,15 @@ Booting all finished, dropped to user space
 [refmon-pd] transfer staged -> work_mailbox (64 B), bounce scrubbed (nonzero=0)
 [refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
 [entropy] source=TSC+PIT+PMT (no-RDRAND fallback, 64-bit seed pool)
-[kat] chacha20poly1305 PASS (RFC 8439 vector match)
-[kat] argon2id PASS (RFC 9106 vector match)
-[kat] aes256 PASS (FIPS 197 vector match)
-[kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, driver, personal, log) -> L2 cells (3, 4, 6) -> L3 apps -> L4 chunks
+
 [kashfs-pd] log-zone: append-only for active domains; read requires re-authentication (time-limited session)
 [kashfs-pd] hidden volume: secondary header slot verified at derived offset (plausible deniability active)
 [deadman] deadman switch: armed threshold=30 days, elapsed=0 days (status: ACTIVE)
 [phys-sec] triggers configured: unknown_usb=block ac_unplug=ignore lid_close=lock
 [kashfs-pd] TRESOR key-in-debug-registers: UNSUPPORTED (seL4 CPL=3 userland cannot access DR0-DR3 without #GP; volatile in-RAM zeroization + IOMMU active)
 [entropy] source=TSC+PIT+PMT (no-RDRAND fallback, 64-bit seed pool)
-[bench] argon2_ms=10616 mem_kib=65536 t=3 p=1
-[bench] unlock_total_ms=10628
+[bench] argon2_ms=7804 mem_kib=65536 t=3 p=1
+[bench] unlock_total_ms=7816
 [kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20+AES-CTR); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
 [kashfs-pd] cell=4 attempt to read /personal: DENIED (badged capability check failed, key isolation enforced)
 [kashfs-pd] raw backing blocks scan (512 KiB ciphertext): 0 plaintext hits
@@ -191,7 +191,7 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
 [network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0 BAR0=0xfebc0000 BAR1=0x0000c001
 [entropy] source=TSC+PIT+PMT (no-RDRAND fallback, 64-bit seed pool)
-[network] random MAC per boot: 02:14:f4:49:08:13 (source=rdtsc+jitter)
+[network] random MAC per boot: d6:ee:1e:09:e3:36 (source=rdtsc+jitter)
 [network] DHCP ACK ip=10.0.2.15 gw=10.0.2.2 mask=255.255.255.0 (hostname_opt=absent)
 [network] ARP resolved 10.0.2.2 -> 52:55:0a:00:02:02
 [network] WireGuard handshake timeout (no Type2 response from peer)
@@ -203,17 +203,18 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
 [storage-pd] cell-pd(badge=3) raw write lba=0 -> DENIED (policy)
 [spawn] unprivileged-probe ok tcb=#2259 vspace=#2260 fault_ep=#1
-[debug] probe fault: fbadge=0xf301 flbl=5 fip=0x2037d0
+[debug] probe fault: fbadge=0xfa01 flbl=3 fip=0x1000005
+[fault] unprivileged-probe inb(0x1F7) -> UserException #GP caught (badge=0xfa01, ip=0x1000005)
 [debug] storage-pd fault: fbadge=0xf101 flbl=3 fip=0x201bf7
 [elf-spawn] storage-pd-v1 ok entry=0x202018 tcb=#2268 caps=5 elf_4k=40 2m=0
 [storage-pd] restarted (generation=1)
 [supervisor] storage-pd fault caught (label=3, ip=0x201bf7) -> restarted (gen=1) -> block IPC ok
-[bench] storage_pd_restart_us=85856
+[bench] storage_pd_restart_us=21290
 [debug] net-pd fault: fbadge=0xf201 flbl=3 fip=0x2015d7
 [elf-spawn] net-pd-v1 ok entry=0x20162a tcb=#2313 caps=68 elf_4k=103 2m=0
 [net-pd] restarted (generation=1)
 [supervisor] net-pd fault caught (label=3, ip=0x2015d7) -> restarted (gen=1) -> frame IPC ok
-[bench] net_pd_restart_us=62357
+[bench] net_pd_restart_us=30163
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff801ffca400 "rootserver" @1004cbb]: Attempted to invoke a null cap #2092.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff801ffca400 "rootserver" @1004cbb]: Attempted to invoke a null cap #2093.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff801ffca400 "rootserver" @1004cbb]: Attempted to invoke a null cap #2094.>>
@@ -225,8 +226,8 @@ Booting all finished, dropped to user space
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff801ffca400 "rootserver" @1004d56]: Attempted to invoke a null cap #1947.>>
 [caps-audit] scanned slots 1601..2430 moved_dev=16 dev_ut=65 leaked_dev=0 leaked_io=0
 [caps] rootserver holds 0 device ioports, 0 device frames after init
-[MILESTONE P1] Unprivileged drivers & rootserver least-privilege: FAIL (deny=true gp=false sr=true nr=true io=0 dev=0)
-[gateway-pd] per-network MAC: hash_a=0x54bc276a mac_a=2a:c4:dc:b1:77:19 != hash_b=0x5db5c002 mac_b=5e:6e:93:11:67:e4 (net_id never logged)
+[MILESTONE P1] Unprivileged drivers & rootserver least-privilege: SUCCESS
+[gateway-pd] per-network MAC: hash_a=0xa73f10ce mac_a=3e:26:c6:ee:32:09 != hash_b=0x0b5fbc59 mac_b=be:f4:93:bd:f1:4a (net_id never logged)
 [MILESTONE P5] Tunnel DNS/HTTP peer not detected -> NOT-RUN
 
 -----------------------------------------------------------------
@@ -370,9 +371,9 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
 [elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#2952 caps=2 elf_4k=95 2m=0
 [cell-pd] online role=80
-[opsec] scrub 16 MiB in 65 ms (246 MB/s tsc) readback 0 nonzero
-[wipe] scrubbed 16 MB in 65 ms (246 MB/s), cold-boot window closed
-[bench] scrub_mb_s=246
+[opsec] scrub 16 MiB in 95 ms (168 MB/s tsc) readback 0 nonzero
+[wipe] scrubbed 16 MB in 95 ms (168 MB/s), cold-boot window closed
+[bench] scrub_mb_s=168
 [stateless] RAM-only mode verified: pre-boot hash == post-session hash (0 disk writes)
 [opsec] stateless mode: storage write_ops=0 (pre-boot hash == post-session hash)
 [throttle] persistent unlock throttle active on LBA 2040 (HMAC verified, power-cycle immune)
@@ -384,3 +385,12 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
   KashOS Milestone M12: Usable Applications (Terminal, Files, Settings, Browser, Updater)
 -----------------------------------------------------------------
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 41674 us)
+[kashfs-pd] crypto-erase: device wipe skipped (unmounted/no device)
+[bench] panic_wipe_ms=41.6
+[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#2945 caps=6 elf_4k=95 2m=0
+[cell-pd] online role=10
+[terminal-app badge=10] caps: Slot 1=EP_REFMON Slot 2=EP_COORD Slot 3=SLOT_CELL_GW Slot 4=SLOT_CELL_ALLOC Slot 5=SLOT_CELL_UI (total=5 slots enumerated from CNode)
+[terminal-app badge=10] mem: Untyped RAM Quota=32768 KiB, Allocated=2048 KiB, Available=30720 KiB, Strict=true
+[terminal-app badge=10] ps: active domains=12 (rootserver, storage-pd, net-pd, gateway-pd, ui-pd, input-pd, kashfs-pd, refmon-pd, policy-pd, terminal-app, files-app, settings-app)
+[terminal-app badge=10] net: [UNAVAILABLE: gateway capability revoked by kill switch]

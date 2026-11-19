@@ -53,6 +53,27 @@ pub fn get_invocation_stats() -> (u64, u64, u64, u64, u64, u64) {
 }
 
 static mut IOMMU_ACTIVE: bool = false;
+static mut SMP_ACTIVE: bool = false;
+
+pub fn set_smp_enabled(enabled: bool) {
+    unsafe {
+        SMP_ACTIVE = enabled;
+    }
+}
+
+pub fn is_smp_enabled() -> bool {
+    unsafe { SMP_ACTIVE }
+}
+
+#[inline(always)]
+pub fn smp_offset() -> usize {
+    if is_smp_enabled() { 1 } else { 0 }
+}
+
+#[inline(always)]
+pub fn inv_cnode_mint() -> usize {
+    21 + smp_offset()
+}
 
 pub fn set_iommu_enabled(enabled: bool) {
     unsafe {
@@ -655,7 +676,7 @@ pub unsafe fn sel4_cnode_mint(
     ipc.msg[4] = rights;
     ipc.msg[5] = badge;
 
-    let info = message_info_new(INVOCATION_CNODE_MINT, 0, 1, 6);
+    let info = message_info_new(inv_cnode_mint(), 0, 1, 6);
     let (_dest, ret_info, _mr0, _, _, _) = sel4_call(
         dest_cnode,
         info,

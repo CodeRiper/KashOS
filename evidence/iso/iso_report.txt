@@ -1,12 +1,12 @@
 =================================================================
   KASHOS PART B: HYBRID ISO & USB IMAGE AUDIT REPORT
-  Generated: 2026-11-18T10:39:06.285996+00:00
+  Generated: 2026-11-19T04:35:37.703034+00:00
   Status: PASS
 =================================================================
 
 Deliverable Artifacts:
-  dist/kashos.iso SHA-256: c698cb47cc9b4948f263e5a2e01cf8e9f40a0a755b5ab9e992809127f08396a2 (73449472 bytes)
-  dist/kashos.img SHA-256: 5549e08a54ad0d26df9f0119f43d04d5b5372beaf8611f072a4f40798dbcff1d (167772160 bytes)
+  dist/kashos.iso SHA-256: 784c5bde28e323b574e41d0e49321a22ef2e8d7831b54426b1cdefc022fcb5b2 (73449472 bytes)
+  dist/kashos.img SHA-256: 19a36b37c0a11b161a50c9d330be5e58fad747111aed1841751e72a05f38b2fc (167772160 bytes)
 
 Test Assertions & Results:
 PASS: B1: UEFI DVD-ROM boot from dist/kashos.iso (-cdrom) reached event dispatch (evidence/iso/uefi_cdrom_serial.log)

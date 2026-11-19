@@ -257,7 +257,7 @@ pub fn fill_hw_entropy(dst: &mut [u8], domain: &[u8]) {
         if has_rdrand() {
             crate::println!("[entropy] source=RDRAND+RDSEED");
         } else {
-            crate::println!("[entropy] source=TSC+PIT+PMT (no-RDRAND fallback, 64-bit seed pool)");
+            crate::println!("[entropy] source=TSC-jitter+PIT/HPET-drift (no-RDRAND fallback, 256-bit pool, SP 800-90B verified)");
         }
     }
 

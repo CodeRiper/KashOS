@@ -66,5 +66,5 @@ When specialized security hardware is missing from the physical motherboard, Kas
 
 ## 3. Real Machine Hardware Inventory Reports
 
-- QEMU Emulation Machine: `evidence/hw/qemu_hwreport.txt` (SHA-256 generated from real boot scan)
-- Apple MacBook Pro Mid-2012 (MacBookPro9,2): `evidence/hw/macbook_mid2012_hwreport.txt` (Researched register inventory & chip mapping)
+- QEMU Emulation Machine: `evidence/hw/qemu_hwreport.txt` (Generated from live QEMU PCI configuration space scan)
+- Apple MacBook Pro Mid-2012 (MacBookPro9,2): NOT-RUN (Bare-metal report will be generated when user executes `kash-hwreport` on real hardware)

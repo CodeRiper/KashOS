@@ -1,5 +1,7 @@
 {
-  "timestamp": "2026-11-18T11:05:47.199721+00:00",
+  "timestamp": "2026-11-18T12:13:00.064231+00:00",
+  "source": "qemu",
+  "pci_discovery_path": "kash-os-v0.3/kash-os/pd/rootserver/src/pci.rs:scan_pci_bus (IOPort 0xCF8/0xCFC)",
   "platform": {
     "os": "KashOS (seL4 17.0.0 DebugBuild)",
     "architecture": "x86_64",

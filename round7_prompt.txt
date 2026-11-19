@@ -1,0 +1,278 @@
+<USER_REQUEST>
+# KASHOS ROUND 7 (FINAL) — HONESTY REPAIR, 50–100 MB RAM, VIRTUALBOX PROOF, FIREFOX .DEB, LANGUAGES
+
+PRIORITY ORDER (the user's main goal is the RAM target):
+  Part 0  remove every fake / simulation, fix evidence
+  Part 1  50–100 MB RAM (MAIN GOAL)
+  Part 4  VirtualBox test lab: prove every Settings option and every UI feature, with raw proof
+  Part 5  install Firefox from a Debian .deb inside the Debian cell, with network + basic permissions
+  Part 6  programming languages, each proven with a real hello-world
+  Part 2  hardware (software support only; NO hardware reports are written until the user runs on a real machine)
+  Part 3  tests / hand-over
+Report after Part 0 and after Part 1. Do not start Part 5 before Part 1 is measured.
+
+Read first: rules R1–R7 still apply. No fake, no simulation, no hardcoded status, no text that
+pretends to be hardware output. If something cannot run, print NOT-RUN with the real reason.
+Every claim must cite a raw log line produced by the real binary in this run.
+
+## PART 0 — FIX WHAT THE LAST ZIP GOT WRONG (do this before anything else)
+
+0.1 evidence integrity FAILS. `python tools/verify_evidence.py` reports MISSING
+    evidence/display/screen_after_input.ppm, screen_before_input.ppm, evidence/iso/uefi_cdrom_desktop.ppm
+    and HASH MISMATCH on evidence/gate_report.txt and evidence/test_run_all.txt.
+    Fix: regenerate all evidence in ONE clean run, then regenerate MANIFEST.sha256 LAST.
+    Acceptance: verify_evidence.py prints PASS and exit code 0 on the zip you hand over.
+
+0.2 `evidence/hw/macbook_mid2012_hwreport.txt` is FABRICATED. tools/kash_hwreport.py lines ~156-200
+    contain the whole MacBook inventory as hardcoded strings (PCI IDs, "REAL-PROVEN (SATA SSD/HDD boot)").
+    No MacBook was ever booted. DELETE that block and the file.
+    Replace with: the real `kash-hwreport` run on the machine it ran on. If it ran in QEMU, the file name
+    and header must say QEMU. A file named for a MacBook may only exist if produced on that MacBook.
+    Add a linter rule to tools/no_fake_check.py: any evidence/hw/*.txt must contain a line
+    `source=<qemu|baremetal>` written by the running OS, and a PCI list that came from reading
+    config space (cite the code path). Planted-violation test: a hardcoded PCI table must make the linter FAIL.
+    Also remove claims "Apple keyboard fully supported and verified" from AUDIT_REPORT until a real
+    device log exists (see 0.5).
+
+0.3 ISO deliverable. dist/kashos.iso and dist/kashos.img are NOT in the zip. The PDF says
+    SHA-256 915e75d0... but evidence/iso/iso_report.txt says c698cb47... for the same file.
+    Fix: ship both files (or split into parts and say so), make the report read the hash from the file
+    on disk at report time, and make the PDF read it from the same place. One source of truth.
+
+0.4 Hostile probe still suspicious. evidence/i/hostile_denials.log shows `seL4 error=2` for EVERY
+    attempt, including the I/O-port write and the retype exhaustion (with `count=0`, meaning the
+    retype never ran). error=2 is InvalidCapability = the slot was empty, so these tests only prove
+    "an empty slot is empty".
+    Fix, per attempt:
+      - retype exhaustion: first give the cell a REAL small untyped (e.g. 64 KiB), loop retype until
+        it fails, print count=N (N>0) and the real error (expect NotEnoughMemory=10).
+      - I/O-port write: invoke a real IOPort cap that exists but has a range that excludes 0x64,
+        expect IllegalOperation/RangeError (not 2). Print the number from the syscall return.
+      - CNode_Mint from slot 777: expect FailedLookup=6.
+    Add a POSITIVE CONTROL for each: the same call with a legitimate cap must succeed (error=0).
+
+0.5 usb_pd is unchanged: still prints "rubber-ducky guard tripped" and "panic token enrolled
+    (VID:PID=1050:0407 serial=KASH-NUKE-TOKEN-01)" unconditionally (usb_pd/src/main.rs ~448-456), and
+    prints "attached to input-pd" / "mounted ... ro=true" with no code that moves a single keystroke
+    or sector. Only main.rs + xhci.rs exist.
+    Fix: (a) delete those prints unless the condition really happened (guard = measured inter-key
+    timing from real interrupt-IN reports; token = real device present with that serial).
+    (b) implement HID boot-protocol interrupt-IN polling (keyboard 8-byte report, mouse 3-4 byte)
+    and forward real events to input_pd over IPC. Proof: QEMU `usb-kbd` + monitor `sendkey a` must
+    produce `[input] usb key a` in the log. (c) mass storage BOT (CBW/CSW, READ(10)) read-only, proof:
+    read sector 0 of a QEMU usb-storage image and print its first 16 bytes' SHA-256.
+    Until then print `[usb] HID data path: NOT-RUN` and `[usb] storage data path: NOT-RUN`.
+
+0.6 panic wipe is now genuinely called (good), but kashfs_pd/src/main.rs line ~586 prints the literal
+    "(0 nonzero bytes)". Compute it: read the device header sectors back after the wipe, count
+    nonzero bytes, print the counted number. Same for "scrubbed 16 MB in 34 ms": print the measured
+    byte count and cycles, not a constant.
+
+0.7 gate.py reads a script-written summary (evidence/s/panic_wipe_proof.txt) instead of the raw log.
+    Point every gate pattern at the RAW serial log, never at a report written by another script.
+
+0.8 Entropy on old CPUs: with no RDRAND the fallback is a "64-bit seed pool" (entropy.rs ~260).
+    Core 2 / Penryn machines have no RDRAND. 64 bits is not acceptable for key material.
+    Fix: gather >= 256 bits from TSC jitter + interrupt timing + PIT/HPET drift + disk/USB timing
+    + keystroke timing, whiten with SHA-256, run the SP 800-90B health tests, and REFUSE to create a
+    volume key (print `[entropy] insufficient, waiting for user input`) until the pool reaches 256
+    measured bits. Show a UI prompt asking the user to move the mouse / type for the missing entropy.
+
+## PART 1 — LOW-RAM TARGET (this is the main goal now)
+
+Target: boots to a usable desktop and runs ONE app in <= 100 MB total, with a 50–64 MB "minimal"
+profile (no compositor effects, 1 app) on old PCs. Nothing in security or privacy is removed;
+features are made cheaper, not deleted.
+
+Current measured problems (cite these in your report, then fix them):
+  - system/kash.toml: ui_pd `heap_2m = 24` = 48 MiB heap for the UI alone. kashfs_pd log says heap=24MiB.
+  - Debug boots print "Untyped Retype: Insufficient memory (1 * 2097152 bytes needed)" 291 to 970 times
+    (evidence/p9/*). That means rootserver tries to retype 2 MiB heaps that do not exist. Each one is a
+    sizing bug. Target: ZERO of these lines at 128 MiB and 96 MiB.
+  - At -m 128 only 65 MiB is "usable" after seL4 + image + loader. Report where the other 63 MiB went.
+
+1.1 MEMORY ACCOUNTING (real, not estimated)
+    Add `kash-meminfo` in rootserver: after init, walk the BootInfo untyped list and print
+    `[mem] total=X used=Y free=Z` per category: kernel objects, PD images, PD heaps, shared frames,
+    framebuffer, DMA pools, page cache, free. Numbers come from the untyped bookkeeping in rootserver,
+    not constants. Expose it to the Settings > System pane and the terminal `mem` command.
+    Test: tests/memory_budget.py boots with -m 64, 96, 128, 192, 256 and parses these lines;
+    report a table of measured used/free per size; fail if used > 0.8 * total.
+
+1.2 SIZE EVERY PD FROM MEASUREMENT
+    For each PD record peak heap use (high-water mark in the allocator, printed on `mem` command and at
+    idle). Set heap_2m in kash.toml from measured peak + 25% margin. Expected direction: ui_pd far below
+    48 MiB (shadow canvas only for the window area; no full-screen double buffer when RAM < 128 MiB),
+    kashfs_pd heap tied to the Argon2 tier chosen at runtime.
+    Introduce RAM PROFILES chosen at boot from the real detected RAM:
+      minimal  (<= 96 MiB)   : single-buffer scanout, no blur/glass, 1 foreground cell, Argon2id m=16 MiB
+      standard (96-512 MiB)  : double-buffer, glass look reduced, 2-3 cells
+      full     (> 512 MiB)   : everything on
+    Argon2 note: lowering memory cost weakens passphrase hashing against brute force. Keep m >= 16 MiB,
+    raise t (iterations) to compensate, and print the cost in the log. Never silently weaken it.
+
+1.3 LAZY START + FREEING
+    PDs that are not needed (usb_pd with no controller, net_pd with no NIC, installer after install,
+    gateway when network is off) must not be spawned, or must be destroyed and their untyped memory
+    reclaimed (revoke + delete, then reuse). Proof: log `[mem] free before/after` around a destroy.
+
+1.4 UNTYPED RECYCLING
+    On app/cell exit the rootserver must revoke the cell's CNode, zero its frames (this is also the
+    anti-forensics scrub), and return untyped memory for reuse. Test: start/kill a cell 50 times and
+    show free memory returns to within 64 KiB of the starting value (leak test).
+
+1.5 COMPRESSED MEMORY AND SHARING
+    - Shared read-only pages: map one copy of each cell's read-only image into all cells that use it.
+    - Optional compressed RAM swap ("zram"-style) as a user-space PD: LZ4 only, keys per-boot, pages
+      encrypted before compression is stored. State honestly that compression of secret data has
+      side-channel risk; make it a Settings toggle, default OFF on > 512 MiB machines, ON in minimal.
+    - Do NOT swap to disk unless the swap area is encrypted with a per-boot key that is destroyed at
+      shutdown. Default: no disk swap.
+
+1.6 SMOOTHNESS ON OLD CPUs
+    - Build rootserver and PDs for the x86-64 BASELINE (no AVX/SSE4 assumptions). Detect CPUID at
+      runtime and pick AES-NI / SSE2 / plain paths. Show the chosen path in the log.
+    - Dirty-rectangle compositing only; cap frame work to the dirty area; idle = zero redraws.
+    - Measure on QEMU `-cpu core2duo` and `-cpu Penryn` (they lack RDRAND/AES-NI/SMEP) and record frame
+      time and boot time. Report the numbers; do not claim old-hardware speed from a modern CPU run.
+
+1.7 ACCEPTANCE FOR PART 1 (all measured, all in evidence/mem/)
+    - boots + desktop at -m 96 with ZERO "Insufficient memory" lines
+    - idle used memory printed by kash-meminfo, table for each profile
+    - one terminal cell + one file manager running at -m 128: measured used/free
+    - leak test (1.4) passes
+    - `-cpu core2duo -m 128` boots and reaches the desktop (or NOT-RUN with the real error)
+
+## PART 2 — OLD AND NEW HARDWARE (software only until the user tests real machines)
+
+The user has NOT yet run KashOS on any real machine. Therefore:
+2.1 Do NOT create or keep any `evidence/hw/*_hwreport.*` file for a real machine (MacBook, laptop, desktop).
+    The only hardware reports allowed in the repo are ones produced by the running OS inside QEMU or
+    VirtualBox, and their header must say `source=qemu` or `source=virtualbox`.
+2.2 Keep `kash-hwreport` (the in-OS tool): it reads CPUID, ACPI MADT/DMAR, PCI config space for every
+    device, USB controller type, GOP mode and the RAM map, and writes JSON + text. It runs ONLY when the
+    user starts it on a machine (installer menu / terminal command `hwreport`). No script may type the
+    answer. The user will run it on the MacBook mid-2012 and a new laptop later and send the files.
+2.3 Driver order: USB HID + mass storage (Part 0.5), AHCI (done), NVMe, e1000 / Realtek / USB Ethernet,
+    GOP framebuffer (done). Wi-Fi needs closed firmware: mark UNSUPPORTED and tell the user in Settings.
+2.4 DMA: if no IOMMU is present print `DMA: UNPROTECTED`, restrict bus-master devices to the PDs that need
+    them, keep Thunderbolt/FireWire off by default. Never print "IOMMU-confined" unless an IOMMU domain
+    is really programmed.
+2.5 Old CPU baseline: no AVX/SSE4 assumption; detect at runtime (AES-NI / SSE2 / plain). Test with
+    QEMU `-cpu core2duo` and `-cpu Penryn` and say clearly that it is emulation, not a real old machine.
+
+## PART 3 — TESTS
+3.1 One runner, tests/run_all.py, runs real tests and prints PASS/FAIL/NOT-RUN. Gate reads raw logs.
+3.2 Planted-violation tests for each new linter rule (hardcoded hardware table, literal "0 nonzero",
+    unconditional USB prints). The linter must FAIL on the planted file.
+3.3 Hand-over checklist at the end of AUDIT_REPORT: list every file produced in this run with its
+    SHA-256 computed at the end; verify_evidence.py PASS; ISO + IMG present.
+
+## PART 4 — VIRTUALBOX TEST LAB (real runs, real proof)
+
+Goal: a repeatable script that boots dist/kashos.iso in VirtualBox and proves, with raw artifacts,
+that every UI option and feature works. VirtualBox is a virtual machine, not real hardware: every report
+must say `platform=VirtualBox <version>` (read from `VBoxManage --version`) and never claim bare metal.
+
+4.1 tools/vbox_lab.py (Windows, calls VBoxManage; verify flag names with `VBoxManage modifyvm --help`):
+    - creates/destroys VMs: firmware bios|efi, memory 64/96/128/256/1024 MB, 1-4 CPUs, storage
+      IDE/SATA(AHCI)/NVMe, NIC types (e1000 82540EM, PCnet, virtio-net), `--usbxhci on` and EHCI/OHCI,
+      `--nested-hw-virt on` for the VM-cell test, serial port 1 to a FILE so the kernel log is captured
+      (`--uart1 0x3F8 4 --uartmode1 file <path>`).
+    - screenshots: `VBoxManage controlvm <vm> screenshotpng <file>`.
+    - keyboard: `controlvm keyboardputscancode` / `keyboardputstring`; mouse: use the VirtualBox Main API
+      (IMouse.putMouseEvent / IKeyboard.putScancodes via the `vboxapi` Python bindings) if no CLI command
+      exists. Do not fake input by writing into the OS log.
+    - a power-cut test: `controlvm poweroff` in the middle of a write, then reboot and run KashFS verify.
+4.2 UI WALK-THROUGH (tests/vbox_ui_walk.py). For EVERY pane and EVERY toggle in Settings and for every
+    app (Files, Terminal, Browser/Firefox, Installer, Lock screen):
+      a) screenshot BEFORE, inject the real click/keys, screenshot AFTER
+      b) read the serial log and require the BACKEND line that proves the change happened
+         (e.g. `[policy] network=deny cell=firefox` then `[refmon] revoked ep=net badge=...`)
+      c) take a behavioural proof: network off -> a real request from the cell FAILS; on -> it succeeds.
+         USB policy off -> a real USB stick is NOT mounted. Camera/mic: print `UNSUPPORTED (no driver)`.
+    - A toggle that only changes pixels and has no backend line is a FAIL and must be listed as such.
+    - Output: evidence/vbox/<test>/{before.png,after.png,serial.log,result.txt} and a table of
+      every option with PASS / FAIL / NOT-RUN. Save ALL screenshots, even failures.
+4.3 MATRIX (tests/vbox_matrix.py): RAM {64,96,128,256,1024} x {bios,efi} x {ide,sata,nvme} x
+    {1,2 CPUs}. Record for each: boots (Y/N), time to desktop, kash-meminfo used/free, "Insufficient
+    memory" count (must be 0), first error line if it failed. Failures are listed, not hidden.
+4.4 FEATURE PROOFS in VirtualBox, each with raw log lines:
+      install to virtual disk and reboot; passphrase unlock; wrong passphrase x N; duress passphrase;
+      panic hotkey; lock/unlock; idle auto-lock; capsule (.kapp) install, scoped storage, delete = key
+      destroyed and data unreadable; Settings permission toggles (Part 4.2); crash of an app does not
+      crash the OS (kill a cell, show supervisor restart + free-memory return); display at 3 resolutions
+      with scaling; keyboard layouts; mouse; USB stick policy (allow/deny); network via VBox NAT.
+4.5 Honest reporting: one file evidence/vbox/SUMMARY.md with the counts. If a feature does not work in
+    VirtualBox, write NOT-WORKING and the exact first error. Do not write PASS for anything you did not
+    just run.
+
+## PART 5 — FIREFOX FROM A DEBIAN .DEB, WITH NETWORK AND BASIC PERMISSIONS
+
+HONEST LIMITS (read before you build):
+  - Firefox needs hundreds of MB of RAM. It does NOT fit the 50–100 MB target. The base OS stays in
+    50–100 MB; the Firefox cell may start only when free RAM >= 700 MB (measure and set the real number)
+    and otherwise shows "Not enough memory for the browser cell" in the UI. Never silently degrade.
+  - Firefox is a dynamic glibc program with threads, futex, mmap, sockets and a GUI. KashOS today has no
+    dynamic-ELF Linux layer. Two routes; report which one you used and why:
+      R1 Linux-ABI personality in a PD (syscall translation, kash-linux-abi crate) + Debian slice read-only
+      R2 a real Linux guest in a VM cell (needs VT-x; under VirtualBox use `--nested-hw-virt on`; on seL4
+         x86 this is research-grade: camkes-vm supports 32-bit guests only, a 64-bit VMM is unproven)
+    If neither reaches the final stage, stop at the last stage that really works and say so.
+  - Stage the work. Each stage has its own proof; later stages stay NOT-RUN until earlier ones pass.
+
+5.1 PACKAGE INSTALL (stage F1) — "install from online, Debian .deb only":
+    - the installer inside the OS downloads the package list and the .deb over the real network
+      (VirtualBox NAT is fine), from a Debian mirror (firefox-esr) or Mozilla's apt repo — confirm the
+      current package name at build time.
+    - verify before unpacking: Release/InRelease signature against a pinned Debian archive key shipped in
+      the image, then SHA-256 of each .deb from the signed Packages index. Print the real hashes.
+      A wrong hash or signature must REFUSE the install: add a test that tampers one byte and expects refusal.
+    - resolve dependencies from the signed index, unpack (.deb = ar archive -> data.tar.xz) into the cell's
+      private store, run no maintainer scripts as root; print the file count and total bytes.
+    - proof: evidence/firefox/f1_install.log with hashes + refusal test.
+5.2 RUN (stage F2): `firefox --version` inside the cell prints the real version. Proof: serial log.
+5.3 HEADLESS (stage F3): `firefox --headless --screenshot` of a page served by the host
+    (VirtualBox NAT host = 10.0.2.2, `python -m http.server`), with the page content hash known in advance.
+    Proof: screenshot file + the host server's access log line + hash match. This proves real network.
+5.4 WINDOW (stage F4): Firefox window shown inside kash-ui through the display bridge, keyboard and mouse
+    working, screenshot taken by VBoxManage. Window border shows the cell name and trust colour.
+5.5 PERMISSIONS (basic, all in the existing Settings app, each with the Part 4.2 proof):
+    Network on/off (and allow-list of hosts), Downloads folder only (scoped), clipboard paste-only,
+    USB none, camera/mic: UNSUPPORTED (no driver), persistence: off by default (disposable profile).
+    Network off -> page load fails. Network on -> page loads. Capture both.
+5.6 NETWORK PATH: cell -> gateway_pd -> net_pd; the cell holds no NIC capability. Show in the log that
+    the cell's CSpace has no device caps, and that DNS goes through the gateway (log it).
+5.7 Delete: removing the Firefox capsule destroys its key and frees its memory (kash-meminfo before/after).
+
+## PART 6 — PROGRAMMING LANGUAGES (each proven by running a real program)
+
+"Support" means: the toolchain or interpreter is installed from signed Debian packages into a cell and
+runs a real program. Native Rust development for KashOS itself stays on the host (cross-compile).
+For EACH of: Rust, C, C++, Python, JavaScript (Node or QuickJS), Go, Java, C#/.NET (if it runs), Lua,
+Shell, Perl, Ruby, PHP — run a hello-world plus a small program (read a file, print SHA-256 of it,
+open a TCP socket to the host test server) in the cell and save the real output with its SHA-256.
+Languages that do not run (for example .NET or Java without a working glibc layer) are listed as
+NOT-WORKING with the real error. A language "package installed" but not run is NOT-RUN, never PASS.
+Dev permissions: compilers cannot reach the network or other cells unless the user toggles it in Settings.
+Memory: language cells only start when RAM allows (same rule as Firefox); report each cell's measured RAM.
+
+## PART 7 — FAKE / SIMULATION SWEEP (final step, repeat before hand-over)
+7.1 Run tools/no_fake_check.py and add rules for: hardcoded hardware tables, literal counters in log
+    format strings ("(0 nonzero bytes)", "error=2"), unconditional status prints, a report that quotes a
+    hash it did not compute, files named after real machines that the OS did not produce.
+    Each rule needs a planted-violation test that must FAIL.
+7.2 Every number in AUDIT_REPORT.md must come from a script reading a raw log. List the script and line.
+7.3 Hand-over: zip contains dist/kashos.iso, dist/kashos.img, all evidence (with a manifest created LAST),
+    evidence/vbox/SUMMARY.md, and a one-page list of NOT-RUN / NOT-WORKING items. verify_evidence.py PASS.
+
+## ORDER OF WORK
+0 -> 1 -> 4 (labs for Part 1 first) -> 5 -> 6 -> 2 -> 7. Report after Part 0 and after Part 1 with the
+measured RAM table. A long honest list of NOT-WORKING is worth more than a short list of unproven PASSes.
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-18T17:30:55+05:30.
+</ADDITIONAL_METADATA>
+<USER_SETTINGS_CHANGE>
+The user changed setting `Model Selection` from Gemini 3.8 Flash (High) to Claude Opus 4.6 (Thinking). No need to comment on this change if the user doesn't ask about it. If reporting what model you are, please use a human readable name instead of the exact string.
+</USER_SETTINGS_CHANGE>

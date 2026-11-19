@@ -5,7 +5,7 @@
     "version": "0.3.0",
     "architecture": "x86_64",
     "kernel": "seL4 17.0.0 + local patches, not the formally verified configuration",
-    "reproducible_timestamp": "2026-11-18T11:00:16.425624+00:00",
+    "reproducible_timestamp": "2026-11-19T04:28:18.329813+00:00",
     "distribution_modes": [
       "LIVE (RAM-only, zero disk writes, completely non-persistent)",
       "INSTALL (Guided encrypted installer, user-typed confirmation)"
@@ -16,7 +16,7 @@
       "file": "dist/kashos.iso",
       "format": "ISO 9660 + El Torito Hybrid ISO",
       "size_bytes": 73449472,
-      "sha256": "394d7b125ff6bf32434650838a69238b1bd64e77deff8de708c92b7749d2e28b",
+      "sha256": "784c5bde28e323b574e41d0e49321a22ef2e8d7831b54426b1cdefc022fcb5b2",
       "boot_targets": [
         "UEFI (OVMF / Physical PC / Apple EFI)",
         "BIOS (SeaBIOS / CSM)"
@@ -26,7 +26,7 @@
       "file": "dist/kashos.img",
       "format": "Raw USB Disk Image (GPT + Protective MBR)",
       "size_bytes": 167772160,
-      "sha256": "3633aef2f4308741902cba003b6561b67cceff87cdd0b66f3ce2dac7df04b83f",
+      "sha256": "19a36b37c0a11b161a50c9d330be5e58fad747111aed1841751e72a05f38b2fc",
       "boot_targets": [
         "Direct USB write (dd) for UEFI and PC/MacBook boot"
       ]
@@ -50,8 +50,8 @@
     {
       "name": "rootserver.elf",
       "role": "seL4 Initial Root Task & PD Orchestrator",
-      "size_bytes": 5702144,
-      "sha256": "6560da1b3f50743c6afc7a8fe943d480ae1b2f70af26f6ed9eb807096bdb017d",
+      "size_bytes": 5710336,
+      "sha256": "f57adb4729451becff7aea61a9ae33bca77daa16918087740643368ddd165b38",
       "license": "MIT/Apache-2.0"
     }
   ],

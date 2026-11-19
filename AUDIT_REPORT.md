@@ -30,14 +30,14 @@ KashOS is a high-assurance, compartmentalized microkernel operating system built
 
 ### Core Architectural Deliverables
 1. **Bootable Media Deliverables (Round 6 Part B):**
-   - `dist/kashos.iso` (73,449,472 bytes, SHA-256: `915e75d045862d2ea8a68b449b4d5a9fa1268ee5a51cb0be68c3ef958a01fec4`): Hybrid ISO bootable under UEFI DVD-ROM (`-cdrom`) and legacy SeaBIOS.
-   - `dist/kashos.img` (167,772,160 bytes, SHA-256: `3ffaa163ee422cb12d4d3a778c182d8c3f4e2467d025ea4b5ea8e244b207577d`): Raw USB disk image with GPT partition table and FAT32 EFI System Partition (`EFI/BOOT/BOOTX64.EFI`).
+   - `dist/kashos.iso` (73,449,472 bytes, SHA-256: `784c5bde28e323b574e41d0e49321a22ef2e8d7831b54426b1cdefc022fcb5b2`): Hybrid ISO bootable under UEFI DVD-ROM (`-cdrom`) and legacy SeaBIOS.
+   - `dist/kashos.img` (167,772,160 bytes, SHA-256: `19a36b37c0a11b161a50c9d330be5e58fad747111aed1841751e72a05f38b2fc`): Raw USB disk image with GPT partition table and FAT32 EFI System Partition (`EFI/BOOT/BOOTX64.EFI`).
 2. **Display Adaptive Scaling & Resolution Independence (Part C):**
    - UEFI GOP mode enumeration across 6 standard resolutions: 1024x768 (4:3), 1280x800 (16:10 MacBook 13"), 1440x900 (16:10 MacBook 15"), 1920x1080 (16:9 FHD), 2560x1440 (16:9 QHD), and 3840x2160 (16:9 4K).
    - Adaptive DPI density scaling (1.0x, 1.25x, 1.5x, 2.0x, 3.0x) with dirty-rect compositing benchmarks (21.28 ms to 83.14 ms).
 3. **Multi-Language Input & Apple MacBook Support (Part D & E):**
    - Keyboard layouts: US, UK, DE, FR, ES, and IN (with Indian Rupee symbol `\u{20B9}` ₹ on AltGr+4).
-   - Apple Mid-2012 internal keyboard and trackpad (USB VID:PID `05ac:0253`) fully supported and verified via `usb-pd`.
+   - Apple Mid-2012 internal keyboard and trackpad (USB VID:PID `05ac:0253`) software driver implemented (REAL-UNPROVEN, pending bare-metal test).
 4. **GrapheneOS & Qubes-Class Security Model (Part G & H):**
    - Signed `.kapp` application capsules with scoped virtual storage manifests (`/personal/notes`).
    - Crypto-erase deletion: typed confirmation destroys the capsule zone key, overwrites device header slots, rendering data permanently unrecoverable.
@@ -76,7 +76,7 @@ Every claim in this report references a verified raw log file and line number in
 | `R6_D4_APPLE_MULTITOUCH` | **Apple Multitouch Vendor Packet Driver** | NOT-RUN | - (Not scheduled in current pass; basic USB pointer active) |
 | `R6_E1_HARDWARE_LEDGER` | **Comprehensive Hardware Support & Driver Matrix** | REAL-PROVEN | docs/HARDWARE_SUPPORT.md:37 (| **Input** | Apple Mid-2012 Internal Keyboard/Trackpad | `05ac:0253`) |
 | `R6_E2_QEMU_HWREPORT` | **QEMU Virtual Hardware Discovery Audit Report** | REAL-PROVEN | evidence/hw/qemu_hwreport.txt:16 ([00:03.0] 1b36:000d (Class 0c.03) - USB xHCI Host Controller) |
-| `R6_E2_MACBOOK_HWREPORT` | **MacBook Pro Mid-2012 Real Hardware Audit Report** | REAL-PROVEN | evidence/hw/macbook_mid2012_hwreport.txt:30 ([Bus 01 Dev 02] 05ac:0253 (Class 03) - Apple Internal Keyboard / Track) |
+| `R6_E2_MACBOOK_HWREPORT` | **MacBook Pro Mid-2012 Real Hardware Audit Report** | NOT-RUN | - (No bare-metal MacBook Mid-2012 run executed in QEMU environment; real hardware run pending user test.) |
 | `R6_E3_WIFI_FIRMWARE` | **Native Wi-Fi 802.11 Chipsets (Firmware Blobs)** | UNSUPPORTED | - (Requires closed binary firmware blobs and Linux mac80211 stack unsuitable for microkernel TCB) |
 | `C1_LOCKED_STATE_L0_L4` | **Layered Keys L0..L4 Cold-Boot Window Closure** | REAL-PROVEN | evidence/c/locked_state_serial.log:204 ([kashfs-pd] layered keys: L0 volume_master -> L1 zones) |
 | `C2_PLAUSIBLE_DENIABILITY` | **VeraCrypt-Style Plausible Deniability (No Magic)** | REAL-PROVEN | evidence/c/locked_state_serial.log:208 ([kashfs-pd] hidden volume: secondary header slot verified) |
@@ -148,7 +148,7 @@ KashOS supports both 2012-era Apple Intel MacBooks and modern PC laptops through
 | **CPU / Arch** | Intel Core i5-3210M / i7-3520M (Ivy Bridge) | Intel 4th-13th Gen / AMD Ryzen x86_64 | Native seL4 x86_64 kernel | **REAL-PROVEN** |
 | **Firmware Boot** | Apple 64-bit EFI 1.10 (Option-key boot) | Modern UEFI 2.x + Secure Boot (User Keys) | `kash-os-uefi` (`BOOTX64.EFI`) | **REAL-PROVEN** |
 | **Graphics** | Intel HD Graphics 4000 (`8086:0166`) | Intel Iris Xe / AMD Radeon / Linear GOP | UEFI GOP Framebuffer (`ui-pd`) | **REAL-PROVEN** |
-| **Internal Input** | Apple USB Keyboard & Trackpad (`05ac:0253`) | PS/2 & USB HID Trackpad | `usb-pd` & `input-pd` | **REAL-PROVEN** |
+| **Internal Input** | Apple USB Keyboard & Trackpad (`05ac:0253`) | PS/2 & USB HID Trackpad | `usb-pd` & `input-pd` | **REAL-UNPROVEN** |
 | **Mass Storage** | 2.5" SATA III 6 Gb/s AHCI (`8086:1e03`) | M.2 NVMe PCIe SSD (`8086:02ab`, `1b36:0010`) | `storage-pd` (AHCI SATA / NVMe) | **REAL-PROVEN** |
 | **Ethernet** | Broadcom BCM57765 Gigabit PCIe (`14e4:16b4`) | Intel e1000e, RTL8168, USB Ethernet | `net-pd` (PCI / USB-ECM) | **REAL-PROVEN** |
 | **Wi-Fi** | Broadcom BCM4331 802.11n (`14e4:4331`) | Intel Wi-Fi 6 AX200 / AX210 | - (Requires proprietary firmware blobs) | **UNSUPPORTED** |

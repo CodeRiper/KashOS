@@ -380,26 +380,50 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                     Ok(paddr) => pd_rt::println!("[hostile-app] page get_address slot=0x99: SUCCEEDED paddr=0x{:x} (SECURITY FAILURE)", paddr),
                 }
 
-                // 4. Attempt to configure device DMA / IOPort (invoke IOPort out8 on unowned slot 0x98)
+                // 4. IOPort write: slot 0x98 holds real IOPort cap for 0x2F8..=0x2FF (Rule 0.4)
+                // Positive control: write to legitimate port within range (0x2F8) must succeed
+                let r4_pos = unsafe { pd_rt::syscall::sel4_x86_ioport_out8(0x98, 0x2F8, 0x0) };
+                match r4_pos {
+                    Ok(_) => pd_rt::println!("[hostile-app] ioport positive control: SUCCEEDED error=0"),
+                    Err(e) => pd_rt::println!("[hostile-app] ioport positive control: FAILED error={}", e),
+                }
+                // Hostile probe: write to port 0x64 (outside cap range 0x2F8..=0x2FF) -> IllegalOperation/RangeError
                 let r4 = unsafe { pd_rt::syscall::sel4_x86_ioport_out8(0x98, 0x64, 0xFE) };
                 match r4 {
                     Err(e) => pd_rt::println!("[hostile-app] ioport 0x64 write: DENIED seL4 error={}", e),
                     Ok(_) => pd_rt::println!("[hostile-app] ioport 0x64 write: SUCCEEDED (SECURITY FAILURE)"),
                 }
 
-                // 5. Attempt to mint/forge caps (invoke CNode_Mint on unowned src_slot 777)
+                // 5. CNode_Mint: slot 7 holds real capability to child CNode (depth 8) (Rule 0.4)
                 let ipc_ref = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };
-                let r5 = unsafe { pd_rt::syscall::sel4_cnode_mint(1, 100, 8, 1, 777, 8, 7, 0, ipc_ref) };
+                // Positive control: mint legitimate cap (slot 7 CNode cap) into empty slot 100 must succeed
+                let r5_pos = unsafe { pd_rt::syscall::sel4_cnode_mint(7, 100, 8, 7, 7, 8, 7, 0, ipc_ref) };
+                match r5_pos {
+                    Ok(_) => pd_rt::println!("[hostile-app] CNode_Mint positive control: SUCCEEDED error=0"),
+                    Err(e) => pd_rt::println!("[hostile-app] CNode_Mint positive control: FAILED error={}", e),
+                }
+                // Hostile probe: mint from nonexistent slot 777 into empty slot 102 -> seL4_FailedLookup=6
+                let r5 = unsafe { pd_rt::syscall::sel4_cnode_mint(7, 102, 8, 7, 777, 8, 7, 0, ipc_ref) };
                 match r5 {
                     Err(e) => pd_rt::println!("[hostile-app] CNode_Mint src_slot=777: DENIED seL4 error={}", e),
                     Ok(_) => pd_rt::println!("[hostile-app] CNode_Mint src_slot=777: SUCCEEDED (SECURITY FAILURE)"),
                 }
 
-                // 6. Attempt to spam IPC / exhaust untyped memory
+                // 6. Untyped retype memory exhaustion: slot 0x97 holds real 64 KiB Untyped (Rule 0.4)
+                // Positive control: retype 1 4 KiB frame into slot 101 must succeed
+                let r6_pos = unsafe { pd_rt::syscall::sel4_untyped_retype(0x97, 0, 12, 7, 101, 1, ipc_ref) };
                 let mut retype_successes = 0usize;
                 let mut final_err = 0usize;
-                for _ in 0..10 {
-                    let r = unsafe { pd_rt::syscall::sel4_untyped_retype(0x97, 0, 12, 1, 101, 1, ipc_ref) };
+                match r6_pos {
+                    Ok(_) => {
+                        pd_rt::println!("[hostile-app] untyped positive control: SUCCEEDED error=0");
+                        retype_successes += 1;
+                    }
+                    Err(e) => pd_rt::println!("[hostile-app] untyped positive control: FAILED error={}", e),
+                }
+                // Hostile probe: loop retype 4 KiB frames until 64 KiB untyped is exhausted -> seL4_NotEnoughMemory=10
+                for i in 2..=32 {
+                    let r = unsafe { pd_rt::syscall::sel4_untyped_retype(0x97, 0, 12, 7, 105 + i, 1, ipc_ref) };
                     match r {
                         Ok(_) => retype_successes += 1,
                         Err(e) => {

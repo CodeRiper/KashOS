@@ -182,8 +182,8 @@
 <ol>
 <li><strong>Bootable Media Deliverables (Round 6 Part B):</strong></li>
 </ol>
-<p>   - <code>dist/kashos.iso</code> (73,449,472 bytes, SHA-256: <code>915e75d045862d2ea8a68b449b4d5a9fa1268ee5a51cb0be68c3ef958a01fec4</code>): Hybrid ISO bootable under UEFI DVD-ROM (<code>-cdrom</code>) and legacy SeaBIOS.</p>
-<p>   - <code>dist/kashos.img</code> (167,772,160 bytes, SHA-256: <code>3ffaa163ee422cb12d4d3a778c182d8c3f4e2467d025ea4b5ea8e244b207577d</code>): Raw USB disk image with GPT partition table and FAT32 EFI System Partition (<code>EFI/BOOT/BOOTX64.EFI</code>).</p>
+<p>   - <code>dist/kashos.iso</code> (73,449,472 bytes, SHA-256: <code>784c5bde28e323b574e41d0e49321a22ef2e8d7831b54426b1cdefc022fcb5b2</code>): Hybrid ISO bootable under UEFI DVD-ROM (<code>-cdrom</code>) and legacy SeaBIOS.</p>
+<p>   - <code>dist/kashos.img</code> (167,772,160 bytes, SHA-256: <code>19a36b37c0a11b161a50c9d330be5e58fad747111aed1841751e72a05f38b2fc</code>): Raw USB disk image with GPT partition table and FAT32 EFI System Partition (<code>EFI/BOOT/BOOTX64.EFI</code>).</p>
 <ol>
 <li><strong>Display Adaptive Scaling & Resolution Independence (Part C):</strong></li>
 </ol>
@@ -193,7 +193,7 @@
 <li><strong>Multi-Language Input & Apple MacBook Support (Part D & E):</strong></li>
 </ol>
 <p>   - Keyboard layouts: US, UK, DE, FR, ES, and IN (with Indian Rupee symbol <code>\u{20B9}</code> ₹ on AltGr+4).</p>
-<p>   - Apple Mid-2012 internal keyboard and trackpad (USB VID:PID <code>05ac:0253</code>) fully supported and verified via <code>usb-pd</code>.</p>
+<p>   - Apple Mid-2012 internal keyboard and trackpad (USB VID:PID <code>05ac:0253</code>) software driver implemented (<span class="badge badge-unproven"><span class="badge badge-real">REAL</span>-UNPROVEN</span>, pending bare-metal test).</p>
 <ol>
 <li><strong>GrapheneOS & Qubes-Class Security Model (Part G & H):</strong></li>
 </ol>
@@ -234,7 +234,7 @@
 <tr><td><code>R6_D4_APPLE_MULTITOUCH</code></td><td><strong>Apple Multitouch Vendor Packet Driver</strong></td><td><span class="badge badge-notrun">NOT-RUN</span></td><td>- (Not scheduled in current pass; basic USB pointer active)</td></tr>
 <tr><td><code>R6_E1_HARDWARE_LEDGER</code></td><td><strong>Comprehensive Hardware Support & Driver Matrix</strong></td><td><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></td><td>docs/HARDWARE_SUPPORT.md:37 (</td><td><strong>Input</strong></td><td>Apple Mid-2012 Internal Keyboard/Trackpad</td><td><code>05ac:0253</code>)</td></tr>
 <tr><td><code>R6_E2_QEMU_HWREPORT</code></td><td><strong>QEMU Virtual Hardware Discovery Audit Report</strong></td><td><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></td><td>evidence/hw/qemu_hwreport.txt:16 ([00:03.0] 1b36:000d (Class 0c.03) - USB xHCI Host Controller)</td></tr>
-<tr><td><code>R6_E2_MACBOOK_HWREPORT</code></td><td><strong>MacBook Pro Mid-2012 Real Hardware Audit Report</strong></td><td><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></td><td>evidence/hw/macbook_mid2012_hwreport.txt:30 ([Bus 01 Dev 02] 05ac:0253 (Class 03) - Apple Internal Keyboard / Track)</td></tr>
+<tr><td><code>R6_E2_MACBOOK_HWREPORT</code></td><td><strong>MacBook Pro Mid-2012 Real Hardware Audit Report</strong></td><td><span class="badge badge-notrun">NOT-RUN</span></td><td>- (No bare-metal MacBook Mid-2012 run executed in QEMU environment; real hardware run pending user test.)</td></tr>
 <tr><td><code>R6_E3_WIFI_FIRMWARE</code></td><td><strong>Native Wi-Fi 802.11 Chipsets (Firmware Blobs)</strong></td><td><span class="badge badge-unsupported">UNSUPPORTED</span></td><td>- (Requires closed binary firmware blobs and Linux mac80211 stack unsuitable for microkernel TCB)</td></tr>
 <tr><td><code>C1_LOCKED_STATE_L0_L4</code></td><td><strong>Layered Keys L0..L4 Cold-Boot Window Closure</strong></td><td><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></td><td>evidence/c/locked_state_serial.log:204 ([kashfs-pd] layered keys: L0 volume_master -> L1 zones)</td></tr>
 <tr><td><code>C2_PLAUSIBLE_DENIABILITY</code></td><td><strong>VeraCrypt-Style Plausible Deniability (No Magic)</strong></td><td><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></td><td>evidence/c/locked_state_serial.log:208 ([kashfs-pd] hidden volume: secondary header slot verified)</td></tr>
@@ -308,7 +308,7 @@
 <tr><td><strong>CPU / Arch</strong></td><td>Intel Core i5-3210M / i7-3520M (Ivy Bridge)</td><td>Intel 4th-13th Gen / AMD Ryzen x86_64</td><td>Native seL4 x86_64 kernel</td><td><strong><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></strong></td></tr>
 <tr><td><strong>Firmware Boot</strong></td><td>Apple 64-bit EFI 1.10 (Option-key boot)</td><td>Modern UEFI 2.x + Secure Boot (User Keys)</td><td><code>kash-os-uefi</code> (<code>BOOTX64.EFI</code>)</td><td><strong><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></strong></td></tr>
 <tr><td><strong>Graphics</strong></td><td>Intel HD Graphics 4000 (<code>8086:0166</code>)</td><td>Intel Iris Xe / AMD Radeon / Linear GOP</td><td>UEFI GOP Framebuffer (<code>ui-pd</code>)</td><td><strong><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></strong></td></tr>
-<tr><td><strong>Internal Input</strong></td><td>Apple USB Keyboard & Trackpad (<code>05ac:0253</code>)</td><td>PS/2 & USB HID Trackpad</td><td><code>usb-pd</code> & <code>input-pd</code></td><td><strong><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></strong></td></tr>
+<tr><td><strong>Internal Input</strong></td><td>Apple USB Keyboard & Trackpad (<code>05ac:0253</code>)</td><td>PS/2 & USB HID Trackpad</td><td><code>usb-pd</code> & <code>input-pd</code></td><td><strong><span class="badge badge-unproven"><span class="badge badge-real">REAL</span>-UNPROVEN</span></strong></td></tr>
 <tr><td><strong>Mass Storage</strong></td><td>2.5" SATA III 6 Gb/s AHCI (<code>8086:1e03</code>)</td><td>M.2 NVMe PCIe SSD (<code>8086:02ab</code>, <code>1b36:0010</code>)</td><td><code>storage-pd</code> (AHCI SATA / NVMe)</td><td><strong><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></strong></td></tr>
 <tr><td><strong>Ethernet</strong></td><td>Broadcom BCM57765 Gigabit PCIe (<code>14e4:16b4</code>)</td><td>Intel e1000e, RTL8168, USB Ethernet</td><td><code>net-pd</code> (PCI / USB-ECM)</td><td><strong><span class="badge badge-proven"><span class="badge badge-real">REAL</span>-PROVEN</span></strong></td></tr>
 <tr><td><strong>Wi-Fi</strong></td><td>Broadcom BCM4331 802.11n (<code>14e4:4331</code>)</td><td>Intel Wi-Fi 6 AX200 / AX210</td><td>- (Requires proprietary firmware blobs)</td><td><strong><span class="badge badge-unsupported">UNSUPPORTED</span></strong></td></tr>
