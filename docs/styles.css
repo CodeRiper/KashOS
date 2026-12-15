@@ -93,6 +93,10 @@ code, pre, .mono {
   font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+p code, li code, td code {
+  white-space: nowrap;
+}
+
 a { color: inherit; text-decoration: none; }
 
 /* Scroll Progress Bar */
@@ -131,9 +135,11 @@ a { color: inherit; text-decoration: none; }
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .brand-mark {
@@ -153,15 +159,16 @@ a { color: inherit; text-decoration: none; }
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 4px;
+  flex-wrap: nowrap;
 }
 
 .nav-links a {
-  padding: 8px 13px;
+  padding: 7px 10px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
   color: var(--ink-muted);
   transition: all 0.25s ease;
 }
@@ -185,10 +192,12 @@ a { color: inherit; text-decoration: none; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 22px;
+  padding: 11px 18px;
   border-radius: 18px;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
   border: none;
   cursor: pointer;
   transition: transform 0.22s cubic-bezier(.22,.61,.36,1), box-shadow 0.22s ease;
@@ -831,8 +840,8 @@ th { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: 
 /* Release Download Cards */
 .dl-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 22px;
 }
 
 .dl-card {

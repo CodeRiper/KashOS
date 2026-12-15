@@ -104,7 +104,7 @@
         }
       });
     },
-    { threshold: 0.14 }
+    { threshold: 0.05, rootMargin: "0px 0px -20px 0px" }
   );
 
   document.querySelectorAll(".reveal").forEach((el) => revealObs.observe(el));
