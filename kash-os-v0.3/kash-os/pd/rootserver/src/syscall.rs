@@ -17,22 +17,26 @@ static mut IOMMU_ACTIVE: bool = false;
 static mut SMP_ACTIVE: bool = false;
 
 pub fn set_iommu_enabled(enabled: bool) {
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
     unsafe {
         IOMMU_ACTIVE = enabled;
     }
 }
 
 pub fn is_iommu_enabled() -> bool {
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
     unsafe { IOMMU_ACTIVE }
 }
 
 pub fn set_smp_enabled(enabled: bool) {
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
     unsafe {
         SMP_ACTIVE = enabled;
     }
 }
 
 pub fn is_smp_enabled() -> bool {
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
     unsafe { SMP_ACTIVE }
 }
 
@@ -317,6 +321,7 @@ pub fn print_syscall_meter_table() {
 static mut SYSCALL_SAVED_RSP: usize = 0;
 
 /// Invoke a capability via seL4_SysCall (-1) per x86_64 seL4 ABI.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_syscall`.
 #[inline(always)]
 pub unsafe fn sel4_syscall(
     dest: usize,
@@ -357,6 +362,7 @@ pub unsafe fn sel4_syscall(
 }
 
 /// Send an IPC message via seL4_SysSend (-3).
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_send`.
 #[inline(always)]
 pub unsafe fn sel4_send(
     dest: usize,
@@ -388,6 +394,7 @@ pub unsafe fn sel4_send(
 }
 
 /// Reply to a waiting IPC client via seL4_SysReply (-6).
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_reply`.
 #[inline(always)]
 pub unsafe fn sel4_reply(
     info: usize,
@@ -417,6 +424,7 @@ pub unsafe fn sel4_reply(
 }
 
 /// Wait/receive/reply atomic IPC via `seL4_SysReplyRecv` (`-2`).
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_reply_recv`.
 #[inline(always)]
 pub unsafe fn sel4_reply_recv(
     src: usize,
@@ -457,6 +465,7 @@ pub unsafe fn sel4_reply_recv(
 }
 
 /// Receive an IPC message or fault notification via seL4_SysRecv (-5).
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_recv`.
 #[inline(always)]
 pub unsafe fn sel4_recv(
     src: usize,
@@ -491,7 +500,18 @@ pub unsafe fn sel4_recv(
     (out_badge, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
 }
 
+#[inline(always)]
+fn sel4_ret_err(ret_info: usize, mr0: usize) -> usize {
+    let lbl = message_info_label(ret_info);
+    if lbl != 0 {
+        lbl
+    } else {
+        mr0
+    }
+}
+
 /// Perform `seL4_Untyped_Retype` on an untyped memory capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_untyped_retype`.
 pub unsafe fn sel4_untyped_retype(
     untyped_cap: usize,
     obj_type: usize,
@@ -520,11 +540,12 @@ pub unsafe fn sel4_untyped_retype(
     if err_label == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Set thread execution priority.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_priority`.
 pub unsafe fn sel4_tcb_set_priority(
     tcb_cap: usize,
     authority: usize,
@@ -544,11 +565,12 @@ pub unsafe fn sel4_tcb_set_priority(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Set thread core affinity in SMP configuration.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_affinity`.
 pub unsafe fn sel4_tcb_set_affinity(
     tcb_cap: usize,
     affinity: usize,
@@ -566,11 +588,12 @@ pub unsafe fn sel4_tcb_set_affinity(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Copy a capability from `src_root[src_index]` into `dest_cnode[dest_index]`.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_copy`.
 pub unsafe fn sel4_cnode_copy(
     dest_cnode: usize,
     dest_index: usize,
@@ -597,11 +620,12 @@ pub unsafe fn sel4_cnode_copy(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Mint a badged capability from `src_root[src_index]` into `dest_cnode[dest_index]`.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_mint`.
 pub unsafe fn sel4_cnode_mint(
     dest_cnode: usize,
     dest_index: usize,
@@ -630,11 +654,12 @@ pub unsafe fn sel4_cnode_mint(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Move a capability from `src_root[src_index]` into `dest_cnode[dest_index]`, leaving `src_root[src_index]` empty.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_move`.
 pub unsafe fn sel4_cnode_move(
     dest_cnode: usize,
     dest_index: usize,
@@ -657,11 +682,12 @@ pub unsafe fn sel4_cnode_move(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Revoke all child capabilities derived from `cnode[index]`.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_revoke`.
 pub unsafe fn sel4_cnode_revoke(
     cnode: usize,
     index: usize,
@@ -672,11 +698,12 @@ pub unsafe fn sel4_cnode_revoke(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Delete capability at `cnode[index]`.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_delete`.
 pub unsafe fn sel4_cnode_delete(
     cnode: usize,
     index: usize,
@@ -687,11 +714,12 @@ pub unsafe fn sel4_cnode_delete(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Assign a PML4 capability to an ASID pool.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_asid_pool_assign`.
 pub unsafe fn sel4_asid_pool_assign(
     asid_pool: usize,
     vspace: usize,
@@ -703,11 +731,12 @@ pub unsafe fn sel4_asid_pool_assign(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Configure TCB CSpace, VSpace, fault endpoint, and IPC buffer frame simultaneously.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_configure`.
 pub unsafe fn sel4_tcb_configure(
     tcb: usize,
     fault_ep: usize,
@@ -734,11 +763,12 @@ pub unsafe fn sel4_tcb_configure(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Configure TCB space: fault endpoint, CSpace root with guard data, VSpace root.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_space`.
 pub unsafe fn sel4_tcb_set_space(
     tcb: usize,
     fault_ep: usize,
@@ -762,7 +792,7 @@ pub unsafe fn sel4_tcb_set_space(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
@@ -793,6 +823,7 @@ pub struct UserContext {
 }
 
 /// Write user registers to a target thread's TCB.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_write_registers`.
 pub unsafe fn sel4_tcb_write_registers(
     tcb: usize,
     resume_target: bool,
@@ -829,6 +860,7 @@ pub unsafe fn sel4_tcb_write_registers(
 }
 
 /// Map a Page Directory Pointer Table (PDPT) into a PML4.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_pdpt_map`.
 pub unsafe fn sel4_x86_pdpt_map(
     pdpt: usize,
     pml4: usize,
@@ -842,11 +874,12 @@ pub unsafe fn sel4_x86_pdpt_map(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Map a Page Directory (PD) into a PML4 / PDPT.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_directory_map`.
 pub unsafe fn sel4_x86_page_directory_map(
     pd: usize,
     pml4: usize,
@@ -860,11 +893,12 @@ pub unsafe fn sel4_x86_page_directory_map(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Map a Page Table (PT) into a PML4 / PD.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_table_map`.
 pub unsafe fn sel4_x86_page_table_map(
     pt: usize,
     pml4: usize,
@@ -878,11 +912,12 @@ pub unsafe fn sel4_x86_page_table_map(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Map a 4 KiB physical page into a VSpace.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_map`.
 pub unsafe fn sel4_x86_page_map(
     frame: usize,
     vspace: usize,
@@ -897,55 +932,60 @@ pub unsafe fn sel4_x86_page_map(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Unmap a page frame from its VSpace.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_unmap`.
 pub unsafe fn sel4_x86_page_unmap(frame: usize) -> Result<(), usize> {
     let info = message_info_new(inv_x86_page_unmap(), 0, 0, 0);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Query the physical RAM address backing a 4 KiB frame capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_get_address`.
 pub unsafe fn sel4_x86_page_get_address(frame: usize) -> Result<usize, usize> {
     let info = message_info_new(inv_x86_page_get_address(), 0, 0, 0);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(frame, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(mr0)
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Suspend thread execution.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_suspend`.
 pub unsafe fn sel4_tcb_suspend(tcb_cap: usize) -> Result<(), usize> {
     let info = message_info_new(INVOCATION_TCB_SUSPEND, 0, 0, 0);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Resume thread execution.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_resume`.
 pub unsafe fn sel4_tcb_resume(tcb_cap: usize) -> Result<(), usize> {
     let info = message_info_new(INVOCATION_TCB_RESUME, 0, 0, 0);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Issue an seL4 X86 IOPort capability for a port range [first_port, last_port].
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_control_issue`.
 pub unsafe fn sel4_x86_ioport_control_issue(
     ioport_control: usize,
     first_port: usize,
@@ -968,7 +1008,7 @@ pub unsafe fn sel4_x86_ioport_control_issue(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
@@ -979,6 +1019,7 @@ pub const INVOCATION_IRQ_CLEAR: usize = 29;
 pub const INVOCATION_X86_IRQ_ISSUE_IOAPIC: usize = 51;
 
 /// Mint an IRQHandler capability from IRQControl for an x86 IOAPIC pin (e.g. pin 1 keyboard, pin 12 mouse).
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_control_get_ioapic`.
 pub unsafe fn sel4_irq_control_get_ioapic(
     irq_control: usize,
     root_cnode: usize,
@@ -1011,11 +1052,12 @@ pub unsafe fn sel4_irq_control_get_ioapic(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Mint an IRQHandler capability from IRQControl for an ISA IRQ vector (e.g. IRQ 1 keyboard, IRQ 12 mouse).
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_control_get`.
 pub unsafe fn sel4_irq_control_get(
     irq_control: usize,
     irq: usize,
@@ -1037,11 +1079,12 @@ pub unsafe fn sel4_irq_control_get(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Set the Notification object which the kernel signals on interrupts for this IRQHandler.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_set_notification`.
 pub unsafe fn sel4_irq_handler_set_notification(
     irq_handler: usize,
     notification: usize,
@@ -1060,11 +1103,12 @@ pub unsafe fn sel4_irq_handler_set_notification(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Acknowledge an interrupt and re-enable it via IRQHandler capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_ack`.
 pub unsafe fn sel4_irq_handler_ack(irq_handler: usize) -> Result<(), usize> {
     let info = message_info_new(INVOCATION_IRQ_ACK, 0, 0, 0);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
@@ -1078,11 +1122,12 @@ pub unsafe fn sel4_irq_handler_ack(irq_handler: usize) -> Result<(), usize> {
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Read 8-bit byte from an I/O port via seL4 IOPort capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in8`.
 pub unsafe fn sel4_x86_ioport_in8(
     ioport_cap: usize,
     port: u16,
@@ -1099,11 +1144,12 @@ pub unsafe fn sel4_x86_ioport_in8(
     if message_info_label(ret_info) == 0 {
         Ok((mr0 & 0xFF) as u8)
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Write 8-bit byte to an I/O port via seL4 IOPort capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out8`.
 pub unsafe fn sel4_x86_ioport_out8(
     ioport_cap: usize,
     port: u16,
@@ -1121,11 +1167,12 @@ pub unsafe fn sel4_x86_ioport_out8(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Read 16-bit word from an I/O port via seL4 IOPort capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in16`.
 pub unsafe fn sel4_x86_ioport_in16(
     ioport_cap: usize,
     port: u16,
@@ -1142,11 +1189,12 @@ pub unsafe fn sel4_x86_ioport_in16(
     if message_info_label(ret_info) == 0 {
         Ok((mr0 & 0xFFFF) as u16)
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Write 16-bit word to an I/O port via seL4 IOPort capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out16`.
 pub unsafe fn sel4_x86_ioport_out16(
     ioport_cap: usize,
     port: u16,
@@ -1164,11 +1212,12 @@ pub unsafe fn sel4_x86_ioport_out16(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Read 32-bit dword from an I/O port via seL4 IOPort capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in32`.
 pub unsafe fn sel4_x86_ioport_in32(
     ioport_cap: usize,
     port: u16,
@@ -1185,11 +1234,12 @@ pub unsafe fn sel4_x86_ioport_in32(
     if message_info_label(ret_info) == 0 {
         Ok((mr0 & 0xFFFFFFFF) as u32)
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Write 32-bit dword to an I/O port via seL4 IOPort capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out32`.
 pub unsafe fn sel4_x86_ioport_out32(
     ioport_cap: usize,
     port: u16,
@@ -1207,11 +1257,12 @@ pub unsafe fn sel4_x86_ioport_out32(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Map an IO Page Table into an IOSpace capability at `ioaddr`.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_io_page_table_map`.
 pub unsafe fn sel4_x86_io_page_table_map(
     io_page_table: usize,
     iospace: usize,
@@ -1224,11 +1275,12 @@ pub unsafe fn sel4_x86_io_page_table_map(
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {
-        Err(mr0)
+        Err(sel4_ret_err(ret_info, mr0))
     }
 }
 
 /// Map a 4 KiB RAM frame into an IOSpace capability at `ioaddr` with permissions `rights`.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_map_io`.
 pub unsafe fn sel4_x86_page_map_io(
     frame: usize,
     iospace: usize,
@@ -1248,6 +1300,7 @@ pub unsafe fn sel4_x86_page_map_io(
 }
 
 /// Derive a PCI-device-specific IOSpace capability from master IOSpace.
+// SAFETY: Caller must uphold hardware, capability, and pointer preconditions required by `mint_device_iospace`.
 pub unsafe fn mint_device_iospace(
     master_iospace: usize,
     domain_id: u16,

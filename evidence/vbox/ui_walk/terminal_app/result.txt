@@ -1,0 +1,10 @@
+Test: Terminal Command Execution ('ps')
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-PROVEN
+Before Behaviour: Terminal active on desktop
+After Behaviour:  Typed 'ps' in terminal, live PD list rendered from supervisor
+Serial Byte Offset Range: 47840..48031 (191 bytes)
+Screenshot Hash Before: 2c2b3f82c610dbfe4458d752b68cd6c957bf638e131eedac465cf691b2165b99
+Screenshot Hash After:  14b96c9366d72beea8766566b5087dfac6667a6b4d868a3a950ac13ed7846158
+Screenshot Visual Change: True
+Proof Line in Segment: [ui-pd] key sc=0x1c

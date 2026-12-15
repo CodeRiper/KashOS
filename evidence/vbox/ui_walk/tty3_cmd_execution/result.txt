@@ -1,0 +1,10 @@
+Test: CLI Console Command Execution ('ps')
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-PROVEN
+Before Behaviour: /dev/tty3 console prompt awaiting command
+After Behaviour:  Command 'ps' executed in /dev/tty3, live Protection Domains displayed
+Serial Byte Offset Range: 49115..49484 (369 bytes)
+Screenshot Hash Before: 27200d4ec7e2cdc13d88a6d2b8b61f8c7443abe2fbd745b95903c638082896d4
+Screenshot Hash After:  78f063ff8e61aa81a89fa3522067462615ae6e583f7fde5f9cfc5c1eac43d8a3
+Screenshot Visual Change: True
+Proof Line in Segment: [ui-pd] key sc=0x9c

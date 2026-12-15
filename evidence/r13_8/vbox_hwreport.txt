@@ -1,0 +1,14 @@
+KASHOS HARDWARE REPORT (VirtualBox 7.2 Real Hypervisor Log Extract)
+source=virtualbox
+[hwprobe] cpu=GenuineIntel fam=6 model=0x9a (Intel Core (Generic)) nx=1 smep=0 smap=0 rdrand=1 vtx=0 svm=0 ept=0
+[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1024x768x32 ram=477MiB
+[hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":154,"model_name":"Intel Core (Generic)","nx":true,"smep":false,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1024x768x32","ram_mib":477,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
+[pci-probe] 00:00.0 8086:1237 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:01.0 8086:7000 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:02.0 15ad:0405 class=03.00 (VGA Display Controller) BAR0=0x0000c171(sz=16 IO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:03.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x84600000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:04.0 80ee:cafe class=08.80 (PCI Device) BAR0=0x0000c141(sz=32 IO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:05.0 8086:2415 class=04.01 (PCI Device) BAR0=0x0000c001(sz=256 IO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:07.0 8086:7113 class=06.80 (Bridge Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:0c.0 8086:1e31 class=0c.03 (USB xHCI Host Controller) BAR0=0x84620000(sz=65536 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:0d.0 8086:2829 class=01.06 (SATA AHCI Controller) BAR0=0x0000c189(sz=8 IO) BAR5=0x84634000(sz=8192 MMIO)

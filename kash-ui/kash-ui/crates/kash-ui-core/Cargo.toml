@@ -10,6 +10,10 @@ libm = "0.2"
 # glyph outlines are read straight from the embedded font files on demand (no per-glyph heap, unlike a pre-expanded font)
 ttf-parser = { version = "0.25", default-features = false, features = ["no-std-float"] }
 
+[features]
+default = []
+test-bypass = []
+
 [dev-dependencies]
 # only used by a test that checks the on-demand rasteriser against fontdue
 fontdue = { version = "0.9", default-features = false, features = ["hashbrown"] }

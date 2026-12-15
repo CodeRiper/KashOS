@@ -3,9 +3,14 @@
 pub mod targets {
     pub mod kash_abi;
     pub mod kashfs_header;
+    pub mod kashfs_chunk;
+    pub mod kashfs_merkle;
+    pub mod kashfs_parity;
     pub mod kash_wg;
     pub mod elf;
     pub mod html;
+    pub mod kash_app_abi;
+    pub mod media_decoders;
 }
 
 use std::fs;
@@ -255,6 +260,85 @@ where
     let elapsed = start.elapsed().as_secs_f64();
     let execs_per_sec = iterations as f64 / elapsed.max(0.0001);
 
+    FuzzStats {
+        target: target_name.to_string(),
+        iterations,
+        elapsed_secs: elapsed,
+        execs_per_sec,
+        panics,
+        errors_handled: errors,
+        valid_inputs: valid,
+    }
+}
+
+/// Time-bounded fuzzer entry point (used for >= 600s continuous fuzzing campaigns, H-13).
+pub fn run_fuzzer_timed<F>(
+    target_name: &str,
+    seeds: &[Vec<u8>],
+    duration_secs: u64,
+    max_len: usize,
+    mut test_fn: F,
+) -> FuzzStats
+where
+    F: FnMut(&[u8]) -> Result<(), ()>,
+{
+    let mut rng = FuzzRng::new(0x1337_C0DE_F00D_BA5E ^ duration_secs);
+    let mut corpus: Vec<Vec<u8>> = if seeds.is_empty() {
+        vec![vec![0u8; 64]]
+    } else {
+        seeds.to_vec()
+    };
+
+    let start = Instant::now();
+    let mut iterations: u64 = 0;
+    let mut panics: u64 = 0;
+    let mut errors: u64 = 0;
+    let mut valid: u64 = 0;
+
+    loop {
+        iterations += 1;
+        let parent = rng.choose(&corpus).cloned().unwrap_or_else(|| vec![0u8; 32]);
+        let mut mutated = parent;
+        let mutation_passes = rng.next_range(1, 4);
+        for _ in 0..mutation_passes {
+            Mutator::mutate(&mut mutated, &mut rng, max_len);
+        }
+
+        let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            test_fn(&mutated)
+        }));
+        match res {
+            Ok(Ok(())) => {
+                valid += 1;
+                if corpus.len() < 256 && (rng.next_u64() % 100) == 0 {
+                    corpus.push(mutated);
+                }
+            }
+            Ok(Err(())) => errors += 1,
+            Err(_) => {
+                panics += 1;
+                eprintln!("[FATAL] Panic in timed fuzzer '{}' at iter {}", target_name, iterations);
+                break;
+            }
+        }
+
+        if iterations % 50_000 == 0 {
+            let elapsed = start.elapsed().as_secs_f64();
+            if elapsed >= duration_secs as f64 {
+                break;
+            }
+            if iterations % 500_000 == 0 {
+                let execs = iterations as f64 / elapsed.max(0.0001);
+                println!(
+                    "[{}] Iterations: {:>8} | Elapsed: {:>6.1}s / {}s | Execs/sec: {:>9.1} | Panics: {}",
+                    target_name, iterations, elapsed, duration_secs, execs, panics
+                );
+            }
+        }
+    }
+
+    let elapsed = start.elapsed().as_secs_f64();
+    let execs_per_sec = iterations as f64 / elapsed.max(0.0001);
     FuzzStats {
         target: target_name.to_string(),
         iterations,

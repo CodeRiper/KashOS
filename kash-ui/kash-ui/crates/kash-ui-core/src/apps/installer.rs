@@ -377,7 +377,7 @@ impl App for InstallerApp {
                         cx.cv.fill_rrect(opt_r, 8.0, if cur.is_hdd { Color::rgba(255, 159, 10, 20) } else { Color::rgba(48, 209, 88, 20) });
                         draw_icon(cx.cv, Icon::Sliders, Rect::new(opt_r.x + 12.0, opt_r.cy() - 10.0, 20.0, 20.0), if cur.is_hdd { Color::hex(0xFF9F0A) } else { Color::hex(0x30D158) });
                         cx.text(opt_r.x + 40.0, opt_r.y + 20.0, if cur.is_hdd { "HDD Optimization: Elevator I/O Scheduling & 64K Write-Combining Active" } else { "SSD / Virtual Disk: Parallel Queue Dispatch & Zero Seek Penalty" }, 12.0, Weight::Medium, if cur.is_hdd { Color::hex(0xFF9F0A) } else { Color::hex(0x30D158) });
-                        cx.text(opt_r.x + 40.0, opt_r.y + 36.0, if cur.is_hdd { "Target is a spinning platter; seek-minimizing head elevator and sector batching are enforced." } else { "High-speed virtual / solid-state disk detected; direct DMA and TRIM dispatch active." }, 11.0, Weight::Regular, th.label2());
+                        cx.text(opt_r.x + 40.0, opt_r.y + 36.0, if cur.is_hdd { "Target is a spinning platter; seek-minimizing head elevator and sector batching are enforced." } else { "SSD/flash detected: TRIM support queried from controller on sanitize; wear-leveling limits overwrite without hardware SANITIZE." }, 11.0, Weight::Regular, th.label2());
                     }
                 }
 

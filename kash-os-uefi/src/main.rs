@@ -3,36 +3,85 @@
 
 extern crate alloc;
 
+#[macro_use]
 mod loader;
 
+#[cfg(feature = "selftest")]
 use log::info;
 use uefi::prelude::*;
 use uefi::proto::console::gop::GraphicsOutput;
 
+#[cfg(feature = "selftest")]
+fn read_fw_cfg_gop_res() -> Option<(usize, usize)> {
+    unsafe {
+        let out16 = |port: u16, val: u16| {
+            core::arch::asm!("out dx, ax", in("dx") port, in("ax") val, options(nomem, nostack));
+        };
+        let in8 = |port: u16| -> u8 {
+            let v: u8;
+            core::arch::asm!("in al, dx", in("dx") port, out("al") v, options(nomem, nostack));
+            v
+        };
+        out16(0x510, 0x0000);
+        let sig = [in8(0x511), in8(0x511), in8(0x511), in8(0x511)];
+        if &sig != b"QEMU" {
+            return None;
+        }
+        out16(0x510, 0x0019);
+        let cnt = u32::from_be_bytes([in8(0x511), in8(0x511), in8(0x511), in8(0x511)]).min(64);
+        let mut target_sel: Option<u16> = None;
+        let mut target_sz: usize = 0;
+        for _ in 0..cnt {
+            let mut ent = [0u8; 64];
+            for b in &mut ent {
+                *b = in8(0x511);
+            }
+            let sz = u32::from_be_bytes([ent[0], ent[1], ent[2], ent[3]]) as usize;
+            let sel = u16::from_be_bytes([ent[4], ent[5]]);
+            let name = &ent[8..64];
+            let nul = name.iter().position(|&c| c == 0).unwrap_or(name.len());
+            if &name[..nul] == b"opt/kashos.gop" && sz > 0 && sz <= 32 {
+                target_sel = Some(sel);
+                target_sz = sz;
+                break;
+            }
+        }
+        let sel = target_sel?;
+        out16(0x510, sel);
+        let mut buf = [0u8; 32];
+        for i in 0..target_sz {
+            buf[i] = in8(0x511);
+        }
+        let s = core::str::from_utf8(&buf[..target_sz]).ok()?.trim();
+        let (w_s, h_s) = s.split_once('x')?;
+        Some((w_s.trim().parse().ok()?, h_s.trim().parse().ok()?))
+    }
+}
+
 #[entry]
 fn main() -> Status {
     uefi::helpers::init().unwrap();
-    info!("==================================================");
-    info!("     KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  ");
-    info!("==================================================");
+    klog!("==================================================");
+    klog!("     KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  ");
+    klog!("==================================================");
 
-    // Initialize serial COM1 (0x3F8) for QEMU and bare-metal serial logging
+    // Initialize serial COM1 (0x3F8) only in selftest/debug builds.
     loader::serial_init();
-    loader::serial_print("\n==================================================\n");
-    loader::serial_print("  seL4 17.0.0 MICROKERNEL STAGED BOOTLOADER\n");
-    loader::serial_print("==================================================\n");
+    klog_serial!("\n==================================================\n");
+    klog_serial!("  seL4 17.0.0 MICROKERNEL STAGED BOOTLOADER\n");
+    klog_serial!("==================================================\n");
 
     // 1. Locate and Open GOP
-    info!("Locating GOP Graphics protocol...");
+    klog!("Locating GOP Graphics protocol...");
     let gop_handle = match uefi::boot::get_handle_for_protocol::<GraphicsOutput>() {
         Ok(h) => h,
-        Err(e) => {
-            info!("get_handle_for_protocol failed: {:?}, trying find_handles...", e);
+        Err(_e) => {
+            klog!("get_handle_for_protocol failed: {:?}, trying find_handles...", _e);
             match uefi::boot::find_handles::<GraphicsOutput>() {
                 Ok(handles) if !handles.is_empty() => handles[0],
                 _ => {
-                    log::error!("No GOP handle found!");
-                    loader::serial_print("[BOOTLOADER] FATAL: No GOP handle found! Halting.\n");
+                    klog_err!("No GOP handle found!");
+                    klog_serial!("[BOOTLOADER] FATAL: No GOP handle found! Halting.\n");
                     loop { unsafe { core::arch::asm!("hlt", options(nomem, nostack)); } }
                 }
             }
@@ -41,8 +90,8 @@ fn main() -> Status {
 
     let mut gop = match uefi::boot::open_protocol_exclusive::<GraphicsOutput>(gop_handle) {
         Ok(g) => g,
-        Err(e) => {
-            info!("open_protocol_exclusive failed ({:?}), opening with GetProtocol...", e);
+        Err(_e) => {
+            klog!("open_protocol_exclusive failed ({:?}), opening with GetProtocol...", _e);
             unsafe {
                 match uefi::boot::open_protocol::<GraphicsOutput>(
                     uefi::boot::OpenProtocolParams {
@@ -53,9 +102,9 @@ fn main() -> Status {
                     uefi::boot::OpenProtocolAttributes::GetProtocol,
                 ) {
                     Ok(g) => g,
-                    Err(e2) => {
-                        log::error!("Fatal: Failed to open GOP with GetProtocol: {:?}", e2);
-                        loader::serial_print("[BOOTLOADER] FATAL: Failed to open GOP. Halting.\n");
+                    Err(_e2) => {
+                        klog_err!("Fatal: Failed to open GOP with GetProtocol: {:?}", _e2);
+                        klog_serial!("[BOOTLOADER] FATAL: Failed to open GOP. Halting.\n");
                         loop { core::arch::asm!("hlt", options(nomem, nostack)); }
                     }
                 }
@@ -63,51 +112,70 @@ fn main() -> Status {
         }
     };
 
-    let mode_info = gop.current_mode_info();
-    let (w, h) = mode_info.resolution();
-    let stride = mode_info.stride();
-    let pfmt = mode_info.pixel_format();
-    info!("Display initialized: {}x{} (stride: {}, format: {:?})", w, h, stride, pfmt);
+    #[cfg(feature = "selftest")]
+    {
+        if let Some((tw, th)) = read_fw_cfg_gop_res() {
+            let mut match_mode = None;
+            for m in gop.modes() {
+                if m.info().resolution() == (tw, th) {
+                    match_mode = Some(m);
+                    break;
+                }
+            }
+            if let Some(m) = match_mode {
+                let _ = gop.set_mode(&m);
+            }
+        }
+    }
 
-    loader::serial_print("[gop] Querying available display modes from UEFI GOP:\n");
-    for (idx, m) in gop.modes().enumerate() {
-        let (mw, mh) = m.info().resolution();
-        let mstride = m.info().stride();
-        let mpfmt = m.info().pixel_format();
+    let _mode_info = gop.current_mode_info();
+    #[cfg(feature = "selftest")]
+    {
+        let (w, h) = _mode_info.resolution();
+        let stride = _mode_info.stride();
+        let pfmt = _mode_info.pixel_format();
+        info!("Display initialized: {}x{} (stride: {}, format: {:?})", w, h, stride, pfmt);
+
+        loader::serial_print("[gop] Querying available display modes from UEFI GOP:\n");
+        for (idx, m) in gop.modes().enumerate() {
+            let (mw, mh) = m.info().resolution();
+            let mstride = m.info().stride();
+            let mpfmt = m.info().pixel_format();
+            loader::serial_print(
+                alloc::format!(
+                    "[gop] mode #{}: {}x{} stride={} format={:?}\n",
+                    idx, mw, mh, mstride, mpfmt
+                )
+                .as_str(),
+            );
+        }
         loader::serial_print(
             alloc::format!(
-                "[gop] mode #{}: {}x{} stride={} format={:?}\n",
-                idx, mw, mh, mstride, mpfmt
+                "[gop] native selected mode: {}x{} stride={} format={:?}\n",
+                w, h, stride, pfmt
             )
             .as_str(),
         );
     }
-    loader::serial_print(
-        alloc::format!(
-            "[gop] native selected mode: {}x{} stride={} format={:?}\n",
-            w, h, stride, pfmt
-        )
-        .as_str(),
-    );
 
     // Staged Secondary Bootloader: Load real seL4 microkernel & protection domains
-    info!("==================================================");
-    info!("  STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP ");
-    info!("==================================================");
+    klog!("==================================================");
+    klog!("  STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP ");
+    klog!("==================================================");
     let stage = match loader::stage_sel4_system(&mut gop) {
         Ok(s) => {
-            info!("[BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!");
+            klog!("[BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!");
             s
         }
-        Err(e) => {
-            log::error!("[BOOTLOADER] FATAL: Staged loader failed: {}. Halting.", e);
-            loader::serial_print("[BOOTLOADER] FATAL: seL4 staging failed. Halting.\n");
+        Err(_e) => {
+            klog_err!("[BOOTLOADER] FATAL: Staged loader failed: {}. Halting.", _e);
+            klog_serial!("[BOOTLOADER] FATAL: seL4 staging failed. Halting.\n");
             loop {
                 unsafe { core::arch::asm!("hlt", options(nomem, nostack)); }
             }
         }
     };
-    info!("==================================================");
+    klog!("==================================================");
 
 #[repr(C, align(16))]
 struct TrampolineGdt {
@@ -133,8 +201,8 @@ static mut GDTR32: GdtDescriptor = GdtDescriptor {
     base: 0,
 };
 
-    info!("[BOOTLOADER] Calling ExitBootServices...");
-    loader::serial_print("[BOOTLOADER] Exiting UEFI Boot Services and jumping to seL4 in 32-bit protected mode (paging off)...\n");
+    klog!("[BOOTLOADER] Calling ExitBootServices...");
+    klog_serial!("[BOOTLOADER] Exiting UEFI Boot Services and jumping to seL4 in 32-bit protected mode (paging off)...\n");
 
     // Drop GOP protocol before exiting boot services
     drop(gop);

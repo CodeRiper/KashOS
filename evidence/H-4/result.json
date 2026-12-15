@@ -1,0 +1,15 @@
+{
+  "gate": "H-4",
+  "status": "REAL-PROVEN",
+  "timestamp": "2026-12-04T06:29:55.967505+00:00",
+  "rollback_epoch_test": {
+    "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h4_min_rollback_epoch",
+    "returncode": 0,
+    "stdout_tail": "\nrunning 1 test\ntest fs::tests::h4_min_rollback_epoch_rejects_old_snapshot ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.68s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+  },
+  "positive_control_no_rollback_check": {
+    "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features no-rollback-check h4_min_rollback_epoch",
+    "returncode": 101,
+    "stdout_tail": "lback_epoch_rejects_old_snapshot ... FAILED\n\nfailures:\n\n---- fs::tests::h4_min_rollback_epoch_rejects_old_snapshot stdout ----\n\nthread 'fs::tests::h4_min_rollback_epoch_rejects_old_snapshot' (20140) panicked at crates\\kashfs\\src\\fs.rs:1826:9:\nassertion `left == right` failed\n  left: None\n right: Some(Rollback)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h4_min_rollback_epoch_rejects_old_snapshot\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.54s\n\n\nwarning: unused variable: `anchor`\n   --> crates\\kashfs\\src\\fs.rs:647:9\n    |\n647 |         anchor: Option<&Anchor>,\n    |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_anchor`\n    |\n    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: `kashfs` (lib test) generated 1 warning (run `cargo fix --lib -p kashfs --tests` to apply 1 suggestion)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-78f529e4bd8fbfc2.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+  }
+}

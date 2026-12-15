@@ -67,6 +67,7 @@ impl HwRng {
     fn rdrand64() -> Option<u64> {
         let mut val: u64 = 0;
         let success: u8;
+        // SAFETY: RDRAND instruction guarded by live CPUID leaf 1 feature check.
         unsafe {
             core::arch::asm!(
                 "rdrand {0}",
@@ -84,6 +85,7 @@ impl HwRng {
     fn rdseed64() -> Option<u64> {
         let mut val: u64 = 0;
         let success: u8;
+        // SAFETY: RDSEED instruction guarded by live CPUID leaf 7 feature check.
         unsafe {
             core::arch::asm!(
                 "rdseed {0}",
@@ -101,6 +103,7 @@ impl HwRng {
     fn rdtsc() -> u64 {
         let lo: u32;
         let hi: u32;
+        // SAFETY: Unprivileged x86_64 RDTSC timestamp counter read.
         unsafe {
             core::arch::asm!(
                 "rdtsc",
@@ -289,6 +292,7 @@ impl HddElevator {
 // Low-Level x86_64 Port I/O & MSR Primitives
 // ---------------------------------------------------------------------------------------
 
+// SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `inb`.
 #[inline]
 pub unsafe fn inb(port: u16) -> u8 {
     let val: u8;
@@ -296,11 +300,13 @@ pub unsafe fn inb(port: u16) -> u8 {
     val
 }
 
+// SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `outb`.
 #[inline]
 pub unsafe fn outb(port: u16, val: u8) {
     core::arch::asm!("out dx, al", in("dx") port, in("al") val, options(nomem, nostack));
 }
 
+// SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `inw`.
 #[inline]
 pub unsafe fn inw(port: u16) -> u16 {
     let val: u16;
@@ -308,11 +314,13 @@ pub unsafe fn inw(port: u16) -> u16 {
     val
 }
 
+// SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `outw`.
 #[inline]
 pub unsafe fn outw(port: u16, val: u16) {
     core::arch::asm!("out dx, ax", in("dx") port, in("ax") val, options(nomem, nostack));
 }
 
+// SAFETY: Caller must ensure valid x86_64 MSR index and CPL0 / kernel permission.
 #[inline]
 pub unsafe fn rdmsr(msr: u32) -> u64 {
     let lo: u32;
@@ -350,6 +358,7 @@ impl AppleSmcDev {
     /// Wait for SMC Input Buffer to become ready (bit 0 clear).
     fn wait_ib_closed(&self) -> bool {
         for _ in 0..10_000 {
+            // SAFETY: Hardware port/MSR access within storage driver domain.
             let status = unsafe { inb(self.port_cmd) };
             if (status & 0x01) == 0 {
                 return true;
@@ -362,6 +371,7 @@ impl AppleSmcDev {
     /// Wait for SMC Output Buffer to have data available (bit 1 set).
     fn wait_ob_ready(&self) -> bool {
         for _ in 0..10_000 {
+            // SAFETY: Hardware port/MSR access within storage driver domain.
             let status = unsafe { inb(self.port_cmd) };
             if (status & 0x02) != 0 {
                 return true;
@@ -373,6 +383,7 @@ impl AppleSmcDev {
 
     /// Probe the Apple SMC hardware registers.
     pub fn probe(&mut self) -> bool {
+        // SAFETY: Hardware port/MSR access within storage driver domain.
         let status = unsafe { inb(self.port_cmd) };
         if status != 0xFF && status != 0x00 {
             self.present = true;
@@ -390,6 +401,7 @@ impl AppleSmcDev {
         if !self.wait_ib_closed() {
             return None;
         }
+        // SAFETY: Hardware port/MSR access within storage driver domain.
         unsafe {
             outb(self.port_cmd, 0x10);
             for b in key.iter() {
@@ -444,6 +456,7 @@ impl AppleSmcDev {
         if let Some(val) = self.read_key_u16(b"TC0D") {
             return val as u32;
         }
+        // SAFETY: Hardware port/MSR access within storage driver domain.
         let therm = unsafe { rdmsr(0x19C) };
         if (therm & (1 << 31)) != 0 {
             let delta = ((therm >> 16) & 0x7F) as u32;
@@ -467,6 +480,7 @@ impl AppleSmcDev {
         if !self.present || !self.wait_ib_closed() {
             return;
         }
+        // SAFETY: Hardware port/MSR access within storage driver domain.
         unsafe {
             outb(self.port_cmd, 0x11);
             for b in b"LKSB".iter() {
@@ -535,6 +549,7 @@ impl DriverDev {
         self.total_blocks = 65536; // fallback 256 MiB baseline
         let base = self.io_base as u16;
         if self.ata_wait_ready() {
+            // SAFETY: Hardware port/MSR access within storage driver domain.
             unsafe {
                 outb(base + 6, 0xA0); // Select drive 0 (Master)
                 outb(base + 2, 0);
@@ -565,6 +580,7 @@ impl DriverDev {
     /// Wait for ATA device to clear BSY (Busy) flag on status port 0x1F7.
     fn ata_wait_ready(&self) -> bool {
         for _ in 0..50_000 {
+            // SAFETY: Hardware port/MSR access within storage driver domain.
             let st = unsafe { inb((self.io_base + 7) as u16) };
             if st == 0xFF {
                 return false;
@@ -580,6 +596,7 @@ impl DriverDev {
     /// Wait for ATA Data Request (DRQ, bit 3) to be set.
     fn ata_wait_drq(&self) -> bool {
         for _ in 0..50_000 {
+            // SAFETY: Hardware port/MSR access within storage driver domain.
             let st = unsafe { inb((self.io_base + 7) as u16) };
             if (st & 0x08) != 0 {
                 return true;
@@ -612,6 +629,7 @@ impl kashfs::blockdev::BlockDev for DriverDev {
             return Err(kashfs::Error::Io);
         }
 
+        // SAFETY: Hardware port/MSR access within storage driver domain.
         unsafe {
             outb(base + 6, 0xE0 | (((lba_sector >> 24) & 0x0F) as u8));
             outb(base + 2, 8); // Read 8 sectors
@@ -658,6 +676,7 @@ impl kashfs::blockdev::BlockDev for DriverDev {
             return Err(kashfs::Error::Io);
         }
 
+        // SAFETY: Hardware port/MSR access within storage driver domain.
         unsafe {
             outb(base + 6, 0xE0 | (((lba_sector >> 24) & 0x0F) as u8));
             outb(base + 2, 8); // Write 8 sectors
@@ -690,12 +709,14 @@ impl kashfs::blockdev::BlockDev for DriverDev {
     fn flush(&mut self) -> kashfs::Result<()> {
         let base = self.io_base as u16;
         if self.ata_wait_ready() {
+            // SAFETY: Hardware memory fence serializing prior volatile/MMIO writes.
             unsafe {
                 outb(base + 7, 0xE7); // ATA FLUSH CACHE
             }
             self.ata_wait_ready();
         }
         // Issue physical hardware write barrier and cache commit
+        // SAFETY: Hardware memory fence serializing prior volatile/MMIO writes.
         unsafe {
             core::arch::asm!("mfence", options(nomem, nostack));
         }

@@ -1,0 +1,9 @@
+{
+  "gate": "KAPP-SIGNING",
+  "status": "REAL-PROVEN",
+  "unit_tests_passed": true,
+  "signed_bundles_verified": 9,
+  "unsigned_refused_strict": true,
+  "unsigned_permitted_dev_mode": true,
+  "tampered_refused_always": true
+}

@@ -149,7 +149,7 @@ fn draw_widget(cx: &mut Ctx, ws: &mut WidgetSet, k: WKind, r: Rect, lk: &Look) -
     let th = *cx.th;
     let a = lk.a;
     let now = cx.sys.unix_secs;
-    let (yr, mo, day, wd, hh, mi) = civil(now, 330);
+    let (yr, mo, day, wd, hh, mi) = cx.sys.clock.local_civil_at(now);
     let mut nav = false;
     match k {
         // ── Clock ──
@@ -364,7 +364,7 @@ fn draw_widget(cx: &mut Ctx, ws: &mut WidgetSet, k: WKind, r: Rect, lk: &Look) -
         WKind::World => {
             cx.text(r.x + 18.0, r.y + 28.0, "World clocks", 13.0, Weight::Semibold, lk.l2);
             cx.text_in(Rect::new(r.x, r.y + 14.0, r.w - 18.0, 20.0), "tap a row to change · no daylight-saving zones", 10.5, Weight::Regular, lk.l3, Align::Right);
-            let local_day = (now + 330 * 60).div_euclid(86400);
+            let local_day = (now + (cx.sys.clock.tz_offset_min as i64) * 60).div_euclid(86400);
             for i in 0..3 {
                 let zi = (ws.zones[i] as usize).min(ZONES.len() - 1);
                 let (name, off) = ZONES[zi];
@@ -575,7 +575,7 @@ impl WidgetsPanel {
         let a = saturate((t - 0.4) / 0.6);
         let tile = th.pick(Color::rgba(255, 255, 255, 140), Color::rgba(255, 255, 255, 22)).fade(a);
         let now = cx.sys.unix_secs;
-        let (yr, mo, day, wd, hh, _) = civil(now, 330);
+        let (yr, mo, day, wd, hh, _) = cx.sys.clock.local_civil_at(now);
         let mut ws = core::mem::take(&mut cx.sys.wid);
         let settled = a > 0.999;
         let edit = ws.edit;

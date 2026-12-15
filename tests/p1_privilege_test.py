@@ -50,7 +50,7 @@ def main():
         if os.path.exists(SERIAL_LOG):
             with open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore") as f:
                 txt = f.read()
-            if "[ROOTSERVER] KashOS Root Task operational" in txt:
+            if re.search(r"\[ROOTSERVER\]\s+KashOS Root Task operational", txt):
                 time.sleep(0.3)
                 break
         time.sleep(0.3)

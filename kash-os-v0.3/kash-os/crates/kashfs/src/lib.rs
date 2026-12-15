@@ -22,10 +22,17 @@ pub mod blockdev;
 pub mod crypto;
 pub mod fs;
 pub mod header;
+pub mod hidden;
+pub mod merkle;
+pub mod panic_state;
 pub mod parallel;
+pub mod parity;
+pub mod scrub;
 #[cfg(feature = "std")]
 pub mod sim;
 pub mod store;
+pub mod timed_log;
+pub mod users;
 pub mod zone;
 
 pub use error::{Error, Result};

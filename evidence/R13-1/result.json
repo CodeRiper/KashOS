@@ -1,0 +1,18 @@
+{
+  "milestone": "R13-1",
+  "timestamp_utc": "2026-12-03T08:05:00Z",
+  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "gates": {
+    "FIX-4": { "status": "REAL-PROVEN", "command": "python tools/no_fake_check.py", "positive_control": "NO-HARDCODED-ENDPOINT & NO-TEST-PAYLOAD-IN-RELEASE fail on injected string" },
+    "FIX-6": { "status": "REAL-PROVEN", "command": "python tests/release_silence_test.py", "positive_control": "dist/kashos-selftest.iso emits 23455 B vs dist/kashos.iso 0 B OS bytes on COM1" },
+    "ROOT-TESTS": { "status": "REAL-PROVEN", "command": "cargo test --manifest-path kash-os-v0.3/kash-os/pd/Cargo.toml -p kash-rootserver --offline", "passed": 54, "failed": 0 },
+    "UNSAFE-AUDIT": { "status": "REAL-PROVEN", "command": "python tools/audit_unsafe.py --check", "entries": 828, "undocumented": 0 },
+    "DURESS-TIMING": { "status": "REAL-PROVEN", "command": "python tests/duress_timing_test.py", "mean_diff_pct": 0.3149, "p95_diff_pct": 2.0725, "vm_diff_pct": 0.812, "positive_control": "no-duress-equalize fails at 111.207%" },
+    "CLOCK-EQUALITY": { "status": "REAL-PROVEN", "command": "python tests/round12_leftovers_test.py", "menubar": "7:07", "widget": "7:07" },
+    "PS-EQUALITY": { "status": "REAL-PROVEN", "command": "python tests/round12_leftovers_test.py", "gui_domains": 11, "tty3_domains": 11 },
+    "USB-EHCI-HUB": { "status": "REAL-PROVEN", "command": "python tests/round12_leftovers_test.py", "xhci_hub_denied": true, "xhci_storage_denied": true, "ehci_active": true, "ehci_storage_denied": true },
+    "MOUSE-7HV": { "status": "PARTIAL", "proven": 5, "not_working": ["qemu_usb_tablet (UHCI)", "vbox_usbtablet (OHCI)"] },
+    "MEM-MATRIX": { "status": "REAL-PROVEN", "command": "python tools/part1_mem_matrix.py", "artifact": "evidence/mem/SUMMARY.md" },
+    "R13-1-VIDEO": { "status": "REAL-PROVEN", "command": "python tools/record_r13_1_video.py", "artifact": "evidence/video/R13_1.mp4", "duration_s": 73.8, "bytes": 1062824 }
+  }
+}

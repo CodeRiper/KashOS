@@ -33,12 +33,23 @@ pub const SYS_FCNTL: u64 = 72;
 pub const SYS_GETCWD: u64 = 79;
 pub const SYS_READLINK: u64 = 89;
 pub const SYS_GETTIMEOFDAY: u64 = 96;
+pub const SYS_GETUID: u64 = 102;
+pub const SYS_GETGID: u64 = 104;
+pub const SYS_GETEUID: u64 = 107;
+pub const SYS_GETEGID: u64 = 108;
 pub const SYS_ARCH_PRCTL: u64 = 158;
 pub const SYS_FUTEX: u64 = 202;
 pub const SYS_GETDENTS64: u64 = 217;
+pub const SYS_SET_TID_ADDRESS: u64 = 218;
 pub const SYS_CLOCK_GETTIME: u64 = 228;
 pub const SYS_EXIT_GROUP: u64 = 231;
 pub const SYS_OPENAT: u64 = 257;
+pub const SYS_GETRANDOM: u64 = 318;
+
+pub const FUTEX_WAIT: u64 = 0;
+pub const FUTEX_WAKE: u64 = 1;
+pub const O_CREAT: u64 = 0x40;
+pub const O_TRUNC: u64 = 0x200;
 
 // Linux error codes (negative return values in rax)
 pub const EPERM: i64 = -1;

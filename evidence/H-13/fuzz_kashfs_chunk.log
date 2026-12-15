@@ -1,0 +1,14 @@
+[fuzz_kashfs_chunk] Loaded 3 seeds. Timed run 610s...
+[kashfs_chunk] Iterations:   500000 | Elapsed:  198.3s / 610s | Execs/sec:    2521.2 | Panics: 0
+[kashfs_chunk] Iterations:  1000000 | Elapsed:  369.9s / 610s | Execs/sec:    2703.1 | Panics: 0
+[kashfs_chunk] Iterations:  1500000 | Elapsed:  492.9s / 610s | Execs/sec:    3043.2 | Panics: 0
+[fuzz_kashfs_chunk] Summary:
+{
+  "target": "kashfs_chunk",
+  "iterations": 1900000,
+  "elapsed_secs": 612.376,
+  "execs_per_sec": 3102.7,
+  "panics": 0,
+  "errors_handled": 1900000,
+  "valid_inputs": 0
+}

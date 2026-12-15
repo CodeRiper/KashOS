@@ -2,8 +2,9 @@
 .SYNOPSIS
     KashOS High-Assurance Bootable USB Creator (Windows PowerShell)
 .DESCRIPTION
-    Safely flashes KashOS raw disk images (kashos-uefi.img / kashos-hybrid.iso)
-    to physical USB storage devices with sector-by-sector verification.
+    Safely flashes KashOS hybrid UEFI/SeaBIOS disk images (kashos-uefi.img / kashos-bios.img)
+    to physical USB storage devices with strict system-disk lockout, exact disk-name
+    confirmation, and bit-for-bit SHA-256 read-back verification.
 #>
 [CmdletBinding()]
 param(
@@ -11,7 +12,9 @@ param(
     [string]$ImagePath = "kashos-uefi.img",
 
     [Parameter(Position=1)]
-    [int]$DiskNumber = -1
+    [int]$DiskNumber = -1,
+
+    [switch]$AllowNonUsb
 )
 
 Write-Host "=================================================================" -ForegroundColor Cyan
@@ -28,8 +31,8 @@ Write-Host "Source Image: $ImagePath ($([math]::Round($imageBytes / 1MB, 2)) MB)
 
 if ($DiskNumber -lt 0) {
     Write-Host "`nAvailable Physical Drives:" -ForegroundColor Yellow
-    Get-Disk | Select-Object Number, FriendlyName, SerialNumber, Size, PartitionStyle, BusType | Format-Table -AutoSize
-    Write-Host "Re-run specifying target disk number, e.g.: .\make_usb.ps1 -ImagePath kashos-uefi.img -DiskNumber 2"
+    Get-Disk | Select-Object Number, FriendlyName, SerialNumber, Size, PartitionStyle, BusType, IsSystem, IsBoot | Format-Table -AutoSize
+    Write-Host "Re-run specifying target disk number, e.g.: .\tools\make_usb.ps1 -ImagePath kashos-uefi.img -DiskNumber 2"
     exit 0
 }
 
@@ -39,18 +42,28 @@ if (-not $targetDisk) {
     exit 1
 }
 
-if ($targetDisk.Number -eq 0 -or $targetDisk.BootFromDisk) {
-    Write-Error "SAFETY LOCKOUT: Target disk $DiskNumber appears to be the system host drive! Aborting."
+if ($targetDisk.Number -eq 0 -or $targetDisk.IsSystem -or $targetDisk.IsBoot -or $targetDisk.BootFromDisk) {
+    Write-Error "SAFETY LOCKOUT: Target disk $DiskNumber ('$($targetDisk.FriendlyName)') is a system/boot drive! Refusing write."
+    exit 1
+}
+
+if ($targetDisk.BusType -ne "USB" -and -not $AllowNonUsb) {
+    Write-Error "SAFETY LOCKOUT: Target disk $DiskNumber BusType is '$($targetDisk.BusType)', not 'USB'. Refusing non-USB drive (pass -AllowNonUsb only for explicit virtual/test media)."
     exit 1
 }
 
 Write-Host "`nTarget Drive Details:" -ForegroundColor Yellow
-$targetDisk | Format-List Number, FriendlyName, SerialNumber, Size, BusType
+$targetDisk | Format-List Number, FriendlyName, SerialNumber, Size, BusType, PartitionStyle
 
-$confirm = Read-Host "`nWARNING: ALL DATA ON DISK $DiskNumber WILL BE ERASED! Type 'YES' to proceed"
-if ($confirm -ne "YES") {
-    Write-Host "Aborted by user." -ForegroundColor Gray
-    exit 0
+$expectedName = $targetDisk.FriendlyName.Trim()
+if ([string]::IsNullOrWhiteSpace($expectedName)) {
+    $expectedName = "Disk$DiskNumber"
+}
+
+$confirm = Read-Host "`nWARNING: ALL DATA ON DISK $DiskNumber WILL BE ERASED! Type exact disk name '$expectedName' to proceed"
+if ($confirm -ne $expectedName) {
+    Write-Host "Confirmation mismatch ('$confirm' != '$expectedName'). Aborted by user." -ForegroundColor Gray
+    exit 1
 }
 
 Write-Host "`n[1/3] Clearing existing partition table on Disk $DiskNumber..."
@@ -60,9 +73,8 @@ Write-Host "[2/3] Writing raw image sectors via physical stream..."
 $srcStream = [System.IO.File]::OpenRead((Resolve-Path $ImagePath).Path)
 $devicePath = "\\.\PhysicalDrive$DiskNumber"
 
-# Use raw physical disk handle
 $diskHandle = [System.IO.File]::Open($devicePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
-$buffer = New-Object byte[] (4 * 1024 * 1024) # 4MB chunks
+$buffer = New-Object byte[] (4 * 1024 * 1024)
 $totalWritten = 0
 
 try {
@@ -83,12 +95,10 @@ Write-Host "`n[3/3] Bit-for-bit SHA-256 readback hash verification..."
 $srcHash = (Get-FileHash -Path $ImagePath -Algorithm SHA256).Hash
 Write-Host "Source SHA-256:   $srcHash"
 
-# Reopen and read back exact size
 $diskReadHandle = [System.IO.File]::Open($devicePath, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
 $sha256 = [System.Security.Cryptography.SHA256]::Create()
 $readBackBuffer = New-Object byte[] (4 * 1024 * 1024)
 $remaining = $imageBytes
-$hasherStream = New-Object System.IO.MemoryStream
 
 try {
     while ($remaining -gt 0) {
@@ -108,8 +118,8 @@ finally {
 Write-Host "Readback SHA-256: $readBackHash"
 
 if ($srcHash -eq $readBackHash) {
-    Write-Host "`n✓ VERIFICATION SUCCESSFUL: Bootable USB created and verified bit-for-bit." -ForegroundColor Green
-    Write-Host "Target Disk $DiskNumber is ready to boot on real hardware."
+    Write-Host "`nVERIFICATION SUCCESSFUL: Bootable USB created and verified bit-for-bit." -ForegroundColor Green
+    Write-Host "Target Disk $DiskNumber is ready to boot (UEFI x86_64 or Legacy SeaBIOS MBR)."
 } else {
     Write-Error "Verification failed! Source and readback hashes do not match."
     exit 1

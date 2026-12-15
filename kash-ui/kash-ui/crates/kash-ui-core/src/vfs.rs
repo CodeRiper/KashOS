@@ -13,10 +13,47 @@ use crate::registry::{AppClass, Registry};
 
 /// One file or folder. `date` is display text (“Today”, “Oct 10”), `size` is bytes, folders have `children`.
 #[derive(Clone, Debug)]
-pub struct Node { pub name: String, pub kind: FileKind, pub size: u64, pub date: &'static str, pub children: Vec<Node> }
+pub struct Node {
+    pub name: String,
+    pub kind: FileKind,
+    pub size: u64,
+    pub date: &'static str,
+    pub children: Vec<Node>,
+    pub content: Vec<u8>,
+}
 
-fn d(name: &str, date: &'static str, ch: Vec<Node>) -> Node { Node { name: String::from(name), kind: FileKind::Folder, size: 0, date, children: ch } }
-fn f(name: &str, kind: FileKind, size: u64, date: &'static str) -> Node { Node { name: String::from(name), kind, size, date, children: Vec::new() } }
+impl Node {
+    pub fn new_folder(name: &str) -> Node {
+        Node {
+            name: String::from(name),
+            kind: FileKind::Folder,
+            size: 0,
+            date: "Today",
+            children: Vec::new(),
+            content: Vec::new(),
+        }
+    }
+
+    pub fn new_file(name: &str, kind: FileKind, content: Vec<u8>) -> Node {
+        let size = content.len() as u64;
+        Node {
+            name: String::from(name),
+            kind,
+            size,
+            date: "Today",
+            children: Vec::new(),
+            content,
+        }
+    }
+}
+
+fn d(name: &str, date: &'static str, ch: Vec<Node>) -> Node { Node { name: String::from(name), kind: FileKind::Folder, size: 0, date, children: ch, content: Vec::new() } }
+fn f(name: &str, kind: FileKind, size: u64, date: &'static str) -> Node { Node { name: String::from(name), kind, size, date, children: Vec::new(), content: Vec::new() } }
+fn f_txt(name: &str, text: &str, date: &'static str) -> Node {
+    let bytes = text.as_bytes().to_vec();
+    let size = bytes.len() as u64;
+    Node { name: String::from(name), kind: FileKind::Text, size, date, children: Vec::new(), content: bytes }
+}
 
 fn reg_folder(c: AppClass) -> Node {
     let r = Registry::new();
@@ -25,7 +62,7 @@ fn reg_folder(c: AppClass) -> Node {
 }
 
 /// Top-level folders the normal Files app shows. Everything else needs the All Files gate.
-pub const HOME_VISIBLE: [&str; 11] = ["Applications", "CLI Applications", "Drivers", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "personal", "persisted.txt"];
+pub const HOME_VISIBLE: [&str; 10] = ["Applications", "CLI Applications", "Drivers", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "personal"];
 
 /// Is this top-level folder behind the All Files gate?
 pub fn is_gated(top: &str) -> bool { !HOME_VISIBLE.contains(&top) }
@@ -106,6 +143,71 @@ impl Vfs {
     }
     /// Resolve a `/`-separated path string to its parts.
     pub fn parts(p: &str) -> Vec<String> { p.split('/').filter(|s| !s.is_empty()).map(String::from).collect() }
+
+    /// Mutable walk to the folder at `path`.
+    pub fn node_mut<'a>(&'a mut self, path: &[String]) -> &'a mut Node {
+        let mut n = &mut self.root;
+        for p in path {
+            if let Some(idx) = n.children.iter().position(|c| &c.name == p) {
+                n = &mut n.children[idx];
+            } else {
+                break;
+            }
+        }
+        n
+    }
+
+    /// Create a new folder at `path`.
+    pub fn mkdir(&mut self, path: &[String], name: &str) -> Result<(), &'static str> {
+        let parent = self.node_mut(path);
+        if parent.children.iter().any(|c| c.name == name) {
+            return Err("directory already exists");
+        }
+        parent.children.push(Node::new_folder(name));
+        self.rev = self.rev.wrapping_add(1);
+        Ok(())
+    }
+
+    /// Write a file with content at `path`.
+    pub fn write_file(&mut self, path: &[String], name: &str, content: Vec<u8>) -> Result<(), &'static str> {
+        let parent = self.node_mut(path);
+        if let Some(existing) = parent.children.iter_mut().find(|c| c.name == name) {
+            existing.size = content.len() as u64;
+            existing.content = content;
+            existing.date = "Today";
+        } else {
+            let kind = if name.ends_with(".rs") || name.ends_with(".py") || name.ends_with(".sh") || name.ends_with(".c") {
+                FileKind::Code
+            } else if name.ends_with(".png") || name.ends_with(".jpg") {
+                FileKind::Image
+            } else if name.ends_with(".pdf") {
+                FileKind::Pdf
+            } else {
+                FileKind::Text
+            };
+            parent.children.push(Node::new_file(name, kind, content));
+        }
+        self.rev = self.rev.wrapping_add(1);
+        Ok(())
+    }
+
+    /// Read file content at `path`.
+    pub fn read_file(&self, path: &[String], name: &str) -> Option<&[u8]> {
+        let parent = self.node(path);
+        parent.children.iter().find(|c| c.name == name).map(|c| c.content.as_slice())
+    }
+
+    /// Remove a file or folder at `path`.
+    pub fn remove(&mut self, path: &[String], name: &str) -> Result<(), &'static str> {
+        let parent = self.node_mut(path);
+        if let Some(idx) = parent.children.iter().position(|c| c.name == name) {
+            parent.children.remove(idx);
+            self.rev = self.rev.wrapping_add(1);
+            Ok(())
+        } else {
+            Err("no such file or directory")
+        }
+    }
 }
 
 // ─────────────────────────── All Files gate ───────────────────────────
@@ -192,7 +294,7 @@ mod tests {
     #[test]
     fn set_root_bumps_rev() {
         let mut fs = Vfs::demo(); let r = fs.rev;
-        fs.set_root(Node { name: String::from("x"), kind: FileKind::Folder, size: 0, date: "", children: Vec::new() });
+        fs.set_root(Node::new_folder("x"));
         assert_ne!(fs.rev, r); assert!(fs.list(&[], true).is_empty());
     }
 

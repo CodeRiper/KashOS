@@ -93,7 +93,7 @@ impl ShellCfg {
 /// Which status icons the top bar shows (the Control Center icon is always there so the panel can never be lost).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarItems { pub search: bool, pub battery: bool, pub wifi: bool }
-impl BarItems { pub fn new() -> BarItems { BarItems { search: true, battery: true, wifi: true } } }
+impl BarItems { pub fn new() -> BarItems { BarItems { search: true, battery: false, wifi: false } } }
 
 /// Number of shortcut tiles the Control Center panel can show.
 pub const CC_TILES: usize = 8;

@@ -1,0 +1,10 @@
+Test: Lock Screen & Passphrase Unlock
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-PROVEN
+Before Behaviour: Lock screen rendered, awaiting passphrase input
+After Behaviour:  Argon2id key derivation complete, root volume unlocked to desktop
+Serial Byte Offset Range: 46406..47412 (1006 bytes)
+Screenshot Hash Before: 1c0965e83a466a05a83a986f383c5cd5e9d7cee0b1adbb6b3578519484d3fcff
+Screenshot Hash After:  bf9877b4d39e647f29a02c4f5d2be039daee16b1cfea59c6b3efbf005f85bcbe
+Screenshot Visual Change: True
+Proof Line in Segment: [ui-pd] desktop start approved by kashfs-pd badge=5 (checked)

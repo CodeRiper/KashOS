@@ -1,10 +1,47 @@
 //! Real ELF64 and Multiboot loader for seL4 17.0.0 microkernel and protection domains.
 
 use alloc::vec::Vec;
+#[cfg(feature = "selftest")]
 use log::info;
 use uefi::mem::memory_map::MemoryMap;
+
+#[cfg(feature = "selftest")]
+#[macro_export]
+macro_rules! klog {
+    ($($arg:tt)*) => { log::info!($($arg)*) };
+}
+
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! klog {
+    ($($arg:tt)*) => {{}};
+}
+
+#[cfg(feature = "selftest")]
+#[macro_export]
+macro_rules! klog_err {
+    ($($arg:tt)*) => { log::error!($($arg)*) };
+}
+
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! klog_err {
+    ($($arg:tt)*) => {{}};
+}
+
+#[cfg(feature = "selftest")]
+#[macro_export]
+macro_rules! klog_serial {
+    ($s:expr) => { $crate::loader::serial_print($s) };
+}
+
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! klog_serial {
+    ($s:expr) => {{}};
+}
 use uefi::proto::console::gop::GraphicsOutput;
-use uefi::proto::media::file::{File, FileAttribute, FileMode};
+use uefi::proto::media::file::{File, FileAttribute, FileInfo, FileMode};
 use uefi::proto::media::fs::SimpleFileSystem;
 use uefi::cstr16;
 
@@ -23,6 +60,7 @@ pub const MULTIBOOT_INFO_MODS_FLAG: u32 = 1 << 3;
 pub const MULTIBOOT_INFO_MMAP_FLAG: u32 = 1 << 6;
 pub const MULTIBOOT_INFO_GRAPHICS_FLAG: u32 = 1 << 11;
 
+#[cfg(feature = "selftest")]
 #[inline]
 pub fn serial_outb(port: u16, val: u8) {
     unsafe {
@@ -30,6 +68,7 @@ pub fn serial_outb(port: u16, val: u8) {
     }
 }
 
+#[cfg(feature = "selftest")]
 #[inline]
 pub fn serial_inb(port: u16) -> u8 {
     let mut val: u8;
@@ -40,15 +79,19 @@ pub fn serial_inb(port: u16) -> u8 {
 }
 
 pub fn serial_init() {
-    serial_outb(0x3F8 + 1, 0x00); // Disable interrupts
-    serial_outb(0x3F8 + 3, 0x80); // Enable DLAB
-    serial_outb(0x3F8 + 0, 0x01); // 115200 baud divisor 1
-    serial_outb(0x3F8 + 1, 0x00);
-    serial_outb(0x3F8 + 3, 0x03); // 8 bits, no parity, 1 stop bit
-    serial_outb(0x3F8 + 2, 0xC7); // Enable FIFO
-    serial_outb(0x3F8 + 4, 0x0B); // IRQs enabled, RTS/DSR set
+    #[cfg(feature = "selftest")]
+    {
+        serial_outb(0x3F8 + 1, 0x00); // Disable interrupts
+        serial_outb(0x3F8 + 3, 0x80); // Enable DLAB
+        serial_outb(0x3F8 + 0, 0x01); // 115200 baud divisor 1
+        serial_outb(0x3F8 + 1, 0x00);
+        serial_outb(0x3F8 + 3, 0x03); // 8 bits, no parity, 1 stop bit
+        serial_outb(0x3F8 + 2, 0xC7); // Enable FIFO
+        serial_outb(0x3F8 + 4, 0x0B); // IRQs enabled, RTS/DSR set
+    }
 }
 
+#[cfg(feature = "selftest")]
 pub fn serial_write_byte(b: u8) {
     let mut timeout = 10000;
     while (serial_inb(0x3F8 + 5) & 0x20) == 0 && timeout > 0 {
@@ -57,8 +100,9 @@ pub fn serial_write_byte(b: u8) {
     serial_outb(0x3F8, b);
 }
 
-pub fn serial_print(s: &str) {
-    for b in s.bytes() {
+pub fn serial_print(_s: &str) {
+    #[cfg(feature = "selftest")]
+    for b in _s.bytes() {
         if b == b'\n' {
             serial_write_byte(b'\r');
         }
@@ -333,7 +377,7 @@ pub fn parse_elf64(data: &[u8], name: &'static str) -> Result<(Elf64Header, Vec<
         }
     }
 
-    info!("[ELF64] Validated '{}': entry=0x{:016X}, {} PT_LOAD segments", name, hdr.e_entry, phdrs.len());
+    klog!("[ELF64] Validated '{}': entry=0x{:016X}, {} PT_LOAD segments", name, hdr.e_entry, phdrs.len());
     Ok((hdr, phdrs))
 }
 
@@ -393,7 +437,12 @@ pub fn read_boot_file(filename: &uefi::CStr16) -> Result<Vec<u8>, &'static str> 
         None => return Err("Opened handle is not a regular file"),
     };
 
-    let mut data = Vec::new();
+    let mut info_buf = [0u8; 256];
+    let exact_cap = match file.get_info::<FileInfo>(&mut info_buf) {
+        Ok(fi) => fi.file_size() as usize,
+        Err(_) => 65536,
+    };
+    let mut data = Vec::with_capacity(exact_cap.max(65536));
     let mut chunk = [0u8; 65536];
     loop {
         match file.read(&mut chunk) {
@@ -405,7 +454,7 @@ pub fn read_boot_file(filename: &uefi::CStr16) -> Result<Vec<u8>, &'static str> 
         }
     }
 
-    info!("[BOOTLOADER] Read {} bytes from EFI volume", data.len());
+    klog!("[BOOTLOADER] Read {} bytes from EFI volume", data.len());
     Ok(data)
 }
 
@@ -474,17 +523,17 @@ pub fn setup_4level_page_tables() -> u64 {
             pd_high.entries[i] = phys | 0x83; // Present | Writable | PageSize 2MB
         }
 
-        info!("[PAGING] Real 4-Level Page Tables configured at PML4 0x{:016X}", p_pml4);
+        klog!("[PAGING] Real 4-Level Page Tables configured at PML4 0x{:016X}", p_pml4);
         p_pml4
     }
 }
 
 /// Stage the official seL4 17.0.0 microkernel and userspace protection domains into memory.
 pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'static str> {
-    info!("--------------------------------------------------");
-    info!("  EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  ");
-    info!("--------------------------------------------------");
-    serial_print("[BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...\n");
+    klog!("--------------------------------------------------");
+    klog!("  EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  ");
+    klog!("--------------------------------------------------");
+    klog_serial!("[BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...\n");
 
     // 1. Read KERNEL.ELF from EFI volume
     let kernel_bytes = read_boot_file(cstr16!("\\EFI\\BOOT\\KERNEL.ELF"))
@@ -498,7 +547,7 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
     for ph in &k_phdrs {
         if ph.p_paddr < k_min_paddr { k_min_paddr = ph.p_paddr; }
         if ph.p_paddr + ph.p_memsz > k_max_paddr { k_max_paddr = ph.p_paddr + ph.p_memsz; }
-        info!("[seL4] Segment: Phys 0x{:08X}..0x{:08X} (Virt 0x{:016X}, Filesz: {} KB, Memsz: {} KB)",
+        klog!("[seL4] Segment: Phys 0x{:08X}..0x{:08X} (Virt 0x{:016X}, Filesz: {} KB, Memsz: {} KB)",
             ph.p_paddr, ph.p_paddr + ph.p_memsz, ph.p_vaddr, ph.p_filesz / 1024, ph.p_memsz / 1024);
 
         let offset = ph.p_offset as usize;
@@ -525,7 +574,9 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
             }
         }
     }
-    serial_print("[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)\n");
+    let kernel_len = kernel_bytes.len();
+    drop(kernel_bytes);
+    klog_serial!("[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)\n");
 
     // 2. Read Root Task: ROOTSERVER.ELF (Module 0)
     let rootserver_bytes = read_boot_file(cstr16!("\\EFI\\BOOT\\ROOTSERVER.ELF"))
@@ -561,7 +612,6 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
     let mbi_paddr: u64;
     unsafe {
         // Module 0: rootserver.elf
-        let kernel_len = kernel_bytes.len();
         let rootserver_len = rootserver_bytes.len();
 
         let rootserver_slice = rootserver_bytes.leak();
@@ -649,7 +699,7 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
             BOOT_TELEMETRY.storage_entry = s_hdr.e_entry;
             BOOT_TELEMETRY.storage_phys_start = storage_ptr as u64;
             BOOT_TELEMETRY.storage_phys_end = (storage_ptr as u64) + (storage_len as u64);
-            info!("[seL4] Module 1 (storage.elf): 0x{:08X}..0x{:08X} ({} KB)",
+            klog!("[seL4] Module 1 (storage.elf): 0x{:08X}..0x{:08X} ({} KB)",
                 storage_ptr, storage_ptr + storage_len, storage_len / 1024);
             2
         } else {
@@ -657,18 +707,62 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
             1
         };
 
-        // Leak kernel bytes
-        let _ = kernel_bytes.leak();
-
         // Query memory map from UEFI, coalescing adjacent contiguous descriptors of identical type
         let mut mmap_count = 0;
         let mut total_usable: u64 = 0;
+        let mut conventional_bytes: u64 = 0;
+        let mut reclaimed_bs_bytes: u64 = 0;
         if let Ok(mmap) = uefi::boot::memory_map(uefi::boot::MemoryType::LOADER_DATA) {
+            klog_serial!("[mmap] --- REAL UEFI MEMORY MAP & RECLAMATION DECISIONS ---\n");
             for desc in mmap.entries() {
-                let is_usable = desc.ty == uefi::boot::MemoryType::CONVENTIONAL;
-                let mtype = if is_usable { 1 } else if desc.ty == uefi::boot::MemoryType::ACPI_RECLAIM { 3 } else { 2 };
                 let bytes = desc.page_count * 4096;
-                if is_usable { total_usable += bytes; }
+                let (is_usable, _decision, _reason) = match desc.ty {
+                    uefi::boot::MemoryType::CONVENTIONAL => {
+                        conventional_bytes += bytes;
+                        (true, "USABLE", "Conventional RAM")
+                    }
+                    uefi::boot::MemoryType::BOOT_SERVICES_CODE => {
+                        reclaimed_bs_bytes += bytes;
+                        (true, "USABLE", "Reclaimed BootServicesCode after ExitBootServices")
+                    }
+                    uefi::boot::MemoryType::BOOT_SERVICES_DATA => {
+                        reclaimed_bs_bytes += bytes;
+                        (true, "USABLE", "Reclaimed BootServicesData after ExitBootServices")
+                    }
+                    uefi::boot::MemoryType::ACPI_RECLAIM => (false, "RECLAIM", "ACPI Reclaimable Tables"),
+                    uefi::boot::MemoryType::RUNTIME_SERVICES_CODE => (false, "RESERVED", "UEFI RuntimeServicesCode"),
+                    uefi::boot::MemoryType::RUNTIME_SERVICES_DATA => (false, "RESERVED", "UEFI RuntimeServicesData"),
+                    uefi::boot::MemoryType::ACPI_NON_VOLATILE => (false, "RESERVED", "ACPI Non-Volatile Storage (NVS)"),
+                    uefi::boot::MemoryType::LOADER_CODE => (false, "RESERVED", "Active UEFI Loader Code"),
+                    uefi::boot::MemoryType::LOADER_DATA => (false, "RESERVED", "Active Kernel/Rootserver Staging Buffer"),
+                    _ => (false, "RESERVED", "Hardware/Firmware Reserved"),
+                };
+
+                let mtype = if is_usable {
+                    1
+                } else if desc.ty == uefi::boot::MemoryType::ACPI_RECLAIM {
+                    3
+                } else {
+                    2
+                };
+
+                #[cfg(feature = "selftest")]
+                serial_print(
+                    alloc::format!(
+                        "[mmap] 0x{:08X}..0x{:08X} ({} KiB) ty={:?} -> {} ({})\n",
+                        desc.phys_start,
+                        desc.phys_start + bytes,
+                        bytes / 1024,
+                        desc.ty,
+                        _decision,
+                        _reason
+                    )
+                    .as_str(),
+                );
+
+                if is_usable {
+                    total_usable += bytes;
+                }
 
                 if mmap_count > 0 && (*mmap_ptr.add(mmap_count - 1)).r#type == mtype
                     && (*mmap_ptr.add(mmap_count - 1)).base_addr + (*mmap_ptr.add(mmap_count - 1)).length == desc.phys_start
@@ -688,6 +782,13 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
                     mmap_count += 1;
                 }
             }
+            klog!(
+                "[mmap] conventional={} KiB reclaimed_bs={} KiB total_usable={} KiB",
+                conventional_bytes / 1024,
+                reclaimed_bs_bytes / 1024,
+                total_usable / 1024
+            );
+            klog_serial!("[mmap] --- END OF UEFI MEMORY MAP ---\n");
         }
 
         let mut acpi_rsdp_paddr: u32 = 0;
@@ -766,16 +867,16 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         BOOT_TELEMETRY.pml4_phys_addr = pml4_phys;
         BOOT_TELEMETRY.multiboot_info_paddr = mbi_paddr;
 
-        let mod0_start = BOOT_MODULES[0].start;
-        let mod0_end = BOOT_MODULES[0].end;
+        let _mod0_start = BOOT_MODULES[0].start;
+        let _mod0_end = BOOT_MODULES[0].end;
 
-        info!("[seL4] Multiboot 1 struct active at physical 0x{:016X}", mbi_paddr);
-        info!("[seL4] Module 0 (rootserver.elf): 0x{:08X}..0x{:08X} ({} KB)",
-            mod0_start, mod0_end, rootserver_len / 1024);
-        info!("[seL4] Total Usable RAM: {} MiB in {} descriptors", total_usable / (1024 * 1024), mmap_count);
+        klog!("[seL4] Multiboot 1 struct active at physical 0x{:016X}", mbi_paddr);
+        klog!("[seL4] Module 0 (rootserver.elf): 0x{:08X}..0x{:08X} ({} KB)",
+            _mod0_start, _mod0_end, rootserver_len / 1024);
+        klog!("[seL4] Total Usable RAM: {} MiB in {} descriptors", total_usable / (1024 * 1024), mmap_count);
 
-        serial_print("[BOOTLOADER] Multiboot 1 struct configured at physical pointer\n");
-        serial_print("[BOOTLOADER] Staging complete. Ready for seL4 entry.\n");
+        klog_serial!("[BOOTLOADER] Multiboot 1 struct configured at physical pointer\n");
+        klog_serial!("[BOOTLOADER] Staging complete. Ready for seL4 entry.\n");
     }
 
     Ok(StageResult {

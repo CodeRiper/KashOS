@@ -1,0 +1,85 @@
+# KashOS Master Reproduction Commands (QEMU & VirtualBox)
+
+Date: 2026-11-19
+Platforms: QEMU 9.0.0 (x86_64 TCG) and Oracle VirtualBox 7.2.22r175245
+
+=================================================================
+1. ENVIRONMENT & IMAGE BUILD COMMANDS
+=================================================================
+# Compile rootserver ELF and protection domain binaries:
+python tools/build_rust_rootserver.py
+
+# Build bootable hybrid UEFI/BIOS ISO and raw GPT disk image:
+python tools/build_iso.py
+
+# Convert raw UEFI GPT disk image to VirtualBox VDI format:
+python tools/vbox_lab.py --sync
+
+=================================================================
+2. REPRODUCING QEMU LOW-RAM TESTS (64M to 1024M)
+=================================================================
+# Run minimal 128 MiB dual-core boot with COM1 telemetry:
+& "C:\Users\Akash.J\qemu\qemu-system-x86_64.exe" -machine q35 -cpu Haswell -smp 2 -m 128 `
+  -drive if=pflash,format=raw,readonly=on,file=C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd `
+  -drive file=kashos-uefi.img,format=raw,if=ide -vga std -display none `
+  -serial file:evidence/mem/qemu_128m_c2.log -no-reboot
+
+# Run legacy CPU boots (Core 2 Duo / Penryn):
+& "C:\Users\Akash.J\qemu\qemu-system-x86_64.exe" -machine q35 -cpu core2duo -smp 2 -m 128 `
+  -drive if=pflash,format=raw,readonly=on,file=C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd `
+  -drive file=kashos-uefi.img,format=raw,if=ide -vga std -display none `
+  -serial file:evidence/mem/qemu_128m_core2duo.log -no-reboot
+
+=================================================================
+3. REPRODUCING VIRTUALBOX 7.2 TESTS
+=================================================================
+# Configure and start VirtualBox 128 MiB EFI VM:
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "KashOS-v0.3" poweroff
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" modifyvm "KashOS-v0.3" --memory=128 --cpus=2 --firmware=efi `
+  --uart1=0x3f8 4 --uart-mode1=file "C:\Users\Akash.J\Documents\Os Kash Try\evidence\vbox\matrix\vbox_ram128_efi_sata_cpu2_serial.log"
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" startvm "KashOS-v0.3" --type=headless
+
+# Capture desktop screenshot:
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "KashOS-v0.3" screenshotpng "evidence/vbox/matrix/desktop.png"
+
+# Execute sudden power cut:
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" controlvm "KashOS-v0.3" poweroff
+
+=================================================================
+4. AUTOMATED MASTER TEST SUITES
+=================================================================
+# 1. Part B: Low-RAM & Memory Accounting Matrix (64–1024 MB across QEMU & VirtualBox):
+python tools/part1_mem_matrix.py
+
+# 2. VirtualBox Hardware Matrix (SATA, IDE, NVMe, CPUs 1 & 2):
+python tests/vbox_matrix.py
+
+# 3. Part C: VirtualBox Settings Toggles & UI Walkthrough (Before / After Behaviour):
+python tests/vbox_ui_walk.py
+
+# 4. Part D: Real VirtualBox Hardware Poweroff & KashFS Recovery:
+python tests/vbox_kashfs_powercut.py
+
+# 5. Part C & Video: VirtualBox Live UI Walkthrough & Settings Verification:
+python tests/vbox_ui_walk.py
+
+# 6. Part A2: Byte-for-Byte Exact Memory Reconciliation:
+python tools/reconcile_memory_exact.py
+
+# 7. Part H: Master Test Runner (all 29 suites):
+python tests/run_all.py
+
+=================================================================
+5. FINAL VERIFICATION & ACCEPTANCE GATES
+=================================================================
+# Rule R1 Linter (Check zero simulations, zero fakes):
+python tools/no_fake_check.py
+
+# Generate evidence SHA-256 manifest:
+python tools/regenerate_manifest.py
+
+# Rule R2 Linter (Verify all raw evidence citations):
+python tools/verify_evidence.py
+
+# Final acceptance gate:
+python tests/gate.py

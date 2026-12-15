@@ -63,36 +63,43 @@ impl Rtl8139Driver {
         }
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `in8`.
     #[inline(always)]
     unsafe fn in8(&self, reg: u16) -> u8 {
         sel4_x86_ioport_in8(self.ioport_cap, self.io_base + reg).unwrap_or(0)
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `out8`.
     #[inline(always)]
     unsafe fn out8(&self, reg: u16, val: u8) {
         let _ = sel4_x86_ioport_out8(self.ioport_cap, self.io_base + reg, val);
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `_in16`.
     #[inline(always)]
     unsafe fn _in16(&self, reg: u16) -> u16 {
         sel4_x86_ioport_in16(self.ioport_cap, self.io_base + reg).unwrap_or(0)
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `out16`.
     #[inline(always)]
     unsafe fn out16(&self, reg: u16, val: u16) {
         let _ = sel4_x86_ioport_out16(self.ioport_cap, self.io_base + reg, val);
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `in32`.
     #[inline(always)]
     unsafe fn in32(&self, reg: u16) -> u32 {
         sel4_x86_ioport_in32(self.ioport_cap, self.io_base + reg).unwrap_or(0)
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `out32`.
     #[inline(always)]
     unsafe fn out32(&self, reg: u16, val: u32) {
         let _ = sel4_x86_ioport_out32(self.ioport_cap, self.io_base + reg, val);
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `init`.
     pub unsafe fn init(&mut self, mac_override: &[u8; 6]) -> Result<(), ()> {
         // Query DMA page physical addresses
         // RX buffer: 8 KiB (2 pages, slots 32 and 33)
@@ -151,6 +158,7 @@ impl Rtl8139Driver {
         Ok(())
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `tx_frame`.
     pub unsafe fn tx_frame(&mut self, frame: &[u8]) -> bool {
         if frame.is_empty() || frame.len() > 1792 {
             return false;
@@ -197,6 +205,7 @@ impl Rtl8139Driver {
         false
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `poll_rx`.
     pub unsafe fn poll_rx(&mut self, out: &mut [u8], max_cycles: u64) -> Option<usize> {
         let mut cycles = 0u64;
         let rx_buf = core::slice::from_raw_parts(DMA_VADDR as *const u8, 8192);

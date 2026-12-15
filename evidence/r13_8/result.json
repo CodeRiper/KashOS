@@ -1,0 +1,90 @@
+{
+  "gate": "R13-8",
+  "status": "REAL-PROVEN",
+  "subgates": {
+    "G-HW-BIOS-SAMELAYOUT": {
+      "status": "REAL-PROVEN",
+      "positive_control": {
+        "check": "corrupt MBR 0x55AA rejected",
+        "expected": "FAIL",
+        "observed": "FAIL"
+      },
+      "gpt_part2_lba": 262144,
+      "identical_layout_sha256_match": true,
+      "seabios_stage2_ok": true,
+      "seabios_rootserver_ok": true,
+      "pos_ctrl_bad_mbr_caught": true,
+      "seabios_serial_sha256": "19d526536ea32b2890fe12ef51426fb0f6114a243f16aaf8acf4d3112232f56a"
+    },
+    "G-HW-USB-HUB-HID": {
+      "status": "REAL-PROVEN",
+      "positive_control": {
+        "check": "unapproved external 0409:55aa hub denied at boot before unlock",
+        "expected": "DENIED",
+        "observed": "DENIED"
+      },
+      "boot_hub_denied": true,
+      "unlocked_hub_approved": true,
+      "downstream_hid_attached": true,
+      "live_hid_packet_behind_hub": true,
+      "ehci_hub_serial_sha256": "c3d36f95f75518174666e5cd0ee7e949b392fd84f25fc653a0fcc437d31a8f82"
+    },
+    "G-HW-HWREPORT-ONLY": {
+      "status": "REAL-PROVEN",
+      "positive_control": {
+        "check": "malformed HWREPORT rejected",
+        "expected": "FAIL",
+        "observed": "FAIL"
+      },
+      "parse_hwreport_rc": 0,
+      "pos_ctrl_malformed_rc": 1,
+      "vbox_hwreport_sha256": "03a9677f2360680e37c06b5157bac6263a7d59e61974320ce2a84bd1e510f031"
+    },
+    "G-HW-MAKEUSB-SAFETY": {
+      "status": "REAL-PROVEN",
+      "positive_control": {
+        "check": "make_usb.ps1 Disk 0 lockout + make_usb.sh guard",
+        "expected": "FAIL",
+        "observed": "FAIL"
+      },
+      "ps1_disk0_lockout_rc": 1,
+      "sh_syntax_rc": 0,
+      "sh_guard_rc": 1
+    },
+    "G-HW-BAREMETAL": {
+      "status": "NOT-RUN",
+      "note": "Physical hardware (incl. MacBook Pro mid-2012) requires user bare-metal boot + HWREPORT.TXT submission."
+    }
+  },
+  "test": "tests/r13_8_hwkit_test.py",
+  "command": "python -u tests\\r13_8_hwkit_test.py",
+  "positive_control": {
+    "check": "Disk 0 refusal + malformed HWREPORT + unapproved boot hub",
+    "expected": "FAIL",
+    "observed": "FAIL"
+  },
+  "artifacts": [
+    {
+      "path": "evidence/r13_8/seabios_hybrid_serial.log",
+      "sha256": "19d526536ea32b2890fe12ef51426fb0f6114a243f16aaf8acf4d3112232f56a"
+    },
+    {
+      "path": "evidence/r13_8/qemu_ehci_hub_serial.log",
+      "sha256": "c3d36f95f75518174666e5cd0ee7e949b392fd84f25fc653a0fcc437d31a8f82"
+    },
+    {
+      "path": "evidence/r13_8/vbox_hwreport.txt",
+      "sha256": "03a9677f2360680e37c06b5157bac6263a7d59e61974320ce2a84bd1e510f031"
+    },
+    {
+      "path": "HARDWARE_COMPAT.md",
+      "sha256": "1feafc2e4df7080e15708f852f59a1100bae7ed6df7dfd570c838872a7ca426e"
+    }
+  ],
+  "host": {
+    "os": "Windows 11",
+    "hv": "QEMU 9.0 TCG (SeaBIOS + OVMF + EHCI Hub) + VirtualBox 7.2",
+    "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration"
+  },
+  "timestamp_utc": "2026-12-15T06:35:52Z"
+}

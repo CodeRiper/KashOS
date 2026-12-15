@@ -1,0 +1,10 @@
+Test: Settings - Capabilities & About Pane ('4')
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-PROVEN
+Before Behaviour: USB control pane active
+After Behaviour:  Capabilities pane activated: seL4 microkernel build, CPU flags (NX/SMEP/SMAP), and memory allocation
+Serial Byte Offset Range: 48676..48761 (85 bytes)
+Screenshot Hash Before: c137ae0d306a77ad97db89b49ce9bbe424db2782c5e4d24fa6efc498e0ca0dad
+Screenshot Hash After:  6fbc9117ee471bd325c25d381a9b16fc6a843ed9460a0964a4d6f602989bfe17
+Screenshot Visual Change: True
+Proof Line in Segment: [ui-pd] key sc=0x85

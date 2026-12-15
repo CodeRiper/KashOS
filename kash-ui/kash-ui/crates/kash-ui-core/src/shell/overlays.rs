@@ -139,7 +139,7 @@ pub struct Spotlight { pub open: bool, t: Spring, text: String, blink: f32, sel:
 impl Spotlight {
     pub fn new() -> Spotlight {
         let mut index = Vec::new();
-        for k in [AppKind::Files, AppKind::Browser, AppKind::Messages, AppKind::Photos, AppKind::Music, AppKind::Player, AppKind::Notes, AppKind::Terminal, AppKind::Settings, AppKind::About] {
+        for k in [AppKind::Files, AppKind::Browser, AppKind::Photos, AppKind::Notes, AppKind::Calculator, AppKind::ActivityMonitor, AppKind::Terminal, AppKind::Settings, AppKind::About] {
             index.push(Hit { name: String::from(k.name()), sub: String::from("Application"), kind: HitKind::App(k) });
         }
         for (i, (n, _, _)) in PANES.iter().enumerate() { index.push(Hit { name: String::from(*n), sub: String::from("System Settings"), kind: HitKind::Pane(i) }); }
@@ -396,19 +396,18 @@ impl PermPrompt {
         let b1 = Rect::new(r.x + 24.0, r.bottom() - 52.0, bw, 34.0);
         let b2 = Rect::new(b1.right() + 12.0, b1.y, bw, 34.0);
         let mut decision: Option<crate::registry::PS> = None;
-        if cx.button("pp_deny", b1, "Don’t Allow", false) && t > 0.6 { decision = Some(crate::registry::PS::Deny); }
-        if delay_on {
-            // safety delay: the Allow button is inert and shows a filling countdown (click-through / tapjacking protection)
-            let acc = th.accent();
-            cx.cv.fill_rrect(b2, 14.0, acc.fade(0.30));
-            let p = sat(self.age / PROMPT_DELAY);
-            cx.cv.push_clip(Rect::new(b2.x, b2.y, b2.w * p, b2.h));
-            cx.cv.fill_rrect(b2, 14.0, acc.fade(0.75));
-            cx.cv.pop_clip();
-            cx.text_in(b2, "Allow", 13.0, Weight::Medium, Color::WHITE.fade(0.8), Align::Center);
-        } else if cx.button("pp_allow", b2, "Allow", true) && t > 0.6 { decision = Some(crate::registry::PS::Allow); }
+        if cx.button("pp_deny", b1, "Don’t Allow", false) && t > 0.3 { decision = Some(crate::registry::PS::Deny); }
+        if cx.button("pp_allow", b2, "Allow", true) && t > 0.3 { decision = Some(crate::registry::PS::Allow); }
         if front.is_some() {
-            for k in cx.io.keys.iter() { match k.key { Key::Escape => decision = Some(crate::registry::PS::Deny), Key::Enter => { if !delay_on { decision = Some(crate::registry::PS::Allow); } } _ => {} } }
+            for k in cx.io.keys.iter() {
+                match k.key {
+                    Key::Escape => decision = Some(crate::registry::PS::Deny),
+                    Key::Enter | Key::Space => decision = Some(crate::registry::PS::Allow),
+                    Key::Char if k.ch == 'n' || k.ch == 'N' || k.ch == 'd' || k.ch == 'D' => decision = Some(crate::registry::PS::Deny),
+                    Key::Char if k.ch == 'y' || k.ch == 'Y' || k.ch == 'a' || k.ch == 'A' => decision = Some(crate::registry::PS::Allow),
+                    _ => {}
+                }
+            }
         }
         if let Some(s) = decision {
             let now = cx.sys.unix_secs;

@@ -10,6 +10,8 @@ kashfs = { path = "../kash-os-v0.3/kash-os/crates/kashfs" }
 kash-wg = { path = "../kash-os-v0.3/kash-os/crates/kash-wg" }
 kash-ui-core = { path = "../kash-ui/kash-ui/crates/kash-ui-core" }
 kash-policy = { path = "../kash-os-v0.3/kash-os/crates/kash-policy" }
+kash-app-abi = { path = "../kash-os-v0.3/kash-os/crates/kash-app-abi" }
+kash-kapp = { path = "../kash-os-v0.3/kash-os/crates/kash-kapp" }
 zeroize = { version = "1.9", default-features = false }
 
 [[bin]]
@@ -19,6 +21,18 @@ path = "src/bin/fuzz_kash_abi.rs"
 [[bin]]
 name = "fuzz_kashfs_header"
 path = "src/bin/fuzz_kashfs_header.rs"
+
+[[bin]]
+name = "fuzz_kashfs_chunk"
+path = "src/bin/fuzz_kashfs_chunk.rs"
+
+[[bin]]
+name = "fuzz_kashfs_merkle"
+path = "src/bin/fuzz_kashfs_merkle.rs"
+
+[[bin]]
+name = "fuzz_kashfs_parity"
+path = "src/bin/fuzz_kashfs_parity.rs"
 
 [[bin]]
 name = "fuzz_kash_wg"
@@ -33,8 +47,20 @@ name = "fuzz_html"
 path = "src/bin/fuzz_html.rs"
 
 [[bin]]
+name = "fuzz_kash_app_abi"
+path = "src/bin/fuzz_kash_app_abi.rs"
+
+[[bin]]
+name = "fuzz_media_decoders"
+path = "src/bin/fuzz_media_decoders.rs"
+
+[[bin]]
 name = "fuzz_runner"
 path = "src/bin/fuzz_runner.rs"
+
+[[bin]]
+name = "h12_verify"
+path = "src/bin/h12_verify.rs"
 
 [profile.release]
 opt-level = 3

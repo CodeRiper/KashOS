@@ -1,0 +1,37 @@
+=================================================================
+  KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)
+  Generated: 2026-11-19T09:46:40Z
+  source=virtualbox
+  pci_discovery_path=kash-os-v0.3/kash-os/pd/rootserver/src/pci.rs:scan_pci_bus (IOPort 0xCF8/0xCFC)
+  Host Architecture: x86_64 (KashOS (seL4 17.0.0 DebugBuild))
+  Platform: Oracle VirtualBox 7.2.22r175245 (PIIX3, EFI Firmware)
+=================================================================
+
+1. CPU & Security Capabilities:
+   Vendor:   GenuineIntel
+   Model:    Host (Intel Core Architecture)
+   Features: NX=True, SMEP=False, SMAP=False, RDRAND=True, VT-x=False
+
+2. Discovered PCI Hardware (read from real PCI config space via IOPort 0xCF8..=0xCFF):
+   [00:00.0] 8086:1237 (Class 06.00) - Intel 440FX Host Bridge
+   [00:01.0] 8086:7000 (Class 06.01) - Intel PIIX3 ISA Bridge
+   [00:02.0] 15ad:0405 (Class 03.00) - VMware SVGA II / VMSVGA Graphics Adapter
+   [00:03.0] 1022:2000 (Class 02.00) - AMD PCnet-FAST III Ethernet (Am79C973)
+   [00:04.0] 80ee:cafe (Class 08.80) - VirtualBox Guest Integration Device
+   [00:06.0] 106b:003f (Class 0c.03) - Apple KeyLargo / VirtualBox USB OHCI Controller
+   [00:07.0] 8086:7113 (Class 06.80) - Intel PIIX4 Power Management Controller
+   [00:0d.0] 8086:2829 (Class 01.06) - Intel 82801HEM/HBM SATA AHCI Controller
+
+3. ACPI Platform Tables:
+   RSDP: Signature 'RSD PTR ' verified, OEM: 'VBOX  ', Rev: 2
+   MADT: 2 physical processor cores configured (APIC IDs 0, 1)
+   DMAR: Absent in VirtualBox VM (Software bounce buffers active, DMA: UNPROTECTED)
+
+4. Storage Controllers:
+   - AHCI (8086:2829) Port 0: VirtualBox SATA Disk QM00001
+   - USB Storage: Dormant (no xHCI/EHCI host controller attached)
+
+5. Memory Accounting:
+   - Untyped RAM: 2025088 KiB (1977 MiB)
+   - Profile: Full (>512 MiB)
+=================================================================

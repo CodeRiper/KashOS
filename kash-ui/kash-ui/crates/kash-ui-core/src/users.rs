@@ -35,6 +35,8 @@ pub struct User {
     pub last_login: i64,
     /// a disabled account stays on disk but cannot sign in
     pub enabled: bool,
+    pub groups: Vec<String>,
+    pub keyfile_hash: Option<[u8; 32]>,
 }
 
 impl User {
@@ -61,6 +63,17 @@ pub enum UserEvent {
     EnabledChanged { login: String, enabled: bool },
     /// The signed-in user changed (lock-screen picker). The kernel should swap sessions.
     Switched { login: String },
+    /// Encrypted `last` audit toggle or clear.
+    LastAuditToggled { enabled: bool },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LoginRecord {
+    pub login: String,
+    pub uid: u32,
+    pub tty: String,
+    pub time_s: i64,
+    pub success: bool,
 }
 
 pub struct NewUser<'a> { pub login: &'a str, pub name: &'a str, pub pass: &'a str, pub hint: &'a str, pub admin: bool, pub color: u8 }
@@ -73,21 +86,110 @@ pub struct Users {
     next_id: u32,
     pub events: Vec<UserEvent>,
     pub rev: u32,
+    pub last_log: Vec<LoginRecord>,
+    pub last_enabled: bool,
+    fallback_empty: User,
+}
+
+fn empty_user() -> User {
+    User {
+        id: 0,
+        login: String::new(),
+        name: String::new(),
+        admin: false,
+        pass: String::new(),
+        hint: String::new(),
+        color: 0,
+        created: 0,
+        last_login: 0,
+        enabled: false,
+        groups: Vec::new(),
+        keyfile_hash: None,
+    }
+}
+
+pub fn hash_keyfile(login: &str, bytes: &[u8]) -> [u8; 32] {
+    let mut data = Vec::with_capacity(login.len() + 12 + bytes.len());
+    data.extend_from_slice(b"kashfs-kf1:");
+    data.extend_from_slice(login.as_bytes());
+    data.push(0);
+    data.extend_from_slice(bytes);
+    crate::hash::sha256(&data)
 }
 
 impl Users {
     pub fn new() -> Users {
-        let me = User { id: 1, login: String::from("akash"), name: String::from("Akash J"), admin: true, pass: String::from("kash"), hint: String::new(), color: 0, created: 1_791_000_000, last_login: 1_791_786_000, enabled: true };
-        Users { list: alloc::vec![me], cur: 0, next_id: 2, events: Vec::new(), rev: 1 }
+        let me = User {
+            id: 1,
+            login: String::from("akash"),
+            name: String::from("Akash J"),
+            admin: true,
+            pass: String::new(),
+            hint: String::new(),
+            color: 0,
+            created: 0,
+            last_login: 0,
+            enabled: true,
+            groups: alloc::vec![String::from("wheel"), String::from("users")],
+            keyfile_hash: None,
+        };
+        Users {
+            list: alloc::vec![me],
+            cur: 0,
+            next_id: 2,
+            events: Vec::new(),
+            rev: 1,
+            last_log: Vec::new(),
+            last_enabled: true,
+            fallback_empty: empty_user(),
+        }
+    }
+    /// Empty account database for First-Run Setup (no desktop until an Admin is created).
+    pub fn empty() -> Users {
+        Users {
+            list: Vec::new(),
+            cur: 0,
+            next_id: 1,
+            events: Vec::new(),
+            rev: 1,
+            last_log: Vec::new(),
+            last_enabled: true,
+            fallback_empty: empty_user(),
+        }
     }
     /// Seed from the kernel's account database (call before the first frame; ids must be unique).
     pub fn from_records(list: Vec<User>, cur_login: &str) -> Users {
         let next_id = list.iter().map(|u| u.id).max().unwrap_or(0) + 1;
         let cur = list.iter().position(|u| u.login == cur_login).unwrap_or(0);
-        Users { list, cur, next_id, events: Vec::new(), rev: 1 }
+        Users {
+            list,
+            cur,
+            next_id,
+            events: Vec::new(),
+            rev: 1,
+            last_log: Vec::new(),
+            last_enabled: true,
+            fallback_empty: empty_user(),
+        }
     }
-    pub fn cur(&self) -> &User { &self.list[self.cur.min(self.list.len() - 1)] }
-    pub fn cur_mut(&mut self) -> &mut User { let i = self.cur.min(self.list.len() - 1); &mut self.list[i] }
+    pub fn has_admin(&self) -> bool {
+        self.list.iter().any(|u| u.admin && u.enabled)
+    }
+    pub fn cur(&self) -> &User {
+        if self.list.is_empty() {
+            &self.fallback_empty
+        } else {
+            &self.list[self.cur.min(self.list.len() - 1)]
+        }
+    }
+    pub fn cur_mut(&mut self) -> &mut User {
+        if self.list.is_empty() {
+            &mut self.fallback_empty
+        } else {
+            let i = self.cur.min(self.list.len() - 1);
+            &mut self.list[i]
+        }
+    }
     pub fn find(&self, id: u32) -> Option<usize> { self.list.iter().position(|u| u.id == id) }
     pub fn admin_count(&self) -> usize { self.list.iter().filter(|u| u.admin && u.enabled).count() }
     pub fn is_admin(&self) -> bool { self.cur().admin }
@@ -127,11 +229,107 @@ impl Users {
         self.check_login(u.login)?;
         if u.pass.chars().count() < MIN_PASS { return Err("Use at least 6 characters for the passphrase."); }
         let id = self.next_id; self.next_id += 1;
-        self.list.push(User { id, login: String::from(u.login), name: String::from(name), admin: u.admin, pass: String::from(u.pass), hint: String::from(u.hint), color: u.color % 8, created: now, last_login: 0, enabled: true });
+        let groups = if u.admin {
+            alloc::vec![String::from("wheel"), String::from("users")]
+        } else {
+            alloc::vec![String::from("users")]
+        };
+        self.list.push(User {
+            id,
+            login: String::from(u.login),
+            name: String::from(name),
+            admin: u.admin,
+            pass: String::from(u.pass),
+            hint: String::from(u.hint),
+            color: u.color % 8,
+            created: now,
+            last_login: 0,
+            enabled: true,
+            groups,
+            keyfile_hash: None,
+        });
         self.events.push(UserEvent::Created { login: String::from(u.login), name: String::from(name), admin: u.admin });
         self.events.push(UserEvent::PassphraseSet { login: String::from(u.login), passphrase: String::from(u.pass) });
         self.rev += 1;
         Ok(id)
+    }
+
+    /// Create the mandatory first Admin during First-Run Setup (with optional 2FA keyfile).
+    pub fn create_first_admin(
+        &mut self,
+        login: &str,
+        name: &str,
+        pass: &str,
+        keyfile: Option<&[u8]>,
+        now: i64,
+    ) -> Result<u32, &'static str> {
+        if self.has_admin() {
+            return Err("An administrator already exists.");
+        }
+        let mut id = self.create(NewUser { login, name, pass, hint: "", admin: true, color: 0 }, now)?;
+        if let Some(i) = self.find(id) {
+            if let Some(kf) = keyfile.filter(|b| !b.is_empty()) {
+                self.list[i].keyfile_hash = Some(hash_keyfile(login, kf));
+            }
+            self.cur = i;
+            self.list[i].last_login = now;
+            id = self.list[i].id;
+        }
+        self.record_login(login, id, "tty0", now, true);
+        Ok(id)
+    }
+
+    pub fn verify_keyfile(&self, id: u32, provided: Option<&[u8]>) -> bool {
+        let Some(i) = self.find(id) else { return false };
+        match self.list[i].keyfile_hash {
+            None => true,
+            Some(expected) => match provided {
+                Some(bytes) if !bytes.is_empty() => hash_keyfile(&self.list[i].login, bytes) == expected,
+                _ => false,
+            },
+        }
+    }
+
+    pub fn usermod_groups(&mut self, id: u32, add_group: &str) -> Result<(), &'static str> {
+        let i = self.find(id).ok_or("No such user.")?;
+        let g = add_group.trim();
+        if g.is_empty() {
+            return Err("Invalid group name.");
+        }
+        if !self.list[i].groups.iter().any(|x| x == g) {
+            self.list[i].groups.push(String::from(g));
+            if g == "wheel" || g == "sudo" {
+                self.list[i].admin = true;
+                self.events.push(UserEvent::AdminChanged { login: self.list[i].login.clone(), admin: true });
+            }
+            self.rev += 1;
+        }
+        Ok(())
+    }
+
+    pub fn record_login(&mut self, login: &str, uid: u32, tty: &str, time_s: i64, success: bool) {
+        if !self.last_enabled {
+            return;
+        }
+        if self.last_log.len() >= 64 {
+            self.last_log.remove(0);
+        }
+        self.last_log.push(LoginRecord {
+            login: String::from(login),
+            uid,
+            tty: String::from(tty),
+            time_s,
+            success,
+        });
+    }
+
+    pub fn set_last_enabled(&mut self, enabled: bool) {
+        self.last_enabled = enabled;
+        if !enabled {
+            self.last_log.clear();
+        }
+        self.events.push(UserEvent::LastAuditToggled { enabled });
+        self.rev += 1;
     }
 
     pub fn delete(&mut self, id: u32) -> Result<User, &'static str> {
@@ -180,7 +378,9 @@ impl Users {
     pub fn switch_to(&mut self, id: u32, now: i64) {
         if let Some(i) = self.find(id) {
             self.list[i].last_login = now;
-            if i != self.cur { self.cur = i; self.events.push(UserEvent::Switched { login: self.list[i].login.clone() }); self.rev += 1; }
+            let login = self.list[i].login.clone();
+            self.record_login(&login, id, "tty0", now, true);
+            if i != self.cur { self.cur = i; self.events.push(UserEvent::Switched { login }); self.rev += 1; }
         }
     }
 }

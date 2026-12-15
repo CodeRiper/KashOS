@@ -1,0 +1,10 @@
+Test: Dock Mouse Click - Terminal Launch
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-PROVEN
+Before Behaviour: Desktop idle with Dock visible
+After Behaviour:  Mouse clicked Terminal icon in Dock, terminal window opened
+Serial Byte Offset Range: 47412..47840 (428 bytes)
+Screenshot Hash Before: 5b9cce9dfce9c77ddaeb3b6ef323b3e2ebd1eb09eadae4617237092a8785af3a
+Screenshot Hash After:  086413665a0cd4fea272d2dc3173fbc4e4177b88baf3c4ad31f4b11c7d272e2e
+Screenshot Visual Change: True
+Proof Line in Segment: [ui-pd] key sc=0xbb

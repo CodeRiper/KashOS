@@ -43,15 +43,25 @@ def main():
 
     os.makedirs(os.path.dirname(out_elf), exist_ok=True)
 
-    # 1. Build all child protection domain ELFs first so include_bytes! picks up fresh binaries
-    print("Compiling child Protection Domain ELFs (x86_64-unknown-none)...")
-    pd_args = ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "--offline"]
-    for pd in CHILD_PDS:
-        pd_args.extend(["-p", pd])
+    # 0. Build and sign all isolated `.kapp` application bundles BEFORE rootserver embeds them
+    build_kapps_script = os.path.join(root_dir, "tools", "build_kapps.py")
+    res_kapps = subprocess.run([sys.executable, build_kapps_script, "--selftest"], cwd=root_dir)
+    if res_kapps.returncode != 0:
+        print("BUILD ABORTED: tools/build_kapps.py failed.")
+        return False
 
-    res_pds = subprocess.run(pd_args, cwd=pd_dir, capture_output=True, text=True)
-    if res_pds.returncode != 0:
-        print("ERROR: Child PD compilation failed:\n", res_pds.stdout, res_pds.stderr)
+    # 1a. Build selftest child PDs + selftest rootserver
+    print("Compiling child Protection Domain ELFs (selftest mode)...")
+    pd_st_args = [
+        "cargo", "build", "--release", "--target", "x86_64-unknown-none", "--offline",
+        "--features", "pd_rt/selftest,kashfs_pd/selftest,installer_pd/selftest,gateway_pd/selftest,ui_pd/selftest",
+    ]
+    for pd in CHILD_PDS:
+        pd_st_args.extend(["-p", pd])
+
+    res_pds_st = subprocess.run(pd_st_args, cwd=pd_dir, capture_output=True, text=True)
+    if res_pds_st.returncode != 0:
+        print("ERROR: Child PD (selftest) compilation failed:\n", res_pds_st.stdout, res_pds_st.stderr)
         return False
 
     for pd in CHILD_PDS:
@@ -62,26 +72,101 @@ def main():
             print(f"ERROR: llvm-strip failed for {pd}:\n", res_s.stderr)
             return False
 
-    # 2. Build rootserver embedding the fresh stripped child PDs + kashfs + kash-wg
-    print("Compiling Rust seL4 Root Task (`kash-rootserver`)...")
+    print("Compiling Rust seL4 Root Task (`kash-rootserver` - selftest feature)...")
     res_root = subprocess.run(
-        ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "-p", "kash-rootserver", "--offline"],
+        ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "-p", "kash-rootserver", "--offline", "--features", "selftest"],
         cwd=pd_dir,
         capture_output=True,
         text=True,
     )
     if res_root.returncode != 0:
-        print("ERROR: kash-rootserver compilation failed:\n", res_root.stdout, res_root.stderr)
+        print("ERROR: kash-rootserver (selftest) compilation failed:\n", res_root.stdout, res_root.stderr)
         return False
 
     root_bin = os.path.join(rel_dir, "kash-rootserver")
-    res_strip = subprocess.run([strip_bin, "--strip-all", "-o", out_elf, root_bin], capture_output=True, text=True)
+    out_selftest = os.path.join(root_dir, "build-sel4-test", "rootserver-selftest.elf")
+    res_strip = subprocess.run([strip_bin, "--strip-all", "-o", out_selftest, root_bin], capture_output=True, text=True)
     if res_strip.returncode != 0:
-        print("ERROR: llvm-strip failed for rootserver:\n", res_strip.stderr)
+        print("ERROR: llvm-strip failed for selftest rootserver:\n", res_strip.stderr)
+        return False
+    print(f"SUCCESS: Compiled selftest rootserver: {out_selftest} ({os.path.getsize(out_selftest)} bytes)")
+
+    # 1b. Build clean release .kapp bundles + release child PDs (NO selftest feature, RT_DEBUG_PRINT_ENABLED=false) + release rootserver
+    res_kapps_rel = subprocess.run([sys.executable, build_kapps_script], cwd=root_dir)
+    if res_kapps_rel.returncode != 0:
+        print("BUILD ABORTED: tools/build_kapps.py (release) failed.")
+        return False
+    print("Compiling child Protection Domain ELFs (clean release mode)...")
+    pd_args = ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "--offline", "--no-default-features"]
+    for pd in CHILD_PDS:
+        pd_args.extend(["-p", pd])
+
+    res_pds = subprocess.run(pd_args, cwd=pd_dir, capture_output=True, text=True)
+    if res_pds.returncode != 0:
+        print("ERROR: Child PD (release) compilation failed:\n", res_pds.stdout, res_pds.stderr)
         return False
 
+    for pd in CHILD_PDS:
+        src = os.path.join(rel_dir, pd)
+        dst = os.path.join(rel_dir, f"{pd}.stripped")
+        res_s = subprocess.run([strip_bin, "--strip-all", "-o", dst, src], capture_output=True, text=True)
+        if res_s.returncode != 0:
+            print(f"ERROR: llvm-strip failed for {pd} (release):\n", res_s.stderr)
+            return False
+
+    print("Compiling Rust seL4 Root Task (`kash-rootserver` - clean release, no selftest)...")
+    res_release = subprocess.run(
+        ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "-p", "kash-rootserver", "--offline", "--no-default-features"],
+        cwd=pd_dir,
+        capture_output=True,
+        text=True,
+    )
+    if res_release.returncode != 0:
+        print("ERROR: kash-rootserver (release) compilation failed:\n", res_release.stdout, res_release.stderr)
+        return False
+
+    out_release = os.path.join(root_dir, "build-sel4-test", "rootserver-release.elf")
+    res_strip_rel = subprocess.run([strip_bin, "--strip-all", "-o", out_release, root_bin], capture_output=True, text=True)
+    if res_strip_rel.returncode != 0:
+        print("ERROR: llvm-strip failed for release rootserver:\n", res_strip_rel.stderr)
+        return False
+    print(f"SUCCESS: Compiled release rootserver: {out_release} ({os.path.getsize(out_release)} bytes)")
+
+    # 1c. Build UEFI bootloader (selftest + silent release BOOTX64.EFI)
+    uefi_dir = os.path.join(root_dir, "kash-os-uefi")
+    uefi_efi_src = os.path.join(uefi_dir, "target", "x86_64-unknown-uefi", "release", "kash-os-uefi.efi")
+    bootx64_selftest_dst = os.path.join(root_dir, "esp", "EFI", "BOOT", "BOOTX64.EFI")
+    bootx64_release_dst = os.path.join(root_dir, "build-sel4-test", "BOOTX64-release.efi")
+    print("Compiling UEFI bootloader (`kash-os-uefi` - selftest feature)...")
+    res_uefi_st = subprocess.run(
+        ["cargo", "build", "--release", "--target", "x86_64-unknown-uefi", "--offline", "--features", "selftest"],
+        cwd=uefi_dir,
+        capture_output=True,
+        text=True,
+    )
+    if res_uefi_st.returncode != 0:
+        print("ERROR: kash-os-uefi (selftest) compilation failed:\n", res_uefi_st.stdout, res_uefi_st.stderr)
+        return False
+    shutil.copy2(uefi_efi_src, bootx64_selftest_dst)
+    print(f"SUCCESS: Compiled selftest BOOTX64.EFI: {bootx64_selftest_dst} ({os.path.getsize(bootx64_selftest_dst)} bytes)")
+
+    print("Compiling UEFI bootloader (`kash-os-uefi` - silent release)...")
+    res_uefi_rel = subprocess.run(
+        ["cargo", "build", "--release", "--target", "x86_64-unknown-uefi", "--offline", "--no-default-features"],
+        cwd=uefi_dir,
+        capture_output=True,
+        text=True,
+    )
+    if res_uefi_rel.returncode != 0:
+        print("ERROR: kash-os-uefi (release) compilation failed:\n", res_uefi_rel.stdout, res_uefi_rel.stderr)
+        return False
+    shutil.copy2(uefi_efi_src, bootx64_release_dst)
+    print(f"SUCCESS: Compiled release BOOTX64-release.efi: {bootx64_release_dst} ({os.path.getsize(bootx64_release_dst)} bytes)")
+
+    # Default out_elf for backwards compatibility
+    shutil.copy2(out_selftest, out_elf)
+    shutil.copy2(out_selftest, os.path.join(root_dir, "esp", "EFI", "BOOT", "rootserver.elf"))
     elf_size = os.path.getsize(out_elf)
-    print(f"SUCCESS: Compiled {out_elf} ({elf_size} bytes)")
     assert elf_size < (0x03000000 - 0x02000000), f"rootserver.elf ({elf_size} B) exceeds 16 MiB BIOS module slot!"
 
     with open(out_elf, "rb") as f:

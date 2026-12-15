@@ -49,6 +49,9 @@ pub struct Files {
     trans_dir: f32,
     ctx: Option<(Pt, String, FileKind)>,
     ctx_t: Spring,
+    /// Inline Vault Passphrase prompt when opening Private Vault (`H-14`).
+    vault_prompt: Option<FieldState>,
+    vault_msg: (String, bool),
 }
 
 impl Files {
@@ -56,6 +59,7 @@ impl Files {
         let mut s = Files {
             all: false, path: alloc::vec![String::from("Documents")], back: Vec::new(), fwd: Vec::new(), sel: None, list_view: 0,
             search: FieldState::default(), scroll: Scroll::default(), sort: Sort::Name, asc: true, trans: Spring::new(1.0, 0.32, 0.9), trans_dir: 1.0, ctx: None, ctx_t: Spring::new(0.0, 0.2, 0.9),
+            vault_prompt: None, vault_msg: (String::new(), true),
         };
         s.trans.snap(1.0);
         s
@@ -71,12 +75,25 @@ impl Files {
         s.all = true; s.path = Vec::new();
         s
     }
-    /// Keep the window inside what the gate allows: a shut gate drops the view back to the home folders.
+    fn in_vault(&self) -> bool {
+        self.path.first().map(|p| p == "Vault").unwrap_or(false)
+    }
+    /// Keep the window inside what the gate allows: a shut gate drops the view back to the home folders,
+    /// and an expired or locked Private Vault wipes RAM buffers and exits `/Vault` (H-14).
     fn enforce(&mut self, cx: &mut Ctx) {
+        let now = cx.sys.unix_secs;
+        cx.sys.tick_vault(now);
         if self.all && !cx.sys.access.unlocked {
             self.all = false;
             cx.cmds.push(Cmd::Toast(String::from("All Files locked")));
             if self.path.first().map(|p| vfs::is_gated(p)).unwrap_or(false) { self.path.clear(); self.back.clear(); self.fwd.clear(); self.sel = None; }
+        }
+        if self.in_vault() && !cx.sys.vault_unlocked {
+            self.path.clear(); self.back.clear(); self.fwd.clear(); self.sel = None;
+            if self.vault_prompt.is_none() {
+                self.vault_prompt = Some(FieldState::default());
+            }
+            cx.cmds.push(Cmd::Toast(String::from("Private Vault locked after idle — passphrase required")));
         }
         if !self.all && self.path.first().map(|p| vfs::is_gated(p)).unwrap_or(false) {
             let n = self.path[0].clone();
@@ -95,7 +112,12 @@ impl Files {
     }
     fn items(&self, fs: &Vfs) -> Vec<Node> {
         let q: String = self.search.text.to_lowercase();
-        let mut v: Vec<Node> = fs.list(&self.path, self.all).into_iter().filter(|c| q.is_empty() || c.name.to_lowercase().contains(&q)).collect();
+        let in_v = self.in_vault();
+        let mut v: Vec<Node> = fs.list(&self.path, self.all).into_iter().filter(|c| {
+            // H-14: Never index Vault contents from global search outside Vault.
+            if !in_v && !q.is_empty() && c.kind == FileKind::Vault { return false; }
+            q.is_empty() || c.name.to_lowercase().contains(&q)
+        }).collect();
         let asc = self.asc;
         v.sort_by(|a, b| {
             let fa = matches!(a.kind, FileKind::Folder | FileKind::Vault); let fb = matches!(b.kind, FileKind::Folder | FileKind::Vault);
@@ -111,9 +133,28 @@ impl Files {
         v
     }
     fn open_item(&mut self, it: &Node, cx: &mut Ctx) {
+        if self.in_vault() {
+            // H-14: RAM-only preview inside Private Vault — zero external viewers, zero thumbnails, zero recents!
+            cx.sys.vault_buf.clear();
+            cx.sys.vault_buf.extend_from_slice(&it.content);
+            cx.sys.vault_last_active = cx.sys.unix_secs;
+            cx.cmds.push(Cmd::Toast(format!("Opened “{}” in Vault RAM-only buffer ({} B)", it.name, it.content.len())));
+            return;
+        }
         match it.kind {
             FileKind::Folder => { let mut p = self.path.clone(); p.push(it.name.clone()); self.goto(p, true); }
-            FileKind::Vault => cx.cmds.push(Cmd::Toast(String::from("Vault is sealed — unlock with your passphrase (kvault)"))),
+            FileKind::Vault => {
+                if cx.sys.vault_unlocked {
+                    let mut p = self.path.clone();
+                    p.push(it.name.clone());
+                    self.goto(p, true);
+                } else {
+                    let mut f = FieldState::default();
+                    f.focused = true;
+                    self.vault_prompt = Some(f);
+                    self.vault_msg = (String::new(), true);
+                }
+            }
             FileKind::App => {
                 let k = match it.name.as_str() { "Terminal" => Some(AppKind::Terminal), "System Settings" => Some(AppKind::Settings), "Notes" => Some(AppKind::Notes), "Browser" => Some(AppKind::Browser),
                     "Photos" => Some(AppKind::Photos), "Music" => Some(AppKind::Music), "Messages" => Some(AppKind::Messages), "Files" => Some(AppKind::Files),
@@ -167,6 +208,9 @@ impl App for Files {
         let th = *cx.th;
         self.enforce(cx);
         if self.all && cx.io.focused && (cx.io.pressed || !cx.io.keys.is_empty() || cx.io.wheel.y != 0.0) { let now = cx.sys.unix_secs; cx.sys.access.touch(now); }
+        if self.in_vault() && cx.io.focused && (cx.io.pressed || !cx.io.keys.is_empty() || cx.io.wheel.y != 0.0) {
+            cx.sys.vault_last_active = cx.sys.unix_secs;
+        }
         let items = self.items(&cx.sys.fs);
         let content = Rect::new(SB_W, 0.0, area.w - SB_W, area.h);
         cx.cv.fill_rect(content, th.content_bg());
@@ -367,7 +411,13 @@ impl App for Files {
             px += w + 8.0;
         }
         if let Some(p) = nav { self.goto(p, true); }
-        let mut status = if self.all { format!("{} item{} · All Files · locks after {} min idle", items.len(), if items.len() == 1 { "" } else { "s" }, cx.sys.access.idle_secs() / 60) } else { format!("{} item{} · 128 GB available", items.len(), if items.len() == 1 { "" } else { "s" }) };
+        let mut status = if self.in_vault() {
+            format!("{} item{} · Private Vault (RAM-only, locks after {} min idle)", items.len(), if items.len() == 1 { "" } else { "s" }, SysState::VAULT_IDLE_SECS / 60)
+        } else if self.all {
+            format!("{} item{} · All Files · locks after {} min idle", items.len(), if items.len() == 1 { "" } else { "s" }, cx.sys.access.idle_secs() / 60)
+        } else {
+            format!("{} item{} · 128 GB available", items.len(), if items.len() == 1 { "" } else { "s" })
+        };
         if let Some(n) = sel_reg.as_ref() { if let Some(i) = cx.sys.reg.find_name(n) { let (a, k, dn) = cx.sys.reg.apps[i].counts(); status = format!("{} · {} allowed · {} ask · {} denied", n, a, k, dn); } }
         cx.text_in(Rect::new(content.right() - 400.0, by, 384.0, bottom_bar), &status, 11.5, Weight::Regular, th.label2(), Align::Right);
 
@@ -403,6 +453,16 @@ impl App for Files {
                     if target.is_empty() { self.goto(Vec::new(), true); }
                     else if *target == "@all" { if cx.sys.access.unlocked { self.all = true; self.goto(Vec::new(), true); } else { cx.cmds.push(Cmd::AllFiles); } }
                     else if *target == "@lock" { cx.cmds.push(Cmd::AllFilesLock); }
+                    else if *target == "Vault" {
+                        if cx.sys.vault_unlocked {
+                            self.goto(alloc::vec![String::from("Vault")], true);
+                        } else {
+                            let mut f = FieldState::default();
+                            f.focused = true;
+                            self.vault_prompt = Some(f);
+                            self.vault_msg = (String::new(), true);
+                        }
+                    }
                     else if *target != "#" { self.goto(alloc::vec![String::from(*target)], true); }
                 }
                 y += 31.0;
@@ -439,15 +499,106 @@ impl App for Files {
             if let Some(a) = fire {
                 close = true;
                 match a {
-                    0 => { let node = Node { name: name.clone(), kind, size: 0, date: "", children: Vec::new() }; self.open_item(&node, cx); }
+                    0 => { let node = Node { name: name.clone(), kind, size: 0, date: "", children: Vec::new(), content: Vec::new() }; self.open_item(&node, cx); }
                     1 => cx.cmds.push(Cmd::OpenPermissions(name.clone())),
                     _ => cx.cmds.push(Cmd::Toast(format!("Copied /{}/{}", self.path.join("/"), name))),
                 }
             }
             if close { self.ctx = None; self.ctx_t.snap(0.0); }
         }
-        if let Some(dl) = cx.sys.app_dlists[1].clone() {
-            crate::dlist::draw_banner(&dl, cx, 224.0, area.h - 42.0, area.w - 238.0);
+        if self.in_vault() && cx.sys.vault_unlocked {
+            let lock_r = Rect::new(area.w - 118.0, area.h - 27.0, 102.0, 22.0);
+            if cx.button("flock_vault", lock_r, "Lock Vault", false) {
+                cx.sys.lock_vault();
+                self.path.clear();
+                self.sel = None;
+                cx.cmds.push(Cmd::Toast(String::from("Private Vault locked & RAM wiped")));
+            }
         }
+        if let Some(mut st) = self.vault_prompt.take() {
+            let need_set = cx.sys.vault_pass.is_empty();
+            let mw = 360.0;
+            let mh = 190.0;
+            let mr = Rect::new(area.w * 0.5 - mw * 0.5, area.h * 0.5 - mh * 0.5, mw, mh);
+            cx.cv.fill_rect(Rect::new(0.0, 0.0, area.w, area.h), Color::rgba(0, 0, 0, 90));
+            cx.cv.shadow_rrect(mr.offset(0.0, 10.0), 18.0, 26.0, th.shadow(0.35), true);
+            cx.glass(mr, GlassKind::Popover, 18.0);
+            cx.text(mr.x + 20.0, mr.y + 32.0, if need_set { "Set Private Vault Passphrase" } else { "Unlock Private Vault" }, 15.0, Weight::Bold, th.label());
+            cx.text(mr.x + 20.0, mr.y + 52.0, "Separate from login passphrase · zero thumbnails/recents · 2m auto-lock", 11.0, Weight::Regular, th.label2());
+            let fr = Rect::new(mr.x + 20.0, mr.y + 70.0, mr.w - 40.0, 32.0);
+            let sub = cx.text_field("fvault_pw", fr, &mut st, if need_set { "At least 6 chars (unique)" } else { "Enter Vault passphrase" }, None);
+            if !self.vault_msg.0.is_empty() {
+                cx.text(mr.x + 20.0, mr.y + 118.0, &self.vault_msg.0, 11.5, Weight::Medium, if self.vault_msg.1 { Color::hex(0x30D158) } else { Color::hex(0xFF453A) });
+            }
+            let cancel_r = Rect::new(mr.x + 20.0, mr.y + 138.0, 100.0, 30.0);
+            let ok_r = Rect::new(mr.right() - 130.0, mr.y + 138.0, 110.0, 30.0);
+            let do_cancel = cx.button("fvault_cancel", cancel_r, "Cancel", false);
+            let do_ok = sub || cx.button("fvault_ok", ok_r, if need_set { "Create Vault" } else { "Unlock" }, true);
+            if do_cancel {
+                self.vault_msg = (String::new(), true);
+            } else if do_ok {
+                let now = cx.sys.unix_secs;
+                if need_set {
+                    match cx.sys.set_vault_pass(&st.text) {
+                        Ok(()) => {
+                            let _ = cx.sys.unlock_vault(&st.text, now);
+                            self.vault_msg = (String::new(), true);
+                            self.goto(alloc::vec![String::from("Vault")], true);
+                        }
+                        Err(e) => {
+                            self.vault_msg = (String::from(e), false);
+                            self.vault_prompt = Some(st);
+                        }
+                    }
+                } else if cx.sys.unlock_vault(&st.text, now) {
+                    self.vault_msg = (String::new(), true);
+                    self.goto(alloc::vec![String::from("Vault")], true);
+                } else {
+                    self.vault_msg = (String::from("Incorrect Private Vault passphrase."), false);
+                    st.text.clear();
+                    st.caret = 0;
+                    self.vault_prompt = Some(st);
+                }
+            } else {
+                self.vault_prompt = Some(st);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::ui::SysState;
+
+    #[test]
+    fn h14_private_vault_separate_pass_ram_only_and_120s_autolock() {
+        let mut sys = SysState::new();
+        let uid = sys.users.cur().id;
+        sys.users.set_pass(uid, "login-pass-123", None).unwrap();
+        // Vault passphrase MUST differ from login passphrase.
+        assert!(sys.set_vault_pass("login-pass-123").is_err());
+        assert!(sys.set_vault_pass("short").is_err());
+        assert!(sys.set_vault_pass("vault-only-pass-99").is_ok());
+
+        // Wrong passphrase denied.
+        assert!(!sys.unlock_vault("login-pass-123", 1000));
+        assert!(!sys.vault_unlocked);
+
+        // Right vault passphrase unlocks and holds RAM-only buffer without touching recents/media requests.
+        assert!(sys.unlock_vault("vault-only-pass-99", 1000));
+        assert!(sys.vault_unlocked);
+        sys.vault_buf.extend_from_slice(b"vault-ram-secret");
+        assert!(sys.media_request.is_none());
+        assert!(sys.video_request.is_none());
+
+        // Under 120s remains unlocked.
+        sys.tick_vault(1119);
+        assert!(sys.vault_unlocked);
+        assert!(!sys.vault_buf.is_empty());
+
+        // At 120s idle: auto-locks and zeroizes RAM buffer cleanly.
+        sys.tick_vault(1120);
+        assert!(!sys.vault_unlocked);
+        assert!(sys.vault_buf.is_empty());
     }
 }

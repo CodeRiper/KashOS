@@ -12,7 +12,7 @@ _start:
     /* Save BIOS drive number */
     movb %dl, (boot_drive)
 
-    /* Read Stage 2 (63 sectors starting at LBA 1) to 0x0000:0x8000 */
+    /* Read Stage 2 (63 sectors starting at LBA 34, GPT-safe gap before ESP) to 0x0000:0x8000 */
     movw $dap, %si
     movb $0x42, %ah
     movb (boot_drive), %dl
@@ -44,7 +44,7 @@ dap:
     .word 63        /* Sector count = 63 (31.5 KB) */
     .word 0x8000    /* Buffer offset */
     .word 0x0000    /* Buffer segment */
-    .long 1         /* LBA low = 1 */
+    .long 34        /* LBA low = 34 (after LBA 0..33 MBR+GPT) */
     .long 0         /* LBA high = 0 */
 
 boot_drive:

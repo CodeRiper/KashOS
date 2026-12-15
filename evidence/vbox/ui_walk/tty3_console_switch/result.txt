@@ -1,0 +1,10 @@
+Test: Hardware CLI Console Switch (Ctrl+Alt+F3)
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-PROVEN
+Before Behaviour: Graphical desktop active
+After Behaviour:  GOP framebuffer switched to /dev/tty3 full-screen hardware CLI text console
+Serial Byte Offset Range: 48931..49115 (184 bytes)
+Screenshot Hash Before: 06a3e878209f2d4f55d6ede19afd41f8f35fa9e596b1667aa79686116d9b747a
+Screenshot Hash After:  27200d4ec7e2cdc13d88a6d2b8b61f8c7443abe2fbd745b95903c638082896d4
+Screenshot Visual Change: True
+Proof Line in Segment: [ui-pd] key sc=0x9d

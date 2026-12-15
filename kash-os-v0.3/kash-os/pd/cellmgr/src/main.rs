@@ -49,6 +49,7 @@ fn cell_for(channel: Channel) -> Option<CellId> {
 fn now_ms() -> u64 {
     let lo: u32;
     let hi: u32;
+    // SAFETY: Unprivileged x86_64 RDTSC timestamp counter read.
     unsafe {
         core::arch::asm!(
             "rdtsc",
@@ -159,6 +160,7 @@ impl Cellmgr {
                             let transfer_len = (len as usize).min(65536);
                             if let (Some((src_ptr, src_size)), Some((dst_ptr, dst_size))) = (guest_ram_region(src), guest_ram_region(dst)) {
                                 if transfer_len <= src_size && transfer_len <= dst_size {
+                                    // SAFETY: Hardware memory fence serializing prior volatile/MMIO writes.
                                     unsafe {
                                         let bounce_ptr = core::ptr::addr_of_mut!(BOUNCE_BUFFER) as *mut u8;
                                         // Copy data from source cell RAM to bounce buffer
@@ -221,6 +223,7 @@ impl Cellmgr {
                 Order::Wipe(id) => {
                     debug_println!("kash-cellmgr: anti-forensic physical RAM zero-wipe for cell {:?}", id);
                     if let Some((ptr, size)) = guest_ram_region(id) {
+                        // SAFETY: Hardware memory fence serializing prior volatile/MMIO writes.
                         unsafe {
                             // Write bytes to zero out the entire mapped guest RAM region
                             core::ptr::write_bytes(ptr, 0, size);

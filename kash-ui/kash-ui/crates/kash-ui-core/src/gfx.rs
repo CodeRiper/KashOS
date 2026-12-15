@@ -466,3 +466,302 @@ fn accum_line(a: &mut [f32], stride: usize, bh: usize, p0: Pt, p1: Pt, maxx: f32
         x = xnext;
     }
 }
+
+/// Precomputed 8-bit rounded-rect shadow alpha mask (downsampled 2x–4x during construction)
+/// so dragged windows and stationary UI layers composite shadows without per-frame blur math.
+pub struct ShadowStamp {
+    pub ox: i32,
+    pub oy: i32,
+    pub w: i32,
+    pub h: i32,
+    pub punch_x0: i32,
+    pub punch_y0: i32,
+    pub punch_x1: i32,
+    pub punch_y1: i32,
+    pub alpha: Vec<u8>,
+    pub row_span: Vec<(i32, i32)>,
+}
+
+impl ShadowStamp {
+    pub fn build(w_f: f32, h_f: f32, rad: f32, blur: f32) -> ShadowStamp {
+        let pad = (ceil(blur * 1.4) as i32).max(2);
+        let full_w = (ceil(w_f) as i32 + 2 * pad).max(4);
+        let full_h = (ceil(h_f) as i32 + 2 * pad).max(4);
+        let ds: i32 = if blur >= 14.0 && full_w >= 64 && full_h >= 64 {
+            4
+        } else if blur >= 3.5 && full_w >= 24 && full_h >= 24 {
+            2
+        } else {
+            1
+        };
+        let sw = ((full_w + ds - 1) / ds).max(2);
+        let sh = ((full_h + ds - 1) / ds).max(2);
+        let rad_s = (rad / ds as f32).min(w_f * 0.5 / ds as f32).min(h_f * 0.5 / ds as f32).max(0.0);
+        let hw = (w_f * 0.5) / ds as f32;
+        let hh = (h_f * 0.5) / ds as f32;
+        let cx = (pad as f32 + w_f * 0.5) / ds as f32;
+        let cy = (pad as f32 + h_f * 0.5) / ds as f32;
+        let mut grid = vec![0.0f32; (sw * sh) as usize];
+        for y in 0..sh {
+            let py = y as f32 + 0.5;
+            for x in 0..sw {
+                let d = rrect_sd(x as f32 + 0.5, py, cx, cy, hw, hh, rad_s);
+                grid[(y * sw + x) as usize] = saturate(0.5 - d);
+            }
+        }
+        let br = ((blur / ds as f32) * 0.45) as i32;
+        if br > 0 {
+            let mut tmp = vec![0.0f32; (sw * sh) as usize];
+            for _ in 0..3 {
+                // Horizontal sliding box pass
+                let div = (2 * br + 1) as f32;
+                for y in 0..sh {
+                    let row = (y * sw) as usize;
+                    let mut acc = 0.0f32;
+                    for k in -br..=br {
+                        acc += grid[row + k.clamp(0, sw - 1) as usize];
+                    }
+                    tmp[row] = acc / div;
+                    for x in 1..sw {
+                        let rem = grid[row + (x - br - 1).clamp(0, sw - 1) as usize];
+                        let add = grid[row + (x + br).clamp(0, sw - 1) as usize];
+                        acc += add - rem;
+                        tmp[row + x as usize] = acc / div;
+                    }
+                }
+                // Vertical sliding box pass
+                for x in 0..sw {
+                    let xu = x as usize;
+                    let mut acc = 0.0f32;
+                    for k in -br..=br {
+                        acc += tmp[(k.clamp(0, sh - 1) * sw) as usize + xu];
+                    }
+                    grid[xu] = acc / div;
+                    for y in 1..sh {
+                        let rem = tmp[((y - br - 1).clamp(0, sh - 1) * sw) as usize + xu];
+                        let add = tmp[((y + br).clamp(0, sh - 1) * sw) as usize + xu];
+                        acc += add - rem;
+                        grid[(y * sw) as usize + xu] = acc / div;
+                    }
+                }
+            }
+        }
+        let mut alpha = vec![0u8; (full_w * full_h) as usize];
+        if ds == 1 {
+            for (dst, &s) in alpha.iter_mut().zip(grid.iter()) {
+                *dst = (saturate(s) * 255.0 + 0.5) as u8;
+            }
+        } else {
+            let dsf = ds as f32;
+            let maxx = (sw - 2) * 256;
+            let maxy = (sh - 2) * 256;
+            for y in 0..full_h {
+                let fy = ((((y as f32 + 0.5) / dsf - 0.5) * 256.0) as i32).clamp(0, maxy.max(0));
+                let y0 = (fy >> 8) as usize;
+                let ty = (fy & 255) as u32;
+                let ity = 256 - ty;
+                let drow = (y * full_w) as usize;
+                let r0 = y0 * sw as usize;
+                let r1 = (y0 + 1).min((sh - 1) as usize) * sw as usize;
+                for x in 0..full_w {
+                    let fx = ((((x as f32 + 0.5) / dsf - 0.5) * 256.0) as i32).clamp(0, maxx.max(0));
+                    let x0 = (fx >> 8) as usize;
+                    let tx = (fx & 255) as u32;
+                    let itx = 256 - tx;
+                    let v00 = grid[r0 + x0];
+                    let v10 = grid[r0 + x0 + 1];
+                    let v01 = grid[r1 + x0];
+                    let v11 = grid[r1 + x0 + 1];
+                    let top = v00 * (itx as f32) + v10 * (tx as f32);
+                    let bot = v01 * (itx as f32) + v11 * (tx as f32);
+                    let a = (top * (ity as f32) + bot * (ty as f32)) / 65536.0;
+                    alpha[drow + x as usize] = (saturate(a) * 255.0 + 0.5) as u8;
+                }
+            }
+        }
+        let mut row_span = vec![(full_w, 0i32); full_h as usize];
+        for y in 0..full_h {
+            let srow = (y * full_w) as usize;
+            let row = &alpha[srow..srow + full_w as usize];
+            if let Some(f) = row.iter().position(|&v| v > 0) {
+                let l = row.iter().rposition(|&v| v > 0).unwrap_or(f) + 1;
+                row_span[y as usize] = (f as i32, l as i32);
+            }
+        }
+        let ri = (ceil(rad) as i32 + 2).min((w_f as i32) / 2).min((h_f as i32) / 2);
+        ShadowStamp {
+            ox: -pad,
+            oy: -pad,
+            w: full_w,
+            h: full_h,
+            punch_x0: pad + ri,
+            punch_y0: pad + ri,
+            punch_x1: (pad + (w_f as i32) - ri).max(pad + ri),
+            punch_y1: (pad + (h_f as i32) - ri).max(pad + ri),
+            alpha,
+            row_span,
+        }
+    }
+
+    pub fn apply(&self, cv: &mut Canvas, rx: i32, ry: i32, color: Color, punch: bool) {
+        if color.a == 0 { return; }
+        let x0 = rx + self.ox;
+        let y0 = ry + self.oy;
+        let clip = cv.clip();
+        let bb = IRect::new(x0, y0, x0 + self.w, y0 + self.h).intersect(&clip);
+        if bb.is_empty() { return; }
+        let ca = color.a as u32;
+        let px0 = x0 + self.punch_x0;
+        let px1 = x0 + self.punch_x1;
+        let py0 = y0 + self.punch_y0;
+        let py1 = y0 + self.punch_y1;
+        let is_black = color.r == 0 && color.g == 0 && color.b == 0;
+        for y in bb.y0..bb.y1 {
+            let sy = (y - y0) as usize;
+            let (nz0, nz1) = self.row_span[sy];
+            if nz1 <= nz0 { continue; }
+            let rx0 = (x0 + nz0).max(bb.x0);
+            let rx1 = (x0 + nz1).min(bb.x1);
+            if rx1 <= rx0 { continue; }
+            let srow = sy * self.w as usize;
+            let drow = (y * cv.w) as usize;
+            let skip_mid = punch && y >= py0 && y < py1 && px1 > px0;
+            let x_a = if skip_mid { px0.clamp(rx0, rx1) } else { rx1 };
+            let x_b = if skip_mid { px1.clamp(x_a, rx1) } else { rx1 };
+            let span = |px: &mut [u32], sa: &[u8], xs: i32, xe: i32| {
+                for x in xs..xe {
+                    let av = sa[(x - x0) as usize] as u32;
+                    if av == 0 { continue; }
+                    let a = (av * ca) >> 8;
+                    if a == 0 { continue; }
+                    let di = drow + x as usize;
+                    if is_black {
+                        let d = px[di];
+                        let k = 256 - (a + (a >> 7));
+                        let rb = ((d & 0x00FF_00FF) * k) >> 8;
+                        let g = ((d & 0x0000_FF00) * k) >> 8;
+                        px[di] = (rb & 0x00FF_00FF) | (g & 0x0000_FF00);
+                    } else {
+                        px[di] = blend(px[di], color.r as u32, color.g as u32, color.b as u32, a);
+                    }
+                }
+            };
+            let sa = &self.alpha[srow..srow + self.w as usize];
+            span(&mut cv.px, sa, rx0, x_a);
+            if skip_mid && rx1 > x_b {
+                span(&mut cv.px, sa, x_b, rx1);
+            }
+        }
+    }
+
+    /// Apply a horizontally-uniform pill shadow stamp stretched cleanly to any width `target_w`
+    /// (left cap, repeated center vertical shadow profile, right cap) without rebuilding the blur.
+    pub fn apply_stretched(&self, cv: &mut Canvas, rx: i32, ry: i32, target_w: i32, color: Color, punch: bool) {
+        if color.a == 0 { return; }
+        let base_body = (self.w + 2 * self.ox).max(2);
+        if target_w <= base_body + 4 && target_w >= base_body - 4 {
+            self.apply(cv, rx, ry, color, punch);
+            return;
+        }
+        let extra = target_w - base_body;
+        let full_w = (self.w + extra).max(4);
+        let x0 = rx + self.ox;
+        let y0 = ry + self.oy;
+        let clip = cv.clip();
+        let bb = IRect::new(x0, y0, x0 + full_w, y0 + self.h).intersect(&clip);
+        if bb.is_empty() { return; }
+        let ca = color.a as u32;
+        let mid = (self.w / 2).clamp(1, self.w - 2);
+        let px0 = x0 + self.punch_x0;
+        let px1 = (x0 + self.punch_x1 + extra).max(px0);
+        let py0 = y0 + self.punch_y0;
+        let py1 = y0 + self.punch_y1;
+        let is_black = color.r == 0 && color.g == 0 && color.b == 0;
+        let right_shift = extra;
+        let mid_end = (x0 + mid + right_shift).max(x0 + mid);
+        for y in bb.y0..bb.y1 {
+            let sy = (y - y0) as usize;
+            let srow = sy * self.w as usize;
+            let sa = &self.alpha[srow..srow + self.w as usize];
+            let mid_av = sa[mid as usize] as u32;
+            let drow = (y * cv.w) as usize;
+            let skip_mid = punch && y >= py0 && y < py1 && px1 > px0;
+            let x_a = if skip_mid { px0.clamp(bb.x0, bb.x1) } else { bb.x1 };
+            let x_b = if skip_mid { px1.clamp(x_a, bb.x1) } else { bb.x1 };
+            let mut draw_span = |xs: i32, xe: i32| {
+                for x in xs..xe {
+                    let av = if x < x0 + mid {
+                        sa[(x - x0) as usize] as u32
+                    } else if x < mid_end {
+                        mid_av
+                    } else {
+                        sa[((x - x0 - right_shift).clamp(0, self.w - 1)) as usize] as u32
+                    };
+                    if av == 0 { continue; }
+                    let a = (av * ca) >> 8;
+                    if a == 0 { continue; }
+                    let di = drow + x as usize;
+                    if is_black {
+                        let d = cv.px[di];
+                        let k = 256 - (a + (a >> 7));
+                        let rb = ((d & 0x00FF_00FF) * k) >> 8;
+                        let g = ((d & 0x0000_FF00) * k) >> 8;
+                        cv.px[di] = (rb & 0x00FF_00FF) | (g & 0x0000_FF00);
+                    } else {
+                        cv.px[di] = blend(cv.px[di], color.r as u32, color.g as u32, color.b as u32, a);
+                    }
+                }
+            };
+            draw_span(bb.x0, x_a);
+            if skip_mid && bb.x1 > x_b {
+                draw_span(x_b, bb.x1);
+            }
+        }
+    }
+}
+
+impl Canvas {
+    /// Copy screen-aligned region `r` from `src` (must match dimensions) row-by-row.
+    pub fn copy_region(&mut self, src: &Canvas, r: IRect) {
+        let bb = r.intersect(&self.bounds()).intersect(&src.bounds());
+        if bb.is_empty() { return; }
+        let stride_s = src.w as usize;
+        let stride_d = self.w as usize;
+        let xs = bb.x0 as usize;
+        let xe = bb.x1 as usize;
+        for y in bb.y0..bb.y1 {
+            let yu = y as usize;
+            let sr = yu * stride_s;
+            let dr = yu * stride_d;
+            self.px[dr + xs..dr + xe].copy_from_slice(&src.px[sr + xs..sr + xe]);
+        }
+    }
+
+    /// Blit opaque cached sub-canvas `src` at `(dx, dy)` onto `self` via `copy_from_slice`.
+    pub fn blit_opaque(&mut self, src: &Canvas, dx: i32, dy: i32) {
+        let bb = IRect::new(dx, dy, dx + src.w, dy + src.h).intersect(&self.clip);
+        if bb.is_empty() { return; }
+        let sx0 = (bb.x0 - dx) as usize;
+        let len = (bb.x1 - bb.x0) as usize;
+        let dxs = bb.x0 as usize;
+        for y in bb.y0..bb.y1 {
+            let sr = ((y - dy) * src.w) as usize + sx0;
+            let dr = (y * self.w) as usize + dxs;
+            self.px[dr..dr + len].copy_from_slice(&src.px[sr..sr + len]);
+        }
+    }
+
+    /// Snapshot screen-space rect `r` from `self` into `out` (resizing `out` cleanly).
+    pub fn capture_region(&self, out: &mut Canvas, r: IRect) {
+        let bb = r.intersect(&self.bounds());
+        if bb.is_empty() { return; }
+        out.resize(bb.w(), bb.h());
+        let len = bb.w() as usize;
+        let sx0 = bb.x0 as usize;
+        for row in 0..bb.h() {
+            let sr = ((bb.y0 + row) * self.w) as usize + sx0;
+            let dr = (row * out.w) as usize;
+            out.px[dr..dr + len].copy_from_slice(&self.px[sr..sr + len]);
+        }
+    }
+}

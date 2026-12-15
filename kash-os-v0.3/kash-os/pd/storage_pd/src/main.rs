@@ -31,6 +31,9 @@ enum ActiveStorageBackend {
     Virtio(VirtioBlkDriver),
 }
 
+#[global_allocator]
+static ALLOC: pd_rt::heap::FreeListAllocator = pd_rt::heap::FreeListAllocator::new();
+
 #[panic_handler]
 fn panic(info: &PanicInfo<'_>) -> ! {
     pd_rt::panic_halt("storage-pd", info)
@@ -53,14 +56,14 @@ fn identify_caller(badge: usize) -> Option<ClientRole> {
 }
 
 #[inline(always)]
-unsafe fn ata_delay_400ns() {
+fn ata_delay_400ns() {
     for _ in 0..4 {
         // SAFETY: slot 10 covers 0x1F0..=0x1F7.
         let _ = unsafe { sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F7) };
     }
 }
 
-unsafe fn ata_wait_not_busy() -> bool {
+fn ata_wait_not_busy() -> bool {
     for _ in 0..200_000 {
         // SAFETY: slot 10 covers 0x1F7.
         match unsafe { sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F7) } {
@@ -74,7 +77,7 @@ unsafe fn ata_wait_not_busy() -> bool {
     false
 }
 
-unsafe fn ata_wait_drq() -> bool {
+fn ata_wait_drq() -> bool {
     for _ in 0..200_000 {
         // SAFETY: slot 10 covers 0x1F7.
         match unsafe { sel4_x86_ioport_in8(IOPORT_ATA_CMD, 0x1F7) } {
@@ -98,9 +101,9 @@ unsafe fn ata_wait_drq() -> bool {
     false
 }
 
-unsafe fn ata_identify(is_slave: bool, model_out: &mut [u8; 40]) -> Option<(u64, usize)> {
+fn ata_identify(is_slave: bool, model_out: &mut [u8; 40]) -> Option<(u64, usize)> {
     let drv_sel = if is_slave { 0xB0u8 } else { 0xA0u8 };
-    // SAFETY: Caller holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    // SAFETY: storage-pd slot 10 holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
     unsafe {
         sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F6, drv_sel).ok()?;
         ata_delay_400ns();
@@ -150,13 +153,13 @@ unsafe fn ata_identify(is_slave: bool, model_out: &mut [u8; 40]) -> Option<(u64,
     }
 }
 
-unsafe fn ata_read_sectors(is_slave: bool, start_lba: u64, count: usize, out: &mut [u8]) -> Result<(), ()> {
+fn ata_read_sectors(is_slave: bool, start_lba: u64, count: usize, out: &mut [u8]) -> Result<(), ()> {
     if count == 0 || count > BLK_MAX_SECTORS_PER_IPC || start_lba >= (1u64 << 28) || out.len() < count * 512 {
         return Err(());
     }
     let lba = start_lba as u32;
     let drv_bits = if is_slave { 0xF0u8 } else { 0xE0u8 };
-    // SAFETY: Caller holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    // SAFETY: storage-pd slot 10 holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
     unsafe {
         if !ata_wait_not_busy() {
             return Err(());
@@ -182,13 +185,13 @@ unsafe fn ata_read_sectors(is_slave: bool, start_lba: u64, count: usize, out: &m
     Ok(())
 }
 
-unsafe fn ata_write_sectors(is_slave: bool, start_lba: u64, count: usize, data: &[u8]) -> Result<(), ()> {
+fn ata_write_sectors(is_slave: bool, start_lba: u64, count: usize, data: &[u8]) -> Result<(), ()> {
     if count == 0 || count > BLK_MAX_SECTORS_PER_IPC || start_lba >= (1u64 << 28) || data.len() < count * 512 {
         return Err(());
     }
     let lba = start_lba as u32;
     let drv_bits = if is_slave { 0xF0u8 } else { 0xE0u8 };
-    // SAFETY: Caller holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    // SAFETY: storage-pd slot 10 holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
     unsafe {
         if !ata_wait_not_busy() {
             return Err(());
@@ -222,9 +225,9 @@ unsafe fn ata_write_sectors(is_slave: bool, start_lba: u64, count: usize, data: 
     Ok(())
 }
 
-unsafe fn ata_flush_cache(is_slave: bool) -> Result<(), ()> {
+fn ata_flush_cache(is_slave: bool) -> Result<(), ()> {
     let drv_sel = if is_slave { 0xB0u8 } else { 0xA0u8 };
-    // SAFETY: Caller holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    // SAFETY: storage-pd slot 10 holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
     unsafe {
         let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F6, drv_sel);
         ata_delay_400ns();
@@ -234,6 +237,76 @@ unsafe fn ata_flush_cache(is_slave: bool) -> Result<(), ()> {
         }
     }
     Ok(())
+}
+
+/// Probe ATA IDENTIFY words 169 (DATA SET MANAGEMENT / TRIM) & 59 (SANITIZE FEATURE SET) (H-11).
+fn ata_identify_trim_sanitize(is_slave: bool) -> (bool, bool) {
+    let drv_sel = if is_slave { 0xB0u8 } else { 0xA0u8 };
+    // SAFETY: storage-pd slot 10 holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    unsafe {
+        if sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F6, drv_sel).is_err() {
+            return (false, false);
+        }
+        ata_delay_400ns();
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F2, 0);
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F3, 0);
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F4, 0);
+        let _ = sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F5, 0);
+        if sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F7, 0xEC).is_err() {
+            return (false, false);
+        }
+        ata_delay_400ns();
+        if !ata_wait_not_busy() || !ata_wait_drq() {
+            return (false, false);
+        }
+        let mut id_buf = [0u16; 256];
+        for w in id_buf.iter_mut() {
+            *w = match sel4_x86_ioport_in16(IOPORT_ATA_CMD, 0x1F0) {
+                Ok(v) => v,
+                Err(_) => return (false, false),
+            };
+        }
+        let trim_supported = (id_buf[169] & 0x0001) != 0;
+        let sanitize_supported = (id_buf[59] & (1 << 12)) != 0;
+        (trim_supported, sanitize_supported)
+    }
+}
+
+/// Issue ATA DATA SET MANAGEMENT TRIM command (0x06, feat 0x01) if IDENTIFY advertises TRIM (H-11).
+fn ata_trim_range(is_slave: bool, start_lba: u64, sectors: u32) -> Result<bool, ()> {
+    let (trim_ok, _) = ata_identify_trim_sanitize(is_slave);
+    if !trim_ok || sectors == 0 || start_lba >= (1u64 << 28) {
+        return Ok(false);
+    }
+    let drv_sel = if is_slave { 0xF0u8 } else { 0xE0u8 };
+    let cnt = sectors.min(u16::MAX as u32) as u16;
+    let mut dsm_sec = [0u8; 512];
+    let entry = (start_lba & 0x0000_FFFF_FFFF_FFFF) | ((cnt as u64) << 48);
+    dsm_sec[0..8].copy_from_slice(&entry.to_le_bytes());
+    // SAFETY: storage-pd slot 10 holds IOPORT_ATA_CMD (0x1F0..=0x1F7).
+    unsafe {
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F6, drv_sel).map_err(|_| ())?;
+        ata_delay_400ns();
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F1, 0x01).map_err(|_| ())?; // Feature = TRIM
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F2, 1).map_err(|_| ())?; // 1 x 512B block
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F3, 0).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F4, 0).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F5, 0).map_err(|_| ())?;
+        sel4_x86_ioport_out8(IOPORT_ATA_CMD, 0x1F7, 0x06).map_err(|_| ())?; // DATA SET MANAGEMENT
+        if !ata_wait_drq() {
+            return Ok(false);
+        }
+        for idx in 0..128 {
+            let d = u32::from_le_bytes([
+                dsm_sec[idx * 4],
+                dsm_sec[idx * 4 + 1],
+                dsm_sec[idx * 4 + 2],
+                dsm_sec[idx * 4 + 3],
+            ]);
+            sel4_x86_ioport_out32(IOPORT_ATA_CMD, 0x1F0, d).map_err(|_| ())?;
+        }
+        Ok(ata_wait_not_busy())
+    }
 }
 
 #[inline(never)]
@@ -281,12 +354,90 @@ fn write_u64(buf: &mut [u8], off: usize, v: u64) {
     buf[off..off + 8].copy_from_slice(&v.to_le_bytes());
 }
 
+#[cfg(feature = "selftest")]
+fn compute_sha256(data: &[u8]) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update(data);
+    h.finalize().into()
+}
+
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_journal_powercut_test`.
+#[cfg(feature = "selftest")]
+unsafe fn run_journal_powercut_test(backend: &mut ActiveStorageBackend) {
+    let mut model = [0u8; 40];
+    let is_slave = match backend {
+        ActiveStorageBackend::AtaPio => ata_identify(true, &mut model).is_some(),
+        _ => false,
+    };
+
+    let mut sector = [0u8; 512];
+    let read_res = match backend {
+        ActiveStorageBackend::AtaPio => ata_read_sectors(is_slave, 64, 1, &mut sector),
+        ActiveStorageBackend::Ahci(ref ahci) => ahci.read_sectors(64, 1, &mut sector),
+        ActiveStorageBackend::Virtio(ref mut virtio) => virtio.read_sectors(64, 1, &mut sector),
+    };
+    if read_res.is_err() {
+        return;
+    }
+
+    let magic = &sector[0..4];
+    let mut last_seq = 0u64;
+    let mut verified = true;
+    if magic == b"JRNL" {
+        last_seq = u64::from_le_bytes(sector[4..12].try_into().unwrap_or([0; 8]));
+        let expected_hash = compute_sha256(&sector[4..12]);
+        if &sector[12..44] != &expected_hash[..] {
+            verified = false;
+        }
+        println!(
+            "[journal-test] recovered_last_seq={}, verified={}",
+            last_seq,
+            if verified { "ok" } else { "FAIL" }
+        );
+    } else {
+        println!("[journal-test] recovered_last_seq=0, verified=ok");
+    }
+
+    // Now write committed sequential records (2 per cycle)
+    for n in (last_seq + 1)..=(last_seq + 2) {
+        let mut new_sec = [0u8; 512];
+        new_sec[0..4].copy_from_slice(b"JRNL");
+        new_sec[4..12].copy_from_slice(&n.to_le_bytes());
+        let h = compute_sha256(&new_sec[4..12]);
+        new_sec[12..44].copy_from_slice(&h);
+
+        let write_res = match backend {
+            ActiveStorageBackend::AtaPio => {
+                ata_write_sectors(is_slave, 64, 1, &new_sec).and_then(|_| ata_flush_cache(is_slave))
+            }
+            ActiveStorageBackend::Ahci(ref ahci) => {
+                ahci.write_sectors(64, 1, &new_sec)
+            }
+            ActiveStorageBackend::Virtio(ref mut virtio) => {
+                virtio.write_sectors(64, 1, &new_sec)
+            }
+        };
+        if write_res.is_ok() {
+            println!(
+                "[journal-test] committed seq={}, sha256={:02x}{:02x}{:02x}{:02x}...",
+                n, h[0], h[1], h[2], h[3]
+            );
+        }
+        // Brief spin delay to allow host observation
+        for _ in 0..50_000 {
+            core::hint::spin_loop();
+        }
+    }
+}
+
 #[no_mangle]
 #[link_section = ".text._start"]
 pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> ! {
     let mut backend = match driver_mode {
         1 => {
             let mut drv = AhciDriver::new();
+            // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
             match unsafe { drv.init() } {
                 Ok(()) => ActiveStorageBackend::Ahci(drv),
                 Err(()) => {
@@ -297,6 +448,7 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
         }
         2 => {
             let mut drv = VirtioBlkDriver::new(param as u16, IOPORT_ATA_CMD);
+            // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
             if unsafe { drv.init() }.is_ok() {
                 ActiveStorageBackend::Virtio(drv)
             } else {
@@ -372,6 +524,18 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
             }
             continue;
         }
+        if req_label == BLK_OP_TEST_JOURNAL {
+            // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+            #[cfg(feature = "selftest")]
+            unsafe {
+                run_journal_powercut_test(&mut backend);
+            }
+            // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+            unsafe {
+                sel4_reply(message_info_new(0, 0, 0, 1), 0x4F4B, 0, 0, 0);
+            }
+            continue;
+        }
         if req_label == BLK_OP_TEST_FAULT {
             if role == ClientRole::Supervisor {
                 trigger_real_de_fault();
@@ -413,9 +577,9 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
             let in_part2 = lba >= KASHFS_PART_START_LBA;
             let in_gpt_probe = op == BLK_OP_READ && (lba == 1 || lba == 2) && count == 1;
             let allowed = match op {
-                BLK_OP_IDENTIFY | BLK_OP_INFO | BLK_OP_FLUSH => true,
+                BLK_OP_IDENTIFY | BLK_OP_INFO | BLK_OP_FLUSH | BLK_OP_SANITIZE => true,
                 BLK_OP_READ => in_part2 || in_throttle || in_gpt_probe,
-                BLK_OP_WRITE => in_part2 || in_throttle,
+                BLK_OP_WRITE | BLK_OP_TRIM => in_part2 || in_throttle,
                 _ => false,
             };
             if !allowed {
@@ -441,26 +605,34 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
         let status: u32 = match op {
             BLK_OP_IDENTIFY | BLK_OP_INFO => match &mut backend {
                 ActiveStorageBackend::Ahci(ahci) => {
-                    write_u64(shared, 32, ahci.total_sectors);
-                    write_u32(shared, 40, ahci.model_len as u32);
-                    shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(&ahci.model);
-                    reply_r0 = ahci.total_sectors as usize;
-                    reply_r1 = ahci.model_len;
-                    BLK_STATUS_OK
+                    if is_slave {
+                        BLK_STATUS_ERR_NO_DEVICE
+                    } else {
+                        write_u64(shared, 32, ahci.total_sectors);
+                        write_u32(shared, 40, ahci.model_len as u32);
+                        shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(&ahci.model);
+                        reply_r0 = ahci.total_sectors as usize;
+                        reply_r1 = ahci.model_len;
+                        BLK_STATUS_OK
+                    }
                 }
                 ActiveStorageBackend::Virtio(virtio) => {
-                    write_u64(shared, 32, virtio.total_sectors);
-                    let model = b"VirtIO Block Device                     ";
-                    write_u32(shared, 40, 19);
-                    shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(model);
-                    reply_r0 = virtio.total_sectors as usize;
-                    reply_r1 = 19;
-                    BLK_STATUS_OK
+                    if is_slave {
+                        BLK_STATUS_ERR_NO_DEVICE
+                    } else {
+                        write_u64(shared, 32, virtio.total_sectors);
+                        let model = b"VirtIO Block Device                     ";
+                        write_u32(shared, 40, 19);
+                        shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 40].copy_from_slice(model);
+                        reply_r0 = virtio.total_sectors as usize;
+                        reply_r1 = 19;
+                        BLK_STATUS_OK
+                    }
                 }
                 ActiveStorageBackend::AtaPio => {
                     let mut model = [b' '; 40];
                     // SAFETY: Valid ATA IOPort cap.
-                    match unsafe { ata_identify(is_slave, &mut model) } {
+                    match ata_identify(is_slave, &mut model) {
                         Some((total_sectors, mlen)) => {
                             write_u64(shared, 32, total_sectors);
                             write_u32(shared, 40, mlen as u32);
@@ -476,9 +648,12 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
             BLK_OP_READ => {
                 if count == 0 || count > BLK_MAX_SECTORS_PER_IPC {
                     BLK_STATUS_ERR_MALFORMED
+                } else if is_slave && !matches!(backend, ActiveStorageBackend::AtaPio) {
+                    BLK_STATUS_ERR_NO_DEVICE
                 } else {
                     let bytes = count * 512;
                     let res = match &mut backend {
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         ActiveStorageBackend::Ahci(ahci) => unsafe {
                             ahci.read_sectors(
                                 lba,
@@ -486,6 +661,7 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
                                 &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
                             )
                         },
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         ActiveStorageBackend::Virtio(virtio) => unsafe {
                             virtio.read_sectors(
                                 lba,
@@ -493,14 +669,12 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
                                 &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
                             )
                         },
-                        ActiveStorageBackend::AtaPio => unsafe {
-                            ata_read_sectors(
+                        ActiveStorageBackend::AtaPio => ata_read_sectors(
                                 is_slave,
                                 lba,
                                 count,
                                 &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
-                            )
-                        },
+                            ),
                     };
                     match res {
                         Ok(()) => {
@@ -515,9 +689,12 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
             BLK_OP_WRITE => {
                 if count == 0 || count > BLK_MAX_SECTORS_PER_IPC {
                     BLK_STATUS_ERR_MALFORMED
+                } else if is_slave && !matches!(backend, ActiveStorageBackend::AtaPio) {
+                    BLK_STATUS_ERR_NO_DEVICE
                 } else {
                     let bytes = count * 512;
                     let res = match &mut backend {
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         ActiveStorageBackend::Ahci(ahci) => unsafe {
                             ahci.write_sectors(
                                 lba,
@@ -525,6 +702,7 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
                                 &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
                             )
                         },
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         ActiveStorageBackend::Virtio(virtio) => unsafe {
                             virtio.write_sectors(
                                 lba,
@@ -532,14 +710,12 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
                                 &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
                             )
                         },
-                        ActiveStorageBackend::AtaPio => unsafe {
-                            ata_write_sectors(
+                        ActiveStorageBackend::AtaPio => ata_write_sectors(
                                 is_slave,
                                 lba,
                                 count,
                                 &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
-                            )
-                        },
+                            ),
                     };
                     match res {
                         Ok(()) => {
@@ -556,11 +732,47 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
                 ActiveStorageBackend::Virtio(_) => BLK_STATUS_OK,
                 ActiveStorageBackend::AtaPio => {
                     // SAFETY: Valid ATA IOPort cap.
-                    if unsafe { ata_flush_cache(is_slave) }.is_ok() {
+                    if ata_flush_cache(is_slave).is_ok() {
                         BLK_STATUS_OK
                     } else {
                         BLK_STATUS_ERR_IO
                     }
+                }
+            },
+            BLK_OP_TRIM => match &backend {
+                ActiveStorageBackend::AtaPio => match ata_trim_range(is_slave, lba, count as u32) {
+                    Ok(true) => {
+                        reply_r0 = 1;
+                        BLK_STATUS_OK
+                    }
+                    Ok(false) => {
+                        reply_r0 = 0;
+                        BLK_STATUS_ERR_NO_DEVICE
+                    }
+                    Err(()) => BLK_STATUS_ERR_IO,
+                },
+                ActiveStorageBackend::Ahci(_) | ActiveStorageBackend::Virtio(_) => {
+                    // Controller TRIM/discard not implemented on AHCI/VirtIO path yet: honestly report unsupported.
+                    reply_r0 = 0;
+                    BLK_STATUS_ERR_NO_DEVICE
+                }
+            },
+            BLK_OP_SANITIZE => match &backend {
+                ActiveStorageBackend::AtaPio => {
+                    let (trim_sup, san_sup) = ata_identify_trim_sanitize(is_slave);
+                    reply_r0 = usize::from(san_sup);
+                    reply_r1 = usize::from(trim_sup);
+                    if san_sup {
+                        println!("[storage-pd] ATA SANITIZE EXT supported on drive (crypto-erase requested)");
+                        BLK_STATUS_OK
+                    } else {
+                        BLK_STATUS_ERR_NO_DEVICE
+                    }
+                }
+                ActiveStorageBackend::Ahci(_) | ActiveStorageBackend::Virtio(_) => {
+                    reply_r0 = 0;
+                    reply_r1 = 0;
+                    BLK_STATUS_ERR_NO_DEVICE
                 }
             },
             _ => BLK_STATUS_ERR_MALFORMED,

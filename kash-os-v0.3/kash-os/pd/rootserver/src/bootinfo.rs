@@ -227,3 +227,133 @@ impl BootInfo {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fake_bootinfo() -> BootInfo {
+        BootInfo {
+            extra_len: 0,
+            node_id: 0,
+            num_nodes: 1,
+            num_iopt_levels: 0,
+            ipc_buffer: core::ptr::NonNull::<IpcBuffer>::dangling().as_ptr(),
+            empty: SlotRegion { start: 100, end: 200 },
+            shared_frames: SlotRegion::default(),
+            user_image_frames: SlotRegion::default(),
+            user_image_paging: SlotRegion::default(),
+            io_space_caps: SlotRegion::default(),
+            extra_bi_pages: SlotRegion::default(),
+            init_thread_cnode_size_bits: 12,
+            init_thread_domain: 0,
+            untyped: SlotRegion { start: 300, end: 300 },
+            untyped_list: [UntypedDesc {
+                paddr: 0,
+                size_bits: 12,
+                is_device: 0,
+                _padding: [0; 6],
+            }; MAX_NUM_BOOTINFO_UNTYPED_CAPS],
+        }
+    }
+
+    #[test]
+    fn slot_region_count_and_inverted_bounds() {
+        assert_eq!(SlotRegion { start: 10, end: 25 }.count(), 15);
+        assert_eq!(SlotRegion { start: 25, end: 10 }.count(), 0);
+        assert!(SlotRegion { start: 5, end: 5 }.is_empty());
+        assert!(!SlotRegion { start: 5, end: 6 }.is_empty());
+    }
+
+    #[test]
+    fn bootinfo_validate_accepts_minimal_valid_frame() {
+        let bi = fake_bootinfo();
+        assert!(bi.validate().is_ok());
+    }
+
+    #[test]
+    fn bootinfo_validate_rejects_zero_nodes_null_ipc_and_bad_cnode_bits() {
+        let mut bi = fake_bootinfo();
+        bi.num_nodes = 0;
+        assert!(bi.validate().is_err());
+
+        let mut bi = fake_bootinfo();
+        bi.init_thread_cnode_size_bits = 0;
+        assert!(bi.validate().is_err());
+
+        let mut bi = fake_bootinfo();
+        bi.init_thread_cnode_size_bits = 33;
+        assert!(bi.validate().is_err());
+
+        let mut bi = fake_bootinfo();
+        bi.ipc_buffer = core::ptr::null_mut();
+        assert!(bi.validate().is_err());
+
+        let mut bi = fake_bootinfo();
+        bi.untyped = SlotRegion { start: 0, end: MAX_NUM_BOOTINFO_UNTYPED_CAPS + 1 };
+        assert!(bi.validate().is_err());
+    }
+
+    #[test]
+    fn bootinfo_ram_and_device_accounting_excludes_high_placeholders() {
+        let mut bi = fake_bootinfo();
+        bi.untyped = SlotRegion { start: 10, end: 14 };
+        bi.untyped_list[0] = UntypedDesc { paddr: 0x10_0000, size_bits: 20, is_device: 0, _padding: [0; 6] }; // 1 MiB RAM
+        bi.untyped_list[1] = UntypedDesc { paddr: 0x20_0000, size_bits: 21, is_device: 0, _padding: [0; 6] }; // 2 MiB RAM
+        bi.untyped_list[2] = UntypedDesc { paddr: 0xFE00_0000, size_bits: 16, is_device: 1, _padding: [0; 6] }; // 64 KiB MMIO
+        bi.untyped_list[3] = UntypedDesc { paddr: 0x8000_0000_0000, size_bits: 28, is_device: 1, _padding: [0; 6] }; // >4 GiB high physical region
+
+        assert_eq!(bi.total_ram_bytes(), 3 * 1024 * 1024);
+        assert_eq!(bi.total_device_bytes(), 64 * 1024);
+        assert_eq!(bi.count_ram_untypeds(), 2);
+        assert_eq!(bi.count_device_untypeds(), 1);
+    }
+
+    #[test]
+    fn walk_extra_headers_noops_when_extra_len_zero() {
+        let bi = fake_bootinfo();
+        let mut hits = 0usize;
+        // SAFETY: `extra_len == 0` returns immediately without reading past `bi`.
+        unsafe {
+            bi.walk_extra_headers(|_, _, _| hits += 1);
+        }
+        assert_eq!(hits, 0);
+    }
+
+    #[test]
+    fn walk_extra_headers_parses_contiguous_records() {
+        #[repr(C, align(4096))]
+        struct AlignedBootPage {
+            bi: BootInfo,
+            _pad: [u8; 4096 - core::mem::size_of::<BootInfo>()],
+            extra: [u8; 64],
+        }
+        let mut page = AlignedBootPage {
+            bi: fake_bootinfo(),
+            _pad: [0u8; 4096 - core::mem::size_of::<BootInfo>()],
+            extra: [0u8; 64],
+        };
+        let hdr = BootInfoHeader { id: SEL4_BOOTINFO_HEADER_X86_FRAMEBUFFER, len: 24 };
+        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+        let hdr_bytes = unsafe {
+            core::slice::from_raw_parts(&hdr as *const _ as *const u8, core::mem::size_of::<BootInfoHeader>())
+        };
+        page.extra[..hdr_bytes.len()].copy_from_slice(hdr_bytes);
+        page.extra[hdr_bytes.len()..24].copy_from_slice(b"FBDATA01");
+        page.bi.extra_len = 24;
+
+        let mut seen_id = 0usize;
+        let mut seen_len = 0usize;
+        // SAFETY: `AlignedBootPage` places `extra` contiguously at `bi + 4096`.
+        unsafe {
+            page.bi.walk_extra_headers(|id, len, ptr| {
+                seen_id = id;
+                seen_len = len;
+                let s = core::slice::from_raw_parts(ptr, len);
+                assert_eq!(s, b"FBDATA01");
+            });
+        }
+        assert_eq!(seen_id, SEL4_BOOTINFO_HEADER_X86_FRAMEBUFFER);
+        assert_eq!(seen_len, 8);
+    }
+}

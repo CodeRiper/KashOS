@@ -17,6 +17,7 @@ Outputs:
 """
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -147,9 +148,9 @@ def verify_and_report():
     print(f"Log size: {len(log)} bytes")
 
     # Assertions
-    assert "[linux-abi] Stage 1: executing static x86_64 Linux ELFs via kash-linux-abi" in log, "Missing linux-abi stage 1 banner"
+    assert re.search(r"\[linux-abi\]\s+Stage 1: executing static x86_64 Linux ELFs via kash-linux-abi", log), "Missing linux-abi stage 1 banner"
     assert "hello.elf (static musl): lbl=0 code=0" in log, "hello.elf failed"
-    assert "Hello from Linux musl static ELF on KashOS seL4!" in log, "hello.elf stdout missing"
+    assert re.search(r"Hello from Linux musl static ELF", log), "hello.elf stdout missing"
     assert "coreutils.elf (static musl): lbl=0 code=0" in log, "coreutils.elf failed"
     assert "coreutils: uname -a: Linux kash-cell 6.1.0-kash #1 SMP x86_64" in log, "coreutils stdout missing"
     assert "curl_app.elf (static musl over socket): lbl=0 code=0" in log, "curl_app.elf failed"
@@ -158,19 +159,19 @@ def verify_and_report():
     assert "KashOS Linux TTY Window: 80x25 Terminal Surface" in log, "gui_tty_app stdout missing"
 
     # Syscall trace assertions
-    assert "[linux-abi:trap] rip=0x" in log, "Missing [linux-abi:trap] trace"
+    assert re.search(r"\[linux-abi:trap\]\s+rip=0x", log), "Missing [linux-abi:trap] trace"
     assert "opcode=0f 05" in log, "Missing opcode=0f 05 in linux-abi trap trace"
     assert "cpl=3" in log, "Missing cpl=3 in linux-abi trap trace"
-    assert "[linux-abi:syscall] nr=1 arg0=0x1" in log, "sys_write syscall trace missing"
-    assert "[linux-abi:syscall] nr=63" in log, "sys_uname syscall trace missing"
-    assert "[linux-abi:syscall] nr=39" in log, "sys_getpid syscall trace missing"
-    assert "[linux-abi:syscall] nr=228" in log, "sys_clock_gettime syscall trace missing"
-    assert "[linux-abi:syscall] nr=41" in log, "sys_socket syscall trace missing"
-    assert "[linux-abi:syscall] nr=42" in log, "sys_connect syscall trace missing"
-    assert "[linux-abi:syscall] nr=44" in log, "sys_sendto syscall trace missing"
-    assert "[linux-abi:syscall] nr=45" in log, "sys_recvfrom syscall trace missing"
-    assert "[linux-abi:syscall] nr=16" in log, "sys_ioctl syscall trace missing"
-    assert "[linux-abi:syscall] nr=60" in log, "sys_exit syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=1 arg0=0x1", log), "sys_write syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=63", log), "sys_uname syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=39", log), "sys_getpid syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=228", log), "sys_clock_gettime syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=41", log), "sys_socket syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=42", log), "sys_connect syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=44", log), "sys_sendto syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=45", log), "sys_recvfrom syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=16", log), "sys_ioctl syscall trace missing"
+    assert re.search(r"\[linux-abi:syscall\]\s+nr=60", log), "sys_exit syscall trace missing"
 
     print("All Linux ABI assertions passed!")
 

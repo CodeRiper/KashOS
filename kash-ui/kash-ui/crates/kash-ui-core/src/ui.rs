@@ -12,7 +12,7 @@ use crate::text::*;
 use crate::theme::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Key { Char, Enter, Backspace, Delete, Left, Right, Up, Down, Home, End, Tab, Escape, Space, PageUp, PageDown }
+pub enum Key { Char, Enter, Backspace, Delete, Left, Right, Up, Down, Home, End, Tab, Escape, Space, PageUp, PageDown, F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct KeyEv { pub key: Key, pub ch: char, pub ctrl: bool, pub shift: bool, pub alt: bool }
@@ -49,6 +49,38 @@ impl AppKind {
     pub fn name(&self) -> &'static str {
         match self { AppKind::Files => "Files", AppKind::Settings => "System Settings", AppKind::Terminal => "Terminal", AppKind::About => "About KashOS",
             AppKind::Notes => "Notes", AppKind::Browser => "Browser", AppKind::Photos => "Photos", AppKind::Music => "Music", AppKind::Messages => "Messages", AppKind::ActivityMonitor => "Activity Monitor", AppKind::Calculator => "Calculator", AppKind::Player => "Videos", AppKind::Installer => "Install KashOS" }
+    }
+
+    /// Canonical kernel endpoint badge for sandboxed `.kapp` PDs (`None` for disabled/removed apps).
+    pub const fn badge(self) -> Option<usize> {
+        match self {
+            AppKind::Terminal => Some(10),
+            AppKind::Files => Some(11),
+            AppKind::Settings => Some(12),
+            AppKind::Browser => Some(13),
+            AppKind::Notes => Some(15),
+            AppKind::Calculator => Some(16),
+            AppKind::Photos => Some(17),
+            AppKind::ActivityMonitor => Some(18),
+            AppKind::About => Some(19),
+            AppKind::Music | AppKind::Messages | AppKind::Player | AppKind::Installer => None,
+        }
+    }
+
+    /// Convert a `.kapp` badge (`10..=19`) back to `AppKind`.
+    pub const fn from_badge(badge: usize) -> Option<Self> {
+        match badge {
+            10 => Some(AppKind::Terminal),
+            11 => Some(AppKind::Files),
+            12 => Some(AppKind::Settings),
+            13 => Some(AppKind::Browser),
+            15 => Some(AppKind::Notes),
+            16 => Some(AppKind::Calculator),
+            17 => Some(AppKind::Photos),
+            18 => Some(AppKind::ActivityMonitor),
+            19 => Some(AppKind::About),
+            _ => None,
+        }
     }
 }
 
@@ -114,6 +146,26 @@ pub enum Appearance { Light, Dark, Auto }
 #[derive(Clone, Debug)]
 pub struct Notif { pub t: i64, pub title: String, pub body: String, pub app: AppKind }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SysClock {
+    pub utc_secs: i64,
+    pub tz_offset_min: i32,
+}
+
+impl SysClock {
+    pub const fn new(utc_secs: i64, tz_offset_min: i32) -> Self {
+        Self { utc_secs, tz_offset_min }
+    }
+
+    pub fn local_civil(&self) -> (i32, u32, u32, u32, u32, u32) {
+        crate::shell::menubar::civil(self.utc_secs, self.tz_offset_min as i64)
+    }
+
+    pub fn local_civil_at(&self, unix: i64) -> (i32, u32, u32, u32, u32, u32) {
+        crate::shell::menubar::civil(unix, self.tz_offset_min as i64)
+    }
+}
+
 /// All user-facing system settings (what the Settings app edits and the shell reads).
 #[derive(Clone, Debug)]
 pub struct SysState {
@@ -166,6 +218,7 @@ pub struct SysState {
     pub key_manager: bool,
     pub duress: bool,
     pub unix_secs: i64,
+    pub clock: SysClock,
     pub screen: Rect,
     pub settings_pane_request: Option<usize>,
     pub reg: crate::registry::Registry,
@@ -217,6 +270,8 @@ pub struct SysState {
     pub video_request: Option<String>,
     /// Where photos and videos come from and which codecs exist (`Desktop::set_media_backend`). No backend = demo content.
     pub media: crate::media::MediaHandle,
+    /// System backend providing live kernel / supervisor queries.
+    pub backend: crate::backend::SysBackendHandle,
     /// the All Files gate (passphrase-protected whole-filesystem view)
     pub access: crate::vfs::Access,
     // ── lock screen / credentials (Kash UI) ──
@@ -226,6 +281,13 @@ pub struct SysState {
     pub guest_session: bool,
     pub duress_pass: String,
     pub duress_active: bool,
+    /// `true` = duress mounts decoy zone (`DuressMode::OpenDecoy`), `false` = destroys header (`CryptoErase`).
+    pub duress_decoy_mode: bool,
+    /// Separate Private Vault passphrase (never shares login/duress passphrases), RAM-only buffer, 120s idle auto-lock (H-14).
+    pub vault_pass: String,
+    pub vault_unlocked: bool,
+    pub vault_last_active: i64,
+    pub vault_buf: Vec<u8>,
     /// 0 never, 1 = 1 min, 2 = 5 min, 3 = 10 min of inactivity.
     pub lock_idle: usize,
     pub lock_buttons: bool,
@@ -288,6 +350,14 @@ pub struct SysState {
     pub display_dpi: f32,
     pub display_scale: f32,
     pub display_layout: u8,
+    /// Persistent Developer Mode flag (permits unsigned `.kapp` bundles with top banner).
+    pub dev_mode: bool,
+    /// Active trusted OS permission prompt modal `(app_badge, perm_id, app_label)`.
+    pub sys_perm_modal: Option<(usize, u8, String)>,
+    /// Active trusted OS cross-zone Share/File Picker modal `(src_badge, slot)`.
+    pub share_picker_modal: Option<(usize, usize)>,
+    /// Pending unlocked USB Hub approval request (`Some(vid<<16 | pid)` or `Some(0)` for any pending hub).
+    pub pending_usb_hub_approve: Option<u32>,
 }
 
 /// Machine numbers only the kernel knows. Give them to `Desktop::set_host_stats`; the System widget shows what is present.
@@ -397,25 +467,81 @@ impl SysState {
     pub fn new() -> SysState {
         SysState {
             notifs: alloc::vec![
-                Notif { t: 1_791_786_840 - 7200, title: String::from("Security Center"), body: String::from("Review your security posture and apply the recommended fixes."), app: AppKind::Settings },
-                Notif { t: 1_791_786_840 - 600, title: String::from("KashOS"), body: String::from("Welcome to Kash UI — Ctrl ↑ opens Mission Control."), app: AppKind::About },
+                Notif { t: 0, title: String::from("Security Center"), body: String::from("Review your security posture and apply the recommended fixes."), app: AppKind::Settings },
+                Notif { t: 0, title: String::from("KashOS"), body: String::from("Welcome to Kash UI — Ctrl ↑ opens Mission Control."), app: AppKind::About },
             ],
             blink_req: false,
             appearance: Appearance::Light, accent: 0, clarity: 0.55, glass_blur: 0.5, glass_refract: 0.5, glass_shine: 0.5, glass_surf: [0.5; 5], reduce_transparency: false,
             dock_size: 0.45, dock_magnify: 0.44, dock_zoom_spread: 0.5, dock_icon_style: 1, dock_magnify_on: true, dock_autohide: false, hot_corner: 0, snap_windows: true, wallpaper: 0,
-            wifi: true, bluetooth: true, airdrop: false, focus: false, brightness: 1.0, volume: 0.55, cursor_size: 0.0, tracking: 0.5, scroll_speed: 0.3, natural_scroll: false, pointer_accel: true,
+            wifi: false, bluetooth: false, airdrop: false, focus: false, brightness: 1.0, volume: 0.55, cursor_size: 0.0, tracking: 0.5, scroll_speed: 0.3, natural_scroll: false, pointer_accel: true,
             notifications: true, night_shift: false,
             anon_gateway: true, packet_filter: true, kill_switch: true, telemetry: false, key_manager: true, duress: false,
-            unix_secs: 1_791_786_840, screen: Rect::new(0.0, 0.0, 1440.0, 900.0), settings_pane_request: None,
-            users: crate::users::Users::new(), guest_session: false, duress_pass: String::new(), duress_active: false, lock_idle: 0, lock_buttons: true, lock_clock: true, lock_user: true, lock_gateway: true, bios_on_boot: true,
+            unix_secs: 0, clock: SysClock::new(0, 0), screen: Rect::new(0.0, 0.0, 1440.0, 900.0), settings_pane_request: None,
+            users: crate::users::Users::new(), guest_session: false, duress_pass: String::new(), duress_active: false, duress_decoy_mode: true, vault_pass: String::new(), vault_unlocked: false, vault_last_active: 0, vault_buf: Vec::new(), lock_idle: 0, lock_buttons: true, lock_clock: true, lock_user: true, lock_gateway: true, bios_on_boot: false,
             notif_preview: 1, notif_locked: true, notif_sleeping: false, notif_mirror: false, notif_group: 0, notif_apps: alloc::vec![AppNotif::new(); 32],
-            sec: crate::security::SecState::new(), kill_seen: crate::security::KillState::default(), reg: crate::registry::Registry::new(), privacy_request: None, privacy_goto_log: false, dock_recents: true, dock_downloads: true, dock_indicators: true, dock_bounce: true, stack_view: 0, dock_docs: true, dock_pics: true, dock_trash: true, dock_allfiles: true, dock_folder_pill: true, dock_folders_left: false, dock_pill_gap: 0.35, dock_spacing: 0.5, dock_round: 0.5, dock_margin: 0.25, dock_glass: 0.5, dock_shadow: 0.5, dock_anim: 0, dock_tips: true, fx_hud: true, fx_morph: true, cc: crate::shell::style::CcCfg::new(), bar_items: crate::shell::style::BarItems::new(), fs: crate::vfs::Vfs::demo(), access: crate::vfs::Access::new(), media_request: None, video_request: None, media: crate::media::MediaHandle::none(),
+            sec: crate::security::SecState::new(), kill_seen: crate::security::KillState::default(), reg: crate::registry::Registry::new(), privacy_request: None, privacy_goto_log: false, dock_recents: true, dock_downloads: true, dock_indicators: true, dock_bounce: true, stack_view: 0, dock_docs: true, dock_pics: true, dock_trash: true, dock_allfiles: true, dock_folder_pill: true, dock_folders_left: false, dock_pill_gap: 0.35, dock_spacing: 0.5, dock_round: 0.5, dock_margin: 0.25, dock_glass: 0.5, dock_shadow: 0.5, dock_anim: 0, dock_tips: true, fx_hud: true, fx_morph: true, cc: crate::shell::style::CcCfg::new(), bar_items: crate::shell::style::BarItems::new(), fs: crate::vfs::Vfs::demo(), access: crate::vfs::Access::new(), media_request: None, video_request: None, media: crate::media::MediaHandle::none(), backend: crate::backend::SysBackendHandle::none(),
             shell: crate::shell::style::ShellCfg::new(), wm: crate::shell::style::WmCfg::new(),
             web: crate::web::store::WebState::default(), net: crate::web::net::NetHandle::offline(), mem_tier: 1,
             high_contrast: false, reduce_motion: false, bold_text: false, shake_locate: true, clock24: false,
             wid: crate::shell::widgetkit::WidgetSet::new(), host: None, ui_bytes: 0, ui_secs: 0.0, ui_windows: 0, app_dlists: [None, None, None], web_inbox: Vec::new(),
             sel4_invocations: 0, sel4_calls: 0, sel4_sends: 0, sel4_recvs: 0, sel4_reply_recvs: 0, sel4_replies: 0,
             display_dpi: 113.0, display_scale: 1.0, display_layout: 0,
+            dev_mode: false,
+            sys_perm_modal: None,
+            share_picker_modal: None,
+            pending_usb_hub_approve: None,
+        }
+    }
+
+    /// Idle auto-lock duration for Private Vault in seconds (`120s` = 2 min, H-14).
+    pub const VAULT_IDLE_SECS: i64 = 120;
+
+    /// Set the separate Private Vault passphrase (must differ from login & duress passphrases).
+    pub fn set_vault_pass(&mut self, pass: &str) -> core::result::Result<(), &'static str> {
+        if pass.chars().count() < 6 {
+            return Err("Vault passphrase must be at least 6 characters.");
+        }
+        if !self.pass().is_empty() && pass == self.pass() {
+            return Err("Vault passphrase must differ from your login passphrase.");
+        }
+        if !self.duress_pass.is_empty() && pass == self.duress_pass {
+            return Err("Vault passphrase must differ from your duress passphrase.");
+        }
+        self.vault_pass = String::from(pass);
+        Ok(())
+    }
+
+    /// Unlock the Private Vault with its own passphrase and start its 120s idle timer.
+    pub fn unlock_vault(&mut self, pass: &str, now: i64) -> bool {
+        if self.vault_pass.is_empty() || pass != self.vault_pass {
+            return false;
+        }
+        self.vault_unlocked = true;
+        self.vault_last_active = now;
+        true
+    }
+
+    /// Lock Private Vault immediately and zeroize its RAM-only viewer buffer (H-14).
+    pub fn lock_vault(&mut self) {
+        self.vault_unlocked = false;
+        for b in self.vault_buf.iter_mut() {
+            // SAFETY: volatile write prevents dead-store elimination on secret zeroize.
+            unsafe { core::ptr::write_volatile(b, 0); }
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        self.vault_buf.clear();
+        if self.media_request.as_deref().map(|s| s.starts_with("Vault")).unwrap_or(false) {
+            self.media_request = None;
+        }
+        if self.video_request.as_deref().map(|s| s.starts_with("Vault")).unwrap_or(false) {
+            self.video_request = None;
+        }
+    }
+
+    /// Enforce Private Vault 2-minute idle auto-lock (H-14).
+    pub fn tick_vault(&mut self, now: i64) {
+        if self.vault_unlocked && now.saturating_sub(self.vault_last_active) >= Self::VAULT_IDLE_SECS {
+            self.lock_vault();
         }
     }
 }
@@ -460,8 +586,14 @@ impl<'a> Ctx<'a> {
         let d = self.th.is_dark();
         self.fonts.icons.draw(self.cv, key + if glass { 1000 } else { 0 }, r, 1.0, &|cv, rr| { paint(cv, rr); if glass { glass_finish(cv, rr, d); } });
     }
+    pub fn tile_cached_fast(&mut self, key: u16, r: Rect, glass: bool, fast: bool, paint: &dyn Fn(&mut Canvas, Rect)) {
+        let d = self.th.is_dark();
+        self.fonts.icons.draw_ex(self.cv, key + if glass { 1000 } else { 0 }, r, 1.0, fast, &|cv, rr| { paint(cv, rr); if glass { glass_finish(cv, rr, d); } });
+    }
     pub fn app_icon_g(&mut self, k: AppKind, r: Rect, glass: bool) { let d = self.th.is_dark(); self.tile_cached(app_key(k) + if d { 500 } else { 0 }, r, glass, &|cv, rr| app_icon_t(cv, k, rr, d)); }
+    pub fn app_icon_gf(&mut self, k: AppKind, r: Rect, glass: bool, fast: bool) { let d = self.th.is_dark(); self.tile_cached_fast(app_key(k) + if d { 500 } else { 0 }, r, glass, fast, &|cv, rr| app_icon_t(cv, k, rr, d)); }
     pub fn trash_icon_g(&mut self, r: Rect, glass: bool) { let d = self.th.is_dark(); self.tile_cached(if d { 800 } else { 300 }, r, glass, &|cv, rr| trash_icon_t(cv, rr, false, d)); }
+    pub fn trash_icon_gf(&mut self, r: Rect, glass: bool, fast: bool) { let d = self.th.is_dark(); self.tile_cached_fast(if d { 800 } else { 300 }, r, glass, fast, &|cv, rr| trash_icon_t(cv, rr, false, d)); }
 
     pub fn hover(&self, r: Rect) -> bool { self.io.hot && r.contains(self.io.mouse.x, self.io.mouse.y) }
     pub fn anim(&mut self, id: u32, target: f32) -> f32 { self.anims.follow(id, target, Preset::Snappy) }

@@ -205,31 +205,198 @@ fn depth(cv: &mut Canvas, s: f32, shadow: Color, f: &dyn Fn(&mut Canvas, f32, Op
     f(cv, 0.0, None);
 }
 
-// ───────────────────────── KashOS logo ─────────────────────────
-/// The KashOS mark: a bold "K" — stem, arm and leg — whose arm ends in a ring "node" (a capability / vault handle).
-/// Drawn in one colour so it works as a menu-bar glyph; `node` optionally recolours the ring.
+// ───────────────────────── KashOS logo ("A" Aperture Mark) ─────────────────────────
+fn bezier3(p0: Pt, p1: Pt, p2: Pt, p3: Pt, t: f32) -> Pt {
+    let u = 1.0 - t;
+    let uu = u * u;
+    let tt = t * t;
+    let uuu = uu * u;
+    let ttt = tt * t;
+    let a = 3.0 * uu * t;
+    let b = 3.0 * u * tt;
+    Pt::new(
+        uuu * p0.x + a * p1.x + b * p2.x + ttt * p3.x,
+        uuu * p0.y + a * p1.y + b * p2.y + ttt * p3.y,
+    )
+}
+
+fn skyfold_grad_at(svg_x: f32, svg_y: f32) -> Color {
+    // Linear gradient from (302, 724) to (703, 262)
+    let dx = 703.0 - 302.0;
+    let dy = 262.0 - 724.0;
+    let len2 = dx * dx + dy * dy;
+    let t = (((svg_x - 302.0) * dx + (svg_y - 724.0) * dy) / len2).clamp(0.0, 1.0);
+    if t <= 0.44 {
+        Color::hex(0x6f8fa9).mix(Color::hex(0xd9e8f2), t / 0.44)
+    } else if t <= 0.72 {
+        Color::hex(0xd9e8f2).mix(Color::hex(0xffffff), (t - 0.44) / 0.28)
+    } else {
+        Color::hex(0xffffff).mix(Color::hex(0x96bad4), (t - 0.72) / 0.28)
+    }
+}
+
+/// Animated Aperture "A" logo mark matching the user's SVG geometry (`viewBox="0 0 1024 1024"`).
+/// `wing_dx` shifts left/right wings symmetrically (`-wing_dx` left, `+wing_dx` right, in 0..1024 SVG units).
+/// `mark_sx` scales the overall mark horizontally (`1.0` at rest), `hor_sx`/`hor_sy`/`hor_alpha` animate the horizon crossbar.
+pub fn draw_kash_aperture_anim(
+    cv: &mut Canvas,
+    r: Rect,
+    alpha: f32,
+    wing_dx: f32,
+    mark_sx: f32,
+    hor_sx: f32,
+    hor_sy: f32,
+    hor_alpha: f32,
+    solid_tint: Option<Color>,
+) {
+    if alpha <= 0.002 {
+        return;
+    }
+    // Crop SVG 0..1024 tightly around artwork bounds (x ~ 252..772, y ~ 252..772) so mark fills `r` neatly
+    let dim = r.w.min(r.h);
+    let scale = dim / 540.0;
+    let cx = r.cx();
+    let cy = r.cy();
+    let map_pt = |sx: f32, sy: f32, extra_dx: f32, sx_mul: f32, sy_mul: f32| -> Pt {
+        let nx = (sx - 512.0 + extra_dx) * sx_mul;
+        let ny = (sy - 515.0) * sy_mul;
+        Pt::new(cx + nx * scale, cy + ny * scale)
+    };
+    let sw = (84.0 * scale * (0.45 + 0.55 * mark_sx)).max(1.5);
+    let steps = if dim > 48.0 { 16 } else { 8 };
+
+    // Left and right curved wings
+    let draw_wing = |cv: &mut Canvas, p0: (f32, f32), p1: (f32, f32), p2: (f32, f32), p3: (f32, f32), dx: f32| {
+        let q0 = Pt::new(p0.0, p0.1);
+        let q1 = Pt::new(p1.0, p1.1);
+        let q2 = Pt::new(p2.0, p2.1);
+        let q3 = Pt::new(p3.0, p3.1);
+        let mut prev_svg = q0;
+        let mut prev_pt = map_pt(q0.x, q0.y, dx, mark_sx, 1.0);
+        for i in 1..=steps {
+            let t = i as f32 / steps as f32;
+            let cur_svg = bezier3(q0, q1, q2, q3, t);
+            let cur_pt = map_pt(cur_svg.x, cur_svg.y, dx, mark_sx, 1.0);
+            let mid_svg_x = (prev_svg.x + cur_svg.x) * 0.5;
+            let mid_svg_y = (prev_svg.y + cur_svg.y) * 0.5;
+            let col = match solid_tint {
+                Some(tc) => tc.fade(alpha),
+                None => skyfold_grad_at(mid_svg_x, mid_svg_y).fade(alpha),
+            };
+            cv.line(prev_pt, cur_pt, sw, col);
+            prev_svg = cur_svg;
+            prev_pt = cur_pt;
+        }
+    };
+
+    draw_wing(cv, (319.0, 733.0), (402.0, 628.0), (451.0, 489.0), (496.0, 297.0), -wing_dx);
+    draw_wing(cv, (707.0, 733.0), (624.0, 628.0), (575.0, 489.0), (530.0, 297.0), wing_dx);
+
+    // Horizon arch crossbar
+    let ha = (alpha * hor_alpha).clamp(0.0, 1.0);
+    if ha > 0.01 {
+        let hsx = hor_sx * mark_sx;
+        let m_h = |sx: f32, sy: f32| -> Pt {
+            // Horizon arch center around (512, 661)
+            let nx = (sx - 512.0) * hsx;
+            let ny = (sy - 661.0) * hor_sy + (661.0 - 515.0);
+            Pt::new(cx + nx * scale, cy + ny * scale)
+        };
+        let mut pts: alloc::vec::Vec<Pt> = alloc::vec::Vec::with_capacity(32);
+        let segs = if dim > 48.0 { 10 } else { 5 };
+        // Top arch: 328,633 -> 512,608 -> 697,633
+        for i in 0..=segs {
+            let t = i as f32 / segs as f32;
+            let p = bezier3(Pt::new(328.0, 633.0), Pt::new(384.0, 617.0), Pt::new(446.0, 608.0), Pt::new(512.0, 608.0), t);
+            pts.push(m_h(p.x, p.y));
+        }
+        for i in 1..=segs {
+            let t = i as f32 / segs as f32;
+            let p = bezier3(Pt::new(512.0, 608.0), Pt::new(579.0, 608.0), Pt::new(641.0, 617.0), Pt::new(697.0, 633.0), t);
+            pts.push(m_h(p.x, p.y));
+        }
+        // Right rounded cap: 697,633 -> 675,715
+        for i in 1..=4 {
+            let t = i as f32 / 4.0;
+            let p = bezier3(Pt::new(697.0, 633.0), Pt::new(719.0, 639.0), Pt::new(733.0, 661.0), Pt::new(728.0, 683.0), t);
+            pts.push(m_h(p.x, p.y));
+        }
+        for i in 1..=4 {
+            let t = i as f32 / 4.0;
+            let p = bezier3(Pt::new(728.0, 683.0), Pt::new(723.0, 707.0), Pt::new(699.0, 722.0), Pt::new(675.0, 715.0), t);
+            pts.push(m_h(p.x, p.y));
+        }
+        // Bottom arch: 675,715 -> 512,693 -> 350,715
+        for i in 1..=segs {
+            let t = i as f32 / segs as f32;
+            let p = bezier3(Pt::new(675.0, 715.0), Pt::new(625.0, 701.0), Pt::new(570.0, 693.0), Pt::new(512.0, 693.0), t);
+            pts.push(m_h(p.x, p.y));
+        }
+        for i in 1..=segs {
+            let t = i as f32 / segs as f32;
+            let p = bezier3(Pt::new(512.0, 693.0), Pt::new(455.0, 693.0), Pt::new(400.0, 701.0), Pt::new(350.0, 715.0), t);
+            pts.push(m_h(p.x, p.y));
+        }
+        // Left rounded cap: 350,715 -> 328,633
+        for i in 1..=4 {
+            let t = i as f32 / 4.0;
+            let p = bezier3(Pt::new(350.0, 715.0), Pt::new(326.0, 722.0), Pt::new(302.0, 708.0), Pt::new(296.0, 684.0), t);
+            pts.push(m_h(p.x, p.y));
+        }
+        for i in 1..=3 {
+            let t = i as f32 / 4.0;
+            let p = bezier3(Pt::new(296.0, 684.0), Pt::new(291.0, 661.0), Pt::new(305.0, 639.0), Pt::new(328.0, 633.0), t);
+            pts.push(m_h(p.x, p.y));
+        }
+        let paint = match solid_tint {
+            Some(tc) => Paint::Solid(tc.fade(ha)),
+            None => Paint::Linear {
+                p0: m_h(294.0, 656.0),
+                p1: m_h(516.0, 656.0),
+                c0: Color::hex(0x7199b8).fade(ha),
+                c1: Color::hex(0xeff8ff).fade(ha),
+            },
+        };
+        if dim >= 20.0 {
+            cv.fill_poly(&pts, paint);
+        } else {
+            // Crisp bar fallback at tiny menu-bar sizes
+            let hl = m_h(330.0, 661.0);
+            let hr = m_h(695.0, 661.0);
+            let col = solid_tint.unwrap_or_else(|| Color::hex(0xd9e8f2)).fade(ha);
+            cv.line(hl, hr, (sw * 0.85).max(1.5), col);
+        }
+    }
+}
+
+/// The KashOS mark: the curved "A" Aperture emblem.
+/// Drawn in monochrome `c` when `node` is `None` (menu bar / shadows), or in skyfold gradient when `node` is `Some(_)`.
 pub fn draw_kash_mark(cv: &mut Canvas, r: Rect, c: Color, node: Option<Color>) {
-    let s = r.w.min(r.h) / 64.0;
-    let ox = r.cx() - 32.0 * s; let oy = r.cy() - 32.0 * s;
-    let p = |x: f32, y: f32| Pt::new(ox + x * s, oy + y * s);
-    let w = 9.4 * s;
-    cv.line(p(20.5, 12.5), p(20.5, 51.5), w, c);          // stem
-    cv.line(p(23.0, 33.0), p(41.0, 17.5), w, c);          // arm
-    cv.line(p(29.5, 31.0), p(46.0, 51.5), w, c);          // leg
-    let nc = node.unwrap_or(c);
-    cv.ring(p(47.5, 13.0).x, p(47.5, 13.0).y, 6.2 * s, 3.4 * s, nc);   // node
+    let solid = if node.is_some() { None } else { Some(c) };
+    let alpha = c.a as f32 / 255.0;
+    draw_kash_aperture_anim(cv, r, alpha, 0.0, 1.0, 1.0, 1.0, 1.0, solid);
 }
 
 /// App-icon style badge of the logo (used for About, boot, exports).
 pub fn kash_badge(cv: &mut Canvas, r: Rect, dark: bool) {
     let s = r.w / 64.0;
-    if dark { tile_ex(cv, r, Color::hex(0x24306B), Color::hex(0x0A0722), 0.55); } else { tile(cv, r, Color::hex(0x62CBFF), Color::hex(0x5A2BD2)); }
-    // halo behind the mark
-    cv.fill_squircle(r, 5.0, Paint::Radial { c: Pt::new(r.cx(), r.cy() - 3.0 * s), r: 30.0 * s, c0: Color::rgba(255, 255, 255, if dark { 34 } else { 70 }), c1: Color::rgba(255, 255, 255, 0) });
+    if dark {
+        tile_ex(cv, r, Color::hex(0x162235), Color::hex(0x05070A), 0.65);
+    } else {
+        tile_ex(cv, r, Color::hex(0x284366), Color::hex(0x0B131E), 0.90);
+    }
+    // Subtle obsidian-sky halo behind the mark
+    cv.fill_squircle(r, 5.0, Paint::Radial {
+        c: Pt::new(r.cx(), r.cy() - 2.0 * s),
+        r: 28.0 * s,
+        c0: Color::rgba(169, 200, 219, if dark { 42 } else { 64 }),
+        c1: Color::rgba(5, 7, 10, 0),
+    });
     let g = Rect::new(r.x + 8.0 * s, r.y + 8.0 * s, 48.0 * s, 48.0 * s);
-    for (k, a) in [(0.8f32, 0.50f32), (1.8, 0.30), (3.0, 0.16)] { draw_kash_mark(cv, g.offset(0.0, k * s), Color::rgba(10, 0, 60, (255.0 * a) as u8), Some(Color::rgba(10, 0, 60, (255.0 * a) as u8))); }
-    if dark { draw_kash_mark(cv, g, Color::hex(0xEAF1FF), Some(Color::hex(0x38E0FF))); }
-    else { draw_kash_mark(cv, g, Color::WHITE, Some(Color::hex(0xB6F3FF))); }
+    for (k, a) in [(0.9f32, 0.45f32), (1.9, 0.28), (3.1, 0.14)] {
+        draw_kash_mark(cv, g.offset(0.0, k * s), Color::rgba(4, 8, 16, (255.0 * a) as u8), None);
+    }
+    draw_kash_mark(cv, g, Color::WHITE, Some(Color::hex(0x96bad4)));
 }
 
 pub fn app_icon(cv: &mut Canvas, kind: crate::ui::AppKind, r: Rect) { app_icon_t(cv, kind, r, false); }
@@ -459,12 +626,18 @@ impl IconCache {
     pub fn bytes(&self) -> usize { self.map.values().map(|b| b.px.capacity() * 4 + 48).sum() }
 
     fn level_for(px: f32) -> i32 {
-        for l in LEVELS.iter() { if (*l as f32) >= px * 0.98 { return *l; } }
+        if px <= 32.0 { return 32; }
+        if px <= 104.0 { return 64; }
+        for l in LEVELS.iter() { if (*l as f32) >= px * 0.70 { return *l; } }
         *LEVELS.last().unwrap()
     }
 
     /// Draw cached icon `key` (rendered lazily by `paint` onto a transparent square) into `dest`.
     pub fn draw(&mut self, cv: &mut Canvas, key: u16, dest: Rect, alpha: f32, paint: &dyn Fn(&mut Canvas, Rect)) {
+        self.draw_ex(cv, key, dest, alpha, false, paint);
+    }
+
+    pub fn draw_ex(&mut self, cv: &mut Canvas, key: u16, dest: Rect, alpha: f32, fast: bool, paint: &dyn Fn(&mut Canvas, Rect)) {
         if dest.w < 1.0 || dest.h < 1.0 { return; }
         let level = Self::level_for(dest.w.max(dest.h));
         if !self.map.contains_key(&(key, level)) {
@@ -485,43 +658,153 @@ impl IconCache {
             self.map.insert((key, level), IconBmp { n: level, px });
         }
         let bmp = self.map.get(&(key, level)).unwrap();
-        cv.blit_icon(bmp, dest, alpha);
+        if fast {
+            cv.blit_icon_fast(bmp, dest, alpha);
+        } else {
+            cv.blit_icon(bmp, dest, alpha);
+        }
     }
 }
 
 impl Canvas {
-    /// Bilinear blit of a premultiplied icon into float `dest`.
+    /// Fast 1-tap nearest fixed-point icon blit for live animations (renders full 4-tap bilinear at rest).
+    pub fn blit_icon_fast(&mut self, bmp: &IconBmp, dest: Rect, alpha: f32) {
+        let clip = self.clip();
+        let bb = IRect::from_rect_outer(&dest).intersect(&clip);
+        if bb.is_empty() { return; }
+        let n = bmp.n;
+        let nn = n as usize;
+        let a256 = (saturate(alpha) * 256.0) as u32;
+        if a256 == 0 { return; }
+        let sx = n as f32 / dest.w;
+        let sy = n as f32 / dest.h;
+        let maxi = (n - 1).max(0);
+        let dfx = (sx * 65536.0) as i64;
+        let mut xa = bb.x0;
+        let mut xb = bb.x1;
+        while xa < xb && ((((xa as f32 + 0.5 - dest.x) * sx) as i32) < 0) { xa += 1; }
+        while xb > xa && ((((xb as f32 - 0.5 - dest.x) * sx) as i32) > maxi) { xb -= 1; }
+        if xb <= xa { return; }
+        let fx_start = (((xa as f32 + 0.5 - dest.x) * sx) * 65536.0) as i64;
+        let full_alpha = a256 >= 256;
+        let max_u_fp = (maxi as i64) << 16;
+        let fx_end = fx_start + ((xb - xa - 1) as i64) * dfx;
+        let safe_row = fx_start >= 0 && fx_end <= max_u_fp;
+        for y in bb.y0..bb.y1 {
+            let sy_i = ((((y as f32 + 0.5 - dest.y) * sy) as i32).clamp(0, maxi)) as usize;
+            let srow = &bmp.px[sy_i * nn..sy_i * nn + nn];
+            let drow = (y * self.w) as usize;
+            let dst_sl = &mut self.px[drow + xa as usize..drow + xb as usize];
+            let mut fx_fp = fx_start;
+            if full_alpha && safe_row {
+                for dp in dst_sl.iter_mut() {
+                    let p = srow[(fx_fp >> 16) as usize];
+                    fx_fp += dfx;
+                    let a = p >> 24;
+                    if a == 0 { continue; }
+                    if a == 255 {
+                        *dp = p & 0x00FF_FFFF;
+                    } else {
+                        let ia = 255 - a;
+                        let d = *dp;
+                        let drb = ((d & 0x00FF_00FF) * ia) >> 8;
+                        let dg = ((d & 0x0000_FF00) * ia) >> 8;
+                        *dp = ((p & 0x00FF_00FF) + (drb & 0x00FF_00FF)) | ((p & 0x0000_FF00) + (dg & 0x0000_FF00));
+                    }
+                }
+            } else {
+                for dp in dst_sl.iter_mut() {
+                    let sx_i = ((fx_fp >> 16) as i32).clamp(0, maxi) as usize;
+                    fx_fp += dfx;
+                    let p = srow[sx_i];
+                    let a = p >> 24;
+                    if a == 0 { continue; }
+                    if full_alpha && a == 255 {
+                        *dp = p & 0x00FF_FFFF;
+                        continue;
+                    }
+                    let ea = if full_alpha { a } else { (a * a256) >> 8 };
+                    let ia = 255 - ea;
+                    let (pr, pg, pb) = if full_alpha {
+                        ((p >> 16) & 255, (p >> 8) & 255, p & 255)
+                    } else {
+                        ((((p >> 16) & 255) * a256) >> 8, (((p >> 8) & 255) * a256) >> 8, ((p & 255) * a256) >> 8)
+                    };
+                    let d = *dp;
+                    let tr = ((d >> 16) & 255) * ia + 127;
+                    let tg = ((d >> 8) & 255) * ia + 127;
+                    let tb = (d & 255) * ia + 127;
+                    let nr = (pr + ((tr + 1 + (tr >> 8)) >> 8)).min(255);
+                    let ng = (pg + ((tg + 1 + (tg >> 8)) >> 8)).min(255);
+                    let nb = (pb + ((tb + 1 + (tb >> 8)) >> 8)).min(255);
+                    *dp = (nr << 16) | (ng << 8) | nb;
+                }
+            }
+        }
+    }
+
+    /// Bilinear blit of a premultiplied icon into float `dest` (fixed-point inner loop).
     pub fn blit_icon(&mut self, bmp: &IconBmp, dest: Rect, alpha: f32) {
         let clip = self.clip();
         let bb = IRect::from_rect_outer(&dest).intersect(&clip);
         if bb.is_empty() { return; }
         let n = bmp.n;
-        let sx = n as f32 / dest.w; let sy = n as f32 / dest.h;
+        let nn = n as usize;
+        let sx = n as f32 / dest.w;
+        let sy = n as f32 / dest.h;
         let a256 = (saturate(alpha) * 256.0) as u32;
+        if a256 == 0 { return; }
         let maxq = (n - 1) * 256 - 1;
+        let dfx = (sx * 65536.0) as i64;
+        let fx_start = (((bb.x0 as f32 + 0.5 - dest.x) * sx - 0.5) * 65536.0) as i64;
         for y in bb.y0..bb.y1 {
             let fy = ((((y as f32 + 0.5 - dest.y) * sy - 0.5) * 256.0) as i32).clamp(0, maxq);
-            let (y0, ty) = ((fy >> 8) as usize, (fy & 255) as u32);
+            let y0 = (fy >> 8) as usize;
+            let ty = (fy & 255) as u32;
+            let ity = 256 - ty;
+            let r0 = y0 * nn;
+            let r1 = (y0 + 1) * nn;
             let row = (y * self.w) as usize;
+            let mut fx_fp = fx_start;
             for x in bb.x0..bb.x1 {
-                let fx = ((((x as f32 + 0.5 - dest.x) * sx - 0.5) * 256.0) as i32).clamp(0, maxq);
-                let (x0, tx) = ((fx >> 8) as usize, (fx & 255) as u32);
-                let nn = n as usize;
-                let (p00, p10, p01, p11) = (bmp.px[y0 * nn + x0], bmp.px[y0 * nn + x0 + 1], bmp.px[(y0 + 1) * nn + x0], bmp.px[(y0 + 1) * nn + x0 + 1]);
-                let ch = |sh: u32| -> u32 {
-                    let top = ((p00 >> sh) & 255) * (256 - tx) + ((p10 >> sh) & 255) * tx;
-                    let bot = ((p01 >> sh) & 255) * (256 - tx) + ((p11 >> sh) & 255) * tx;
-                    (top * (256 - ty) + bot * ty) >> 16
-                };
-                let (a, r, g, b) = (ch(24), ch(16), ch(8), ch(0));
+                let fx = ((fx_fp >> 8) as i32).clamp(0, maxq);
+                fx_fp += dfx;
+                let x0 = (fx >> 8) as usize;
+                let tx = (fx & 255) as u32;
+                let itx = 256 - tx;
+                let p00 = bmp.px[r0 + x0];
+                let p10 = bmp.px[r0 + x0 + 1];
+                let p01 = bmp.px[r1 + x0];
+                let p11 = bmp.px[r1 + x0 + 1];
+                let w00 = itx * ity;
+                let w10 = tx * ity;
+                let w01 = itx * ty;
+                let w11 = tx * ty;
+                let a = ((p00 >> 24) * w00 + (p10 >> 24) * w10 + (p01 >> 24) * w01 + (p11 >> 24) * w11) >> 16;
                 if a == 0 { continue; }
-                let a = a * a256 >> 8; let ia = 255 - a;
-                let r = r * a256 >> 8; let g = g * a256 >> 8; let b = b * a256 >> 8;
+                let r = (((p00 >> 16) & 255) * w00 + ((p10 >> 16) & 255) * w10 + ((p01 >> 16) & 255) * w01 + ((p11 >> 16) & 255) * w11) >> 16;
+                let g = (((p00 >> 8) & 255) * w00 + ((p10 >> 8) & 255) * w10 + ((p01 >> 8) & 255) * w01 + ((p11 >> 8) & 255) * w11) >> 16;
+                let b = ((p00 & 255) * w00 + (p10 & 255) * w10 + (p01 & 255) * w01 + (p11 & 255) * w11) >> 16;
+                let a = (a * a256) >> 8;
                 let i = row + x as usize;
+                if a >= 255 {
+                    let r = ((r * a256) >> 8).min(255);
+                    let g = ((g * a256) >> 8).min(255);
+                    let b = ((b * a256) >> 8).min(255);
+                    self.px[i] = (r << 16) | (g << 8) | b;
+                    continue;
+                }
+                let ia = 255 - a;
+                let r = (r * a256) >> 8;
+                let g = (g * a256) >> 8;
+                let b = (b * a256) >> 8;
                 let d = self.px[i];
-                let nr = (r + (((d >> 16) & 255) * ia + 127) / 255).min(255);
-                let ng = (g + (((d >> 8) & 255) * ia + 127) / 255).min(255);
-                let nb = (b + ((d & 255) * ia + 127) / 255).min(255);
+                let tr = ((d >> 16) & 255) * ia + 127;
+                let tg = ((d >> 8) & 255) * ia + 127;
+                let tb = (d & 255) * ia + 127;
+                let nr = (r + ((tr + 1 + (tr >> 8)) >> 8)).min(255);
+                let ng = (g + ((tg + 1 + (tg >> 8)) >> 8)).min(255);
+                let nb = (b + ((tb + 1 + (tb >> 8)) >> 8)).min(255);
                 self.px[i] = (nr << 16) | (ng << 8) | nb;
             }
         }

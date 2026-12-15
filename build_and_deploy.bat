@@ -33,6 +33,7 @@ echo [4/4] Updating VirtualBox VDI Disk...
 "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" closemedium disk "%~dp0kashos-uefi.vdi" --delete >nul 2>&1
 "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" convertfromraw "kashos-uefi.img" "kashos-uefi.vdi" --format VDI
 "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" storageattach "KashOS-v0.3" --storagectl "SATA" --port 0 --device 0 --type hdd --medium "%~dp0kashos-uefi.vdi"
+"C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" modifyvm "KashOS-v0.3" --mouse ps2 --keyboard ps2 >nul 2>&1
 
 echo ===================================================
 echo Deployment complete! Run launch_virtualbox.bat to start.

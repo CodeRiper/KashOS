@@ -27,14 +27,16 @@ pub static REFMON_PD_ELF: &[u8] =
 pub static CELL_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/cell_pd.stripped");
 
+// SAFETY: Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_ep`.
 #[inline]
-unsafe fn alloc_ep(untyped_cap: usize, dest_slot: &mut usize, ipc: &mut IpcBuffer) -> Result<usize, usize> {
+unsafe fn alloc_ep(_untyped_cap: usize, dest_slot: &mut usize, ipc: &mut IpcBuffer) -> Result<usize, usize> {
     let ep = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_ENDPOINT, 0, CAP_INIT_THREAD_CNODE, ep, 1, ipc)?;
+    crate::meminfo::alloc_endpoint(ep, ipc)?;
     Ok(ep)
 }
 
+// SAFETY: Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `step_cell`.
 unsafe fn step_cell(
     coord_ep: usize,
     expected_badge: usize,
@@ -57,6 +59,7 @@ unsafe fn step_cell(
     (message_info_label(res_info), r0, r1, r2)
 }
 
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m4`.
 pub unsafe fn run_milestone_m4(
     bi: &BootInfo,
     untyped_cap: usize,
@@ -151,16 +154,13 @@ pub unsafe fn run_milestone_m4(
         }
     };
 
-    let kdf_heap_2m = if ram_mib >= 1900 {
-        134usize // 268 MiB for 256 MiB Argon2id tier
-    } else if ram_mib >= 440 {
-        36usize // 72 MiB for 64 MiB Argon2id tier
-    } else if ram_mib <= 128 {
-        4usize // 8 MiB for 4 MiB low-RAM tier
-    } else {
-        12usize // 24 MiB for 16 MiB reduced tier
+    let (kdf_heap_2m, kdf_heap_4k) = match crate::meminfo::get_profile() {
+        crate::meminfo::RamProfile::Minimal => (8usize, 64usize), // 16 MiB + 256 KiB = 16.25 MiB for 16 MiB Argon2id
+        crate::meminfo::RamProfile::Standard => (18usize, 0usize), // 36 MiB for 32 MiB Argon2id
+        crate::meminfo::RamProfile::Full => (36usize, 0usize), // 72 MiB for 64 MiB Argon2id
     };
     let kfs_boot_word = pack_boot_info_word(ram_mib, tsc_mhz, ram_mib < 440, false, false);
+    let kfs_heap_bytes = kdf_heap_2m * 2 * 1024 * 1024 + kdf_heap_4k * 4096;
 
     let Ok(_kfs_pd) = spawn_elf_domain(
         bi,
@@ -172,9 +172,10 @@ pub unsafe fn run_milestone_m4(
             caps: &kashfs_caps,
             shared_frames: &kashfs_shm,
             heap_2m_pages: kdf_heap_2m,
+            heap_4k_pages: kdf_heap_4k,
             priority: 250,
             arg_rdi: kfs_boot_word,
-            arg_rsi: kdf_heap_2m * 2 * 1024 * 1024,
+            arg_rsi: kfs_heap_bytes,
             ..Default::default()
         },
         untyped_cap,
@@ -206,6 +207,11 @@ pub unsafe fn run_milestone_m4(
         return;
     };
 
+    #[cfg(feature = "selftest")]
+    {
+    let slot_start_clients = *dest_slot;
+    let scratch_ut = crate::meminfo::get_scratch_ut();
+
     let spawn_cell = |name: &'static str,
                       badge: usize,
                       coord_ep: usize,
@@ -227,7 +233,7 @@ pub unsafe fn run_milestone_m4(
                 arg_rdi: badge,
                 ..Default::default()
             },
-            untyped_cap,
+            scratch_ut,
             dest_slot,
             ipc,
         )
@@ -383,10 +389,20 @@ pub unsafe fn run_milestone_m4(
         sel4_reply(message_info_new(0, 0, 0, 4), CMD_DONE, 0, 0, 0);
     }
 
-    // Keep `pol_pd`, `ref_pd`, and `kfs_pd` running beyond M4 for P2 unlock and P3 cells/clipboard.
+    // Reclaim ephemeral test clients (c_personal, c_work, c_untrusted, c_ui) and restore untyped memory.
+    // Real cell domains are managed in M8/P3. Keep `pol_pd`, `ref_pd`, and `kfs_pd` running.
     for dom in [&c_personal, &c_work, &c_untrusted, &c_ui] {
         let _ = sel4_tcb_suspend(dom.tcb);
         let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, dom.cnode, 64);
+    }
+    for s in (slot_start_clients..*dest_slot).rev() {
+        // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+        let _ = unsafe { crate::syscall::sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64) };
+    }
+    *dest_slot = slot_start_clients;
+    // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+    unsafe {
+        crate::meminfo::revoke_scratch_ut();
     }
 
     if ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8 {
@@ -397,5 +413,6 @@ pub unsafe fn run_milestone_m4(
             ok1, ok2, ok3, ok4, ok5, ok6, ok7, ok8
         );
         println!("[MILESTONE M4] Services reference monitor and verified isolation: FAIL");
+    }
     }
 }

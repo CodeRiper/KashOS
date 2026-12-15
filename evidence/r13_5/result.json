@@ -1,0 +1,52 @@
+{
+  "gate": "R13-5",
+  "status": "REAL-PROVEN",
+  "test": "tests/r13_5_users_cli_test.py",
+  "command": "py tests\\r13_5_users_cli_test.py",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "positive_control": {
+    "build": "cargo test -p kashfs --lib users --features no-user-zone-isolation --offline",
+    "expected": "FAIL",
+    "observed": "FAIL",
+    "linter_control": "tests/test_no_fake_check.py (7/7 planted traps caught)"
+  },
+  "checks": {
+    "host_tests_pass": true,
+    "qemu_tty3_diff_px": 1023919,
+    "qemu_terminal_app_diff_px": 988396,
+    "qemu_multiuser_pd_ipc_selftest": true,
+    "vbox_multiuser_pd_ipc_selftest": true
+  },
+  "artifacts": [
+    {
+      "path": "evidence/r13_5/qemu_desktop.png",
+      "sha256": "1aadec379ab8d42984bdcefb5a5f762141ffba12ec8127cf5e6b4d3d5680f815"
+    },
+    {
+      "path": "evidence/r13_5/tty3_users_cli.png",
+      "sha256": "340e136a1572182a84c118333631b12d30c1d3a82d887a653eca927b314d332e"
+    },
+    {
+      "path": "evidence/r13_5/terminal_app.png",
+      "sha256": "ecc6ce855c7928ddf871f08c013b4c3fe6149cf8f82e383e38f58b886c9057ef"
+    },
+    {
+      "path": "evidence/r13_5/qemu_serial.log",
+      "sha256": "268e98e386127dae133a594d53aa63b3755e487bb08bb3a06387e76ef706af16"
+    },
+    {
+      "path": "evidence/r13_5/vbox_users_cli.png",
+      "sha256": "ce7c638f10c178a20ec61319d9e5ee0dd3b1ea52f1a6684efbf6a6c46a6bdc40"
+    },
+    {
+      "path": "evidence/r13_5/vbox_serial.log",
+      "sha256": "3f7257f46fdac5dc1898ab1f3dd6ba7df144c1b65876cb776d96f164609ff957"
+    }
+  ],
+  "host": {
+    "os": "Windows 11",
+    "hv": "QEMU TCG + VirtualBox 7.2",
+    "cfg": "512M-1024M EFI xHCI usbtablet"
+  },
+  "timestamp_utc": "2026-12-09T06:44:14.950095+00:00"
+}

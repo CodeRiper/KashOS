@@ -176,28 +176,38 @@ impl Settings {
             ("IN (India)", "English (India) layout with ₹ (AltGr+4)"),
         ];
         for (i, (name, _desc)) in layouts.iter().enumerate() {
+            let r = cx.group_row(&mut g);
+            let h = cx.hit(id_of("kbd_lay") ^ (i as u32), r);
+            if h.hovered { let hf = cx.th.hover_fill(); cx.cv.fill_rrect(r.inset(1.0), 10.0, hf); }
+            if h.clicked { cx.sys.display_layout = i as u8; }
+            let lc = cx.th.label(); let l2 = cx.th.label2();
+            cx.text(r.x + 14.0, r.cy() + 4.7, name, 13.5, Weight::Regular, lc);
             let active = cx.sys.display_layout == i as u8;
-            let note = if active { "Active" } else { "Select" };
-            cx.row_value(&mut g, name, note);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), if active { "Active" } else { "Select" }, 12.0, if active { Weight::Semibold } else { Weight::Regular }, if active { cx.th.accent() } else { l2 }, Align::Right);
         }
 
+        let hw = cx.sys.backend.with(|b| b.hardware()).ok();
+        let usb_str = hw.as_ref().map(|h| h.usb_hid_name.as_str()).unwrap_or("xHCI probe unavailable");
+        let ps2_str = if hw.as_ref().map(|h| h.has_ps2_kbd).unwrap_or(true) {
+            "PS/2 8042 Controller (IOPort 0x60..=0x64 · Active)"
+        } else {
+            "PS/2 Controller absent"
+        };
         cx.heading(f, "Hardware & Input Ports");
         let mut g = cx.group_begin(f, 3, 44.0);
-        cx.row_value(&mut g, "Internal Input", "Apple USB Keyboard/Trackpad (VID:PID 05ac:0253 / MacBookPro9,2)");
-        cx.row_value(&mut g, "Fallback Port", "PS/2 Controller (IOPort 0x60..=0x64)");
-        cx.row_value(&mut g, "Anti-BadUSB Guard", "Active (typing speed heuristic + composite split)");
+        cx.row_value(&mut g, "USB HID Input", usb_str);
+        cx.row_value(&mut g, "PS/2 Input Port", ps2_str);
+        cx.row_value(&mut g, "Anti-BadUSB Guard", "Active (typing speed heuristic + strict allowlist)");
 
         cx.heading(f, "Repeat & Modifiers");
-        let mut g = cx.group_begin(f, 4, 44.0);
-        cx.row_note(&mut g, "Key repeat rate", "30 Hz (standard repeat)");
-        cx.row_note(&mut g, "Delay until repeat", "250 ms (initial delay)");
-        cx.row_value(&mut g, "Caps Lock LED", "Synchronized via USB HID Output Report");
-        cx.row_value(&mut g, "Num Lock LED", "Synchronized via USB HID Output Report");
+        let mut g = cx.group_begin(f, 2, 44.0);
+        cx.row_note(&mut g, "Key repeat rate", "Handled by PS/2 8042 / USB HID polling");
+        cx.row_note(&mut g, "LED state sync", "Software Caps/Shift tracked in ui-pd");
 
         cx.heading(f, "System Hotkeys");
         let mut g = cx.group_begin(f, 3, 40.0);
-        cx.row_value(&mut g, "Panic Key Zeroization", "Ctrl + Alt + Shift + P");
-        cx.row_value(&mut g, "Instant Screen Lock", "Ctrl + Alt + L");
+        cx.row_value(&mut g, "Panic Key Zeroization", "F12");
+        cx.row_value(&mut g, "Hardware CLI Console", "Ctrl + Alt + F3 (Ctrl + Alt + F1: GUI)");
         cx.row_value(&mut g, "Clipboard Transfer Gesture", "F10 (Trust gesture to RefMon)");
     }
 
@@ -244,51 +254,83 @@ impl Settings {
     }
 
     pub(crate) fn pane_update(&mut self, cx: &mut Ctx, f: &mut Form) {
-        let r = self.card(cx, f, 96.0, Icon::Gear, 0x0A84FF, "KashOS 27 · Golden Gate", if self.checked { "Your software is up to date." } else { "Last checked: today" });
+        let r = self.card(cx, f, 96.0, Icon::Gear, 0x0A84FF, "KashOS v0.3 · seL4 17.0.0", if self.checked { "Offline capsule updater ready." } else { "No automatic remote check (air-gapped policy)" });
         let bw = 120.0;
-        if cx.button("upd_check", Rect::new(r.right() - 18.0 - bw, r.cy() - 14.0, bw, 28.0), "Check Now", true) { self.checked = true; cx.cmds.push(Cmd::Toast(String::from("KashOS is up to date"))); }
+        if cx.button("upd_check", Rect::new(r.right() - 18.0 - bw, r.cy() - 14.0, bw, 28.0), "Check Local", true) { self.checked = true; cx.cmds.push(Cmd::Toast(String::from("Offline build verified: KashOS v0.3 (seL4 17.0.0)"))); }
         cx.heading(f, "Automatic updates");
         let mut g = cx.group_begin(f, 4, 54.0);
         self.opt(cx, &mut g, 50, "Check for updates", "");
         self.opt(cx, &mut g, 51, "Download new updates when available", "");
         self.opt(cx, &mut g, 52, "Install KashOS updates", "");
         self.opt(cx, &mut g, 53, "Install security responses and system files", "Applied without a restart where possible");
+        let pd_cnt = cx.sys.backend.with(|b| b.ps()).map(|p| p.len()).unwrap_or(0);
         cx.heading(f, "Installed");
         let mut g = cx.group_begin(f, 4, 42.0);
-        cx.row_value(&mut g, "KashOS", "27.0 (Golden Gate)");
-        cx.row_value(&mut g, "Phantom Kernel", "0.2.0");
-        cx.row_value(&mut g, "kash-ui", "Software renderer 1.0");
-        cx.row_value(&mut g, "Driver set", "8 drivers · 1 unsigned");
+        cx.row_value(&mut g, "KashOS", "v0.3");
+        cx.row_value(&mut g, "Microkernel", "seL4 17.0.0 (capability-isolated)");
+        cx.row_value(&mut g, "Compositor", "kash-ui-core (no_std Rust framebuffer)");
+        cx.row_value(&mut g, "Active Domains", &format!("{} Protection Domains running", pd_cnt));
     }
 
     pub(crate) fn pane_storage(&mut self, cx: &mut Ctx, f: &mut Form) {
-        let mb = |c: AppClass, reg: &Registry| -> u64 { reg.apps.iter().filter(|a| a.class == c).map(|a| a.size).sum() };
-        let (apps, cli, drv) = (mb(AppClass::Gui, &cx.sys.reg), mb(AppClass::Cli, &cx.sys.reg), mb(AppClass::Driver, &cx.sys.reg));
-        let docs = 12_400_000u64; let media = 78_000_000u64; let sys = 536_870_912u64 + 2_400_000; let dls: u64 = cx.sys.reg.downloads.iter().map(|d| d.size).sum();
-        let cats: [(&str, u64, u32, &str); 6] = [("Applications", apps, 0x0A84FF, "Applications"), ("CLI Applications", cli, 0x30D158, "CLI Applications"), ("Drivers", drv, 0xFF9F0A, "Drivers"),
-            ("Documents", docs, 0x5E5CE6, "Documents"), ("Downloads", dls, 0xFF375F, "Downloads"), ("System", sys + media, 0x8E8E93, "System")];
-        let total: u64 = 256_000_000_000; let used: u64 = cats.iter().map(|c| c.1).sum::<u64>() + 98_000_000_000;
+        fn fmt_bytes(sz: u64) -> String {
+            if sz < 1_000 { format!("{} B", sz) }
+            else if sz < 1_000_000 { format!("{} KB", sz / 1_000) }
+            else if sz < 1_000_000_000 { format!("{:.1} MB", sz as f32 / 1e6) }
+            else { format!("{:.2} GB", sz as f32 / 1e9) }
+        }
+        fn content_bytes(n: &crate::vfs::Node) -> u64 {
+            let mut sum = n.content.len() as u64;
+            for c in &n.children { sum = sum.saturating_add(content_bytes(c)); }
+            sum
+        }
+        fn folder_bytes(fs: &crate::vfs::Vfs, name: &str) -> u64 {
+            fs.root.children.iter().find(|n| n.name == name).map(content_bytes).unwrap_or(0)
+        }
+
+        let st = cx.sys.backend.with(|b| b.storage()).ok();
+        let disk_label = st.as_ref().filter(|s| !s.disk_model.is_empty()).map(|s| s.disk_model.as_str()).unwrap_or("Kash HD");
+        let total_disk = st.as_ref().map(|s| s.total_bytes).unwrap_or(0);
+        let kashfs_cap = st.as_ref().map(|s| s.kashfs_bytes).unwrap_or(0);
+        let (slots_active, slots_total) = st.as_ref().map(|s| (s.slots_active, s.slots_total)).unwrap_or((1, 8));
+
+        let docs = folder_bytes(&cx.sys.fs, "Documents").saturating_add(folder_bytes(&cx.sys.fs, "personal"));
+        let dls = folder_bytes(&cx.sys.fs, "Downloads");
+        let esp_used = total_disk.saturating_sub(kashfs_cap);
+        let pd_mem = cx.sys.backend.with(|b| b.ps()).map(|p| p.iter().map(|e| (e.mem_quota_kib as u64) * 1024).sum::<u64>()).unwrap_or(0);
+        let _ = pd_mem;
+        let cats: [(&str, u64, u32, &str); 4] = [
+            ("Partition 1 (EFI / seL4 / Rootserver)", esp_used, 0x0A84FF, "Applications"),
+            ("Partition 2 (KashFS Encrypted Zone)", kashfs_cap, 0x30D158, "personal"),
+            ("Session Documents (in-RAM VFS)", docs, 0x5E5CE6, "Documents"),
+            ("Session Downloads (in-RAM VFS)", dls, 0xFF375F, "Downloads"),
+        ];
+        let used_display = esp_used.saturating_add(docs).saturating_add(dls).min(total_disk.max(docs + dls));
+        let total = if total_disk > 0 { total_disk } else { used_display.max(1) };
+
         let r = Rect::new(f.x, f.y, f.w, 124.0);
         cx.group_box(r);
         let lc = cx.th.label(); let l2 = cx.th.label2();
-        cx.text(r.x + 20.0, r.y + 36.0, "Kash HD", 16.0, Weight::Bold, lc);
-        cx.text(r.x + 20.0, r.y + 55.0, &format!("{:.0} GB of {:.0} GB used", used as f32 / 1e9, total as f32 / 1e9), 12.0, Weight::Regular, l2);
+        cx.text(r.x + 20.0, r.y + 36.0, disk_label, 16.0, Weight::Bold, lc);
+        let sub_txt = if total_disk > 0 {
+            format!("{} total · Partition 1 EFI: {} · Partition 2 KashFS: {}", fmt_bytes(total), fmt_bytes(esp_used), fmt_bytes(kashfs_cap))
+        } else {
+            format!("{} in RAM session (no physical block device attached)", fmt_bytes(used_display))
+        };
+        cx.text(r.x + 20.0, r.y + 55.0, &sub_txt, 12.0, Weight::Regular, l2);
         let bar = Rect::new(r.x + 20.0, r.y + 74.0, r.w - 40.0, 16.0);
         cx.cv.fill_rrect(bar, 8.0, cx.th.control_fill());
         cx.cv.push_clip(bar);
         let mut x = bar.x;
-        let scale_boost = 1.0 / (used as f32 / total as f32).max(0.05);
-        let _ = scale_boost;
-        let seg_total = (used as f32).max(1.0);
-        let filled = (used as f32 / total as f32) * bar.w;
-        let other = used - cats.iter().map(|c| c.1).sum::<u64>();
-        let mut parts: Vec<(f32, u32)> = cats.iter().map(|c| (c.1 as f32, c.2)).collect();
-        parts.push((other as f32, 0x64748B));
-        for (v, col) in parts.iter() { let w = v / seg_total * filled; cx.cv.fill_rect(Rect::new(x, bar.y, w.max(0.0), bar.h), Color::hex(*col)); x += w; }
+        let seg_total = (total as f32).max(1.0);
+        for (_, sz, col, _) in cats[..2].iter() {
+            let w = (*sz as f32 / seg_total) * bar.w;
+            if w > 0.5 { cx.cv.fill_rect(Rect::new(x, bar.y, w, bar.h), Color::hex(*col)); x += w; }
+        }
         cx.cv.pop_clip();
         cx.cv.stroke_rrect(bar, 8.0, 0.8, cx.th.separator());
         for (i, (n, _, col, _)) in cats.iter().enumerate() {
-            let lx = r.x + 20.0 + (i % 6) as f32 * ((r.w - 40.0) / 6.0);
+            let lx = r.x + 20.0 + (i % 4) as f32 * ((r.w - 40.0) / 4.0);
             cx.cv.fill_circle(lx + 4.0, r.y + 106.0, 3.5, Color::hex(*col));
             cx.text(lx + 12.0, r.y + 110.0, n.split(' ').next().unwrap_or(n), 10.5, Weight::Regular, l2);
         }
@@ -301,39 +343,44 @@ impl Settings {
             if h.hovered { let hf = cx.th.hover_fill(); cx.cv.fill_rrect(rr.inset(1.0), 10.0, hf); }
             cx.cv.fill_circle(rr.x + 22.0, rr.cy(), 6.0, Color::hex(*col));
             cx.text(rr.x + 40.0, rr.cy() + 4.7, n, 13.5, Weight::Regular, lc);
-            let s = if *sz < 1_000_000 { format!("{} KB", sz / 1000) } else if *sz < 1_000_000_000 { format!("{:.1} MB", *sz as f32 / 1e6) } else { format!("{:.2} GB", *sz as f32 / 1e9) };
+            let s = fmt_bytes(*sz);
             cx.text_in(Rect::new(rr.x + rr.w * 0.5, rr.y, rr.w * 0.5 - 38.0, rr.h), &s, 12.5, Weight::Regular, l2, Align::Right);
             draw_icon(cx.cv, Icon::ChevR, Rect::new(rr.right() - 26.0, rr.cy() - 6.0, 12.0, 12.0), cx.th.label3());
             if h.clicked { cx.cmds.push(Cmd::OpenPath(String::from(*folder))); }
         }
+        let vault_ok = cx.sys.backend.with(|b| b.vault()).map(|v| !v.sealed).unwrap_or(false);
         cx.heading(f, "KashFS Layered Encryption & Header Slots");
         let mut g = cx.group_begin(f, 4, 52.0);
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Key levels", 13.5, Weight::Regular, lc);
-            cx.text(r.x + 14.0, r.cy() + 12.0, "L0 Hardware + L1 Session unlocked, L2 Sealed", 11.0, Weight::Regular, l2);
-            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "L0+L1 Unlocked", 12.0, Weight::Medium, Color::hex(0x30D158), Align::Right);
+            cx.text(r.x + 14.0, r.cy() + 12.0, if vault_ok { "L0 Hardware + L1 Session unlocked, L2 Sealed" } else { "L0 Hardware ready, KashFS Session sealed" }, 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), if vault_ok { "L0+L1 Unlocked" } else { "Sealed" }, 12.0, Weight::Medium, Color::hex(if vault_ok { 0x30D158 } else { 0xFF9F0A }), Align::Right);
         }
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Key slots", 13.5, Weight::Regular, lc);
-            cx.text(r.x + 14.0, r.cy() + 12.0, "8 header slots total (Slot 0 active, Slots 1..7 zeroed)", 11.0, Weight::Regular, l2);
-            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "1 Active / 7 Empty", 12.0, Weight::Medium, cx.th.label(), Align::Right);
+            cx.text(r.x + 14.0, r.cy() + 12.0, &format!("{} header slots total ({} active, {} unused)", slots_total, slots_active, slots_total.saturating_sub(slots_active)), 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), &format!("{} Active / {} Empty", slots_active, slots_total.saturating_sub(slots_active)), 12.0, Weight::Medium, cx.th.label(), Align::Right);
         }
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Slot sanitation", 13.5, Weight::Regular, lc);
-            cx.text(r.x + 14.0, r.cy() + 12.0, "Multi-pass scrub of empty header slots", 11.0, Weight::Regular, l2);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Scrub empty header slots via kashfs-pd IPC", 11.0, Weight::Regular, l2);
             if cx.button("scrub_slots", Rect::new(r.right() - 14.0 - 150.0, r.cy() - 13.0, 150.0, 26.0), "Scrub unused slots", false) {
-                cx.cmds.push(Cmd::Toast(String::from("Unused header slots scrubbed.")));
+                match cx.sys.backend.with(|b| b.scrub_slots()) {
+                    Ok(n) => cx.cmds.push(Cmd::Toast(format!("Sent OP_SCRUB_SLOTS to kashfs-pd ({} slots).", n))),
+                    Err(_) => cx.cmds.push(Cmd::Toast(String::from("kashfs-pd backend unavailable"))),
+                }
             }
         }
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Emergency wipe", 13.5, Weight::Regular, lc);
-            cx.text(r.x + 14.0, r.cy() + 12.0, "Zeroize volume master key across all slots", 11.0, Weight::Regular, l2);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Zeroize session & volume keys via OP_PANIC_LOCK", 11.0, Weight::Regular, l2);
             if cx.button("wipe_panic", Rect::new(r.right() - 14.0 - 180.0, r.cy() - 13.0, 180.0, 26.0), "Wipe master key (panic)", false) {
-                cx.cmds.push(Cmd::Toast(String::from("Master key zeroized.")));
+                let _ = cx.sys.backend.with(|b| b.panic_wipe());
+                cx.cmds.push(Cmd::Lock);
             }
         }
         f.y += 12.0;
@@ -351,34 +398,43 @@ impl Settings {
     }
 
     pub(crate) fn pane_datetime(&mut self, cx: &mut Ctx, f: &mut Form) {
-        let secs = cx.sys.unix_secs + 19_800;
-        let (h, m) = (((secs / 3600) % 24) as i32, ((secs / 60) % 60) as i32);
-        let days = secs.div_euclid(86_400);
-        let (y, mo, d) = civil(days);
-        let r = self.card(cx, f, 96.0, Icon::Clock, 0xFF9F0A, &format!("{:02}:{:02}", h, m), &format!("{:04}-{:02}-{:02} · India Standard Time", y, mo, d));
+        const TZ_CHOICES: &[(i32, &str)] = &[
+            (0, "UTC (UTC+00:00)"),
+            (60, "Europe/Berlin (UTC+01:00)"),
+            (240, "Asia/Dubai (UTC+04:00)"),
+            (330, "Asia/Kolkata (UTC+05:30)"),
+            (480, "Asia/Singapore (UTC+08:00)"),
+            (540, "Asia/Tokyo (UTC+09:00)"),
+            (-300, "America/New_York (UTC-05:00)"),
+            (-480, "America/Los_Angeles (UTC-08:00)"),
+        ];
+        let (y, mo, d, _, h, m) = cx.sys.clock.local_civil_at(cx.sys.unix_secs);
+        let tz_cur = cx.sys.clock.tz_offset_min;
+        let tz_label = TZ_CHOICES
+            .iter()
+            .find(|(off, _)| *off == tz_cur)
+            .map(|(_, s)| *s)
+            .unwrap_or("UTC (UTC+00:00)");
+        let r = self.card(cx, f, 96.0, Icon::Clock, 0xFF9F0A, &format!("{:02}:{:02}", h, m), &format!("{:04}-{:02}-{:02} · {}", y, mo, d, tz_label));
         let _ = r;
         let mut g = cx.group_begin(f, 3, 54.0);
-        self.opt(cx, &mut g, 70, "Set time and date automatically", "Using the Anonymity Gateway’s time source");
+        self.opt(cx, &mut g, 70, "Set time and date automatically", "Hardware CMOS RTC + NTS");
         self.opt(cx, &mut g, 71, "24-hour time", "");
         self.opt(cx, &mut g, 72, "Set time zone automatically", "");
         cx.heading(f, "Details");
         let mut g = cx.group_begin(f, 3, 42.0);
-        cx.row_value(&mut g, "Time zone", "Asia/Kolkata (UTC+05:30)");
-        cx.row_value(&mut g, "Time server", "time.kash.os · via gateway");
+        {
+            let rr = cx.group_row(&mut g);
+            cx.text(rr.x + 14.0, rr.cy() + 4.5, "Time zone", 13.5, Weight::Regular, cx.th.label());
+            let btn_r = Rect::new(rr.right() - 250.0, rr.cy() - 13.0, 236.0, 26.0);
+            if cx.button("tz_cycle", btn_r, tz_label, false) {
+                let idx = TZ_CHOICES.iter().position(|(off, _)| *off == tz_cur).unwrap_or(0);
+                let next = TZ_CHOICES[(idx + 1) % TZ_CHOICES.len()].0;
+                cx.sys.clock.tz_offset_min = next;
+                cx.sys.reg.rev += 1;
+            }
+        }
+        cx.row_value(&mut g, "Clock source", "CMOS RTC (UTC)");
         cx.row_value(&mut g, "Calendar", "Gregorian");
     }
-}
-
-/// Days since 1970-01-01 → (year, month, day).
-fn civil(z: i64) -> (i64, i64, i64) {
-    let z = z + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if m <= 2 { y + 1 } else { y }, m, d)
 }

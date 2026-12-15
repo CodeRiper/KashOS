@@ -5,3 +5,5 @@ wg_peer(host): dns A wg.kashos.test -> 10.77.0.1 (48 B)
 wg_peer(host): dns A wg.kashos.test -> 10.77.0.1 (48 B)
 wg_peer(host): http GET /hello -> 200 (37 B) over WireGuard Type4
 wg_peer(host): http GET /time -> 200 (49 B) over WireGuard Type4
+wg_peer(host): handshake complete peer=KashOS rx=148 tx=92 resp_idx=0x51820003
+wg_peer(host): dns A wg.kashos.test -> 10.77.0.1 (48 B)

@@ -160,7 +160,7 @@ def main():
             if (
                 "[ui-pd] GOP console + passphrase prompt drawn" in txt
                 and "[input-pd] PS/2 scancode loop online" in txt
-                and "[ROOTSERVER] KashOS Root Task operational" in txt
+                and re.search(r"\[ROOTSERVER\]\s+KashOS Root Task operational", txt)
             ):
                 ready = True
                 break

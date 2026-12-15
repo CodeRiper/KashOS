@@ -75,6 +75,7 @@ struct ManagedDriver {
     scratch_frame: Option<usize>,
 }
 
+// SAFETY: Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_managed_domain`.
 unsafe fn spawn_managed_domain(
     code: &[u8],
     sup_ep: usize,
@@ -86,37 +87,70 @@ unsafe fn spawn_managed_domain(
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
 ) -> Result<ManagedDriver, usize> {
+    let use_dedicated = untyped_cap != 0 && untyped_cap != crate::meminfo::get_primary_untyped();
     let cnode = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, cnode, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, cnode, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_cnode_obj(8, cnode, ipc)?;
+    }
 
     let tcb = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_TCB, 0, CAP_INIT_THREAD_CNODE, tcb, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_TCB, 0, CAP_INIT_THREAD_CNODE, tcb, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_tcb_obj(tcb, ipc)?;
+    }
 
     let pml4 = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X64_PML4, 0, CAP_INIT_THREAD_CNODE, pml4, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_X64_PML4, 0, CAP_INIT_THREAD_CNODE, pml4, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_paging_struct(OBJ_X64_PML4, pml4, ipc)?;
+    }
 
     let pdpt = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_PDPT, 0, CAP_INIT_THREAD_CNODE, pdpt, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_X86_PDPT, 0, CAP_INIT_THREAD_CNODE, pdpt, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_paging_struct(OBJ_X86_PDPT, pdpt, ipc)?;
+    }
 
     let pd = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_paging_struct(OBJ_X86_PAGE_DIR, pd, ipc)?;
+    }
 
     let pt = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_paging_struct(OBJ_X86_PAGE_TABLE, pt, ipc)?;
+    }
 
     let code_frame = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, code_frame, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, code_frame, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_4k(code_frame, crate::meminfo::MemCategory::PdImages, ipc)?;
+    }
 
     let stack_frame = *dest_slot;
     *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, stack_frame, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, stack_frame, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_4k(stack_frame, crate::meminfo::MemCategory::KernelObjects, ipc)?;
+    }
 
     sel4_asid_pool_assign(CAP_INIT_THREAD_ASID_POOL, pml4, ipc)?;
     sel4_x86_pdpt_map(pdpt, pml4, 0x1000000, 0, ipc)?;
@@ -134,7 +168,11 @@ unsafe fn spawn_managed_domain(
     let scratch_frame = if with_dirty_scratch {
         let sf = *dest_slot;
         *dest_slot += 1;
-        sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, sf, 1, ipc)?;
+        if use_dedicated {
+            sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, sf, 1, ipc)?;
+        } else {
+            crate::meminfo::alloc_4k(sf, crate::meminfo::MemCategory::KernelObjects, ipc)?;
+        }
         sel4_x86_page_map(sf, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc)?;
         core::ptr::write_bytes(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0x77, 4096);
         sel4_x86_page_unmap(sf)?;
@@ -167,6 +205,7 @@ unsafe fn spawn_managed_domain(
 
 /// Runs Milestone M9: real faulting driver domain (`netvm-driver`), supervisor recovery,
 /// peer heartbeat domain (`storage-peer`), and threshold quarantine.
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m9`.
 pub unsafe fn run_milestone_m9(
     iommu_present: bool,
     untyped_cap: usize,
@@ -185,17 +224,13 @@ pub unsafe fn run_milestone_m9(
 
     let sup_ep = *dest_slot;
     *dest_slot += 1;
-    if sel4_untyped_retype(
-        untyped_cap,
-        OBJ_ENDPOINT,
-        0,
-        CAP_INIT_THREAD_CNODE,
-        sup_ep,
-        1,
-        ipc,
-    )
-    .is_err()
-    {
+    let use_dedicated = untyped_cap != 0 && untyped_cap != crate::meminfo::get_primary_untyped();
+    let sup_ep_res = if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_ENDPOINT, 0, CAP_INIT_THREAD_CNODE, sup_ep, 1, ipc)
+    } else {
+        crate::meminfo::alloc_endpoint(sup_ep, ipc).map(|_| ())
+    };
+    if sup_ep_res.is_err() {
         println!("[supervisor] failed to allocate supervisor endpoint");
         println!("[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: FAIL");
         return;

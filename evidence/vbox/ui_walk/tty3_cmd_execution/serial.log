@@ -1,0 +1,11 @@
+[ui-pd] key sc=0x19
+[ui-pd] pane blit spans=17 px=81
+[ui-pd] key sc=0x99
+[ui-pd] key sc=0x1f
+[ui-pd] pane blit spans=13 px=68
+[ui-pd] key sc=0x9f
+[ui-pd] key sc=0x1c
+[ui-pd] pane blit spans=5352 px=19831
+[ui-pd] key submit blit spans=5352 px=19831
+[sel4-usage] total=172612 calls=0 sends=2 recvs=172610 reply_recvs=0 replies=0
+[ui-pd] key sc=0x9c

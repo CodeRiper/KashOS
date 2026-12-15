@@ -1,4 +1,4 @@
-wrong_cycles=18096929963
-duress_cycles=24803729592
-diff_cycles=6706799629
-diff_pct=37.060%
+wrong_cycles=12975485841
+duress_cycles=12975170757
+diff_cycles=315084
+diff_pct=0.002%

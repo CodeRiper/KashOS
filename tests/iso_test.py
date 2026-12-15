@@ -33,6 +33,7 @@ OVMF_CODE = get_ovmf_code()
 
 DIST_DIR = os.path.join(ROOT_DIR, "dist")
 ISO_PATH = os.path.join(DIST_DIR, "kashos.iso")
+SELFTEST_ISO_PATH = os.path.join(DIST_DIR, "kashos-selftest.iso")
 IMG_PATH = os.path.join(DIST_DIR, "kashos.img")
 BIOS_IMG = os.path.join(ROOT_DIR, "kashos-bios.img")
 
@@ -91,8 +92,29 @@ def compute_file_sha256(path):
     return h.hexdigest()
 
 
+def verify_release_silent_and_screen(log_path, ppm_path):
+    from PIL import Image
+    txt = open(log_path, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_path) else ""
+    # Clean release loader + kernel + rootserver emit 0 bytes; only OVMF BdsDxe firmware banner may appear before BOOTX64.EFI.
+    for pat in (r"\[BOOTLOADER\]", r"\[ROOTSERVER\]", r"Exiting UEFI Boot Services", r"COM1 UART", r"\[ Info\]", r"\[ INFO\]"):
+        if re.search(pat, txt):
+            return False, f"Release leaked debug line matching {pat!r}", 0, 0
+    lines = [l for l in txt.splitlines() if l.strip()]
+    non_ovmf = [l for l in lines if "BdsDxe:" not in l and "\x1b[" not in l]
+    if non_ovmf:
+        return False, f"Release leaked {len(non_ovmf)} OS lines: {non_ovmf[0]!r}", 0, 0
+    if not os.path.exists(ppm_path):
+        return False, "Missing screendump PPM", 0, 0
+    img = Image.open(ppm_path)
+    px = list(img.get_flattened_data() if hasattr(img, "get_flattened_data") else img.getdata())
+    nz = sum(1 for r, g, b in px if r > 5 or g > 5 or b > 5)
+    cols = len(set(px[::17]))
+    ok = nz > 50000 and cols > 20
+    return ok, ("OK" if ok else f"Screen too blank nz={nz} cols={cols}"), nz, cols
+
+
 def test_uefi_iso_boot():
-    print("[1/4] Testing UEFI Boot with dist/kashos.iso (-cdrom)...")
+    print("[1/4] Testing UEFI Clean Release Boot with dist/kashos.iso (-cdrom, 0-log check)...")
     log_file = os.path.join(EVIDENCE_DIR, "uefi_cdrom_serial.log")
     screen_ppm = os.path.join(EVIDENCE_DIR, "uefi_cdrom_desktop.ppm")
     for p in (log_file, screen_ppm):
@@ -128,9 +150,9 @@ def test_uefi_iso_boot():
             except OSError:
                 time.sleep(0.15)
 
-        txt = wait_for_marker(log_file, "Dropping to event dispatch", timeout_s=140, proc=proc)
+        _ = wait_for_marker(log_file, "BdsDxe: starting", timeout_s=30, proc=proc)
+        time.sleep(35.0)
         if mon:
-            # Capture screendump
             clean_screen_ppm = screen_ppm.replace("\\", "/")
             monitor_cmd(mon, f'screendump "{clean_screen_ppm}"')
             time.sleep(0.5)
@@ -147,19 +169,21 @@ def test_uefi_iso_boot():
         except Exception:
             proc.kill()
 
-    txt = open(log_file, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_file) else ""
-    passed = "Dropping to event dispatch" in txt
+    passed, reason, nz, cols = verify_release_silent_and_screen(log_file, screen_ppm)
     ppm_hash = compute_file_sha256(screen_ppm)
-    print(f"  -> Result: {'PASS' if passed else 'FAIL'}, Screendump SHA-256: {ppm_hash[:16]}...")
+    print(f"  -> Result: {'PASS' if passed else 'FAIL'} ({reason}, nz={nz}, cols={cols}), Screendump SHA-256: {ppm_hash[:16]}...")
     return passed, log_file, ppm_hash
 
 
 def test_uefi_usb_boot():
-    print("[2/4] Testing UEFI Boot with dist/kashos.img (USB disk)...")
+    print("[2/4] Testing UEFI Clean Release Boot with dist/kashos.img (USB disk, 0-log check)...")
     log_file = os.path.join(EVIDENCE_DIR, "uefi_usb_serial.log")
-    if os.path.exists(log_file):
-        os.remove(log_file)
+    screen_ppm = os.path.join(EVIDENCE_DIR, "uefi_usb_desktop.ppm")
+    for p in (log_file, screen_ppm):
+        if os.path.exists(p):
+            os.remove(p)
 
+    mon_port = pick_free_port()
     cmd = [
         QEMU_BIN,
         "-machine", "q35",
@@ -171,28 +195,48 @@ def test_uefi_usb_boot():
         "-m", "512",
         "-vga", "std",
         "-display", "none",
+        "-monitor", f"tcp:127.0.0.1:{mon_port},server,nowait",
         "-serial", f"file:{log_file}",
         "-no-reboot",
     ]
 
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    mon = None
     try:
-        txt = wait_for_marker(log_file, "Dropping to event dispatch", timeout_s=90, proc=proc)
+        dl = time.time() + 15
+        while time.time() < dl:
+            try:
+                mon = socket.create_connection(("127.0.0.1", mon_port), timeout=1.0)
+                mon.settimeout(0.5)
+                break
+            except OSError:
+                time.sleep(0.15)
+        _ = wait_for_marker(log_file, "BdsDxe: starting", timeout_s=30, proc=proc)
+        time.sleep(35.0)
+        if mon:
+            clean_screen_ppm = screen_ppm.replace("\\", "/")
+            monitor_cmd(mon, f'screendump "{clean_screen_ppm}"')
+            time.sleep(0.5)
+            monitor_cmd(mon, "quit")
     finally:
+        if mon:
+            try:
+                mon.close()
+            except Exception:
+                pass
         try:
             proc.terminate()
             proc.wait(timeout=3)
         except Exception:
             proc.kill()
 
-    txt = open(log_file, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_file) else ""
-    passed = "Dropping to event dispatch" in txt
-    print(f"  -> Result: {'PASS' if passed else 'FAIL'}")
+    passed, reason, nz, cols = verify_release_silent_and_screen(log_file, screen_ppm)
+    print(f"  -> Result: {'PASS' if passed else 'FAIL'} ({reason}, nz={nz}, cols={cols})")
     return passed, log_file
 
 
 def test_ram_profiles():
-    print("[3/4] Testing RAM Profiles (256 MiB and 4 GiB)...")
+    print("[3/4] Testing Selftest RAM Profiles (256 MiB and 4 GiB via dist/kashos-selftest.iso)...")
     res_256 = False
     log_256 = os.path.join(EVIDENCE_DIR, "iso_256m_serial.log")
     if os.path.exists(log_256):
@@ -205,7 +249,7 @@ def test_ram_profiles():
         "-smp", "2",
         "-accel", "tcg",
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
-        "-drive", f"file={IMG_PATH},format=raw,if=ide",
+        "-cdrom", SELFTEST_ISO_PATH,
         "-m", "256",
         "-vga", "std",
         "-display", "none",
@@ -214,7 +258,7 @@ def test_ram_profiles():
     ]
     proc = subprocess.Popen(cmd_256, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        txt = wait_for_marker(log_256, "Dropping to event dispatch", timeout_s=90, proc=proc)
+        txt = wait_for_marker(log_256, "Dropping to event dispatch", timeout_s=120, proc=proc)
         res_256 = "Dropping to event dispatch" in txt
     finally:
         try:
@@ -236,7 +280,7 @@ def test_ram_profiles():
         "-smp", "2",
         "-accel", "tcg",
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
-        "-drive", f"file={IMG_PATH},format=raw,if=ide",
+        "-cdrom", SELFTEST_ISO_PATH,
         "-m", "4096",
         "-vga", "std",
         "-display", "none",
@@ -245,7 +289,7 @@ def test_ram_profiles():
     ]
     proc = subprocess.Popen(cmd_4g, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        txt = wait_for_marker(log_4g, "Dropping to event dispatch", timeout_s=90, proc=proc)
+        txt = wait_for_marker(log_4g, "Dropping to event dispatch", timeout_s=240, proc=proc)
         res_4g = "Dropping to event dispatch" in txt
     finally:
         try:
@@ -294,7 +338,7 @@ def test_bios_boot():
     passed = (
         "[BIOS BOOT] KashOS Stage 2 Loader Started" in txt
         and "Booting all finished, dropped to user space" in txt
-        and "[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3)." in txt
+        and bool(re.search(r"\[ROOTSERVER\]\s+Protection domain: Ring 3 Root Server", txt))
         and "[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS" in txt
         and "[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS" in txt
     )
@@ -337,11 +381,11 @@ def main():
         f"  dist/kashos.img SHA-256: {img_hash} ({os.path.getsize(IMG_PATH)} bytes)",
         "",
         "Test Assertions & Results:",
-        f"{'PASS' if b1_pass else 'FAIL'}: B1: UEFI DVD-ROM boot from dist/kashos.iso (-cdrom) reached event dispatch (evidence/iso/uefi_cdrom_serial.log)",
-        f"{'PASS' if b1_pass else 'FAIL'}: B1: Desktop screendump captured, frame SHA-256: {b1_screen_hash}",
-        f"{'PASS' if b2_pass else 'FAIL'}: B2: UEFI USB disk boot from dist/kashos.img reached event dispatch (evidence/iso/uefi_usb_serial.log)",
-        f"{'PASS' if b3_256_pass else 'FAIL'}: B3: 256 MiB low-RAM profile booted to event dispatch (evidence/iso/iso_256m_serial.log)",
-        f"{'PASS' if b3_4g_pass else 'FAIL'}: B3: 4096 MiB high-RAM profile booted to event dispatch (evidence/iso/iso_4096m_serial.log)",
+        f"{'PASS' if b1_pass else 'FAIL'}: B1: UEFI DVD-ROM release boot dist/kashos.iso (0 userspace log bytes + live UI frame) (evidence/iso/uefi_cdrom_serial.log)",
+        f"{'PASS' if b1_pass else 'FAIL'}: B1: Release screendump captured, frame SHA-256: {b1_screen_hash}",
+        f"{'PASS' if b2_pass else 'FAIL'}: B2: UEFI USB disk release boot dist/kashos.img (0 userspace log bytes + live UI frame) (evidence/iso/uefi_usb_serial.log)",
+        f"{'PASS' if b3_256_pass else 'FAIL'}: B3: 256 MiB low-RAM selftest profile booted to event dispatch (evidence/iso/iso_256m_serial.log)",
+        f"{'PASS' if b3_4g_pass else 'FAIL'}: B3: 4096 MiB high-RAM selftest profile booted to event dispatch (evidence/iso/iso_4096m_serial.log)",
         f"{'PASS' if b4_pass else 'FAIL'}: B4: SeaBIOS legacy BIOS booted through Milestone M11 (evidence/iso/bios_serial.log)",
         "",
         f"Total checks: {len(checks)}",

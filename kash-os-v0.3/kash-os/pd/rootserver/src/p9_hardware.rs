@@ -26,11 +26,13 @@ fn pci_cfg_addr(bus: u8, dev: u8, func: u8, off: u8) -> u32 {
         | ((off as u32) & 0xFC)
 }
 
+// SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `pci_read32`.
 unsafe fn pci_read32(tmp_io: usize, bus: u8, dev: u8, func: u8, off: u8) -> Result<u32, usize> {
     sel4_x86_ioport_out32(tmp_io, 0xCF8, pci_cfg_addr(bus, dev, func, off))?;
     sel4_x86_ioport_in32(tmp_io, 0xCFC)
 }
 
+// SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `pci_write32`.
 unsafe fn pci_write32(
     tmp_io: usize,
     bus: u8,
@@ -43,6 +45,7 @@ unsafe fn pci_write32(
     sel4_x86_ioport_out32(tmp_io, 0xCFC, val)
 }
 
+// SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `pci_size_bar`.
 unsafe fn pci_size_bar(
     tmp_io: usize,
     bus: u8,
@@ -123,6 +126,7 @@ pub struct PciDeviceInventory {
     pub has_uhci: bool,
     pub has_ehci: bool,
     pub has_xhci: bool,
+    pub has_audio: bool,
     pub ahci_bar5: u64,
     pub virtio_blk_io: u16,
     pub rtl8139_io: u16,
@@ -144,6 +148,7 @@ pub static mut RECORDED_PCI: PciDeviceInventory = PciDeviceInventory {
     has_uhci: false,
     has_ehci: false,
     has_xhci: false,
+    has_audio: false,
     ahci_bar5: 0,
     virtio_blk_io: 0,
     rtl8139_io: 0,
@@ -151,6 +156,14 @@ pub static mut RECORDED_PCI: PciDeviceInventory = PciDeviceInventory {
     xhci_bar0: 0,
     ehci_bar0: 0,
 };
+
+pub static mut RECORDED_STORAGE_SECTORS: u64 = 0;
+pub static mut RECORDED_STORAGE_MODEL: [u8; 40] = [0u8; 40];
+pub static mut RECORDED_STORAGE_MODEL_LEN: usize = 0;
+pub static mut RECORDED_NET_TX_PKTS: u64 = 0;
+pub static mut RECORDED_NET_RX_PKTS: u64 = 0;
+pub static mut RECORDED_NET_MAC: [u8; 6] = [0u8; 6];
+pub static mut RECORDED_GW_CONNECTED: bool = false;
 
 pub static mut RECORDED_ACPI: AcpiSecInfo = AcpiSecInfo {
     mapped_ok: false,
@@ -167,12 +180,14 @@ pub static mut RECORDED_ACPI: AcpiSecInfo = AcpiSecInfo {
 
 /// Record discovered ACPI tables for Phase P9 reporting.
 pub fn record_acpi(info: AcpiSecInfo) {
+    // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
     unsafe {
         RECORDED_ACPI = info;
     }
 }
 
 /// Perform live PCI enumeration across buses 0..=7 using temporary IOPort cap `tmp_io`.
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `enumerate_pci`.
 pub unsafe fn enumerate_pci(tmp_io: usize) -> PciDeviceInventory {
     let mut inv = PciDeviceInventory::default();
     println!("[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot {}):", tmp_io);
@@ -255,6 +270,7 @@ pub unsafe fn enumerate_pci(tmp_io: usize) -> PciDeviceInventory {
                         }
                     }
                     (0x02, 0x80) => inv.has_wifi = true,
+                    (0x04, 0x01) | (0x04, 0x03) => inv.has_audio = true,
                     (0x0C, 0x03) => match prog_if {
                         0x00 => inv.has_uhci = true,
                         0x20 => {
@@ -269,7 +285,7 @@ pub unsafe fn enumerate_pci(tmp_io: usize) -> PciDeviceInventory {
                             let bar_addr = if (bar0_orig & 0xFFFF_FFF0) != 0 {
                                 (bar0_orig & 0xFFFF_FFF0) as u64
                             } else {
-                                let assigned = 0x8109_0000u32;
+                                let assigned = 0x8110_0000u32;
                                 let _ = pci_write32(tmp_io, bus, dev, func, 0x10, assigned | (bar0_orig & 0x0F));
                                 let _ = pci_write32(tmp_io, bus, dev, func, 0x14, 0); // Upper 32-bits for 64-bit BAR
                                 assigned as u64
@@ -295,6 +311,7 @@ pub unsafe fn enumerate_pci(tmp_io: usize) -> PciDeviceInventory {
 
 /// Report Milestone P9 results using measured hardware inventory, ACPI firmware tables,
 /// TPM 2.0 RootOfTrust measurements, and entropy verification.
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_phase_p9`.
 pub unsafe fn run_phase_p9(
     rsdp_rev: u8,
     rsdt_paddr: u64,
@@ -463,6 +480,7 @@ pub unsafe fn run_phase_p9(
     // -----------------------------------------------------------------
     let mut measurement = [0u8; 32];
     let mut secret = [0u8; 32];
+    // SAFETY: Unprivileged x86_64 RDTSC timestamp counter read.
     let t_pcr = unsafe { core::arch::x86_64::_rdtsc() };
     for i in 0..32 {
         measurement[i] = (t_pcr.wrapping_shr(i as u32) & 0xFF) as u8;

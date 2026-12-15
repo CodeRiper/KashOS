@@ -25,6 +25,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "apps_pd"
+version = "0.1.0"
+dependencies = [
+ "kash-abi",
+ "kash-app-abi",
+ "pd_rt",
+]
+
+[[package]]
 name = "argon2"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -110,11 +119,9 @@ dependencies = [
 name = "cell_pd"
 version = "0.1.0"
 dependencies = [
- "ed25519-dalek",
  "kash-abi",
  "kash-linux-abi",
  "pd_rt",
- "sha2",
 ]
 
 [[package]]
@@ -381,11 +388,24 @@ name = "kash-abi"
 version = "0.3.0"
 
 [[package]]
+name = "kash-app-abi"
+version = "0.3.0"
+
+[[package]]
 name = "kash-driver"
 version = "0.3.0"
 dependencies = [
  "kash-abi",
  "kash-policy",
+]
+
+[[package]]
+name = "kash-kapp"
+version = "0.3.0"
+dependencies = [
+ "ed25519-dalek",
+ "kash-app-abi",
+ "sha2",
 ]
 
 [[package]]
@@ -403,6 +423,8 @@ dependencies = [
 name = "kash-rootserver"
 version = "0.3.0"
 dependencies = [
+ "kash-app-abi",
+ "kash-kapp",
  "kash-trust",
  "pd_rt",
 ]
@@ -502,6 +524,10 @@ dependencies = [
 [[package]]
 name = "pd_rt"
 version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "sha2",
+]
 
 [[package]]
 name = "policy_pd"
@@ -618,6 +644,7 @@ name = "storage_pd"
 version = "0.1.0"
 dependencies = [
  "pd_rt",
+ "sha2",
 ]
 
 [[package]]
@@ -688,6 +715,7 @@ name = "ui_pd"
 version = "0.1.0"
 dependencies = [
  "kash-abi",
+ "kash-app-abi",
  "kash-ui-core",
  "pd_rt",
  "zeroize",

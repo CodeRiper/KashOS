@@ -4,8 +4,12 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+selftest = []
+
 [dependencies]
 pd_rt = { path = "../pd_rt" }
 kash-abi = { path = "../../crates/kash-abi" }
+kash-app-abi = { path = "../../crates/kash-app-abi" }
 kash-ui-core = { path = "../../../../kash-ui/kash-ui/crates/kash-ui-core" }
 zeroize = { version = "1.5", default-features = false }

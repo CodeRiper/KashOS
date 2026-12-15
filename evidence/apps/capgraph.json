@@ -1,0 +1,71 @@
+{
+  "verified_mode": "seL4_kernel_cnode_walk",
+  "injected_edge": false,
+  "active_apps": 2,
+  "forbidden_edges": 0,
+  "verdict": "PASS",
+  "nodes": [
+    {
+      "name": "terminal-app",
+      "badge": 10,
+      "tcb": 2977,
+      "surf_pa": "0x10c00000"
+    },
+    {
+      "name": "calculator-app",
+      "badge": 16,
+      "tcb": 3096,
+      "surf_pa": "0x11000000"
+    }
+  ],
+  "edges": [
+    {
+      "from": "terminal-app",
+      "slot": 1,
+      "to": "refmon-pd",
+      "allowed": true
+    },
+    {
+      "from": "terminal-app",
+      "slot": 5,
+      "to": "ui-pd(send)",
+      "allowed": true
+    },
+    {
+      "from": "terminal-app",
+      "slot": 6,
+      "to": "own_surface_2m",
+      "allowed": true
+    },
+    {
+      "from": "terminal-app",
+      "slot": 7,
+      "to": "self_cnode",
+      "allowed": true
+    },
+    {
+      "from": "terminal-app",
+      "slot": 22,
+      "to": "telemetry_ro",
+      "allowed": true
+    },
+    {
+      "from": "calculator-app",
+      "slot": 5,
+      "to": "ui-pd(send)",
+      "allowed": true
+    },
+    {
+      "from": "calculator-app",
+      "slot": 6,
+      "to": "own_surface_2m",
+      "allowed": true
+    },
+    {
+      "from": "calculator-app",
+      "slot": 7,
+      "to": "self_cnode",
+      "allowed": true
+    }
+  ]
+}

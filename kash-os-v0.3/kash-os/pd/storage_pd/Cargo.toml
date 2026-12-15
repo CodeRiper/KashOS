@@ -4,5 +4,10 @@ version = "0.1.0"
 edition = "2021"
 publish = false
 
+[features]
+default = []
+selftest = []
+
 [dependencies]
 pd_rt = { path = "../pd_rt" }
+sha2 = { version = "0.10", default-features = false }

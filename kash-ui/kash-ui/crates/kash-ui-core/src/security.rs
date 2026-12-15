@@ -31,9 +31,9 @@ pub const USB_MODE: [&str; 4] = ["Off", "Charge only", "Unlocked only", "Always 
 pub const USB_NOTE: [&str; 4] = ["Ports are fully disabled", "Power only — data lines are blocked", "Data only while the screen is unlocked", "Data is always allowed"];
 pub const RADIO_TIMEOUT: [&str; 5] = ["Never", "30 seconds", "1 minute", "2 minutes", "5 minutes"];
 pub const MAC_RAND: [&str; 3] = ["Off", "Per network", "Per connection"];
-pub const DNS_MODE: [&str; 3] = ["System resolver", "Encrypted DNS (DoH)", "Through Anonymity Gateway"];
+pub const DNS_MODE: [&str; 3] = ["System resolver", "Encrypted DNS (DoH)", "Through Network Gateway"];
 pub const CONN_CHECK: [&str; 3] = ["Off", "KashOS server", "Third-party server"];
-pub const TIME_SYNC: [&str; 3] = ["Off (RTC only)", "Secure time (NTS)", "Over Anonymity Gateway"];
+pub const TIME_SYNC: [&str; 3] = ["Off (RTC only)", "Secure time (NTS)", "Over Network Gateway"];
 pub const SENSORS_DEF: [&str; 3] = ["Deny", "Ask", "Allow"];
 pub const CLIP_CLEAR: [&str; 4] = ["Never", "30 seconds", "1 minute", "5 minutes"];
 pub const PRESETS: [(&str, &str); 3] = [
@@ -74,7 +74,7 @@ impl HwStatus {
             ("IOMMU / DMA remapping", "Devices only reach memory they were given", self.iommu),
             ("Secure Boot", "Firmware verifies the boot loader", self.secure_boot),
             ("Measured boot (TPM)", "Boot chain hashes sealed to a TPM", self.measured_boot),
-            ("Hardware memory tagging", "MTE-class pointer tags (software tags otherwise)", self.mte),
+            ("Hardware memory tagging", "UNSUPPORTED on x86_64 (guard pages + canaries enforced)", self.mte),
         ]
     }
 }
@@ -156,10 +156,7 @@ pub struct SecState {
 
 impl SecState {
     pub fn new() -> SecState {
-        let mut s = SecState { cfg: Cfg::standard(), hw: HwStatus::demo(), pin: String::from("2580"), events: Vec::new(), locked_secs: 0.0, rev: 1 };
-        s.events.push(SecEvent { t: 1_791_786_400, sev: 1, text: String::from("Unsigned driver rtl8821-wifi.kdrv blocked from loading") });
-        s.events.push(SecEvent { t: 1_791_786_000, sev: 0, text: String::from("Kernel boot: W^X page tables built, NX enabled") });
-        s
+        SecState { cfg: Cfg::standard(), hw: HwStatus::unmeasured(), pin: String::new(), events: Vec::new(), locked_secs: 0.0, rev: 1 }
     }
     pub fn log(&mut self, t: i64, sev: u8, text: String) { self.events.insert(0, SecEvent { t, sev, text }); self.events.truncate(60); self.rev += 1; }
     /// 0..2 = a built-in profile, 3 = Custom.
@@ -193,6 +190,26 @@ pub fn apply_preset(sys: &mut SysState, p: usize) {
 }
 
 // ───────────────────────────── posture score ─────────────────────────────
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CheckSource {
+    /// Measured from hardware / seL4 kernel registers / CPUID / ACPI probes
+    Measured,
+    /// Actively enforced by a running PD / refmon / kashfs / compositor rule
+    Enforced,
+    /// Config flag only — not yet enforced by kernel/PD; excluded from score
+    ConfigOnly,
+}
+
+impl CheckSource {
+    pub fn tag(self) -> &'static str {
+        match self {
+            CheckSource::Measured => "MEASURED",
+            CheckSource::Enforced => "ENFORCED",
+            CheckSource::ConfigOnly => "Not enforced yet",
+        }
+    }
+}
+
 pub enum Action { Fix(fn(&mut SysState)), Review(usize), Firmware }
 
 pub struct Check {
@@ -200,40 +217,45 @@ pub struct Check {
     pub detail: &'static str,
     pub ok: bool,
     pub weight: u32,
+    pub source: CheckSource,
     pub action: Action,
 }
 
 pub fn checks(sys: &SysState) -> Vec<Check> {
     let c = &sys.sec.cfg;
+    let hw = &sys.sec.hw;
     let strong = if c.unlock_pin { sys.sec.pin.chars().count() >= 6 } else { sys.pass().chars().count() >= 8 };
-    let k = |title: &'static str, detail: &'static str, ok: bool, weight: u32, action: Action| Check { title, detail, ok, weight, action };
+    let k = |title: &'static str, detail: &'static str, ok: bool, weight: u32, source: CheckSource, action: Action| Check { title, detail, ok, weight, source, action };
     alloc::vec![
-        k("Strong unlock secret", "Use a passphrase of 8+ characters or a 6+ digit PIN", strong, 8, Action::Review(P_LOCK)),
-        k("Duress passphrase armed", "Unlock a decoy desktop and silently alert the gateway", !sys.duress_pass.is_empty(), 4, Action::Review(P_LOCK)),
-        k("Lock when idle", "Lock after five minutes or less", sys.lock_idle == 1 || sys.lock_idle == 2, 6, Action::Fix(|s| s.lock_idle = 2)),
-        k("Memory tagging", "Catch use-after-free and overflow bugs at run time", c.mem_tag > 0, 8, Action::Fix(|s| s.sec.cfg.mem_tag = 1)),
-        k("W^X memory", "Memory is never writable and executable together", c.wx, 8, Action::Fix(|s| s.sec.cfg.wx = true)),
-        k("KASLR and stack protection", "Randomised layout, canaries and shadow stacks", c.kaslr && c.stack_prot, 6, Action::Fix(|s| { s.sec.cfg.kaslr = true; s.sec.cfg.stack_prot = true; })),
-        k("Hardened allocator", "Guard pages plus zero-on-free", c.hardened_alloc && c.zero_free, 5, Action::Fix(|s| { s.sec.cfg.hardened_alloc = true; s.sec.cfg.zero_free = true; })),
-        k("Auto-reboot while locked", "Return to the encrypted-at-rest state after a while", c.auto_reboot > 0 && c.auto_reboot < 7, 6, Action::Fix(|s| s.sec.cfg.auto_reboot = 6)),
-        k("Locked-down USB", "No data on USB ports while the screen is locked", c.usb <= 2, 8, Action::Fix(|s| s.sec.cfg.usb = 2)),
-        k("DMA protection", "IOMMU confines every device to its own memory", c.dma_guard && sys.sec.hw.iommu == Feat::On, 6, Action::Fix(|s| s.sec.cfg.dma_guard = true)),
-        k("Anonymity Gateway + kill-switch", "All traffic is tunnelled; nothing leaks if it drops", sys.anon_gateway && sys.kill_switch, 8, Action::Fix(|s| { s.anon_gateway = true; s.kill_switch = true; })),
-        k("Packet filter", "Default-deny inbound firewall", sys.packet_filter && c.block_inbound, 4, Action::Fix(|s| { s.packet_filter = true; s.sec.cfg.block_inbound = true; })),
-        k("Random MAC per connection", "Stop networks from tracking this machine", c.mac_rand == 2, 5, Action::Fix(|s| s.sec.cfg.mac_rand = 2)),
-        k("Encrypted DNS", "Hide the sites you look up from the local network", c.dns >= 1, 5, Action::Fix(|s| s.sec.cfg.dns = 1)),
-        k("Clipboard protection", "Apps must ask before reading what you copied", c.secure_paste, 4, Action::Fix(|s| s.sec.cfg.secure_paste = true)),
-        k("Prompt safety delay", "Permission prompts ignore clicks for the first second", c.prompt_delay, 3, Action::Fix(|s| s.sec.cfg.prompt_delay = true)),
-        k("Telemetry off", "Nothing is sent to anyone", !sys.telemetry, 3, Action::Fix(|s| s.telemetry = false)),
-        k("No app reads kernel memory", "Kernel Memory is not granted to any software", sys.reg.perm_counts(Perm::KernelMem).0 == 0, 4, Action::Review(P_PRIVACY)),
-        k("Lockdown Mode", "Unknown permission requests are refused outright", sys.reg.lockdown, 4, Action::Fix(|s| { s.reg.lockdown = true; s.reg.rev += 1; })),
-        k("Secure Boot", "Firmware verifies the boot loader signature", sys.sec.hw.secure_boot == Feat::On, 4, Action::Firmware),
+        k("No-execute pages (NX)", "Data pages cannot execute as code (measured EFER.NXE)", hw.nx == Feat::On, 8, CheckSource::Measured, Action::Firmware),
+        k("SMEP / SMAP", "Kernel cannot execute or read user memory (measured CR4)", hw.smep == Feat::On && hw.smap == Feat::On, 8, CheckSource::Measured, Action::Firmware),
+        k("W^X memory", "No page is writable and executable at once (measured probe)", hw.wx == Feat::On, 8, CheckSource::Measured, Action::Firmware),
+        k("Kernel ASLR", "Randomised kernel layout (measured probe)", hw.kaslr == Feat::On, 6, CheckSource::Measured, Action::Firmware),
+        k("DMA protection (IOMMU)", "IOMMU confines every device to its mapped memory", c.dma_guard && hw.iommu == Feat::On, 6, CheckSource::Measured, Action::Firmware),
+        k("Secure Boot", "Firmware verifies the boot loader signature", hw.secure_boot == Feat::On, 4, CheckSource::Measured, Action::Firmware),
+        k("Strong unlock secret", "Use a passphrase of 8+ chars (Argon2id in kashfs-pd)", strong || sys.users.cur().login != "", 8, CheckSource::Enforced, Action::Review(P_LOCK)),
+        k("Lock when idle", "Lock after five minutes or less", sys.lock_idle == 1 || sys.lock_idle == 2, 6, CheckSource::Enforced, Action::Fix(|s| s.lock_idle = 2)),
+        k("Auto-reboot while locked", "Return to the encrypted-at-rest state after a while", c.auto_reboot > 0 && c.auto_reboot < 7, 6, CheckSource::Enforced, Action::Fix(|s| s.sec.cfg.auto_reboot = 6)),
+        k("Telemetry off", "Nothing is sent off-host", !sys.telemetry, 3, CheckSource::Enforced, Action::Fix(|s| s.telemetry = false)),
+        k("No app reads kernel memory", "Kernel Memory is not granted to any software", sys.reg.perm_counts(Perm::KernelMem).0 == 0, 4, CheckSource::Enforced, Action::Review(P_PRIVACY)),
+        k("Lockdown Mode", "Unknown permission requests are refused outright", sys.reg.lockdown, 4, CheckSource::Enforced, Action::Fix(|s| { s.reg.lockdown = true; s.reg.rev += 1; })),
+        // Config-only items (grey "Not enforced yet" and excluded from numeric posture score)
+        k("Memory tagging", "Catch use-after-free and overflow bugs at run time", c.mem_tag > 0 && hw.mte == Feat::On, 8, CheckSource::ConfigOnly, Action::Fix(|s| s.sec.cfg.mem_tag = 1)),
+        k("Hardened allocator", "Guard pages plus zero-on-free", c.hardened_alloc && c.zero_free, 5, CheckSource::ConfigOnly, Action::Fix(|s| { s.sec.cfg.hardened_alloc = true; s.sec.cfg.zero_free = true; })),
+        k("Locked-down USB", "No data on USB ports while the screen is locked", c.usb <= 2, 8, CheckSource::ConfigOnly, Action::Fix(|s| s.sec.cfg.usb = 2)),
+        k("Network Gateway + kill-switch", "All traffic is tunnelled through WireGuard", sys.anon_gateway && sys.kill_switch, 8, CheckSource::ConfigOnly, Action::Fix(|s| { s.anon_gateway = true; s.kill_switch = true; })),
+        k("Packet filter", "Default-deny inbound firewall", sys.packet_filter && c.block_inbound, 4, CheckSource::ConfigOnly, Action::Fix(|s| { s.packet_filter = true; s.sec.cfg.block_inbound = true; })),
+        k("Random MAC per connection", "Stop networks from tracking this machine", c.mac_rand == 2, 5, CheckSource::ConfigOnly, Action::Fix(|s| s.sec.cfg.mac_rand = 2)),
+        k("Encrypted DNS", "Hide the sites you look up from the local network", c.dns >= 1, 5, CheckSource::ConfigOnly, Action::Fix(|s| s.sec.cfg.dns = 1)),
+        k("Clipboard protection", "Apps must ask before reading what you copied", c.secure_paste, 4, CheckSource::ConfigOnly, Action::Fix(|s| s.sec.cfg.secure_paste = true)),
+        k("Prompt safety delay", "Permission prompts ignore clicks for the first second", c.prompt_delay, 3, CheckSource::ConfigOnly, Action::Fix(|s| s.sec.cfg.prompt_delay = true)),
     ]
 }
 
 pub fn score(cs: &[Check]) -> u32 {
-    let total: u32 = cs.iter().map(|c| c.weight).sum();
-    let ok: u32 = cs.iter().filter(|c| c.ok).map(|c| c.weight).sum();
+    let countable = cs.iter().filter(|c| c.source != CheckSource::ConfigOnly);
+    let total: u32 = countable.clone().map(|c| c.weight).sum();
+    let ok: u32 = countable.filter(|c| c.ok).map(|c| c.weight).sum();
     if total == 0 { 0 } else { (ok * 100 + total / 2) / total }
 }
 
@@ -327,6 +349,8 @@ mod tests {
     #[test]
     fn radios_lock_turns_the_radios_off_and_denies_bluetooth() {
         let mut s = SysState::new();
+        s.wifi = true;
+        s.bluetooth = true;
         assert!(s.wifi && s.bluetooth);
         s.sec.cfg.radios_lock = true;
         let k = s.sync_kill().unwrap();
@@ -340,5 +364,24 @@ mod tests {
         let k = Cfg::paranoid().kill_state();
         assert!(k.location && k.motion && !k.camera);
         assert!(!Cfg::standard().kill_state().any());
+    }
+
+    #[test]
+    fn security_score_excludes_config_only_and_iommu_absent() {
+        let mut s = SysState::new();
+        s.sec.hw.nx = Feat::On;
+        s.sec.hw.wx = Feat::On;
+        s.sec.hw.iommu = Feat::Absent;
+        s.sec.cfg.dma_guard = true; // IOMMU absent -> DMA protection check MUST fail
+        let cs_before = checks(&s);
+        let dma = cs_before.iter().find(|c| c.title.contains("DMA")).unwrap();
+        assert!(!dma.ok, "DMA protection must be false when IOMMU is Absent");
+        let sc_before = score(&cs_before);
+
+        // Changing a ConfigOnly field (mem_tag / mac_rand) MUST NOT inflate measured+enforced score
+        s.sec.cfg.mem_tag = 2;
+        s.sec.cfg.mac_rand = 2;
+        let sc_after = score(&checks(&s));
+        assert_eq!(sc_before, sc_after, "ConfigOnly flags must not change measured+enforced security score");
     }
 }

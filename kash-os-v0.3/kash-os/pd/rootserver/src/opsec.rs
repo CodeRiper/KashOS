@@ -23,6 +23,7 @@ use pd_rt::proto::*;
 static CELL_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/cell_pd.stripped");
 
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m11`.
 pub unsafe fn run_milestone_m11(
     bi: &BootInfo,
     untyped_cap: usize,
@@ -36,18 +37,31 @@ pub unsafe fn run_milestone_m11(
     println!("  KashOS Phase P7 (M11): Anti-Forensics, Scrub & Stateless OPSEC");
     println!("-----------------------------------------------------------------");
 
-    // 1. RAM multi-pass scrub benchmark: 16 MiB (8 x 2 MiB large pages)
+    // 1. RAM multi-pass scrub benchmark: dynamically sized per profile
+    let snap_opsec = crate::meminfo::take_snapshot();
     let slot_start_scrub = *dest_slot;
-    let scrub_pages = 8usize; // 16 MiB
+    let use_dedicated = untyped_cap != 0 && untyped_cap != crate::meminfo::get_primary_untyped();
+    let scrub_pages = if use_dedicated {
+        1usize // scratch_ut is exactly 2 MiB (size_bits=21)
+    } else {
+        match crate::meminfo::get_profile() {
+            crate::meminfo::RamProfile::Minimal => 1usize, // 2 MiB
+            crate::meminfo::RamProfile::Standard => 4usize, // 8 MiB
+            crate::meminfo::RamProfile::Full => 8usize, // 16 MiB
+        }
+    };
     let scrub_bytes = scrub_pages * (2 * 1024 * 1024);
     let mut frames = [0usize; 8];
     let mut alloc_ok = true;
-
     for i in 0..scrub_pages {
         let f = *dest_slot;
         *dest_slot += 1;
-        // SAFETY: Untyped RAM cap retyped monotonically into 2 MiB large page.
-        if sel4_untyped_retype(untyped_cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc).is_err() {
+        let res = if use_dedicated {
+            sel4_untyped_retype(untyped_cap, OBJ_X86_LARGE_PAGE, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)
+        } else {
+            crate::meminfo::alloc_2m(f, crate::meminfo::MemCategory::PageCache, ipc).map(|_| ())
+        };
+        if res.is_err() {
             alloc_ok = false;
             break;
         }
@@ -100,6 +114,14 @@ pub unsafe fn run_milestone_m11(
             core::arch::asm!("mfence", options(nostack));
             let cycles = core::arch::x86_64::_rdtsc().wrapping_sub(t0);
 
+            let mut local_nz = 0usize;
+            for idx in 0..words {
+                if core::ptr::read_volatile(ptr.add(idx)) != 0 {
+                    local_nz += 1;
+                }
+            }
+            rb_nonzero = local_nz;
+
             let scr_ms = ((cycles * 1000) / ((tsc_mhz as u64).max(500) * 1_000_000)).max(1) as usize;
             let mb = scrub_bytes / (1024 * 1024);
             scrub_mb_s = ((mb as u64 * 1000) / scr_ms as u64) as usize;
@@ -114,8 +136,8 @@ pub unsafe fn run_milestone_m11(
         // 2. Cross-domain readback proof: spawn ephemeral unprivileged cell domain
         let ep_opsec = *dest_slot;
         *dest_slot += 1;
-        // SAFETY: Retypes untyped RAM cap to ephemeral endpoint cap.
-        if sel4_untyped_retype(untyped_cap, OBJ_ENDPOINT, 0, CAP_INIT_THREAD_CNODE, ep_opsec, 1, ipc).is_ok() {
+        let ep_res = crate::meminfo::alloc_endpoint(ep_opsec, ipc);
+        if ep_res.is_ok() {
             let caps = [ExtraCapGrant {
                 child_slot: 2, // EP_COORD in cell_pd
                 src_cap: ep_opsec,
@@ -136,7 +158,7 @@ pub unsafe fn run_milestone_m11(
                     start_immediately: true,
                     ..Default::default()
                 },
-                untyped_cap,
+                crate::meminfo::get_primary_untyped(),
                 dest_slot,
                 ipc,
             );
@@ -186,11 +208,12 @@ pub unsafe fn run_milestone_m11(
         }
     }
 
-    // Delete temporary 2 MiB frames and verifier domain caps from root CNode
+    // Delete temporary 2 MiB frames and verifier domain caps from root CNode and restore untypeds
     for s in (slot_start_scrub..*dest_slot).rev() {
         let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64);
     }
     *dest_slot = slot_start_scrub;
+    crate::meminfo::restore_snapshot(&snap_opsec);
 
     let scrub_mb = scrub_bytes / (1024 * 1024);
     let scrub_ok = rb_nonzero == 0 && scrub_mb_s > 0;

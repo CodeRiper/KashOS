@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>KashOS — Capability-Isolated Microkernel Operating System</title>
+  <meta name="description" content="KashOS is a capability-isolated x86_64 OS built on seL4 17.0.0 + freestanding Rust protection domains, self-healing XChaCha20 KashFS storage, and sandboxed .kapp applications." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="scroll-progress" id="scrollProgress"></div>
+
+  <header class="topbar">
+    <a href="#top" class="brand">
+      <div class="brand-mark">K</div>
+      <div>
+        <div style="font-size:16px;line-height:1.1">KashOS</div>
+        <div style="font-size:11px;color:var(--ink-muted);font-weight:600">seL4 17.0.0 · Rust #![no_std] · v0.13-r13</div>
+      </div>
+    </a>
+    <nav class="nav-links">
+      <a href="#architecture-roll">Architecture</a>
+      <a href="#interactive-labs">Security Labs</a>
+      <a href="#sandbox-apps">.kapp Apps</a>
+      <a href="#showcase">Videos &amp; Screens</a>
+      <a href="#benchmarks">Benchmarks</a>
+      <a href="#honesty-matrix">Status Ledger</a>
+      <a href="#downloads">Releases</a>
+    </nav>
+    <div class="topbar-actions">
+      <button class="icon-btn" id="themeToggle" aria-label="Toggle Light/Dark Theme">🌙</button>
+      <a class="btn btn-clay-primary" href="https://github.com/CodeRiper/KashOS" target="_blank" rel="noopener">GitHub Repo</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <div class="status-pill-row">
+              <span class="clay-chip"><span class="dot dot-amber"></span>research-grade, unaudited</span>
+              <span class="clay-chip"><span class="dot dot-green"></span>34/35 Master Suites PASS</span>
+              <span class="clay-chip"><span class="dot dot-blue"></span>80 MiB Desktop (QEMU TCG)</span>
+            </div>
+            <h1>Isolation Built Into Every <span class="grad-text">Capability Slot.</span></h1>
+            <p class="hero-lead">
+              An <code>x86_64</code> desktop operating system unifying a custom UEFI + SeaBIOS Hybrid bootloader,
+              the <strong>seL4 17.0.0</strong> microkernel, freestanding Rust <code>#![no_std]</code> system domains,
+              post-encrypt self-healing <strong>KashFS</strong> storage, and Ed25519-signed <code>.kapp</code> cells.
+            </p>
+            <div class="hero-cta">
+              <a class="btn btn-clay-primary" href="#downloads">Download v0.13.0-r13 Images</a>
+              <a class="btn btn-neo" href="#showcase">Watch VirtualBox Demos</a>
+              <a class="btn btn-neo" href="https://github.com/CodeRiper/KashOS/blob/main/AUDIT_REPORT.md" target="_blank" rel="noopener">Read Full Audit</a>
+            </div>
+            <div class="honest-banner">
+              <strong>Microkernel &amp; Verification Boundary:</strong> Runs on <code>seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration</code> (<code>KernelVerificationBuild=OFF</code>). Passing checks reflect real QEMU 9.0.0 &amp; VirtualBox 7.2.22 executions; bare-metal PC &amp; MacBook Pro mid-2012 runs remain <strong>NOT-RUN</strong> awaiting physical submissions.
+            </div>
+          </div>
+
+          <div class="hero-visual">
+            <div class="clay-device-frame" id="heroDeviceTilt">
+              <img src="assets/img/desktop_overview.png" alt="KashOS Liquid Glass Desktop Overview" />
+              <div class="floating-badge fb-top">
+                <span class="dot dot-green"></span>
+                <span>0 Forbidden IPC Edges · capgraph.json</span>
+              </div>
+              <div class="floating-badge fb-bot">
+                <span class="dot dot-blue"></span>
+                <span>200/200 Power-Cuts Mounted Clean</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="metrics-strip reveal">
+          <div class="neo-stat-card">
+            <div class="neo-stat-num">80 MiB</div>
+            <div class="neo-stat-label">Min GUI Desktop RAM (64 MiB CLI-only on QEMU · 96 MiB Desktop VBox)</div>
+          </div>
+          <div class="neo-stat-card">
+            <div class="neo-stat-num">320 / 320</div>
+            <div class="neo-stat-label">Host Unit Tests Passing across 6 Rust workspace crates (1 ignored doctest)</div>
+          </div>
+          <div class="neo-stat-card">
+            <div class="neo-stat-num">55.0M</div>
+            <div class="neo-stat-label">Zero-Crash Fuzz Iterations across 4 KashFS parsers (&gt;= 10 min each)</div>
+          </div>
+          <div class="neo-stat-card">
+            <div class="neo-stat-num">0.315%</div>
+            <div class="neo-stat-label">Duress vs Wrong-Password Mean Timing Delta across 1,000 paired Argon2 runs</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KINETIC SCROLL-ROLLING RIBBON -->
+    <div class="rolling-ribbon-wrap">
+      <div class="rolling-ribbon">
+        <span class="ribbon-item"><span class="dot dot-green"></span>0 B Silent Release COM1 Log</span>
+        <span class="ribbon-item"><span class="dot dot-blue"></span>Reed-Solomon Post-Encrypt Self-Healing</span>
+        <span class="ribbon-item"><span class="dot dot-amber"></span>BLAKE3 Merkle + LBA 2040 Rollback Guard</span>
+        <span class="ribbon-item"><span class="dot dot-green"></span>520 MB pmemsave Zero-Hit Key Wipe</span>
+        <span class="ribbon-item"><span class="dot dot-blue"></span>9 Signed .kapp v2 Isolated Apps</span>
+        <span class="ribbon-item"><span class="dot dot-amber"></span>USB Airlock + 0xCF9 Lockdown Reset</span>
+        <span class="ribbon-item"><span class="dot dot-green"></span>13/13 PDs Hardened FreeListAllocator</span>
+        <span class="ribbon-item"><span class="dot dot-blue"></span>Hybrid UEFI GOP + SeaBIOS MBR Same Layout</span>
+        <span class="ribbon-item"><span class="dot dot-green"></span>0 B Silent Release COM1 Log</span>
+        <span class="ribbon-item"><span class="dot dot-blue"></span>Reed-Solomon Post-Encrypt Self-Healing</span>
+        <span class="ribbon-item"><span class="dot dot-amber"></span>BLAKE3 Merkle + LBA 2040 Rollback Guard</span>
+        <span class="ribbon-item"><span class="dot dot-green"></span>520 MB pmemsave Zero-Hit Key Wipe</span>
+        <span class="ribbon-item"><span class="dot dot-blue"></span>9 Signed .kapp v2 Isolated Apps</span>
+        <span class="ribbon-item"><span class="dot dot-amber"></span>USB Airlock + 0xCF9 Lockdown Reset</span>
+        <span class="ribbon-item"><span class="dot dot-green"></span>13/13 PDs Hardened FreeListAllocator</span>
+        <span class="ribbon-item"><span class="dot dot-blue"></span>Hybrid UEFI GOP + SeaBIOS MBR Same Layout</span>
+      </div>
+    </div>
+
+    <!-- SCROLL-ROLLING 3D MICROKERNEL ARCHITECTURE -->
+    <section id="architecture-roll">
+      <div class="container">
+        <span class="section-kicker">Scroll-Rolling 3D Stack</span>
+        <h2 class="section-title">How KashOS Separates Trust Across 4 Rings</h2>
+        <p class="section-sub">
+          Scroll through or click any stratum to watch the capability isolation layers tilt, separate, and expose their exact protection domains and verified boundaries.
+        </p>
+
+        <div class="roll-stage">
+          <div class="roll-steps">
+            <div class="roll-step-card is-active" data-layer="0">
+              <div class="roll-step-tag">Layer 04 · User Workspace</div>
+              <h3>Sandboxed <code>.kapp</code> v2 Apps &amp; Liquid Glass Compositor</h3>
+              <p>9 exposed apps run as separate Protection Domains loaded from Ed25519-signed bundles. Each sees only its own shared framebuffer surface (<code>ui-pd</code>), its scoped storage zone (<code>kashfs-pd</code>), and zero ambient caps to any sibling app.</p>
+            </div>
+            <div class="roll-step-card" data-layer="1">
+              <div class="roll-step-tag">Layer 03 · Trusted Rust Core</div>
+              <h3>KashFS Self-Healing Storage &amp; Policy Reference Monitor</h3>
+              <p><code>refmon-pd</code> mediates permission prompts and device revocation (<code>CNode_Delete</code>). <code>kashfs-pd</code> encrypts with XChaCha20-Poly1305 + adaptive Argon2id, repairs ciphertext flips via Reed-Solomon parity, and blocks snapshots older than LBA 2040.</p>
+            </div>
+            <div class="roll-step-card" data-layer="2">
+              <div class="roll-step-tag">Layer 02 · Hardware Airlocks</div>
+              <h3>Lazy USB Airlock, Random-MAC Net &amp; Hardened Heaps</h3>
+              <p>All 13 workspace PD crates link <code>pd_rt::heap::FreeListAllocator</code> with unmapped guard <code>#PF</code> pages, 16-byte redzone canaries, zero-on-free, and delayed quarantine. <code>usb-pd</code> enforces default-deny until hub/HID approval.</p>
+            </div>
+            <div class="roll-step-card" data-layer="3">
+              <div class="roll-step-tag">Layer 01 · Microkernel &amp; Boot</div>
+              <h3>Hybrid UEFI + SeaBIOS MBR &amp; seL4 17.0.0 Microkernel</h3>
+              <p>Identical 160 MiB GPT + FAT32 ESP (<code>LBA 2048</code>) + KashFS (<code>LBA 262144</code>) geometry boots under both UEFI and legacy SeaBIOS MBR, reclaiming ~44 MiB UEFI BootServices memory before starting <code>rootserver</code> (54 unit tests, 1,080 documented <code>unsafe</code> blocks).</p>
+            </div>
+          </div>
+
+          <div class="roll-visual-sticky">
+            <div class="stack-3d" id="stack3d">
+              <div class="stack-layer is-active">
+                <div class="stack-layer-head">
+                  <span>.kapp v2 App Cells + ui-pd Compositor</span>
+                  <span class="badge badge-proven">REAL-PROVEN</span>
+                </div>
+                <div style="font-size:13px;color:var(--ink-muted)">Retained-scene 16-bit RGB565 / 32-bit UI · Isolated per-app CNode badge</div>
+                <div class="pill-list">
+                  <span class="mini-pill">terminal-app</span>
+                  <span class="mini-pill">files-app</span>
+                  <span class="mini-pill">settings-app</span>
+                  <span class="mini-pill">linux cell-pd (L1-L3)</span>
+                </div>
+              </div>
+
+              <div class="stack-layer">
+                <div class="stack-layer-head">
+                  <span>kashfs-pd + refmon-pd + policy-pd</span>
+                  <span class="badge badge-proven">H-1..H-14</span>
+                </div>
+                <div style="font-size:13px;color:var(--ink-muted)">RS Ciphertext Parity · BLAKE3 Merkle · Duress 0.315% Timing · Multi-User AEAD</div>
+                <div class="pill-list">
+                  <span class="mini-pill">XChaCha20-Poly1305</span>
+                  <span class="mini-pill">Argon2id (&gt;=16M)</span>
+                  <span class="mini-pill">LBA 2040 HMAC</span>
+                  <span class="mini-pill">5h AEAD Log</span>
+                </div>
+              </div>
+
+              <div class="stack-layer">
+                <div class="stack-layer-head">
+                  <span>usb-pd + net-pd + gateway-pd + storage-pd</span>
+                  <span class="badge badge-proven">AIRLOCK</span>
+                </div>
+                <div style="font-size:13px;color:var(--ink-muted)">xHCI + EHCI 8087:0024 Hub HID · Zero DHCP Opt 12/61 · RAM-only SCSI Scratch</div>
+                <div class="pill-list">
+                  <span class="mini-pill">FreeListAllocator</span>
+                  <span class="mini-pill">Guard #PF Pages</span>
+                  <span class="mini-pill">Random MAC</span>
+                  <span class="mini-pill">0xCF9 Lockdown</span>
+                </div>
+              </div>
+
+              <div class="stack-layer">
+                <div class="stack-layer-head">
+                  <span>seL4 17.0.0 + Hybrid UEFI / SeaBIOS MBR</span>
+                  <span class="badge badge-notrun">DEBUG BUILD</span>
+                </div>
+                <div style="font-size:13px;color:var(--ink-muted)">NOT the formally verified config · Reclaims 44 MiB BS · Silent Release 0 B COM1</div>
+                <div class="pill-list">
+                  <span class="mini-pill">BOOTX64.EFI</span>
+                  <span class="mini-pill">Stage2 MBR</span>
+                  <span class="mini-pill">rootserver (54 tests)</span>
+                  <span class="mini-pill">1,080 unsafe entries</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- INTERACTIVE SECURITY LABS -->
+    <section id="interactive-labs">
+      <div class="container">
+        <span class="section-kicker">Interactive Protocol Explainers</span>
+        <h2 class="section-title">KashFS Self-Healing &amp; Hardware Gate Playground</h2>
+        <p class="section-sub">
+          Explore the exact failure &amp; containment rules verified in <code>R13-2</code> and <code>R13-4</code>: ciphertext-only Reed-Solomon repair (<code>H-1</code>/<code>H-2</code>) and live capability revocation (<code>refmon-pd</code>).
+        </p>
+
+        <div class="lab-grid">
+          <div class="clay-panel reveal">
+            <h3 style="margin-top:0">1. KashFS Ciphertext-Only Self-Healing (<code>H-1</code>..<code>H-4</code>)</h3>
+            <p style="font-size:13.5px;color:var(--ink-muted)">
+              Parity chunks (<code>P1..P2</code>) are generated <b>after encryption</b>. The scrubber never holds plaintext keys—it validates AEAD tags &amp; the BLAKE3 Merkle root and heals corrupt ciphertext directly.
+            </p>
+            <div class="neo-well">
+              <div class="chunk-grid" id="kashfsChunkGrid"></div>
+              <div id="kashfsStatusText" style="font-size:13px;min-height:42px;color:var(--ink-muted)">
+                All 14 encrypted chunks + 2 post-encrypt RS parity chunks verified against LBA 2040 Merkle root.
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px">
+              <button class="btn btn-neo" id="btnInject2">Inject 2 Flips (&lt;= Parity)</button>
+              <button class="btn btn-neo" id="btnInject4">Inject 4 Flips (&gt; Parity)</button>
+              <button class="btn btn-clay-primary" id="btnRunScrub">Run Scrubber</button>
+            </div>
+          </div>
+
+          <div class="clay-panel reveal">
+            <h3 style="margin-top:0">2. Neomorphic Hardware Gate &amp; USB Airlock (<code>R13-4</code>)</h3>
+            <p style="font-size:13.5px;color:var(--ink-muted)">
+              Disabling Network or USB in Settings asks <code>refmon-pd</code> to delete the driver endpoint capability and suspend the PD TCB. Lockdown scrubs key slots and triggers a hardware <code>0xCF9</code> reset.
+            </p>
+            <div class="gate-row">
+              <div>
+                <div style="font-weight:800;font-size:14px">Network Hardware Gate (<code>net-pd</code>)</div>
+                <div style="font-size:12px;color:var(--ink-muted)">Random MAC per flap · Zero DHCP Option 12/61 host leaks</div>
+              </div>
+              <button class="neo-switch on" id="swNetGate" aria-label="Toggle Network Gate"></button>
+            </div>
+            <div class="gate-row">
+              <div>
+                <div style="font-weight:800;font-size:14px">USB Airlock HID Allowlist (<code>usb-pd</code>)</div>
+                <div style="font-size:12px;color:var(--ink-muted)">Blocks arbitrary MSC / ELF payloads · xHCI + EHCI 8087:0024</div>
+              </div>
+              <button class="neo-switch" id="swUsbGate" aria-label="Toggle USB Gate"></button>
+            </div>
+            <div class="gate-row">
+              <div>
+                <div style="font-weight:800;font-size:14px;color:var(--rose)">Emergency Lockdown + <code>0xCF9</code> Scrub</div>
+                <div style="font-size:12px;color:var(--ink-muted)">Revokes all I/O caps &amp; wipes active zone keys in RAM</div>
+              </div>
+              <button class="neo-switch" id="swLockdown" aria-label="Toggle Lockdown"></button>
+            </div>
+            <div class="neo-well mono" id="gateLogOutput" style="font-size:12px"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SANDBOXED .KAPP v2 APPS -->
+    <section id="sandbox-apps">
+      <div class="container">
+        <span class="section-kicker">iOS / Qubes-Style App Isolation</span>
+        <h2 class="section-title">9 Signed <code>.kapp</code> v2 Applications (0 Forbidden Edges)</h2>
+        <p class="section-sub">
+          Every exposed Dock application executes in its own seL4 Protection Domain with zero inter-app IPC. Unbuilt media stubs (<i>Music</i>, <i>Player</i>, <i>Messages</i>) were removed per <code>DEC-013</code>. Click any app below to inspect its live capability badge.
+        </p>
+
+        <div class="neo-well mono" id="capGraphInspector" style="margin-bottom:24px;font-size:13px">
+          <code>[CNode Walk]</code> Click any <code>.kapp</code> card below to inspect its isolated endpoints and forbidden edges (<code>capgraph.json</code>: 9/9 hostile containment probes trapped).
+        </div>
+
+        <div class="apps-clay-grid reveal">
+          <div class="app-clay-card" data-app="terminal" data-badge="10" data-caps="[ui-pd(send), kashfs:personal, refmon-pd, own_surface_2m]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#0f172a,#10b981)">&gt;_</div>
+              <span class="mini-pill">badge=10</span>
+            </div>
+            <h4 style="margin:0 0 6px">Terminal (<code>KashShell</code>)</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">Full scripting shell (<code>if</code>/<code>for</code>/vars/<code>$?</code>), <code>ps</code>, <code>caps</code>, pure-Rust <code>sha256</code>/<code>b3sum</code>, <code>useradd</code>.</p>
+          </div>
+
+          <div class="app-clay-card" data-app="files" data-badge="11" data-caps="[ui-pd(send), kashfs:own_zone+vault, refmon-pd]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#38bdf8,#2563eb)">📁</div>
+              <span class="mini-pill">badge=11</span>
+            </div>
+            <h4 style="margin:0 0 6px">Files &amp; Private Vault</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">Scoped user zone + separate Private Vault passphrase (<code>2m</code> auto-lock, RAM-only previews).</p>
+          </div>
+
+          <div class="app-clay-card" data-app="settings" data-badge="12" data-caps="[ui-pd(send), refmon-pd(hw_gate), policy-pd, kashfs:system]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#64748b,#334155)">⚙️</div>
+              <span class="mini-pill">badge=12</span>
+            </div>
+            <h4 style="margin:0 0 6px">System Settings</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">33 panes: Liquid Glass styling, Hardware Gates, USB Airlock approvals, Duress config &amp; A/B updates.</p>
+          </div>
+
+          <div class="app-clay-card" data-app="browser" data-badge="13" data-caps="[ui-pd(send), gateway-pd(scoped_tcp), refmon-pd]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#06b6d4,#4f46e5)">🧭</div>
+              <span class="mini-pill">badge=13</span>
+            </div>
+            <h4 style="margin:0 0 6px">Browser (Scoped Viewer)</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">Bounded HTML viewer via <code>gateway-pd</code> (RAM-only cache; Firefox/Chromium stay OUT OF SCOPE &lt;100M).</p>
+          </div>
+
+          <div class="app-clay-card" data-app="notes" data-badge="14" data-caps="[ui-pd(send), kashfs:zone=notes, refmon-pd]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#fbbf24,#f97316)">📝</div>
+              <span class="mini-pill">badge=14</span>
+            </div>
+            <h4 style="margin:0 0 6px">Notes</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">Locked strictly to <code>zone=notes</code> with <code>0</code> network endpoints (<code>EP_GW=0</code>). Reference <code>.kapp</code> bundle.</p>
+          </div>
+
+          <div class="app-clay-card" data-app="photos" data-badge="15" data-caps="[ui-pd(send), kashfs:zone=photos, refmon-pd]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#f43f5e,#a855f7)">🖼️</div>
+              <span class="mini-pill">badge=15</span>
+            </div>
+            <h4 style="margin:0 0 6px">Photos</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">Decodes PNG/JPEG/BMP inside sandbox (<code>250k</code> zero-crash media fuzzer tested, RAM-only thumbnails).</p>
+          </div>
+
+          <div class="app-clay-card" data-app="calculator" data-badge="16" data-caps="[ui-pd(send), refmon-pd, own_surface_2m]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#475569,#f59e0b)">🔢</div>
+              <span class="mini-pill">badge=16</span>
+            </div>
+            <h4 style="margin:0 0 6px">Calculator</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">Zero storage and zero network privileges — pure compute inside an isolated <code>4 MiB</code> cell.</p>
+          </div>
+
+          <div class="app-clay-card" data-app="activity-monitor" data-badge="17" data-caps="[ui-pd(send), telemetry_ro, refmon-pd]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#10b981,#0d9488)">📈</div>
+              <span class="mini-pill">badge=17</span>
+            </div>
+            <h4 style="margin:0 0 6px">Activity Monitor</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">Reads shared immutable <code>SysFacts</code> page cleanly with zero write caps to PDs or KashFS.</p>
+          </div>
+
+          <div class="app-clay-card" data-app="about" data-badge="18" data-caps="[ui-pd(send), telemetry_ro, refmon-pd]" style="cursor:pointer">
+            <div class="app-badge-top">
+              <div class="app-icon-clay" style="background:linear-gradient(135deg,#6366f1,#3b82f6)">🅰️</div>
+              <span class="mini-pill">badge=18</span>
+            </div>
+            <h4 style="margin:0 0 6px">About KashOS</h4>
+            <p style="margin:0;font-size:13px;color:var(--ink-muted)">Displays build posture (<code>research-grade, unaudited</code>), seL4 debug config notice, and live untyped totals.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIDEOS & REAL SCREENSHOT SHOWCASE -->
+    <section id="showcase">
+      <div class="container">
+        <span class="section-kicker">Real VM Captures (Zero Mockups)</span>
+        <h2 class="section-title">VirtualBox 7.2 Videos &amp; Desktop Gallery</h2>
+        <p class="section-sub">
+          Watch all 8 milestone VirtualBox / QEMU recordings (<code>R13_1.mp4</code> – <code>R13_8.mp4</code>) and click any real screenshot to inspect at full resolution.
+        </p>
+
+        <div class="theater-grid reveal">
+          <div class="video-clay-frame">
+            <video id="theaterVideo" controls preload="metadata" poster="assets/img/seabios_usb_hub.png">
+              <source src="assets/video/R13_8.mp4" type="video/mp4" />
+            </video>
+            <div id="theaterCaption" style="padding:12px 8px 4px;font-weight:700;font-size:14px">
+              R13-8 · Hybrid UEFI + SeaBIOS MBR &amp; xHCI/EHCI Hub Downstream HID (78.3 s)
+            </div>
+          </div>
+
+          <div class="playlist-scroll">
+            <button class="playlist-item active" data-src="assets/video/R13_8.mp4" data-cap="R13-8 · Hybrid UEFI + SeaBIOS MBR &amp; USB Hub HID (78.3 s)">
+              <div style="font-weight:800;font-size:13.5px">R13-8 · Hybrid BIOS &amp; USB Hub Kit</div>
+              <div style="font-size:12px;color:var(--ink-muted)">Boot -&gt; unlock -&gt; Dock apps -&gt; ps/ls -&gt; lock</div>
+            </button>
+            <button class="playlist-item" data-src="assets/video/R13_7.mp4" data-cap="R13-7 · FreeListAllocator, Ed25519 A/B &amp; Linux busybox.elf L1-L3 (73.3 s)">
+              <div style="font-weight:800;font-size:13.5px">R13-7 · Hardened Heap, A/B &amp; Linux ABI</div>
+              <div style="font-size:12px;color:var(--ink-muted)">13/13 PD allocators, MTE honest UI, busybox</div>
+            </button>
+            <button class="playlist-item" data-src="assets/video/R13_6.mp4" data-cap="R13-6 · Low-RAM 80/96 MiB Boot &amp; 600-Frame Smoothness (78.3 s)">
+              <div style="font-weight:800;font-size:13.5px">R13-6 · Sub-100 MiB RAM &amp; 60 FPS Smoothness</div>
+              <div style="font-size:12px;color:var(--ink-muted)">600x6 frametimes + 6 GOP scaling resolutions</div>
+            </button>
+            <button class="playlist-item" data-src="assets/video/R13_5.mp4" data-cap="R13-5 · Multi-User AEAD /system Zones &amp; Scripting CLI (95.5 s)">
+              <div style="font-weight:800;font-size:13.5px">R13-5 · Multi-User Isolation &amp; Scripting CLI</div>
+              <div style="font-size:12px;color:var(--ink-muted)">useradd, bob/admin denied alice, if/for shell</div>
+            </button>
+            <button class="playlist-item" data-src="assets/video/R13_4.mp4" data-cap="R13-4 · USB Airlock, Hardware Gate Revokes &amp; 0xCF9 Lockdown (62.5 s)">
+              <div style="font-weight:800;font-size:13.5px">R13-4 · USB Airlock &amp; Hardware Gates</div>
+              <div style="font-size:12px;color:var(--ink-muted)">SCSI BOT scratch, zero DHCP leaks, pmemsave 0</div>
+            </button>
+            <button class="playlist-item" data-src="assets/video/R13_3.mp4" data-cap="R13-3 · 9 Sandboxed .kapp v2 Apps &amp; Live capgraph.json (62.0 s)">
+              <div style="font-weight:800;font-size:13.5px">R13-3 · 9 Isolated .kapp Apps &amp; Hostile Tests</div>
+              <div style="font-size:12px;color:var(--ink-muted)">Click every Dock app, pixel diff &amp; RAM wipe</div>
+            </button>
+            <button class="playlist-item" data-src="assets/video/R13_2.mp4" data-cap="R13-2 · KashFS Self-Healing H-1..H-14 &amp; 200 Power-Cuts">
+              <div style="font-weight:800;font-size:13.5px">R13-2 · KashFS Hardening &amp; Private Vault</div>
+              <div style="font-size:12px;color:var(--ink-muted)">RS parity, Merkle tree, 55M fuzz iterations</div>
+            </button>
+            <button class="playlist-item" data-src="assets/video/R13_1.mp4" data-cap="R13-1 · Round 12 Fixes, Silent COM1 &amp; Duress Equalization">
+              <div style="font-weight:800;font-size:13.5px">R13-1 · Silent Release &amp; Duress Timing</div>
+              <div style="font-size:12px;color:var(--ink-muted)">0 B release serial, 54 rootserver tests</div>
+            </button>
+          </div>
+        </div>
+
+        <div style="margin-top:42px">
+          <div class="material-tabs">
+            <button class="mat-tab active" data-filter="all">All Screenshots (12)</button>
+            <button class="mat-tab" data-filter="desktop">Desktop &amp; Liquid Glass</button>
+            <button class="mat-tab" data-filter="security">Security &amp; Isolation</button>
+            <button class="mat-tab" data-filter="lowram">Low-RAM &amp; Boot</button>
+          </div>
+
+          <div class="screenshot-roll-track">
+            <div class="shot-card" data-cat="desktop">
+              <img src="assets/img/desktop_overview.png" alt="Desktop Overview" loading="lazy" />
+              <div class="shot-cap">VirtualBox Desktop &amp; Widgets</div>
+              <div class="shot-sub">Single SysClock source, Security Score (58), Dock</div>
+            </div>
+            <div class="shot-card" data-cat="desktop">
+              <img src="assets/img/settings_liquid_glass.png" alt="Settings Liquid Glass" loading="lazy" />
+              <div class="shot-cap">Settings · Appearance &amp; Liquid Glass</div>
+              <div class="shot-sub">33 live panes · isolated settings-app (badge=12)</div>
+            </div>
+            <div class="shot-card" data-cat="security">
+              <img src="assets/img/fhd_perm_prompt.png" alt="1080p Permission Prompt" loading="lazy" />
+              <div class="shot-cap">1920x1080 Refmon Permission Sheet</div>
+              <div class="shot-sub">Default-deny storage grant dialog over Files</div>
+            </div>
+            <div class="shot-card" data-cat="security">
+              <img src="assets/img/terminal_caps_ps.png" alt="Terminal ps and caps" loading="lazy" />
+              <div class="shot-cap">Live <code>ps</code> (12 PDs) &amp; <code>caps</code> Output</div>
+              <div class="shot-sub">terminal-app badge=10, EP_GW=0 verified</div>
+            </div>
+            <div class="shot-card" data-cat="security">
+              <img src="assets/img/usb_airlock.png" alt="USB Airlock" loading="lazy" />
+              <div class="shot-cap">USB Airlock &amp; Hardware Gate Run</div>
+              <div class="shot-sub">Default-deny MSC, RAM scratch ELF filter</div>
+            </div>
+            <div class="shot-card" data-cat="lowram">
+              <img src="assets/img/multiuser_cli.png" alt="Multi-User CLI" loading="lazy" />
+              <div class="shot-cap">Multi-User &amp; Scripting Shell Walk</div>
+              <div class="shot-sub">3-user AEAD zones + First-Run Admin setup</div>
+            </div>
+            <div class="shot-card" data-cat="lowram">
+              <img src="assets/img/qemu_80m_desktop.png" alt="80 MiB QEMU Desktop" loading="lazy" />
+              <div class="shot-cap">80 MiB RAM Full GUI Desktop</div>
+              <div class="shot-sub">60,416 KiB untyped · 0 2 MiB retype fails</div>
+            </div>
+            <div class="shot-card" data-cat="lowram">
+              <img src="assets/img/qemu_64m_cli.png" alt="64 MiB CLI mode" loading="lazy" />
+              <div class="shot-cap">64 MiB RAM <code>/dev/tty3</code> CLI Mode</div>
+              <div class="shot-sub">Minimal headless profile · 14,215 KiB free</div>
+            </div>
+            <div class="shot-card" data-cat="desktop">
+              <img src="assets/img/lowram_smoothness.png" alt="600-Frame Smoothness" loading="lazy" />
+              <div class="shot-cap">600-Frame Compositor Benchmark</div>
+              <div class="shot-sub">p95 &lt;= 7.197 ms on VirtualBox 7.2</div>
+            </div>
+            <div class="shot-card" data-cat="security">
+              <img src="assets/img/linux_abi_protections.png" alt="Linux ABI and Heap Protections" loading="lazy" />
+              <div class="shot-cap">Linux <code>busybox.elf</code> &amp; Heap Protections</div>
+              <div class="shot-sub">L1-L3 static musl syscalls + guard #PF trap</div>
+            </div>
+            <div class="shot-card" data-cat="lowram">
+              <img src="assets/img/seabios_usb_hub.png" alt="Hybrid SeaBIOS & USB Hub" loading="lazy" />
+              <div class="shot-cap">Hybrid SeaBIOS MBR + USB Hub HID</div>
+              <div class="shot-sub">0409:55aa &amp; 8087:0024 downstream HID routing</div>
+            </div>
+            <div class="shot-card" data-cat="security">
+              <img src="assets/img/lock_screen.png" alt="Lock Screen" loading="lazy" />
+              <div class="shot-cap">Passphrase &amp; Duress Lock Screen</div>
+              <div class="shot-sub">Empty password rejected · 0.315% equalized timing</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MEASURED BENCHMARKS -->
+    <section id="benchmarks">
+      <div class="container">
+        <span class="section-kicker">Measured Data (evidence/ui/frametimes.csv)</span>
+        <h2 class="section-title">600-Frame Compositor Latency &amp; Memory Accounting</h2>
+        <p class="section-sub">
+          Every bar below comes straight from <code>evidence/r13_6/result.json</code> (<code>3,600</code> timed frames per hypervisor; targets: <code>&lt;= 16.7 ms</code> VirtualBox, <code>&lt;= 33.0 ms</code> QEMU TCG).
+        </p>
+
+        <div class="lab-grid reveal">
+          <div class="clay-panel">
+            <h3 style="margin-top:0">VirtualBox 7.2 (<code>p95 &lt;= 16.7 ms</code> Target)</h3>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Window Drag (<code>p50=2.73ms</code>)</span><span>p95: 7.197 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="43%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Dock Magnify (<code>p50=1.95ms</code>)</span><span>p95: 5.090 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="30%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Workspace Switch (<code>p50=0.001ms</code>)</span><span>p95: 3.237 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="19%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Lock -&gt; Desktop (<code>p50=0.001ms</code>)</span><span>p95: 0.905 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="6%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Window Open / Close</span><span>p95: 0.002 / 0.001 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="2%"></div></div>
+            </div>
+          </div>
+
+          <div class="clay-panel">
+            <h3 style="margin-top:0">QEMU 9.0 TCG (<code>p95 &lt;= 33.0 ms</code> Target)</h3>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Dock Magnify (<code>p50=8.63ms</code>)</span><span>p95: 14.260 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="43%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Window Drag (<code>p50=9.309ms</code>)</span><span>p95: 13.667 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="41%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Lock -&gt; Desktop (<code>p50=0.013ms</code>)</span><span>p95: 6.376 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="19%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Workspace Switch (<code>p50=0.013ms</code>)</span><span>p95: 5.658 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="17%"></div></div>
+            </div>
+            <div class="bar-row">
+              <div class="bar-meta"><span>Window Open / Close</span><span>p95: 0.014 / 0.030 ms</span></div>
+              <div class="bar-track"><div class="bar-fill" data-width="2%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HONEST STATUS & NON-CLAIM MATRIX -->
+    <section id="honesty-matrix">
+      <div class="container">
+        <span class="section-kicker">Zero-Hype Engineering Standard</span>
+        <h2 class="section-title">Honest Capability &amp; Limitation Ledger</h2>
+        <p class="section-sub">
+          KashOS strictly forbids concealing missing drivers or simulated behavior. Every subsystem is graded strictly as <code>REAL-PROVEN</code>, <code>NOT-RUN</code>, <code>NOT-WORKING</code>, or <code>UNSUPPORTED</code>.
+        </p>
+
+        <div class="honest-table-wrap reveal">
+          <table>
+            <thead>
+              <tr>
+                <th>Subsystem / Gate</th>
+                <th>Status</th>
+                <th>Measured Reality &amp; Exact Scope</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Hybrid Boot + seL4 PDs + <code>.kapp</code> Isolation</strong></td>
+                <td><span class="badge badge-proven">REAL-PROVEN</span></td>
+                <td>9 isolated <code>.kapp</code> v2 apps, live <code>capgraph.json</code> (<code>0</code> forbidden edges), <code>9/9</code> hostile probes blocked, <code>0</code> 2 MiB heap failures across 32/32 VM RAM configs.</td>
+              </tr>
+              <tr>
+                <td><strong>KashFS Self-Healing (<code>H-1</code>..<code>H-14</code>)</strong></td>
+                <td><span class="badge badge-proven">REAL-PROVEN</span></td>
+                <td>200/200 QEMU power-cuts, <code>55.0M</code> fuzz iters (<code>0</code> crashes), <code>520 MB</code> <code>pmemsave</code> zero-hit wipe, <code>0.315%</code> duress timing parity (<code>--release</code>), <code>LBA 2040</code> rollback guard.</td>
+              </tr>
+              <tr>
+                <td><strong>Hardened Heap + Ed25519 A/B + Linux <code>L1–L3</code></strong></td>
+                <td><span class="badge badge-proven">REAL-PROVEN</span></td>
+                <td>Unified <code>FreeListAllocator</code> across 13/13 PD crates, guard <code>#PF</code> page trap, static musl &amp; <code>busybox.elf</code> execution inside isolated <code>cell-pd</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Bare-Metal PC &amp; MacBook Pro Mid-2012</strong></td>
+                <td><span class="badge badge-notrun">NOT-RUN</span></td>
+                <td>QEMU &amp; VirtualBox verified only; physical hardware testing awaits user boots and <code>HWREPORT.TXT</code> ingestion (<code>tools/parse_hwreport.py</code>).</td>
+              </tr>
+              <tr>
+                <td><strong>Debian Linux VM Cell (Nested VT-x)</strong></td>
+                <td><span class="badge badge-notrun">NOT-RUN</span></td>
+                <td>Reported as the 1 <code>NOT-RUN</code> suite in <code>tests/run_all.py</code> (nested VT-x/SVM unavailable on Windows QEMU TCG host).</td>
+              </tr>
+              <tr>
+                <td><strong>Formal seL4 Proofs &amp; External Audit</strong></td>
+                <td><span class="badge badge-unsup">UNSUPPORTED (Build)</span></td>
+                <td>Uses <code>seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration</code>; requires external cryptography &amp; patch review.</td>
+              </tr>
+              <tr>
+                <td><strong>Hardware Memory Tagging (<code>MTE</code>) on <code>x86_64</code></strong></td>
+                <td><span class="badge badge-unsup">UNSUPPORTED</span></td>
+                <td>Absent on <code>x86_64</code> silicon; UI honestly shows <code>"Not available"</code> and relies on software guard pages + redzone canaries.</td>
+              </tr>
+              <tr>
+                <td><strong>USB 1.1 UHCI/OHCI, <code>L4–L6</code> Dynamic glibc, Firefox, Audio/Cam</strong></td>
+                <td><span class="badge badge-notwork">NOT-WORKING / UNSUP</span></td>
+                <td><code>usb_pd</code> supports xHCI/EHCI only; <code>ld-linux-x86-64.so.2</code>, Firefox/Chromium, and unimplemented media stubs (<code>Music</code>, <code>Player</code>, <code>Messages</code>) stay excluded.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- RELEASE DOWNLOADS -->
+    <section id="downloads">
+      <div class="container">
+        <span class="section-kicker">GitHub Releases · v0.13.0-r13</span>
+        <h2 class="section-title">Bootable Images, Source Archive &amp; Audit Bundle</h2>
+        <p class="section-sub">
+          Flash to a USB stick safely using <code>tools/make_usb.ps1</code> or <code>tools/make_usb.sh</code> (refuses Disk 0, verifies disk model, reads back SHA-256) or boot directly in QEMU / VirtualBox.
+        </p>
+
+        <div class="dl-grid reveal">
+          <div class="dl-card">
+            <div>
+              <span class="mini-pill">160 MiB Raw Hybrid Disk</span>
+              <h3><code>kashos-uefi.img</code></h3>
+              <p style="font-size:13.5px;color:var(--ink-muted)">Unified GPT + FAT32 ESP (<code>LBA 2048</code>) + SeaBIOS MBR + KashFS (<code>LBA 262144</code>). Boots both UEFI and legacy BIOS.</p>
+            </div>
+            <a class="btn btn-clay-primary" href="https://github.com/CodeRiper/KashOS/releases/tag/v0.13.0-r13" target="_blank" rel="noopener">Download from Releases</a>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <span class="mini-pill">64 MiB Hybrid ISO</span>
+              <h3><code>kashos-hybrid.iso</code> &amp; <code>kashos-usb.img</code></h3>
+              <p style="font-size:13.5px;color:var(--ink-muted)">Optical DVD/CD boot image (<code>kashos.iso</code>) and <code>128 MiB</code> raw USB image ready for QEMU, VirtualBox, or physical USB flash.</p>
+            </div>
+            <a class="btn btn-clay-primary" href="https://github.com/CodeRiper/KashOS/releases/tag/v0.13.0-r13" target="_blank" rel="noopener">Download ISO / USB</a>
+          </div>
+
+          <div class="dl-card">
+            <div>
+              <span class="mini-pill">16.72 MB Archive + PDF</span>
+              <h3><code>source.zip</code> &amp; <code>AUDIT_REPORT.pdf</code></h3>
+              <p style="font-size:13.5px;color:var(--ink-muted)">1,087 clean source files including <code>MANIFEST.sha256</code> (1,377 entries), <code>PROVENANCE.json</code> (1,376 files), and full R13 reports.</p>
+            </div>
+            <a class="btn btn-neo" href="https://github.com/CodeRiper/KashOS/releases/tag/v0.13.0-r13" target="_blank" rel="noopener">Get Source &amp; Audit</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container" style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:14px;align-items:center">
+      <div>
+        <strong>KashOS (<code>v0.13.0-r13</code>)</strong> · Label: <code>research-grade, unaudited</code> · Built with <code>seL4 17.0.0 + local patches (debug build)</code> + Rust <code>#![no_std]</code>.
+      </div>
+      <div style="display:flex;gap:16px">
+        <a href="https://github.com/CodeRiper/KashOS" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/CodeRiper/KashOS/blob/main/NOT_WORKING.md" target="_blank" rel="noopener">NOT_WORKING.md</a>
+        <a href="https://github.com/CodeRiper/KashOS/blob/main/THREAT_MODEL.md" target="_blank" rel="noopener">THREAT_MODEL.md</a>
+        <a href="https://github.com/CodeRiper/KashOS/blob/main/UNSAFE.md" target="_blank" rel="noopener">UNSAFE.md</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <img id="lightboxImg" src="" alt="Full-resolution KashOS capture" />
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

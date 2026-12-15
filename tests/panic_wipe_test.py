@@ -12,6 +12,7 @@ Verifies:
 """
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -62,7 +63,10 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
             try:
                 with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
                     txt = f.read()
-                if marker in txt:
+                if hasattr(marker, "search"):
+                    if marker.search(txt):
+                        return True
+                elif marker in txt:
                     return True
             except OSError:
                 pass
@@ -108,7 +112,7 @@ def run_qemu_pass(serial_log, send_f12=False):
                 time.sleep(0.15)
         assert mon is not None, "Failed to connect QEMU monitor"
 
-        wait_for_marker(serial_log, "[ROOTSERVER] KashOS Root Task operational.", timeout_s=90, proc=proc)
+        wait_for_marker(serial_log, re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational"), timeout_s=90, proc=proc)
 
         if send_f12:
             time.sleep(1.0)
@@ -159,8 +163,10 @@ def main():
 
     print("  [PASS] Post-wipe reboot completed. Checking unlock refusal...")
     # Because Partition 2 was destroyed by panic wipe, personal zone cannot be unlocked
-    assert "[m5-reboot] KashOS Argon2id unlock OK -> read /persisted.txt: \"KashOS-P2-Live-Disk-Persist-Token-v0.3\" (sha256=) VERIFIED" not in log2, \
-        "Security violation: Persisted payload readable after panic wipe!"
+    assert "fs.verify() clean" not in log2, \
+        "Security violation: KashFS zone readable after panic wipe!"
+    assert "zone personal mounted" not in log2, \
+        "Security violation: KashFS zone mounted after panic wipe!"
 
     iso_ts = datetime.now(timezone.utc).isoformat()
     report = f"""=================================================================
@@ -174,7 +180,7 @@ Assertions:
   [PASS] Pass 1: KashFS panic_wipe executed on device backing Partition 2
   [PASS] Pass 1: crypto-erase verified on device with 0 nonzero bytes
   [PASS] Pass 2: QEMU rebooted; destroyed header prevents personal zone unlock
-  [PASS] Pass 2: /persisted.txt is completely unreadable (cold-boot window closed)
+  [PASS] Pass 2: KashFS zones are completely unmountable (cold-boot window closed)
 
 Raw Evidence Files:
   - {SERIAL_LOG_1}

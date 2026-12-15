@@ -66,7 +66,7 @@ endpoints = { frame_tx = "call", gw_ctl = "recv" }
 
 [pd.usb]
 elf = "usb_pd"
-prio = 240
+prio = 238
 cnode_bits = 8
 heap_2m = 1
 endpoints = { usb = "recv" }
@@ -83,7 +83,7 @@ endpoints = { input = "recv" }
 elf = "ui_pd"
 prio = 235
 cnode_bits = 10
-heap_2m = 24
+heap_2m = 2
 framebuffer = true
 endpoints = { input = "recv", ui = "recv", app_dlist = "recv" }
 

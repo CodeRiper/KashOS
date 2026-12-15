@@ -12,6 +12,7 @@ use crate::syscall::{
 };
 
 /// Executes the Phase P10 verification and IOMMU DMA protection subsystem.
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_phase_p10`.
 pub unsafe fn run_phase_p10(
     bi: &BootInfo,
     untyped_cap: usize,
@@ -66,15 +67,7 @@ pub unsafe fn run_phase_p10(
                 for _lvl in 0..levels {
                     let io_pt = *dest_slot;
                     *dest_slot += 1;
-                    if sel4_untyped_retype(
-                        untyped_cap,
-                        OBJ_X86_IO_PAGE_TABLE,
-                        0,
-                        CAP_INIT_THREAD_CNODE,
-                        io_pt,
-                        1,
-                        ipc,
-                    ).is_ok() {
+                    if crate::meminfo::alloc_paging_struct(OBJ_X86_IO_PAGE_TABLE, io_pt, ipc).is_ok() {
                         if sel4_x86_io_page_table_map(io_pt, dev_iospace, dma_iova_base, ipc).is_ok() {
                             pt_mapped += 1;
                         }
@@ -89,15 +82,7 @@ pub unsafe fn run_phase_p10(
                 // 3. Retype a 4 KiB frame for driver DMA and map it into the IOSpace window
                 let dma_frame = *dest_slot;
                 *dest_slot += 1;
-                if sel4_untyped_retype(
-                    untyped_cap,
-                    OBJ_X86_4K,
-                    0,
-                    CAP_INIT_THREAD_CNODE,
-                    dma_frame,
-                    1,
-                    ipc,
-                ).is_ok() {
+                if crate::meminfo::alloc_4k(dma_frame, crate::meminfo::MemCategory::DmaPools, ipc).is_ok() {
                     let map_io_res = sel4_x86_page_map_io(
                         dma_frame,
                         dev_iospace,

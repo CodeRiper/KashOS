@@ -11,7 +11,7 @@ Every mechanism lists its concrete test verification script and status strictly 
 | GrapheneOS Feature | KashOS Mechanism | Verification Test | Status | Evidence / Note |
 |---|---|---|---|---|
 | **Storage Scopes** | Scoped virtual directory isolation via `kash-perm` and KashFS per-cell encrypted zones. Apps see only designated directories (`/personal/notes`). | `tests/capsule_test.py` | REAL-PROVEN | `evidence/g/capsule_report.txt` |
-| **Per-App Network Toggle** | Settings UI Network switch wires to `policy-pd` and `gateway-pd`. Default-deny egress; blocked at syscall/IPC reference monitor. | `tests/permission_enforcement_test.py` | REAL-PROVEN | `evidence/g/perm_enforcement.log` |
+| **Per-App Network Toggle** | Settings UI Network switch wires to `policy-pd` and `gateway-pd`. Default-deny egress; blocked at syscall/IPC reference monitor. | `tests/vbox_ui_walk.py` | REAL-PROVEN | `evidence/vbox/SUMMARY.md` |
 | **Sensor Kill Switches** | Global and per-app hardware toggles for Camera, Microphone, Motion, and Location in Settings. Mediator cuts data feeds instantly. | `tests/pg_settings_panes_test.py` | REAL-PROVEN | `evidence/g/settings_panes.log` |
 | **USB Port Control & Anti-BadUSB** | `usb-pd` default-deny HID allowlist, rapid keystroke flood suppression (rubber-ducky guard), and USB panic tokens. | `tests/usb_test.py` | REAL-PROVEN | `evidence/e/usb_report.txt` |
 | **Auto-Reboot / Auto-Lockout** | Configurable timer in Settings triggers `Fs::panic_wipe` and resets system after idle timeout, clearing DRAM remanence window. | `tests/anti_forensics.py` | REAL-PROVEN | `evidence/b/physical_security_serial.log` |

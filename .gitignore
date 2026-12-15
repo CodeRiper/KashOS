@@ -20,12 +20,22 @@ build-sel4-eval-mcs/*
 build-sel4-eval-vtx/*
 !build-sel4-eval-vtx/kernel.elf
 
-# Large disk images and virtual machines
+# Large disk images, packages, and ephemeral captures
 *.vdi
 *.img
 *.iso
 *.bin
+*.ppm
+*.webm
+*.tar.gz
 source.zip
+evidence.zip
+REPORT_PACKAGE/
+scratch/
+tests/qemu_debug.log
+evidence/**/qemu_debug.log
+evidence/**/*.pcap
+evidence/p12/
 
 # Python caches
 __pycache__/

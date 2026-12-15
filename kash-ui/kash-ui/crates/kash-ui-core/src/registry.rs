@@ -58,7 +58,7 @@ const META: [(&str, &str, &str, Icon, u32); NPERM] = [
     ("Notifications", "Show alerts and badges", "send you notifications", Icon::Bell, 0xFF453A),
     ("Administrator", "Run with elevated privileges", "run with administrator privileges", Icon::Shield, 0xFF453A),
     ("Launch Programs", "Start other processes", "launch other programs", Icon::Terminal, 0x30D158),
-    ("Network", "Reach the internet through the Anonymity Gateway", "connect to the internet", Icon::Globe, 0x0A84FF),
+    ("Network", "Reach the internet through the Network Gateway", "connect to the internet", Icon::Globe, 0x0A84FF),
     ("Local Network", "Find devices on your local network", "find and connect to devices on your local network", Icon::Network, 0x0A84FF),
     ("Raw Sockets", "Craft and sniff packets", "open raw network sockets", Icon::Radar, 0xFF9F0A),
     ("Direct Memory Access", "Bus-master DMA (IOMMU-mapped)", "use direct memory access", Icon::Chip, 0xFF9F0A),
@@ -159,6 +159,10 @@ pub struct Registry {
     pub active: Vec<Usage>,
     /// Most recent uses, newest first: (unix seconds, app index, capability).
     pub history: Vec<(i64, usize, Perm)>,
+    /// Pending permission updates waiting to be pushed to refmon/policy-pd via IPC.
+    pub pending_sync: Vec<(usize, Perm, PS, i64)>,
+    /// Live permission decisions evaluated by refmon at runtime.
+    pub runtime_decisions: Vec<crate::backend::PermDecision>,
     pub rev: u32,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -181,18 +185,15 @@ impl Registry {
         use AppClass::*; use Perm::*; use PS::*;
         let ks = "KashOS";
         let apps = alloc::vec![
-            e("Files", Gui, Some(AppKind::Files), "27.0", 18_400_000, ks, true, true, "Oct 9", "Browse and organise files", &[(Files, Allow), (FullDisk, Ask), (AppMgmt, Ask), (Usb, Allow)]),
+            e("Files", Gui, Some(AppKind::Files), "27.0", 18_400_000, ks, true, true, "Oct 9", "Browse and organise files", &[(Files, Allow), (FullDisk, Allow), (AppMgmt, Allow), (Usb, Allow)]),
             e("System Settings", Gui, Some(AppKind::Settings), "27.0", 42_100_000, ks, true, true, "Oct 9", "Configure KashOS", &[(AppMgmt, Allow), (Accessibility, Allow), (Location, Allow), (Bluetooth, Allow), (Network, Allow), (Usb, Allow), (FullDisk, Allow)]),
-            e("Terminal", Gui, Some(AppKind::Terminal), "27.0", 9_800_000, ks, true, true, "Oct 9", "Command line for the Phantom kernel", &[(FullDisk, Ask), (Files, Allow), (Network, Allow), (Automation, Ask), (Accessibility, Ask), (AppMgmt, Deny), (Spawn, Allow), (Clipboard, Allow)]),
-            e("Browser", Gui, Some(AppKind::Browser), "27.0", 128_000_000, ks, true, true, "Oct 9", "Anonymity-gateway web browser", &[(Camera, Ask), (Microphone, Ask), (Location, Ask), (Sensors, Ask), (Clipboard, Ask), (Network, Allow), (LocalNet, Ask), (Notifications, Ask), (Files, Allow), (Screen, Deny), (Keys, Ask)]),
-            e("Notes", Gui, Some(AppKind::Notes), "27.0", 14_200_000, ks, true, true, "Oct 9", "Quick notes", &[(Files, Allow), (Photos, Ask), (Notifications, Allow), (Clipboard, Allow)]),
+            e("Terminal", Gui, Some(AppKind::Terminal), "27.0", 9_800_000, ks, true, true, "Oct 9", "Command line for the Phantom kernel", &[(FullDisk, Allow), (Files, Allow), (Network, Allow), (Automation, Allow), (Accessibility, Allow), (AppMgmt, Deny), (Spawn, Allow), (Clipboard, Allow)]),
+            e("Browser", Gui, Some(AppKind::Browser), "27.0", 128_000_000, ks, true, true, "Oct 9", "KashOS web browser", &[(Camera, Ask), (Microphone, Ask), (Location, Ask), (Sensors, Ask), (Clipboard, Ask), (Network, Allow), (LocalNet, Ask), (Notifications, Ask), (Files, Allow), (Screen, Deny), (Keys, Ask)]),
+            e("Notes", Gui, Some(AppKind::Notes), "27.0", 14_200_000, ks, true, true, "Oct 9", "Quick notes", &[(Files, Allow), (Photos, Allow), (Notifications, Allow), (Clipboard, Allow)]),
             e("Photos", Gui, Some(AppKind::Photos), "27.0", 61_000_000, ks, true, true, "Oct 9", "Your photo library", &[(Photos, Allow), (Camera, Ask), (Location, Ask), (Sensors, Ask), (Files, Allow), (Network, Allow), (Clipboard, Ask)]),
-            e("Music", Gui, Some(AppKind::Music), "27.0", 54_000_000, ks, true, true, "Oct 9", "Play your music", &[(Microphone, Ask), (Network, Allow), (Bluetooth, Allow), (Notifications, Allow), (Files, Allow)]),
-            e("Videos", Gui, Some(AppKind::Player), "27.0", 18_000_000, ks, true, true, "Nov 2", "Watch videos from your folders", &[(Files, Allow), (Notifications, Ask)]),
-            e("Messages", Gui, Some(AppKind::Messages), "27.0", 22_000_000, ks, true, true, "Oct 9", "Chat over the Anonymity Gateway", &[(Contacts, Allow), (Notifications, Allow), (Camera, Ask), (Microphone, Ask), (Network, Allow), (Photos, Ask), (Location, Ask), (Clipboard, Allow), (Sensors, Ask)]),
-            e("Activity Monitor", Gui, Some(AppKind::ActivityMonitor), "27.0", 11_600_000, ks, true, true, "Oct 12", "Processes, memory and capabilities", &[(Accessibility, Allow), (AppMgmt, Allow), (FullDisk, Ask), (Network, Allow)]),
+            e("Activity Monitor", Gui, Some(AppKind::ActivityMonitor), "27.0", 11_600_000, ks, true, true, "Oct 12", "Processes, memory and capabilities", &[(Accessibility, Allow), (AppMgmt, Allow), (FullDisk, Allow), (Network, Allow)]),
             e("Calculator", Gui, Some(AppKind::Calculator), "27.0", 3_900_000, ks, true, true, "Oct 12", "Everyday maths", &[]),
-            e("Install KashOS", Gui, Some(AppKind::Installer), "27.0", 8_500_000, ks, true, true, "Oct 12", "Deploy KashOS onto bare-metal hardware", &[(FullDisk, Allow), (Storage, Allow), (Admin, Allow)]),
+            e("About KashOS", Gui, Some(AppKind::About), "27.0", 2_400_000, ks, true, true, "Oct 12", "System information and hardware proofs", &[]),
             // ── CLI tools ──
             e("ssh", Cli, None, "9.8", 2_400_000, "KashOS", true, true, "Oct 3", "Secure shell client", &[(Network, Allow), (Files, Ask), (Keys, Ask), (Spawn, Allow)]),
             e("curl", Cli, None, "8.9", 1_100_000, "KashOS", true, true, "Oct 3", "Transfer data over URLs", &[(Network, Allow), (Files, Allow)]),
@@ -218,7 +219,7 @@ impl Registry {
             Download { name: String::from("wordlists.zip"), kind: FileKind::Archive, size: 1_400_000_000, date: String::from("Sep 28") },
             Download { name: String::from("kali-nethunter.iso"), kind: FileKind::Iso, size: 3_800_000_000, date: String::from("Sep 5") },
         ];
-        Registry { apps, app_policy: 1, driver_policy: 1, accessories: 1, lockdown: false, log: Vec::new(), pending: Vec::new(), downloads, dl_active: None, kill: [false; NPERM], active: Vec::new(), history: Vec::new(), rev: 1 }
+        Registry { apps, app_policy: 1, driver_policy: 1, accessories: 1, lockdown: false, log: Vec::new(), pending: Vec::new(), downloads, dl_active: None, kill: [false; NPERM], active: Vec::new(), history: Vec::new(), pending_sync: Vec::new(), runtime_decisions: Vec::new(), rev: 1 }
     }
 
     pub fn of_class(&self, c: AppClass) -> Vec<usize> { (0..self.apps.len()).filter(|i| self.apps[*i].class == c).collect() }
@@ -236,6 +237,19 @@ impl Registry {
         (a, k, d)
     }
     pub fn totals(&self) -> (usize, usize, usize) { let (mut a, mut k, mut d) = (0, 0, 0); for c in AppClass::ALL { let (x, y, z) = self.class_counts(c); a += x; k += y; d += z; } (a, k, d) }
+    /// Runtime refmon decision counts (who asked what, allow/ask/deny, when).
+    pub fn runtime_totals(&self) -> (usize, usize, usize) {
+        let (mut a, mut k, mut d) = (0, 0, 0);
+        for dec in &self.runtime_decisions {
+            match dec.state {
+                PS::Allow => a += 1,
+                PS::Ask => k += 1,
+                PS::Deny => d += 1,
+                PS::NA => {}
+            }
+        }
+        (a, k, d)
+    }
 
     /// Unsigned software is blocked when the matching policy only allows signed code.
     pub fn blocked(&self, i: usize) -> bool {
@@ -264,6 +278,21 @@ impl Registry {
         self.apps[i].perms[p.idx()] = s;
         let msg = match s { PS::Allow => format!("Allowed {} for {}", p.name(), self.apps[i].name), PS::Deny => format!("Denied {} for {}", p.name(), self.apps[i].name), _ => format!("{} will ask for {}", self.apps[i].name, p.name()) };
         self.push_log(now, msg, s);
+        self.pending_sync.push((i, p, s, now));
+        let app_name = self.apps[i].name.clone();
+        if let Some(existing) = self.runtime_decisions.iter_mut().find(|d| d.app == app_name && d.perm == p) {
+            existing.state = s;
+            existing.ts_unix = now;
+        } else {
+            self.runtime_decisions.insert(0, crate::backend::PermDecision {
+                app: app_name,
+                perm: p,
+                state: s,
+                ts_unix: now,
+                enforced_by_refmon: false,
+            });
+            self.runtime_decisions.truncate(64);
+        }
         self.rev += 1;
     }
     pub fn set_perm_all(&mut self, p: Perm, s: PS, now: i64) { for i in self.for_perm(p) { self.set(i, p, s, now); } }
@@ -283,6 +312,8 @@ impl Registry {
             if self.apps[i].prompted { return; }
             self.apps[i].prompted = true;
             if self.blocked(i) { return; }
+            // System apps and core utilities never prompt on launch
+            if self.apps[i].system || matches!(k, AppKind::Terminal | AppKind::Installer | AppKind::Files | AppKind::Settings | AppKind::ActivityMonitor | AppKind::Calculator | AppKind::About) { return; }
             // a browser asks when a page actually needs something, not when it opens
             if k == AppKind::Browser { return; }
             for p in ALL_PERMS { if self.apps[i].perms[p.idx()] == PS::Ask { self.pending.push((i, p)); break; } }

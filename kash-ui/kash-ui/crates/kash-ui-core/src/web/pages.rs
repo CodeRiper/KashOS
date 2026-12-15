@@ -46,8 +46,8 @@ fn act(path: &str) -> String { format!("kash://action/{}", path) }
 fn act_u(path: &str, u: &str) -> String { format!("kash://action/{}?u={}", path, percent_encode(u, false)) }
 fn on_off(b: bool) -> &'static str { if b { "On" } else { "Off" } }
 
-/// Local day number, hour and minute — the same fixed UTC+5:30 the shell clock uses (`menubar::civil(.., 330)`).
-fn day_time(t: i64) -> (i64, i64, i64) { let l = t + 330 * 60; let d = l.div_euclid(86_400); let s = l.rem_euclid(86_400); (d, s / 3600, (s % 3600) / 60) }
+/// Local day number, hour and minute in UTC (`menubar::civil(.., 0)`).
+fn day_time(t: i64) -> (i64, i64, i64) { let d = t.div_euclid(86_400); let s = t.rem_euclid(86_400); (d, s / 3600, (s % 3600) / 60) }
 fn day_label(d: i64, today: i64) -> String { match today - d { 0 => String::from("Today"), 1 => String::from("Yesterday"), n if n > 1 => format!("{} days ago", n), _ => String::from("Later") } }
 
 fn host_of(url: &str) -> String { Url::parse(url).map(|u| u.host).unwrap_or_default() }

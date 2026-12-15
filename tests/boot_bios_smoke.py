@@ -121,7 +121,7 @@ def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=80):
 
     # Check root task emissions
     root_assertions = [
-        "[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).",
+        re.compile(r"\[ROOTSERVER\]\s+Protection domain: Ring 3 Root Server \(CPL=3\)"),
         "[refmon-ipc] personal-cell (badge=3) ping -> ALLOWED",
         "[refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED",
         "[refmon-pd] REJECTED forged UI Gesture from non-UI cell badge=4",
@@ -131,14 +131,16 @@ def run_bios_boot_test(cpu="Nehalem", smp=1, mem="512", timeout_sec=80):
         "[audit-ipc] refmon-pd SHA-256 chain (events=14, head=",
         "[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS",
         "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS",
-        "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch."
+        re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational\. Dropping to event dispatch"),
     ]
 
-    for line in root_assertions:
-        if line in final_output:
-            print(f"ASSERTION SUCCESS: Rust root task emitted '{line}'")
+    for item in root_assertions:
+        matched = bool(item.search(final_output)) if hasattr(item, "search") else item in final_output
+        lbl = item.pattern if hasattr(item, "pattern") else item
+        if matched:
+            print(f"ASSERTION SUCCESS: Rust root task emitted '{lbl}'")
         else:
-            print(f"ASSERTION FAILURE: Missing root task emission '{line}'")
+            print(f"ASSERTION FAILURE: Missing root task emission '{lbl}'")
             sys.exit(1)
 
     print(f"\n✓ BIOS BOOT TEST PASSED for CPU={cpu}, SMP={smp}, RAM={mem}MB!")

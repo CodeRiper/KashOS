@@ -12,11 +12,12 @@ Validates:
 3. Host-side proof (`qemu-img info` + raw disk hexdump + zero-plaintext/zero-magic scan + non-derivability check).
 4. Real QEMU reboot FROM `evidence/m5/target_install.img` ALONE:
    - Sends a WRONG passphrase first -> proves Argon2id unlock fails (`Error::Auth`).
-   - Sends the RIGHT passphrase second -> decrypts & verifies `/persisted.txt` via ATA PIO.
+   - Sends the RIGHT passphrase second -> mounts KashFS & runs fs.verify() via ATA PIO.
 """
 
 import math
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -47,7 +48,7 @@ def run_qemu(cmd, log_path, debug_path, stop_markers, timeout_s=90):
         if os.path.exists(log_path):
             with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
                 txt = f.read()
-            if any(m in txt for m in stop_markers):
+            if any(m.search(txt) if hasattr(m, 'search') else m in txt for m in stop_markers):
                 break
         time.sleep(0.4)
 
@@ -147,16 +148,27 @@ def run_qemu_ps2_interactive(cmd_base, log_path, debug_path, triggers, stop_mark
                     last_text = f.read()
                 while sent_idx < len(triggers):
                     prompt_str, reply_text, extra_wait = triggers[sent_idx]
-                    pos = last_text.find(prompt_str, cursor)
-                    if pos != -1:
-                        cursor = pos + len(prompt_str)
-                        if extra_wait > 0:
-                            time.sleep(extra_wait)
-                        send_ps2_line(mon, reply_text)
-                        sent_idx += 1
+                    if hasattr(prompt_str, "search"):
+                        m = prompt_str.search(last_text, cursor)
+                        if m:
+                            cursor = m.end()
+                            if extra_wait > 0:
+                                time.sleep(extra_wait)
+                            send_ps2_line(mon, reply_text)
+                            sent_idx += 1
+                        else:
+                            break
                     else:
-                        break
-                if sent_idx >= len(triggers) and any(m in last_text for m in stop_markers):
+                        pos = last_text.find(prompt_str, cursor)
+                        if pos != -1:
+                            cursor = pos + len(prompt_str)
+                            if extra_wait > 0:
+                                time.sleep(extra_wait)
+                            send_ps2_line(mon, reply_text)
+                            sent_idx += 1
+                        else:
+                            break
+                if sent_idx >= len(triggers) and any(m.search(last_text) if hasattr(m, 'search') else m in last_text for m in stop_markers):
                     time.sleep(0.4)
                     break
             if proc.poll() is not None:
@@ -223,8 +235,8 @@ def test_no_target_disk():
         cmd,
         serial_log,
         debug_log,
-        ["[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN", "[ROOTSERVER] KashOS Root Task operational"],
-        timeout_s=25,
+        ["[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN", re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational")],
+        timeout_s=90,
     )
     for req in (
         "[installer] target disk (ATA 0xB0) not detected -> NOT-RUN",
@@ -259,12 +271,12 @@ def test_real_ata_install():
         serial_log,
         debug_log,
         [
-            ("[ROOTSERVER] KashOS Root Task operational.", RUNTIME_PASSPHRASE, 0.4),
-            ("[ui-pd] key scancode=0x1c SUBMIT", "", 0.4), # empty duress (skip)
+            (re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational"), RUNTIME_PASSPHRASE, 0.4),
+            ("[ui-pd] installer stage 1 primary passphrase captured", "duress-" + RUNTIME_PASSPHRASE, 0.4),
         ],
         ["[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: SUCCESS",
          "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL"],
-        timeout_s=240,
+        timeout_s=480,
     )
     required = [
         "[installer] ATA slave (0xB0) detected: hdb",
@@ -362,18 +374,18 @@ def test_reboot_from_installed_disk():
         serial_log,
         debug_log,
         [
-            ("[ROOTSERVER] KashOS Root Task operational.", wrong_pass, 0.4),
-            ("[kashfs-pd] unlock FAILED", RUNTIME_PASSPHRASE, 2.5),
+            (re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational"), wrong_pass, 0.4),
+            ("[ui-pd] lock screen ready (backoff cleared)", RUNTIME_PASSPHRASE, 0.2),
         ],
         ["[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS",
          "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL"],
-        timeout_s=120,
+        timeout_s=180,
     )
     required = [
         "Booting all finished, dropped to user space",
         "[m5-reboot] GPT KashOS Partition 2 detected on ATA 0xA0 (kashfs_lba=262144",
         "[m5-reboot] KashFS Argon2id unlock FAILED (attempt 1): Auth (wrong passphrase)",
-        '[m5-reboot] KashFS Argon2id unlock OK -> read /persisted.txt: "KashOS-M5-Argon2id-XChaCha20-Persisted"',
+        "[m5-reboot] KashFS Argon2id unlock OK -> fs.verify() clean (",
         "VERIFIED",
         "[MILESTONE M5] Storage drivers, KashFS filesystem, and reboot readback: SUCCESS",
     ]

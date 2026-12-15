@@ -33,51 +33,59 @@ static mut COM1_IOPORT_CAP: usize = 0;
 /// Register the dedicated COM1 IOPort capability (ports 0x3F8..=0x3FF)
 /// so that user-visible output is emitted directly to hardware COM1 UART
 /// without relying on seL4 debug syscalls (required for release builds).
+#[cfg(feature = "selftest")]
 pub fn register_com1_ioport(cap: usize) {
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
     unsafe {
         COM1_IOPORT_CAP = cap;
     }
 }
 
+#[cfg(not(feature = "selftest"))]
+pub fn register_com1_ioport(_cap: usize) {}
+
 pub fn has_com1_ioport() -> bool {
-    unsafe { COM1_IOPORT_CAP != 0 }
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
+    cfg!(feature = "selftest") && unsafe { COM1_IOPORT_CAP != 0 }
 }
 
-/// Emit a single character to the serial console.
+/// Emit a single character to the serial console (compiled out in release builds).
 #[inline(never)]
 pub fn putc(c: u8) {
-    if c == b'\n' {
-        putc(b'\r');
+    #[cfg(not(feature = "selftest"))]
+    {
+        let _ = c;
     }
-    unsafe {
-        if COM1_IOPORT_CAP != 0 {
-            // Write directly to COM1 Data Register (0x3F8) via seL4 IOPort capability
-            let _ = crate::syscall::sel4_x86_ioport_out8(COM1_IOPORT_CAP, 0x3F8, c);
-            return;
+    #[cfg(feature = "selftest")]
+    {
+        if c == b'\n' {
+            putc(b'\r');
         }
-        // Fallback to seL4 debug put-char if available (debug kernel build)
-        // SAFETY: seL4_SysDebugPutChar (-9) is an official seL4 debug syscall.
-        // rsp is saved to CONSOLE_SAVED_RSP using rip-relative addressing and r11.
-        // seL4 clears rsp on sysretq; we restore rsp from CONSOLE_SAVED_RSP.
-        // All scratch registers clobbered by syscall/sysret are declared to rustc.
-        // Callee-saved registers (rbx, rbp, r12-r15) are strictly preserved.
-        core::arch::asm!(
-            "lea r11, [rip + CONSOLE_SAVED_RSP]",
-            "mov [r11], rsp",
-            "syscall",
-            "lea r11, [rip + CONSOLE_SAVED_RSP]",
-            "mov rsp, [r11]",
-            inout("rdx") -9isize => _,
-            inout("rdi") c as usize => _,
-            out("rax") _,
-            out("rcx") _,
-            out("rsi") _,
-            out("r8")  _,
-            out("r9")  _,
-            out("r10") _,
-            out("r11") _,
-            options(nostack),
-        );
+        // SAFETY: seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12.
+        unsafe {
+            if COM1_IOPORT_CAP != 0 {
+                // Write directly to COM1 Data Register (0x3F8) via seL4 IOPort capability
+                let _ = crate::syscall::sel4_x86_ioport_out8(COM1_IOPORT_CAP, 0x3F8, c);
+                return;
+            }
+            core::arch::asm!(
+                "lea r11, [rip + CONSOLE_SAVED_RSP]",
+                "mov [r11], rsp",
+                "syscall",
+                "lea r11, [rip + CONSOLE_SAVED_RSP]",
+                "mov rsp, [r11]",
+                inout("rdx") -9isize => _,
+                inout("rdi") c as usize => _,
+                out("rax") _,
+                out("rcx") _,
+                out("rsi") _,
+                out("r8")  _,
+                out("r9")  _,
+                out("r10") _,
+                out("r11") _,
+                options(nostack),
+            );
+        }
     }
 }
 
@@ -116,6 +124,39 @@ pub fn println_locked(args: fmt::Arguments<'_>) {
     putc(b'\n');
 }
 
+#[cfg(feature = "selftest")]
+#[macro_export]
+macro_rules! klog {
+    () => {
+        $crate::console::println_locked(core::format_args!(""));
+    };
+    ($($arg:tt)*) => {{
+        $crate::console::println_locked(core::format_args!($($arg)*));
+    }};
+}
+
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! klog {
+    () => {{}};
+    ($($arg:tt)*) => {{}};
+}
+
+#[cfg(feature = "selftest")]
+#[macro_export]
+macro_rules! eprintln {
+    ($($arg:tt)*) => {{
+        $crate::console::println_locked(core::format_args!($($arg)*));
+    }};
+}
+
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! eprintln {
+    ($($arg:tt)*) => {{}};
+}
+
+#[cfg(feature = "selftest")]
 #[macro_export]
 macro_rules! print {
     ($($arg:tt)*) => {{
@@ -123,6 +164,13 @@ macro_rules! print {
     }};
 }
 
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! print {
+    ($($arg:tt)*) => {{}};
+}
+
+#[cfg(feature = "selftest")]
 #[macro_export]
 macro_rules! println {
     () => {
@@ -131,4 +179,11 @@ macro_rules! println {
     ($($arg:tt)*) => {{
         $crate::console::println_locked(core::format_args!($($arg)*));
     }};
+}
+
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! println {
+    () => {{}};
+    ($($arg:tt)*) => {{}};
 }

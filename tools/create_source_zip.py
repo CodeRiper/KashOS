@@ -23,7 +23,7 @@ def create_source_zip(full=False):
         total_files = 0
         total_uncompressed_bytes = 0
 
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9, strict_timestamps=False) as zf:
             for root, dirs, files in os.walk(root_dir):
                 dirs[:] = [d for d in dirs if d not in excluded_dirs]
                 for file in sorted(files):
@@ -54,9 +54,11 @@ def create_source_zip(full=False):
             "__pycache__",
             ".idea",
             ".vscode",
-            "build-sel4-test",
             "esp",
             "assets",
+            "build",
+            "out",
+            "REPORT_PACKAGE",
         }
         # Exact duplicates or superseded historical phase logs excluded to minimize tokens/bytes
         excluded_rel_files = {
@@ -66,8 +68,23 @@ def create_source_zip(full=False):
             "kash-ui (2)/kash-ui/KASH_UI_INTEGRATION_PROMPT.md",
             "tests/test_q35_serial.log",
             "tests/qemu_milestone_a_debug.log",
+            "tests/qemu_debug.log",
+            "tests/qemu_bios_debug.log",
+            "tests/uefi_debug.log",
+            "seL4-manual-17.0.0.pdf",
+            "KashOS_Technical_Audit_Report.pdf",
+            "kashos_technical_audit.html",
         }
-        excluded_prefixes = ()
+        excluded_prefixes = (
+            "prompt_round",
+            "round12_prompt",
+            "round13_prompt",
+            "temp_crop",
+            "test_screen",
+            "vbox_",
+            "test_",
+            "qemu_",
+        )
         keep_serial_logs = {
             "tests/qemu_serial.log",
             "tests/qemu_bios_serial.log",
@@ -109,11 +126,11 @@ def create_source_zip(full=False):
         total_files = 0
         total_uncompressed_bytes = 0
 
-        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9, strict_timestamps=False) as zf:
             for root, dirs, files in os.walk(root_dir):
                 rel_root = os.path.relpath(root, root_dir).replace(os.sep, "/")
                 if rel_root == ".":
-                    dirs[:] = [d for d in dirs if d not in excluded_dirs]
+                    dirs[:] = [d for d in dirs if d not in excluded_dirs and not d.startswith("build-sel4-")]
                 elif rel_root == "seL4-17.0.0" or rel_root.startswith("seL4-17.0.0/"):
                     dirs[:] = [
                         d
@@ -121,7 +138,7 @@ def create_source_zip(full=False):
                         if any(k.startswith(f"{rel_root}/{d}/") for k in sel4_keep_rel)
                     ]
                 else:
-                    dirs[:] = [d for d in dirs if d not in excluded_dirs]
+                    dirs[:] = [d for d in dirs if d not in excluded_dirs and not d.startswith("build-sel4-")]
 
                 for file in sorted(files):
                     abs_file = os.path.join(root, file)
@@ -130,13 +147,26 @@ def create_source_zip(full=False):
                     rel_file = os.path.relpath(abs_file, root_dir)
                     rel_norm = rel_file.replace(os.sep, "/")
 
-                    if rel_norm in excluded_rel_files or rel_norm.startswith(excluded_prefixes):
+                    if rel_root == "." and (file.endswith(".log") or file.endswith(".ppm")):
+                        continue
+                    if rel_norm in excluded_rel_files or (rel_root == "." and any(file.startswith(p) for p in excluded_prefixes)):
                         continue
                     if rel_norm.startswith("seL4-17.0.0/") and rel_norm not in sel4_keep_rel:
                         continue
                     ext = os.path.splitext(file)[1].lower()
-                    if ext in {".img", ".iso", ".vdi", ".bin", ".ppm"}:
+                    if ext in {".img", ".iso", ".vdi", ".bin", ".ppm", ".webm", ".mp4"}:
                         continue
+                    if rel_norm.startswith("evidence/p12/matrix/") and rel_norm.endswith("_debug.log"):
+                        continue
+                    if ext == ".png" and rel_norm.startswith("evidence/"):
+                        keep_r13_png = (
+                            rel_norm.startswith("evidence/r13_")
+                            or rel_norm.startswith("evidence/video/r13_")
+                            or rel_norm.startswith("evidence/ui/scale_")
+                            or rel_norm.startswith("evidence/H-")
+                        )
+                        if not keep_r13_png:
+                            continue
                     include = False
                     if rel_norm in keep_serial_logs:
                         include = True

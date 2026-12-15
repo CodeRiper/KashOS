@@ -53,7 +53,7 @@ def run_profile(cpu_flag, log_name):
         while time.time() - t0 < 90.0:
             if os.path.exists(serial_log):
                 txt = open(serial_log, "r", encoding="utf-8", errors="ignore").read()
-                if "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch." in txt:
+                if re.search(r"\[ROOTSERVER\]\s+KashOS Root Task operational", txt):
                     break
             if proc.poll() is not None:
                 break
@@ -68,7 +68,7 @@ def run_profile(cpu_flag, log_name):
         if os.path.exists(serial_log):
             txt = open(serial_log, "r", encoding="utf-8", errors="ignore").read()
 
-    assert "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch." in txt, (
+    assert re.search(r"\[ROOTSERVER\]\s+KashOS Root Task operational", txt), (
         f"Boot did not finish for -cpu {cpu_flag}. Tail:\n{txt[-1800:]}"
     )
     return parse_measurements(cpu_flag, txt)

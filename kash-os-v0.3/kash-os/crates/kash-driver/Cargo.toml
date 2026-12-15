@@ -6,6 +6,9 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+no-usb-sanitizer = []
+
 [dependencies]
 kash-abi = { path = "../kash-abi" }
 kash-policy = { path = "../kash-policy" }

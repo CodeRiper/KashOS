@@ -23,12 +23,21 @@ DIST_DIR = os.path.join(ROOT_DIR, "dist")
 os.makedirs(DIST_DIR, exist_ok=True)
 
 ISO_PATH = os.path.join(DIST_DIR, "kashos.iso")
+ISO_SELFTEST_PATH = os.path.join(DIST_DIR, "kashos-selftest.iso")
 IMG_PATH = os.path.join(DIST_DIR, "kashos.img")
 SBOM_PATH = os.path.join(DIST_DIR, "SBOM.json")
 
 BOOTX64_EFI = os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "BOOTX64.EFI")
-KERNEL_ELF = os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "kernel.elf")
-ROOTSERVER_ELF = os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "rootserver.elf")
+BOOTX64_RELEASE_EFI = os.path.join(ROOT_DIR, "build-sel4-test", "BOOTX64-release.efi")
+BOOTX64_REL = BOOTX64_RELEASE_EFI if os.path.exists(BOOTX64_RELEASE_EFI) else BOOTX64_EFI
+KERNEL_DEBUG_ELF = os.path.join(ROOT_DIR, "build-sel4-debug", "kernel.elf")
+KERNEL_RELEASE_ELF = os.path.join(ROOT_DIR, "build-sel4-release", "kernel.elf")
+ROOTSERVER_SELFTEST_ELF = os.path.join(ROOT_DIR, "build-sel4-test", "rootserver-selftest.elf")
+ROOTSERVER_RELEASE_ELF = os.path.join(ROOT_DIR, "build-sel4-test", "rootserver-release.elf")
+
+# Defaults for legacy callers
+KERNEL_ELF = KERNEL_RELEASE_ELF if os.path.exists(KERNEL_RELEASE_ELF) else os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "kernel.elf")
+ROOTSERVER_ELF = ROOTSERVER_RELEASE_ELF if os.path.exists(ROOTSERVER_RELEASE_ELF) else os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "rootserver.elf")
 
 
 def compute_sha256(path):
@@ -46,30 +55,31 @@ def compute_buffer_sha256(buf):
     return hashlib.sha256(buf).hexdigest()
 
 
-def build_raw_usb_img():
-    print("[1/3] Building dist/kashos.img (Raw USB Disk with Hybrid MBR + GPT)...")
+def build_raw_usb_img(out_path=IMG_PATH, kernel_p=KERNEL_ELF, rootsrv_p=ROOTSERVER_ELF, bootx64_p=BOOTX64_REL):
+    print(f"[1/4] Building {out_path} (Raw USB Disk with Hybrid MBR + GPT)...")
     # Generates 160 MB raw disk image with GPT + Partition 1 (ESP) + Partition 2 (KashFS)
     create_fat32_esp_image(
-        BOOTX64_EFI,
-        IMG_PATH,
+        bootx64_p,
+        out_path,
         total_size_mb=160,
-        kernel_path=KERNEL_ELF,
-        rootsrv_path=ROOTSERVER_ELF,
+        kernel_path=kernel_p,
+        rootsrv_path=rootsrv_p,
         raw_fat_only=False,
     )
-    print(f"  -> Generated {IMG_PATH} ({os.path.getsize(IMG_PATH)} bytes)")
+    print(f"  -> Generated {out_path} ({os.path.getsize(out_path)} bytes)")
 
 
-def build_hybrid_iso():
-    print("[2/3] Building dist/kashos.iso (ISO 9660 + El Torito Hybrid ISO)...")
+def build_hybrid_iso(out_path=ISO_PATH, kernel_p=KERNEL_ELF, rootsrv_p=ROOTSERVER_ELF, is_release=True):
+    desc = "Clean Release Image" if is_release else "CI Selftest Image"
+    print(f"[Building] {out_path} ({desc})...")
     # 1. Generate standalone efiboot.img (raw FAT32 ESP volume)
-    temp_efiboot = os.path.join(DIST_DIR, "efiboot.img")
+    temp_efiboot = os.path.join(DIST_DIR, f"efiboot_{os.path.basename(out_path)}.img")
     create_fat32_esp_image(
-        BOOTX64_EFI,
+        BOOTX64_REL if is_release else BOOTX64_EFI,
         temp_efiboot,
         total_size_mb=70,
-        kernel_path=KERNEL_ELF,
-        rootsrv_path=ROOTSERVER_ELF,
+        kernel_path=kernel_p,
+        rootsrv_path=rootsrv_p,
         raw_fat_only=True,
     )
     with open(temp_efiboot, "rb") as f:
@@ -277,18 +287,21 @@ def build_hybrid_iso():
     iso_buf[efi_off : efi_off + len(efiboot_padded)] = efiboot_padded
 
     # Write out final hybrid ISO
-    with open(ISO_PATH, "wb") as f:
+    with open(out_path, "wb") as f:
         f.write(iso_buf)
-    print(f"  -> Generated {ISO_PATH} ({len(iso_buf)} bytes, {total_cd_sectors} CD sectors)")
+    print(f"  -> Generated {out_path} ({len(iso_buf)} bytes, {total_cd_sectors} CD sectors)")
 
 
 def generate_sbom():
-    print("[3/3] Generating dist/SBOM.json (Software Bill of Materials)...")
+    print("[4/4] Generating dist/SBOM.json (Software Bill of Materials)...")
     iso_hash = compute_sha256(ISO_PATH)
+    selftest_iso_hash = compute_sha256(ISO_SELFTEST_PATH) if os.path.exists(ISO_SELFTEST_PATH) else ""
     img_hash = compute_sha256(IMG_PATH)
     bootx64_hash = compute_sha256(BOOTX64_EFI)
-    kernel_hash = compute_sha256(KERNEL_ELF)
-    rootsrv_hash = compute_sha256(ROOTSERVER_ELF)
+    kernel_release_hash = compute_sha256(KERNEL_RELEASE_ELF) if os.path.exists(KERNEL_RELEASE_ELF) else ""
+    kernel_debug_hash = compute_sha256(KERNEL_DEBUG_ELF) if os.path.exists(KERNEL_DEBUG_ELF) else ""
+    rootsrv_release_hash = compute_sha256(ROOTSERVER_RELEASE_ELF) if os.path.exists(ROOTSERVER_RELEASE_ELF) else ""
+    rootsrv_selftest_hash = compute_sha256(ROOTSERVER_SELFTEST_ELF) if os.path.exists(ROOTSERVER_SELFTEST_ELF) else ""
 
     sbom = {
         "sbom_version": "1.0.0",
@@ -306,10 +319,17 @@ def generate_sbom():
         "deliverables": [
             {
                 "file": "dist/kashos.iso",
-                "format": "ISO 9660 + El Torito Hybrid ISO",
+                "format": "ISO 9660 + El Torito Hybrid ISO (Clean Release)",
                 "size_bytes": os.path.getsize(ISO_PATH),
                 "sha256": iso_hash,
                 "boot_targets": ["UEFI (OVMF / Physical PC / Apple EFI)", "BIOS (SeaBIOS / CSM)"]
+            },
+            {
+                "file": "dist/kashos-selftest.iso",
+                "format": "ISO 9660 + El Torito Hybrid ISO (CI Selftest Suite)",
+                "size_bytes": os.path.getsize(ISO_SELFTEST_PATH),
+                "sha256": selftest_iso_hash,
+                "boot_targets": ["UEFI Automated Self-Test CI", "BIOS Automated Self-Test CI"]
             },
             {
                 "file": "dist/kashos.img",
@@ -322,23 +342,37 @@ def generate_sbom():
         "core_binaries": [
             {
                 "name": "BOOTX64.EFI",
-                "role": "High-Assurance UEFI Staged Bootloader",
+                "role": "High-Assurance UEFI Staged Bootloader (Reclaims BootServices)",
                 "size_bytes": os.path.getsize(BOOTX64_EFI),
                 "sha256": bootx64_hash,
                 "license": "MIT/Apache-2.0"
             },
             {
-                "name": "kernel.elf",
-                "role": "seL4 17.0.0 Microkernel",
-                "size_bytes": os.path.getsize(KERNEL_ELF),
-                "sha256": kernel_hash,
+                "name": "kernel-release.elf",
+                "role": "seL4 17.0.0 Release Microkernel (Debug=OFF, Printing=OFF)",
+                "size_bytes": os.path.getsize(KERNEL_RELEASE_ELF),
+                "sha256": kernel_release_hash,
                 "license": "GPL-2.0-only (seL4 kernel)"
             },
             {
-                "name": "rootserver.elf",
-                "role": "seL4 Initial Root Task & PD Orchestrator",
-                "size_bytes": os.path.getsize(ROOTSERVER_ELF),
-                "sha256": rootsrv_hash,
+                "name": "kernel-debug.elf",
+                "role": "seL4 17.0.0 Debug Microkernel (Debug=ON, Printing=ON)",
+                "size_bytes": os.path.getsize(KERNEL_DEBUG_ELF),
+                "sha256": kernel_debug_hash,
+                "license": "GPL-2.0-only (seL4 kernel)"
+            },
+            {
+                "name": "rootserver-release.elf",
+                "role": "seL4 Release Root Task (No demo faults, clean user prompt)",
+                "size_bytes": os.path.getsize(ROOTSERVER_RELEASE_ELF),
+                "sha256": rootsrv_release_hash,
+                "license": "MIT/Apache-2.0"
+            },
+            {
+                "name": "rootserver-selftest.elf",
+                "role": "seL4 Selftest Root Task (Full CI M1..M12 test suite)",
+                "size_bytes": os.path.getsize(ROOTSERVER_SELFTEST_ELF),
+                "sha256": rootsrv_selftest_hash,
                 "license": "MIT/Apache-2.0"
             }
         ],
@@ -365,8 +399,9 @@ def generate_sbom():
     print("\n=================================================================")
     print("  KASHOS DELIVERABLES & CRYPTOGRAPHIC HASHES")
     print("=================================================================")
-    print(f"  dist/kashos.iso : {iso_hash}")
-    print(f"  dist/kashos.img : {img_hash}")
+    print(f"  dist/kashos.iso          : {iso_hash}")
+    print(f"  dist/kashos-selftest.iso : {selftest_iso_hash}")
+    print(f"  dist/kashos.img          : {img_hash}")
     print("=================================================================")
 
 
@@ -374,8 +409,13 @@ def main():
     print("=================================================================")
     print("  KashOS Deliverable ISO & USB Builder (tools/build_iso.py)")
     print("=================================================================")
-    build_raw_usb_img()
-    build_hybrid_iso()
+    # 1. Clean release USB image
+    build_raw_usb_img(IMG_PATH, KERNEL_RELEASE_ELF, ROOTSERVER_RELEASE_ELF)
+    # 2. Clean release ISO
+    build_hybrid_iso(ISO_PATH, KERNEL_RELEASE_ELF, ROOTSERVER_RELEASE_ELF, is_release=True)
+    # 3. CI Selftest ISO
+    build_hybrid_iso(ISO_SELFTEST_PATH, KERNEL_DEBUG_ELF, ROOTSERVER_SELFTEST_ELF, is_release=False)
+    # 4. Generate SBOM
     generate_sbom()
     print("Build complete.")
 

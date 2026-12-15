@@ -60,7 +60,10 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
         if os.path.exists(log_path):
             try:
                 txt = open(log_path, "r", encoding="utf-8", errors="ignore").read()
-                if marker in txt:
+                if hasattr(marker, "search"):
+                    if marker.search(txt):
+                        return txt
+                elif marker in txt:
                     return txt
             except Exception:
                 pass
@@ -68,7 +71,8 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
             break
         time.sleep(0.2)
     txt = open(log_path, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_path) else ""
-    print(f"FAIL: Timeout waiting for '{marker}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
+    lbl = marker.pattern if hasattr(marker, "pattern") else marker
+    print(f"FAIL: Timeout waiting for '{lbl}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
     sys.exit(1)
 
 
@@ -116,13 +120,13 @@ def main():
         assert mon is not None, "Failed to connect QEMU monitor"
 
         print("[1/3] Waiting for boot sequence & crypto self-tests...")
-        wait_for_marker(SERIAL_LOG, "[ROOTSERVER] KashOS Root Task operational.", timeout_s=90, proc=proc)
+        wait_for_marker(SERIAL_LOG, re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational"), timeout_s=90, proc=proc)
 
         print("[2/3] Triggering hardware PS/2 F12 panic wipe chord via monitor...")
         time.sleep(1.0)
         monitor_cmd(mon, "sendkey f12")
 
-        wait_for_marker(SERIAL_LOG, "[kashfs-pd] PANIC LOCK: zones + session keys zeroized", timeout_s=30, proc=proc)
+        wait_for_marker(SERIAL_LOG, re.compile(r"\[kashfs-pd\]\s+PANIC LOCK: zones \+ session keys zeroized"), timeout_s=30, proc=proc)
         wait_for_marker(SERIAL_LOG, "[bench] panic_wipe_ms=", timeout_s=20, proc=proc)
 
         time.sleep(0.5)

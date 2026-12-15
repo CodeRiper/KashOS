@@ -1,0 +1,46 @@
+{
+  "gate": "R13-4-SECURITY-AIRLOCK-NOTRACE",
+  "status": "REAL-PROVEN",
+  "microkernel_note": "seL4 17.0.0 + local patches, debug build, NOT the verified configuration",
+  "host_unit_tests": {
+    "kash_driver": "PASS",
+    "kash_driver_pos_ctrl_no_usb_sanitizer": "FAIL (caught)",
+    "timed_log": "PASS",
+    "timed_log_pos_ctrl_no_log_key_destroy": "FAIL (caught)",
+    "kash_lock": "PASS"
+  },
+  "usb_airlock": {
+    "qemu_hub_boot_deny": true,
+    "qemu_msc_boot_deny": true,
+    "qemu_scsi_read_bytes": 8192,
+    "sanitized_clean_objs": 2,
+    "blocked_exec_objs": 1,
+    "vbox_usb_xhci": {
+      "status": "REAL-PROVEN",
+      "detail": "vbox_xhci=True hid=True msc_boot_deny=class=MassStorage: DENIED"
+    }
+  },
+  "hardware_gate_and_lockdown": {
+    "net_revoked_suspended": true,
+    "usb_revoked_suspended": true,
+    "usb_restored": true,
+    "lockdown_enforced": true,
+    "cf9_reboot_reentered_uefi": true
+  },
+  "no_trace_and_ram_caches": {
+    "pmemsave_canary_before_lock": 2,
+    "pmemsave_canary_after_lockdown": 0,
+    "pmemsave_pos_ctrl_live_kashos_hits": 238,
+    "raw_disk_carve_hits": 0,
+    "timed_log_5h_configured": true
+  },
+  "network_privacy": {
+    "link_flap_distinct_macs": [
+      "26:87:96:02:3b:dd",
+      "a6:db:04:76:a7:15"
+    ],
+    "pcap_dhcp_pkts": 2,
+    "pcap_opt12_61_leaks": 0
+  },
+  "timestamp_utc": "2026-12-09T05:56:19.941172+00:00"
+}

@@ -1,0 +1,116 @@
+{
+  "gate": "CLICK-EVERY-DOCK-APP",
+  "status": "REAL-PROVEN",
+  "apps_tested": 9,
+  "positive_control_unclicked_diff_0": true,
+  "results": [
+    {
+      "app": "Terminal",
+      "pd": "terminal-app",
+      "dock_xy": [
+        240,
+        755
+      ],
+      "open_px_diff": 989126,
+      "close_px_diff": 328582,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    },
+    {
+      "app": "Files",
+      "pd": "files-app",
+      "dock_xy": [
+        302,
+        755
+      ],
+      "open_px_diff": 351231,
+      "close_px_diff": 324113,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    },
+    {
+      "app": "Settings",
+      "pd": "settings-app",
+      "dock_xy": [
+        364,
+        755
+      ],
+      "open_px_diff": 347665,
+      "close_px_diff": 327768,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    },
+    {
+      "app": "Browser",
+      "pd": "browser-app",
+      "dock_xy": [
+        426,
+        755
+      ],
+      "open_px_diff": 346267,
+      "close_px_diff": 326126,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    },
+    {
+      "app": "Notes",
+      "pd": "notes-app",
+      "dock_xy": [
+        488,
+        755
+      ],
+      "open_px_diff": 348520,
+      "close_px_diff": 327686,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    },
+    {
+      "app": "Calculator",
+      "pd": "calculator-app",
+      "dock_xy": [
+        550,
+        755
+      ],
+      "open_px_diff": 187520,
+      "close_px_diff": 168598,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    },
+    {
+      "app": "Photos",
+      "pd": "photos-app",
+      "dock_xy": [
+        612,
+        755
+      ],
+      "open_px_diff": 347999,
+      "close_px_diff": 327482,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    },
+    {
+      "app": "ActivityMonitor",
+      "pd": "monitor-app",
+      "dock_xy": [
+        674,
+        755
+      ],
+      "open_px_diff": 352302,
+      "close_px_diff": 328982,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    },
+    {
+      "app": "About",
+      "pd": "about-app",
+      "dock_xy": [
+        736,
+        755
+      ],
+      "open_px_diff": 267024,
+      "close_px_diff": 230740,
+      "surface_zeroize_nonzero": 0,
+      "pass": true
+    }
+  ]
+}

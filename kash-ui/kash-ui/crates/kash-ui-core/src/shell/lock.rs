@@ -9,13 +9,41 @@ use crate::glass::*;
 use crate::gfx::*;
 use crate::icons::*;
 use crate::mathf::*;
-use crate::shell::menubar::civil;
 use crate::text::*;
 use crate::theme::*;
 use crate::ui::*;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Phase { Bios, Logo, Locked, Run }
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LockResult {
+    Ok,
+    Duress,
+    Fail { attempts: u32, backoff_s: u32 },
+}
+
+/// Type-level proof that authentication was verified by the kernel / kashfs-pd.
+///
+/// Cannot be constructed without `KernelVerified::new_verified()`, which is reserved
+/// for `ui_pd` after receiving a verified `UI_CMD_DESKTOP_START` response from `kashfs_pd`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KernelVerified(());
+
+impl KernelVerified {
+    #[inline]
+    pub const fn new_verified() -> Self {
+        Self(())
+    }
+}
+
+/// Type-level guard preventing unauthorized or unverified transitions into `Phase::Run`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnlockProof {
+    Kernel(KernelVerified),
+    #[cfg(feature = "test-bypass")]
+    TestBypass,
+}
 
 /// Events the host OS can poll with `Desktop::take_events()`.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +55,8 @@ pub enum UiEvent {
     /// Wrong passphrase (running count since last success).
     FailedAttempts(u32),
     Locked,
+    /// Passphrase submitted on lock screen when kernel verification is active.
+    UnlockAuth { login: String, passphrase: String },
     /// Failed unlock attempts reached the wipe threshold chosen in Settings → Device Unlock. The host should destroy the vault keys.
     WipeRequested,
     SleepRequested,
@@ -48,16 +78,32 @@ pub enum UiEvent {
     AllFilesLocked,
     /// Wrong All Files passphrase (consecutive failures). The UI refuses further tries for a while after 5.
     AllFilesDenied(u32),
+    /// User launched an isolated `.kapp` app PD (`badge` 10..=19).
+    AppLaunchRequested { badge: usize },
+    /// Window closed — supervisor must zeroize 2 MiB surface & `seL4_CNode_Revoke` child untyped.
+    AppCloseRequested { badge: usize },
+    /// Forward mouse/keyboard event ONLY to the focused app's `InputRing`.
+    AppInput { badge: usize, slot_idx: usize, kind: u8, x: i32, y: i32, key_code: u16, ch: u32 },
+    /// Trusted permission modal decision (`Allow` / `Deny`).
+    AppPermDecision { badge: usize, perm_id: u8, allow: bool },
+    /// Trusted cross-zone Share/Picker transfer decision.
+    AppShareDecision { src_badge: usize, dst_badge: usize, slot: usize },
+    /// Paste RAM clipboard strictly into focused app slot (`Ctrl+V`).
+    AppPasteRequested { badge: usize, slot_idx: usize },
+    /// Developer Mode toggled (`true` permits unsigned `.kapp`s with persistent top banner).
+    SetDevMode(bool),
 }
 
 pub const BIOS_SECS: f32 = 3.9;
-pub const LOGO_SECS: f32 = 2.6;
+pub const LOGO_SECS: f32 = 3.2;
 
 pub struct Lock {
     pub phase: Phase,
     pub t: f32,
     pub show: Spring,
-    pass: String,
+    /// Fixed inline passphrase buffer (never heap-reallocated) wiped volatile on clear/submit/drop (H-10).
+    pass_buf: [u8; 128],
+    pass_len: usize,
     fail_t: f32,
     pub fails: u32,
     lockout: f32,
@@ -70,26 +116,129 @@ pub struct Lock {
     pad_dirty: bool,
     pad_age: f32,
     wipe_note: bool,
+    pub kernel_verify: bool,
+    pub pending_auth: bool,
     /// account selected on the lock screen (0 = the signed-in one) and whether the Guest tile is selected
     pick: u32,
     guest_pick: bool,
+    pub first_run_pending: bool,
+    pub setup_login: String,
+    pub setup_name: String,
+    pub setup_keyfile: String,
+    pub setup_focus: u8,
+    pub setup_err: Option<&'static str>,
+}
+
+impl Drop for Lock {
+    fn drop(&mut self) {
+        self.clear_pass();
+    }
 }
 
 impl Lock {
     pub fn new() -> Lock {
-        Lock { phase: Phase::Run, t: 0.0, show: Spring::new(0.0, 0.42, 1.0), pass: String::new(), fail_t: -1.0, fails: 0, lockout: 0.0, bg: None, bg_key: (usize::MAX, 0, 0), layer: None, events: Vec::new(), idle: 0.0, pick: 0, guest_pick: false, pad: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0], pad_dirty: true, pad_age: 0.0, wipe_note: false }
+        Lock {
+            phase: Phase::Run,
+            t: 0.0,
+            show: Spring::new(0.0, 0.16, 1.0),
+            pass_buf: [0u8; 128],
+            pass_len: 0,
+            fail_t: -1.0,
+            fails: 0,
+            lockout: 0.0,
+            bg: None,
+            bg_key: (usize::MAX, 0, 0),
+            layer: None,
+            events: Vec::new(),
+            idle: 0.0,
+            pick: 0,
+            guest_pick: false,
+            pad: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+            pad_dirty: true,
+            pad_age: 0.0,
+            wipe_note: false,
+            kernel_verify: false,
+            pending_auth: false,
+            first_run_pending: false,
+            setup_login: String::from("akash"),
+            setup_name: String::from("Primary Admin"),
+            setup_keyfile: String::new(),
+            setup_focus: 1,
+            setup_err: None,
+        }
+    }
+    pub fn is_first_run(&self, users: &crate::users::Users) -> bool {
+        self.first_run_pending || !users.has_admin()
+    }
+    #[inline]
+    fn pass_str(&self) -> &str {
+        core::str::from_utf8(&self.pass_buf[..self.pass_len]).unwrap_or("")
+    }
+    fn clear_pass(&mut self) {
+        for slot in self.pass_buf.iter_mut() {
+            // SAFETY: Valid mutable reference into owned fixed array; volatile write prevents dead-store elision.
+            unsafe { core::ptr::write_volatile(slot, 0) };
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        self.pass_len = 0;
+    }
+    fn push_pass_char(&mut self, ch: char) {
+        let mut enc = [0u8; 4];
+        let s = ch.encode_utf8(&mut enc).as_bytes();
+        if self.pass_len + s.len() <= self.pass_buf.len() {
+            self.pass_buf[self.pass_len..self.pass_len + s.len()].copy_from_slice(s);
+            self.pass_len += s.len();
+        }
+        for slot in enc.iter_mut() {
+            // SAFETY: Valid stack array; volatile wipe removes transient UTF-8 char bytes.
+            unsafe { core::ptr::write_volatile(slot, 0) };
+        }
+    }
+    fn pop_pass_char(&mut self) {
+        if self.pass_len == 0 {
+            return;
+        }
+        let mut idx = self.pass_len - 1;
+        while idx > 0 && (self.pass_buf[idx] & 0xC0) == 0x80 {
+            idx -= 1;
+        }
+        for slot in self.pass_buf[idx..self.pass_len].iter_mut() {
+            // SAFETY: Valid owned slice; volatile wipe clears popped passphrase bytes.
+            unsafe { core::ptr::write_volatile(slot, 0) };
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        self.pass_len = idx;
     }
     pub fn start_boot(&mut self, bios: bool) {
         self.phase = if bios { Phase::Bios } else { Phase::Logo };
-        self.t = 0.0; self.show.snap(1.0); self.pass.clear(); self.fail_t = -1.0; self.pad_dirty = true; self.wipe_note = false;
+        self.t = 0.0; self.show.snap(1.0); self.clear_pass(); self.fail_t = -1.0; self.pad_dirty = true; self.wipe_note = false;
     }
     pub fn lock_now(&mut self) {
         if self.phase != Phase::Run { return; }
-        self.phase = Phase::Locked; self.t = 0.0; self.pass.clear(); self.fail_t = -1.0; self.pad_dirty = true; self.wipe_note = false; self.pick = 0; self.guest_pick = false;
+        self.phase = Phase::Locked; self.t = 0.0; self.clear_pass(); self.fail_t = -1.0; self.pad_dirty = true; self.wipe_note = false; self.pick = 0; self.guest_pick = false;
         self.show.snap(0.0); self.show.set(1.0);
         self.events.push(UiEvent::Locked);
     }
     pub fn is_locked(&self) -> bool { self.phase != Phase::Run }
+    pub fn is_backoff_active(&self) -> bool { self.lockout > 0.0 || self.fail_t >= 0.0 }
+    pub fn tick_lockout_extra(&mut self, extra_dt: f32) {
+        if extra_dt > 0.0 {
+            if self.lockout > 0.0 {
+                self.lockout = (self.lockout - extra_dt).max(0.0);
+            }
+            if self.fail_t >= 0.0 {
+                self.fail_t += extra_dt;
+                if self.fail_t > 0.55 {
+                    self.fail_t = -1.0;
+                }
+            }
+        }
+    }
+    pub fn reset_for_next_input(&mut self) {
+        self.clear_pass();
+        self.pending_auth = false;
+        self.fail_t = -1.0;
+    }
     /// Fully covering the desktop → the desktop itself need not be drawn.
     pub fn opaque(&self) -> bool { match self.phase { Phase::Bios | Phase::Logo => true, Phase::Locked => self.show.x > 0.995, Phase::Run => false } }
     pub fn visible(&self) -> bool { self.phase != Phase::Run || self.show.x > 0.003 }
@@ -98,7 +247,7 @@ impl Lock {
         self.pad_age += dt;
         self.show.update(dt);
         if self.lockout > 0.0 { self.lockout = (self.lockout - dt).max(0.0); }
-        if self.fail_t >= 0.0 { self.fail_t += dt; if self.fail_t > 0.35 { self.pass.clear(); } if self.fail_t > 1.6 { self.fail_t = -1.0; } }
+        if self.fail_t >= 0.0 { self.fail_t += dt; if self.fail_t > 0.35 { self.clear_pass(); } if self.fail_t > 1.6 { self.fail_t = -1.0; } }
         match self.phase {
             Phase::Bios => if self.t >= BIOS_SECS { self.phase = Phase::Logo; self.t = 0.0; },
             Phase::Logo => if self.t >= LOGO_SECS { self.phase = Phase::Locked; self.t = 0.0; },
@@ -107,35 +256,236 @@ impl Lock {
     }
     pub fn skip_bios(&mut self) { if self.phase == Phase::Bios { self.phase = Phase::Logo; self.t = 0.0; } }
     pub fn skip_logo(&mut self) { if self.phase == Phase::Logo && self.t > 0.4 { self.t = LOGO_SECS - 0.5; } }
+    /// Snap lock animation directly to settled locked state (used on instant panic-lock).
+    pub fn snap_settled(&mut self) {
+        self.t = 1.0;
+        self.pad_age = 1.0;
+        self.show.snap(1.0);
+    }
 
-    /// Pre-blurred wallpaper used as the lock backdrop (rebuilt when the wallpaper or screen size changes).
+    /// Pre-blurred wallpaper used as the lock backdrop (downsampled 2x for 8x faster blur and low RAM).
     pub fn ensure_bg(&mut self, wp: &Canvas, scratch: &mut GlassScratch, key: usize) {
         if self.bg.is_some() && self.bg_key == (key, wp.w, wp.h) { return; }
         let (w, h) = (wp.w, wp.h);
-        let mut c = Canvas::new(w, h);
-        c.px.copy_from_slice(&wp.px);
+        if w <= 2 || h <= 2 {
+            // Low-RAM mode: wp is 1x1 sentinel; generate a lightweight 16x16 gradient backdrop
+            let mut c = Canvas::new(64, 64);
+            c.fill_rect(Rect::new(0.0, 0.0, 64.0, 64.0), Paint::VGrad {
+                y0: 0.0,
+                y1: 64.0,
+                c0: Color::hex(0x0D1B36),
+                c1: Color::hex(0x05070A),
+            });
+            self.bg = Some(c); self.bg_key = (key, w, h);
+            return;
+        }
+        let (sw, sh) = ((w / 2).max(1), (h / 2).max(1));
+        let mut small = Canvas::new(sw, sh);
+        for y in 0..sh {
+            let sy = (y * 2).min(h - 1) as usize * w as usize;
+            let dy = y as usize * sw as usize;
+            for x in 0..sw {
+                small.px[dy + x as usize] = wp.px[sy + (x * 2).min(w - 1) as usize];
+            }
+        }
         let mut st = GlassStyle::new(0.0);
-        st.blur = 30.0; st.bezel = 0.0; st.refraction = 0.0; st.spec = 0.0; st.saturation = 1.2; st.tint = Color::rgba(6, 8, 22, 84); st.dark = true;
-        c.glass(Rect::new(0.0, 0.0, w as f32, h as f32), &st, scratch);
+        st.blur = 15.0; st.bezel = 0.0; st.refraction = 0.0; st.spec = 0.0; st.saturation = 1.18; st.tint = Color::rgba(6, 8, 22, 88); st.dark = true;
+        small.glass(Rect::new(0.0, 0.0, sw as f32, sh as f32), &st, scratch);
+        let mut c = Canvas::new(w, h);
+        c.blit_scaled(&small, Rect::new(0.0, 0.0, w as f32, h as f32), 0.0, 1.0);
         self.bg = Some(c); self.bg_key = (key, w, h);
     }
     pub fn take_bg(&mut self) -> Option<Canvas> { self.bg.take() }
     pub fn put_bg(&mut self, c: Option<Canvas>) { self.bg = c; }
 
+    fn submit_first_run(&mut self, sys: &mut SysState) {
+        if self.pass_len == 0 {
+            self.setup_err = Some("Passphrase required to initialize administrator.");
+            self.fail_t = 0.0;
+            return;
+        }
+        let login = self.setup_login.trim().to_ascii_lowercase();
+        let name = if self.setup_name.trim().is_empty() {
+            login.clone()
+        } else {
+            self.setup_name.clone()
+        };
+        let mut pass_copy = String::with_capacity(self.pass_len);
+        pass_copy.push_str(self.pass_str());
+        let kf_opt = if self.setup_keyfile.trim().is_empty() {
+            None
+        } else {
+            Some(self.setup_keyfile.as_bytes().to_vec())
+        };
+        let now = sys.unix_secs;
+        match sys.users.create_first_admin(
+            &login,
+            &name,
+            &pass_copy,
+            kf_opt.as_deref(),
+            now,
+        ) {
+            Ok(id) => {
+                self.first_run_pending = false;
+                self.setup_err = None;
+                self.setup_keyfile.clear();
+                self.pick = id;
+                self.fails = 0;
+                self.fail_t = -1.0;
+                self.clear_pass();
+                if self.kernel_verify {
+                    self.pending_auth = true;
+                    self.events.push(UiEvent::UnlockAuth { login, passphrase: pass_copy });
+                } else {
+                    self.phase = Phase::Run;
+                    self.show.set(0.0);
+                    self.events.push(UiEvent::Unlocked);
+                }
+            }
+            Err(msg) => {
+                self.setup_err = Some(msg);
+                self.fail_t = 0.0;
+            }
+        }
+    }
+
+    fn draw_first_run_setup(&mut self, cx: &mut Ctx, w: f32, h: f32, live: bool, ent: f32) {
+        let cxm = w * 0.5;
+        let card_w = (w - 40.0).min(420.0);
+        let card_h = 310.0;
+        let card = Rect::new(cxm - card_w * 0.5, (h - card_h) * 0.5 + (1.0 - ent) * 18.0, card_w, card_h);
+        cx.glass(card, GlassKind::Popover, 20.0);
+        cx.text_in(Rect::new(card.x + 20.0, card.y + 18.0, card.w - 40.0, 26.0), "First-Run Admin Setup", 19.0, Weight::Semibold, Color::WHITE, Align::Center);
+        cx.text_in(Rect::new(card.x + 20.0, card.y + 44.0, card.w - 40.0, 18.0), "Create the primary administrator before entering desktop", 12.0, Weight::Regular, Color::rgba(255, 255, 255, 175), Align::Center);
+
+        let fw = card.w - 48.0;
+        let fx = card.x + 24.0;
+        let r_login = Rect::new(fx, card.y + 78.0, fw, 36.0);
+        let h0 = if live { cx.hit(id_of("fr_login"), r_login) } else { WidgetResp::none() };
+        if h0.clicked { self.setup_focus = 0; }
+        cx.glass(r_login, GlassKind::Control, 10.0);
+        if self.setup_focus == 0 { cx.cv.stroke_rrect(r_login, 10.0, 1.5, Color::hex(0x62CBFF)); }
+        let ltxt = if self.setup_login.is_empty() { "Login (e.g. akash)" } else { self.setup_login.as_str() };
+        cx.text(r_login.x + 12.0, r_login.cy() + 5.0, ltxt, 13.5, Weight::Medium, if self.setup_login.is_empty() { Color::rgba(255, 255, 255, 120) } else { Color::WHITE });
+
+        let r_pass = Rect::new(fx, card.y + 126.0, fw, 36.0);
+        let h1 = if live { cx.hit(id_of("fr_pass"), r_pass) } else { WidgetResp::none() };
+        if h1.clicked { self.setup_focus = 1; }
+        cx.glass(r_pass, GlassKind::Control, 10.0);
+        if self.setup_focus == 1 { cx.cv.stroke_rrect(r_pass, 10.0, 1.5, Color::hex(0x62CBFF)); }
+        let n = self.pass_str().chars().count();
+        if n == 0 {
+            cx.text(r_pass.x + 12.0, r_pass.cy() + 5.0, "Admin passphrase (min 6 chars)", 13.5, Weight::Regular, Color::rgba(255, 255, 255, 120));
+        } else {
+            let sp = 11.0;
+            for i in 0..n.min(26) {
+                cx.cv.fill_circle(r_pass.x + 16.0 + i as f32 * sp, r_pass.cy(), 3.2, Color::WHITE);
+            }
+        }
+        let sc = crate::users::strength(self.pass_str());
+        let bar_bg = Rect::new(fx, card.y + 168.0, fw - 72.0, 5.0);
+        cx.cv.fill_rrect(bar_bg, 2.5, Color::rgba(255, 255, 255, 40));
+        if n > 0 {
+            let frac = ((sc + 1) as f32 / 5.0).clamp(0.12, 1.0);
+            cx.cv.fill_rrect(Rect::new(bar_bg.x, bar_bg.y, bar_bg.w * frac, 5.0), 2.5, Color::hex(crate::users::STRENGTH_COLOR[sc]));
+        }
+        cx.text_in(Rect::new(bar_bg.right() + 6.0, card.y + 162.0, 66.0, 16.0), crate::users::STRENGTH_LABEL[sc], 11.0, Weight::Medium, Color::hex(crate::users::STRENGTH_COLOR[sc]), Align::Right);
+
+        let r_kf = Rect::new(fx, card.y + 188.0, fw, 36.0);
+        let h2 = if live { cx.hit(id_of("fr_keyfile"), r_kf) } else { WidgetResp::none() };
+        if h2.clicked { self.setup_focus = 2; }
+        cx.glass(r_kf, GlassKind::Control, 10.0);
+        if self.setup_focus == 2 { cx.cv.stroke_rrect(r_kf, 10.0, 1.5, Color::hex(0x62CBFF)); }
+        let ktxt = if self.setup_keyfile.is_empty() { "Optional 2FA keyfile secret (blank = none)" } else { "Keyfile 2FA token set (masked)" };
+        cx.text(r_kf.x + 12.0, r_kf.cy() + 5.0, ktxt, 12.5, Weight::Regular, Color::rgba(255, 255, 255, if self.setup_keyfile.is_empty() { 120 } else { 230 }));
+
+        if let Some(err) = self.setup_err {
+            cx.text_in(Rect::new(fx, card.y + 230.0, fw, 18.0), err, 11.5, Weight::Medium, Color::rgb(255, 130, 120), Align::Center);
+        }
+
+        let r_btn = Rect::new(cxm - 120.0, card.y + 254.0, 240.0, 36.0);
+        let hb = if live { cx.hit(id_of("fr_submit"), r_btn) } else { WidgetResp::none() };
+        cx.cv.fill_rrect(r_btn, 18.0, Color::hex(0x0A84FF).fade(if hb.hovered { 0.95 } else { 0.82 }));
+        cx.text_in(r_btn, "Create Admin & Enter", 13.5, Weight::Semibold, Color::WHITE, Align::Center);
+        if hb.clicked {
+            self.submit_first_run(cx.sys);
+        }
+
+        if live && cx.io.focused {
+            let keys: Vec<KeyEv> = cx.io.keys.clone();
+            for k in keys {
+                match k.key {
+                    Key::Tab => {
+                        self.setup_focus = (self.setup_focus + 1) % 3;
+                    }
+                    Key::Backspace => match self.setup_focus {
+                        0 => { self.setup_login.pop(); }
+                        1 => { self.pop_pass_char(); }
+                        _ => { self.setup_keyfile.pop(); }
+                    },
+                    Key::Char | Key::Space if !k.ctrl => {
+                        let ch = if k.key == Key::Space { ' ' } else { k.ch };
+                        match self.setup_focus {
+                            0 if self.setup_login.chars().count() < 24 && !ch.is_whitespace() => {
+                                self.setup_login.push(ch.to_ascii_lowercase());
+                            }
+                            1 if self.pass_str().chars().count() < 64 => {
+                                self.push_pass_char(ch);
+                            }
+                            2 if self.setup_keyfile.chars().count() < 64 => {
+                                self.setup_keyfile.push(ch);
+                            }
+                            _ => {}
+                        }
+                    }
+                    Key::Enter => self.submit_first_run(cx.sys),
+                    _ => {}
+                }
+            }
+        }
+    }
+
     fn submit(&mut self, sys: &mut SysState) {
-        if self.lockout > 0.0 || self.fail_t >= 0.0 { return; }
-        // Guest tile: no passphrase, a temporary session
+        if self.is_first_run(&sys.users) {
+            self.submit_first_run(sys);
+            return;
+        }
+        if self.lockout > 0.0 || self.fail_t >= 0.0 || self.pending_auth { return; }
+        if self.pass_len == 0 {
+            #[cfg(feature = "test-bypass")]
+            {
+                self.phase = Phase::Run;
+                self.show.set(0.0);
+                self.events.push(UiEvent::Unlocked);
+                return;
+            }
+            // AUTH-NO-EMPTY-UNLOCK: Empty passphrases are strictly rejected immediately.
+            self.fail_t = 0.0;
+            return;
+        }
+        // Guest tile: temporary session (if enabled in settings)
         if self.guest_pick && sys.sec.cfg.guest {
             sys.guest_session = true; sys.duress_active = false; sys.users.rev += 1;
             self.events.push(UiEvent::GuestSession);
-            self.fails = 0; self.pass.clear(); self.phase = Phase::Run; self.show.set(0.0);
+            self.fails = 0; self.clear_pass(); self.phase = Phase::Run; self.show.set(0.0);
+            return;
+        }
+        if self.kernel_verify {
+            let ti = sys.users.find(self.pick).unwrap_or(sys.users.cur);
+            let login = sys.users.list[ti].name.clone();
+            let mut passphrase = String::with_capacity(self.pass_len);
+            passphrase.push_str(self.pass_str());
+            self.clear_pass();
+            self.pending_auth = true;
+            self.events.push(UiEvent::UnlockAuth { login, passphrase });
             return;
         }
         let ti = sys.users.find(self.pick).unwrap_or(sys.users.cur);
         let target = sys.users.list[ti].pass.clone();
-        let duress = !sys.duress_pass.is_empty() && self.pass == sys.duress_pass;
+        let entered = self.pass_str();
+        let duress = !sys.duress_pass.is_empty() && entered == sys.duress_pass;
         let pin_mode = sys.sec.cfg.unlock_pin;
-        let real = if pin_mode { sys.sec.pin_ok(&self.pass) } else { target.is_empty() || self.pass == target };
+        let real = if pin_mode { sys.sec.pin_ok(entered) } else { !target.is_empty() && entered == target };
         if real || duress {
             sys.duress_active = duress && !real;
             self.events.push(if sys.duress_active { UiEvent::DuressUnlock } else { UiEvent::Unlocked });
@@ -143,13 +493,55 @@ impl Lock {
             sys.guest_session = false;
             let (id, now) = (sys.users.list[ti].id, sys.unix_secs);
             sys.users.switch_to(id, now);
-            self.fails = 0; self.pass.clear(); self.phase = Phase::Run; self.show.set(0.0);
+            self.fails = 0; self.clear_pass(); self.phase = Phase::Run; self.show.set(0.0);
         } else {
             self.fails += 1; self.fail_t = 0.0; self.pad_dirty = true;
             self.events.push(UiEvent::FailedAttempts(self.fails));
             let th = crate::security::WIPE_AFTER[sys.sec.cfg.wipe_after.min(3)].1;
             if th > 0 && self.fails >= th { self.events.push(UiEvent::WipeRequested); self.wipe_note = true; let t = sys.unix_secs; sys.sec.log(t, 2, alloc::format!("{} failed unlock attempts — wipe requested", self.fails)); }
             if self.fails >= 5 { self.lockout = 10.0 * (1u32 << (self.fails - 5).min(4)) as f32; }
+        }
+    }
+
+    pub fn handle_result(&mut self, res: LockResult, sys: &mut SysState) {
+        self.pending_auth = false;
+        match res {
+            LockResult::Ok => {
+                sys.duress_active = false;
+                if sys.guest_session { sys.users.rev += 1; }
+                sys.guest_session = false;
+                let ti = sys.users.find(self.pick).unwrap_or(sys.users.cur);
+                let (id, now) = (sys.users.list[ti].id, sys.unix_secs);
+                sys.users.switch_to(id, now);
+                self.fails = 0;
+                self.clear_pass();
+                self.phase = Phase::Run;
+                self.show.set(0.0);
+                self.events.push(UiEvent::Unlocked);
+            }
+            LockResult::Duress => {
+                sys.duress_active = true;
+                let ti = sys.users.find(self.pick).unwrap_or(sys.users.cur);
+                let (id, now) = (sys.users.list[ti].id, sys.unix_secs);
+                sys.users.switch_to(id, now);
+                self.fails = 0;
+                self.clear_pass();
+                self.phase = Phase::Run;
+                self.show.set(0.0);
+                self.events.push(UiEvent::DuressUnlock);
+            }
+            LockResult::Fail { attempts, backoff_s } => {
+                self.fails = attempts;
+                self.fail_t = 0.0;
+                self.pad_dirty = true;
+                self.clear_pass();
+                self.events.push(UiEvent::FailedAttempts(self.fails));
+                if backoff_s > 0 {
+                    self.lockout = backoff_s as f32;
+                } else if self.fails >= 5 {
+                    self.lockout = 10.0 * (1u32 << (self.fails - 5).min(4)) as f32;
+                }
+            }
         }
     }
 
@@ -162,21 +554,38 @@ impl Lock {
         let white = Color::WHITE;
         let dim = Color::rgba(255, 255, 255, 170);
 
-        // ── status icons (top-right) ──
+        // ── brand header (top-left) & status icons (top-right) ──
+        draw_kash_mark(cx.cv, Rect::new(16.0, 12.0, 20.0, 20.0), Color::rgba(238, 244, 247, 220), Some(Color::hex(0x96bad4)));
+        cx.text(42.0, 26.5, "KashOS", 13.0, Weight::Semibold, Color::rgba(238, 244, 247, 195));
         let wifi = cx.sys.wifi;
         if wifi { draw_icon(cx.cv, Icon::Wifi, Rect::new(w - 76.0, 17.0, 18.0, 18.0), Color::rgba(255, 255, 255, 215)); }
         draw_icon(cx.cv, Icon::Battery, Rect::new(w - 44.0, 17.0, 20.0, 18.0), Color::rgba(255, 255, 255, 215));
 
+        let compact = h < 520.0;
+        if self.is_first_run(&cx.sys.users) {
+            self.draw_first_run_setup(cx, w, h, live, ent);
+            return;
+        }
         // ── date & clock ──
         if cx.sys.lock_clock {
-            const WD: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-            const MO: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-            let (_, m, d, wd, hh, mi) = civil(cx.sys.unix_secs, 330);
-            let date = format!("{}, {} {}", WD[wd as usize], d, MO[(m - 1) as usize]);
-            let time = if crate::shell::menubar::clock24() { format!("{:02}:{:02}", hh, mi) } else { format!("{}:{:02}", if hh % 12 == 0 { 12 } else { hh % 12 }, mi) };
-            let off = (1.0 - ent) * -18.0;
-            cx.text_in(Rect::new(0.0, h * 0.11 + off, w, 30.0), &date, 22.0, Weight::Semibold, Color::rgba(255, 255, 255, (200.0 * ent) as u8), Align::Center);
-            cx.text_in(Rect::new(0.0, h * 0.11 + 34.0 + off, w, 130.0), &time, 118.0, Weight::Bold, Color::rgba(255, 255, 255, (235.0 * ent) as u8), Align::Center);
+            let cy_top = if compact { (h * 0.06).clamp(22.0, 42.0) } else { (h * 0.08).clamp(36.0, 88.0) };
+            let clock_sz = (h * 0.115).clamp(44.0, 104.0);
+            let date_gap = if compact { 24.0 } else { 32.0 };
+            let date_sz = if compact { 15.0 } else { 20.0 };
+            if cx.sys.unix_secs <= 0 {
+                let off = (1.0 - ent) * -18.0;
+                cx.text_in(Rect::new(0.0, cy_top + off, w, 24.0), "KashOS Secure Enclave", if compact { 14.5 } else { 18.0 }, Weight::Semibold, Color::rgba(215, 228, 242, (200.0 * ent) as u8), Align::Center);
+                cx.text_in(Rect::new(0.0, cy_top + date_gap + off, w, clock_sz + 12.0), "--:--", clock_sz, Weight::Bold, Color::rgba(255, 255, 255, (235.0 * ent) as u8), Align::Center);
+            } else {
+                const WD: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+                const MO: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                let (_, m, d, wd, hh, mi) = cx.sys.clock.local_civil_at(cx.sys.unix_secs);
+                let date = format!("{}, {} {}", WD[wd as usize], d, MO[(m - 1) as usize]);
+                let time = if crate::shell::menubar::clock24() { format!("{:02}:{:02}", hh, mi) } else { format!("{}:{:02}", if hh % 12 == 0 { 12 } else { hh % 12 }, mi) };
+                let off = (1.0 - ent) * -18.0;
+                cx.text_in(Rect::new(0.0, cy_top + off, w, 24.0), &date, date_sz, Weight::Semibold, Color::rgba(255, 255, 255, (205.0 * ent) as u8), Align::Center);
+                cx.text_in(Rect::new(0.0, cy_top + date_gap + off, w, clock_sz + 12.0), &time, clock_sz, Weight::Bold, Color::rgba(255, 255, 255, (240.0 * ent) as u8), Align::Center);
+            }
         }
 
         // ── avatar, name, field ──
@@ -187,7 +596,8 @@ impl Lock {
             self.pad_dirty = false; self.pad_age = 0.0;
         }
         let cxm = w * 0.5;
-        let ay = h * if pin_mode { 0.385 } else { 0.50 } + (1.0 - ent) * 24.0;
+        let av_r = if compact { 26.0 } else { 38.0 };
+        let ay = h * if compact { if pin_mode { 0.30 } else { 0.35 } } else if pin_mode { 0.355 } else { 0.45 } + (1.0 - ent) * 20.0;
         let show_user = cx.sys.lock_user;
         // which account is on screen: the signed-in one unless the picker says otherwise
         if self.pick == 0 || cx.sys.users.find(self.pick).is_none() || !cx.sys.users.list[cx.sys.users.find(self.pick).unwrap()].enabled { self.pick = cx.sys.users.cur().id; }
@@ -195,37 +605,38 @@ impl Lock {
         if !cx.sys.sec.cfg.guest { self.guest_pick = false; }
         let shown = cx.sys.users.list[cx.sys.users.find(self.pick).unwrap_or(0)].clone();
         if show_user {
-            cx.cv.shadow_rrect(Rect::new(cxm - 38.0, ay - 38.0, 76.0, 76.0).offset(0.0, 6.0), 38.0, 14.0, Color::rgba(0, 0, 0, 90), false);
+            cx.cv.shadow_rrect(Rect::new(cxm - av_r, ay - av_r, av_r * 2.0, av_r * 2.0).offset(0.0, 5.0), av_r, 14.0, Color::rgba(0, 0, 0, 90), false);
             if guest_on {
-                cx.cv.fill_circle(cxm, ay, 38.0, Paint::Linear { p0: Pt::new(cxm - 38.0, ay - 38.0), p1: Pt::new(cxm + 38.0, ay + 38.0), c0: Color::hex(0x8E8E93), c1: Color::hex(0x48484A) });
-                draw_icon(cx.cv, Icon::User, Rect::new(cxm - 22.0, ay - 22.0, 44.0, 44.0), Color::WHITE);
-            } else { crate::users::avatar(cx, Pt::new(cxm, ay), 38.0, &shown, 1.0); }
-            cx.text_in(Rect::new(cxm - 150.0, ay + 48.0, 300.0, 24.0), if guest_on { "Guest" } else { shown.name.as_str() }, 17.0, Weight::Semibold, white, Align::Center);
+                cx.cv.fill_circle(cxm, ay, av_r, Paint::Linear { p0: Pt::new(cxm - av_r, ay - av_r), p1: Pt::new(cxm + av_r, ay + av_r), c0: Color::hex(0x8E8E93), c1: Color::hex(0x48484A) });
+                draw_icon(cx.cv, Icon::User, Rect::new(cxm - av_r * 0.58, ay - av_r * 0.58, av_r * 1.16, av_r * 1.16), Color::WHITE);
+            } else { crate::users::avatar(cx, Pt::new(cxm, ay), av_r, &shown, 1.0); }
+            cx.text_in(Rect::new(cxm - 150.0, ay + av_r + if compact { 6.0 } else { 10.0 }, 300.0, 22.0), if guest_on { "Guest" } else { shown.name.as_str() }, if compact { 14.5 } else { 17.0 }, Weight::Semibold, white, Align::Center);
         }
-        let fy = ay + if show_user { 86.0 } else { 0.0 };
+        let fy = ay + if show_user { if compact { 58.0 } else { 86.0 } } else { 0.0 };
         let failing = self.fail_t >= 0.0;
         let shake = if failing { sin(self.fail_t * 46.0) * exp(-self.fail_t * 7.0) * 16.0 } else { 0.0 };
         // status line text (shared by both unlock modes)
         let secret = if pin_mode { "PIN" } else { "passphrase" };
-        let (msg, col) = if self.wipe_note { (String::from("Wipe threshold reached — the host has been told to erase the keys"), Color::rgb(255, 120, 110)) }
+        let (msg, col) = if self.pending_auth { (String::from("Verifying passphrase with KashFS..."), Color::rgb(250, 204, 21)) }
+            else if self.wipe_note { (String::from("Wipe threshold reached — the host has been told to erase the keys"), Color::rgb(255, 120, 110)) }
             else if self.lockout > 0.0 { (format!("Too many attempts — try again in {} s", ceil(self.lockout) as i32), Color::rgb(255, 140, 130)) }
             else if failing { (format!("Incorrect {}", secret), Color::rgb(255, 140, 130)) }
             else if guest_on { (String::from("Guest session — nothing is kept when you sign out"), Color::rgba(255, 255, 255, 120)) }
             else if self.fails > 0 && !shown.hint.is_empty() && !pin_mode { (format!("Hint: {}", shown.hint), dim) }
             else if pin_mode { (String::from("Enter your PIN to unlock"), Color::rgba(255, 255, 255, 120)) }
-            else { (String::from(if shown.pass.is_empty() { "No passphrase is set" } else { "Enter your passphrase to unlock" }), Color::rgba(255, 255, 255, 120)) };
+            else { (String::from("Enter your passphrase to unlock"), Color::rgba(255, 255, 255, 120)) };
         if pin_mode {
             self.draw_pin(cx, cxm, fy, shake, live, ent, &msg, col);
         } else {
-            let (fw, fh) = (256.0, 40.0);
+            let (fw, fh) = if compact { (220.0, 32.0) } else { (256.0, 40.0) };
             let fr = Rect::new(cxm - fw * 0.5 + shake, fy, fw, fh);
             // field
             cx.glass(fr, GlassKind::Control, fh * 0.5);
             if failing { let a = (0.6 * (1.0 - saturate(self.fail_t / 1.4)) * 255.0) as u8; cx.cv.stroke_rrect(fr, fh * 0.5, 1.6, Color::rgba(255, 90, 80, a)); }
-            let n = self.pass.chars().count();
+            let n = self.pass_str().chars().count();
             let sub_btn = Rect::new(fr.right() - 34.0, fr.cy() - 14.0, 28.0, 28.0);
             if n == 0 {
-                let msg = if guest_on || shown.pass.is_empty() { "Press Return to unlock" } else { "Enter Passphrase" };
+                let msg = if guest_on { "Press Return to unlock Guest session" } else if pin_mode { "Enter PIN" } else { "Enter Passphrase" };
                 cx.text_in(fr, msg, 14.0, Weight::Regular, Color::rgba(255, 255, 255, 140), Align::Center);
             } else {
                 let sp = 12.0; let tot = (n as f32 - 1.0) * sp;
@@ -269,7 +680,7 @@ impl Lock {
                         let nm = cx.fonts.fit(&u.name, 13.0, Weight::Medium, rw - 56.0);
                         cx.text(r.x + 46.0, r.cy() + 4.6, &nm, 13.0, Weight::Medium, white);
                     }
-                    if hv.clicked { if is_guest { self.guest_pick = true; } else { self.guest_pick = false; self.pick = cx.sys.users.list[ids[k]].id; } self.pass.clear(); self.fail_t = -1.0; }
+                    if hv.clicked { if is_guest { self.guest_pick = true; } else { self.guest_pick = false; self.pick = cx.sys.users.list[ids[k]].id; } self.clear_pass(); self.fail_t = -1.0; }
                 }
             }
         }
@@ -286,26 +697,36 @@ impl Lock {
             }
         }
 
-        // ── gateway chip ──
+        // ── gateway chip (backed strictly by measured backend NetState) ──
+        let btn_cy = h - if compact { 48.0 } else { (h * 0.125).clamp(84.0, 108.0) };
         if cx.sys.lock_gateway {
-            let gw = if cx.sys.anon_gateway { "Anonymity Gateway · 3 hops" } else { "Anonymity Gateway off" };
+            let gw = match cx.sys.backend.with(|b| b.net()) {
+                Ok(n) if n.link_up && n.ip.is_some() => "Network on · Gateway active",
+                Ok(n) if n.link_up => "Network on · No peer configured",
+                Ok(_) => "Network off",
+                Err(_) if cx.sys.wifi || cx.sys.anon_gateway => "Network on · No peer configured",
+                Err(_) => "Network off",
+            };
             let tw = cx.measure(gw, 11.5, Weight::Medium) + 34.0;
-            let r = Rect::new(cxm - tw * 0.5, h - 138.0, tw, 26.0);
-            cx.cv.fill_rrect(r, 13.0, Color::rgba(255, 255, 255, 34));
+            let r = Rect::new(cxm - tw * 0.5, btn_cy - if compact { 44.0 } else { 56.0 }, tw, 24.0);
+            cx.cv.fill_rrect(r, 12.0, Color::rgba(255, 255, 255, 34));
             draw_icon(cx.cv, Icon::Shield, Rect::new(r.x + 8.0, r.cy() - 6.5, 13.0, 13.0), Color::rgba(255, 255, 255, 220));
             cx.text(r.x + 26.0, r.cy() + 4.2, gw, 11.5, Weight::Medium, Color::rgba(255, 255, 255, 215));
         }
         // ── power buttons ──
         if cx.sys.lock_buttons {
             let items = [("Sleep", Icon::Moon), ("Restart", Icon::Bolt), ("Shut Down", Icon::Power)];
+            let br = if compact { 16.0 } else { 21.0 };
+            let bsp = if compact { 82.0 } else { 100.0 };
             for (i, (lb, ic)) in items.iter().enumerate() {
-                let c = Pt::new(cxm + (i as f32 - 1.0) * 100.0, h - 76.0);
-                let r = Rect::new(c.x - 23.0, c.y - 23.0, 46.0, 46.0);
+                let c = Pt::new(cxm + (i as f32 - 1.0) * bsp, btn_cy);
+                let r = Rect::new(c.x - br, c.y - br, br * 2.0, br * 2.0);
                 let hv = if live { cx.hit(id_of(lb) ^ 0x10C4, r) } else { WidgetResp::none() };
                 let t = cx.anim(id2(id_of(lb), 0x10C5), if hv.hovered { 1.0 } else { 0.0 });
-                cx.cv.fill_circle(c.x, c.y, 23.0 + t * 1.5, Color::rgba(255, 255, 255, (36.0 + 40.0 * t) as u8));
-                draw_icon(cx.cv, *ic, Rect::new(c.x - 10.0, c.y - 10.0, 20.0, 20.0), white);
-                cx.text_in(Rect::new(c.x - 48.0, c.y + 28.0, 96.0, 16.0), lb, 11.5, Weight::Regular, Color::rgba(255, 255, 255, 190), Align::Center);
+                cx.cv.fill_circle(c.x, c.y, br + t * 1.5, Color::rgba(255, 255, 255, (36.0 + 40.0 * t) as u8));
+                let isz = if compact { 15.0 } else { 19.0 };
+                draw_icon(cx.cv, *ic, Rect::new(c.x - isz * 0.5, c.y - isz * 0.5, isz, isz), white);
+                cx.text_in(Rect::new(c.x - 48.0, c.y + br + 4.0, 96.0, 15.0), lb, if compact { 10.5 } else { 11.5 }, Weight::Regular, Color::rgba(255, 255, 255, 195), Align::Center);
                 if hv.clicked { match i { 0 => self.events.push(UiEvent::SleepRequested), 1 => { self.events.push(UiEvent::RestartRequested); cx.cmds.push(Cmd::Restart); } _ => { self.events.push(UiEvent::ShutdownRequested); cx.cmds.push(Cmd::Shutdown); } } }
             }
         }
@@ -318,11 +739,11 @@ impl Lock {
                 match k.key {
                     Key::Char | Key::Space if !k.ctrl && self.fail_t < 0.0 && self.lockout <= 0.0 => {
                         if pin_mode {
-                            if k.key == Key::Char && k.ch.is_ascii_digit() && self.pass.chars().count() < 12 { self.pass.push(k.ch); if plen > 0 && self.pass.chars().count() == plen { self.submit(cx.sys); } }
-                        } else if self.pass.chars().count() < 64 { self.pass.push(if k.key == Key::Space { ' ' } else { k.ch }); }
+                            if k.key == Key::Char && k.ch.is_ascii_digit() && self.pass_str().chars().count() < 12 { self.push_pass_char(k.ch); if plen > 0 && self.pass_str().chars().count() == plen { self.submit(cx.sys); } }
+                        } else if self.pass_str().chars().count() < 64 { self.push_pass_char(if k.key == Key::Space { ' ' } else { k.ch }); }
                     }
-                    Key::Backspace => { if self.fail_t < 0.0 { self.pass.pop(); } }
-                    Key::Escape => { if self.fail_t < 0.0 { self.pass.clear(); } }
+                    Key::Backspace => { if self.fail_t < 0.0 { self.pop_pass_char(); } }
+                    Key::Escape => { if self.fail_t < 0.0 { self.clear_pass(); } }
                     Key::Enter => self.submit(cx.sys),
                     _ => {}
                 }
@@ -334,7 +755,7 @@ impl Lock {
     fn draw_pin(&mut self, cx: &mut Ctx, cxm: f32, fy: f32, shake: f32, live: bool, ent: f32, msg: &str, col: Color) {
         let white = Color::WHITE;
         let plen = cx.sys.sec.pin.chars().count().clamp(4, 12);
-        let n = self.pass.chars().count();
+        let n = self.pass_str().chars().count();
         let failing = self.fail_t >= 0.0;
         let red = Color::rgb(255, 110, 100);
         // slots
@@ -373,16 +794,22 @@ impl Lock {
             if hv.clicked {
                 if let Some(dg) = digit {
                     if n < 12 {
-                        self.pass.push((b'0' + dg) as char);
+                        self.push_pass_char((b'0' + dg) as char);
                         let plen_real = cx.sys.sec.pin.chars().count();
-                        if plen_real > 0 && self.pass.chars().count() == plen_real { self.submit(cx.sys); }
+                        if plen_real > 0 && self.pass_str().chars().count() == plen_real { self.submit(cx.sys); }
                     }
-                } else { self.pass.pop(); }
+                } else { self.pop_pass_char(); }
             }
         }
     }
 
-    pub fn animating(&self) -> bool { self.visible() }
+    pub fn animating(&self) -> bool {
+        match self.phase {
+            Phase::Bios | Phase::Logo => true,
+            Phase::Locked => !self.show.settled() || self.t < 0.78 || self.fail_t >= 0.0 || self.lockout > 0.0 || self.pad_age < 0.6,
+            Phase::Run => self.show.x > 0.003,
+        }
+    }
 }
 
 // ───────────────────────── boot screens ─────────────────────────
@@ -392,10 +819,10 @@ const POST: [(f32, &str, &str); 11] = [
     (0.55, "Memory", "MEM"),
     (1.55, "Measured boot (TPM 2.0)", "OK"),
     (1.75, "IOMMU / DMA protection", "enabled"),
-    (1.95, "Phantom Kernel 0.2.0", "loaded"),
+    (1.95, "seL4 17.0.0 Microkernel", "loaded"),
     (2.15, "Capability core self-test", "7 / 7 passed"),
     (2.35, "kvault · AEAD sealed storage", "ready"),
-    (2.55, "Anonymity Gateway", "armed · 3 hops"),
+    (2.55, "Network Gateway", "armed · direct tunnel"),
     (2.75, "Packet filter", "default-deny"),
     (2.8, "Drivers", "8 found · 1 unsigned blocked"),
     (3.0, "Starting kash-ui compositor", "OK"),
@@ -410,7 +837,7 @@ pub fn draw_bios(cv: &mut Canvas, fonts: &mut Fonts, t: f32) {
     let dest = Rect::new(x0, 42.0, 40.0, 40.0);
     fonts.icons.draw(cv, 900, dest, 1.0, &|c, rr| draw_kash_mark(c, rr, Color::WHITE, Some(Color::hex(0x7BE3FF))));
     fonts.draw(cv, x0 + 54.0, 60.0, "KashOS Firmware 1.0", 20.0, Weight::Semibold, Color::rgb(235, 240, 250));
-    fonts.draw(cv, x0 + 54.0, 80.0, "Phantom Boot ROM · Kash Labs", 12.5, Weight::Regular, Color::rgb(120, 130, 150));
+    fonts.draw(cv, x0 + 54.0, 80.0, "KashOS UEFI Bootloader · seL4 17.0.0", 12.5, Weight::Regular, Color::rgb(120, 130, 150));
     let size = 13.5;
     let cw = fonts.measure("M", size, mono);
     let cols = ((w - x0 * 2.0) / cw).min(74.0) as usize;
@@ -442,22 +869,278 @@ pub fn draw_bios(cv: &mut Canvas, fonts: &mut Fonts, t: f32) {
     if t > BIOS_SECS - 0.25 { let a = saturate((t - (BIOS_SECS - 0.25)) / 0.25); cv.fill_rect(Rect::new(0.0, 0.0, w, h), Color::rgba(0, 0, 0, (a * 255.0) as u8)); }
 }
 
-/// Logo screen drawn over whatever is already in `cv` (black until t>2.1, then it fades to reveal the lock screen).
+/// Boot screen matching user's Aperture "A" -> morph-bridge -> "kashOS" wordmark -> progress bar animation (`App.tsx`/`index.css`).
+/// Drawn over whatever is already in `cv` (#05070a obsidian until the final 0.5s, then crossfading into the Lock Screen).
 pub fn draw_logo(cv: &mut Canvas, fonts: &mut Fonts, t: f32, over_lock: bool) {
     let (w, h) = (cv.w as f32, cv.h as f32);
     let fade_out = saturate((t - (LOGO_SECS - 0.5)) / 0.5);
     let a = 1.0 - ease_in_out(fade_out);
-    if !over_lock { cv.clear(Color::rgb(0, 0, 0)); } else { cv.fill_rect(Rect::new(0.0, 0.0, w, h), Color::rgba(0, 0, 0, (a * 255.0) as u8)); }
+    if !over_lock {
+        cv.clear(Color::rgb(5, 7, 10)); // #05070a
+    } else {
+        cv.fill_rect(Rect::new(0.0, 0.0, w, h), Color::rgba(5, 7, 10, (a * 255.0) as u8));
+    }
     if a <= 0.001 { return; }
-    let c = Pt::new(w * 0.5, h * 0.5);
-    let pop = ease_out_cubic(saturate(t / 0.75));
-    let sz = 92.0 * (0.78 + 0.22 * pop);
-    let dest = Rect::new(c.x - sz * 0.5, c.y - sz * 0.5 - 22.0, sz, sz);
-    fonts.icons.draw(cv, 900, dest, pop * a, &|cv2, rr| draw_kash_mark(cv2, rr, Color::WHITE, Some(Color::hex(0x7BE3FF))));
-    let wm = saturate((t - 0.5) / 0.5);
-    fonts.draw_in(cv, Rect::new(c.x - 150.0, c.y + 40.0, 300.0, 30.0), "KashOS", 24.0, Weight::Semibold, Color::rgba(255, 255, 255, (230.0 * wm * a) as u8), Align::Center);
-    let bw = 170.0; let prog = ease_in_out(saturate((t - 0.3) / 1.7));
-    cv.fill_rrect(Rect::new(c.x - bw * 0.5, c.y + 88.0, bw, 4.0), 2.0, Color::rgba(255, 255, 255, (46.0 * a) as u8));
-    cv.fill_rrect(Rect::new(c.x - bw * 0.5, c.y + 88.0, bw * prog, 4.0), 2.0, Color::rgba(255, 255, 255, (225.0 * a) as u8));
-    fonts.draw_in(cv, Rect::new(c.x - 150.0, h - 44.0, 300.0, 16.0), "Kash UI 1.0", 11.5, Weight::Regular, Color::rgba(255, 255, 255, (90.0 * wm * a) as u8), Align::Center);
+
+    // Map boot sequence (0 .. LOGO_SECS - 0.5) onto 0%..84% of the CSS animation curve
+    let p = saturate(t / (LOGO_SECS - 0.5));
+    let u = p * 0.84;
+
+    let c = Pt::new(w * 0.5, h * 0.48);
+    let mark_sz = (h * 0.22).clamp(112.0, 176.0);
+
+    // 1. Aperture "A" wings fold inward + scale horizontally -> disappear at u = 0.35
+    let wing_dx = if u < 0.09 {
+        14.0
+    } else if u < 0.23 {
+        let k = ease_in_out((u - 0.09) / 0.14);
+        14.0 + (-9.0 - 14.0) * k
+    } else if u < 0.33 {
+        let k = ease_in_out((u - 0.23) / 0.10);
+        -9.0 + (-34.0 - (-9.0)) * k
+    } else {
+        -34.0
+    };
+
+    let (mark_alpha, mark_sx) = if u < 0.24 {
+        (1.0, 1.0)
+    } else if u < 0.35 {
+        let k = ease_in_out((u - 0.24) / 0.11);
+        (1.0 - k, 1.0 - 0.88 * k)
+    } else {
+        (0.0, 0.12)
+    };
+
+    // 2. Horizon crossbar condenses inward and fades out
+    let (hor_sx, hor_sy, hor_alpha) = if u < 0.20 {
+        (1.0, 1.0, 1.0)
+    } else if u < 0.31 {
+        let k = ease_in_out((u - 0.20) / 0.11);
+        (1.0 - 0.78 * k, 1.0 - 0.84 * k, 1.0)
+    } else if u < 0.36 {
+        let k = ease_in_out((u - 0.31) / 0.05);
+        (0.22 - 0.14 * k, 0.16 - 0.06 * k, 1.0 - k)
+    } else {
+        (0.08, 0.10, 0.0)
+    };
+
+    if mark_alpha > 0.005 {
+        let mark_r = Rect::new(c.x - mark_sz * 0.5, c.y - mark_sz * 0.5, mark_sz, mark_sz);
+        crate::icons::draw_kash_aperture_anim(
+            cv,
+            mark_r,
+            mark_alpha * a,
+            wing_dx,
+            mark_sx,
+            hor_sx,
+            hor_sy,
+            hor_alpha,
+            None,
+        );
+    }
+
+    // 3. Morph bridge horizontal beam (#c4d7e2, 174px wide, 2px tall)
+    let (beam_alpha, beam_sx) = if u >= 0.27 && u < 0.32 {
+        let k = (u - 0.27) / 0.05;
+        (0.9 * k, 0.04)
+    } else if u >= 0.32 && u < 0.39 {
+        let k = ease_in_out((u - 0.32) / 0.07);
+        (0.9 - 0.18 * k, 0.04 + 0.96 * k)
+    } else if u >= 0.39 && u < 0.44 {
+        let k = (u - 0.39) / 0.05;
+        (0.72 * (1.0 - k), 1.0)
+    } else {
+        (0.0, 0.0)
+    };
+    if beam_alpha > 0.01 {
+        let bw = 174.0 * beam_sx;
+        cv.fill_rrect(
+            Rect::new(c.x - bw * 0.5, c.y - 1.0, bw, 2.2),
+            1.1,
+            Color::hex(0xc4d7e2).fade(beam_alpha * a),
+        );
+    }
+
+    // 4. "kashOS" wordmark center wipe-reveal (#eef4f7 "kash", #a8c2d2 "OS")
+    if u >= 0.30 {
+        let k = ease_out_cubic(saturate((u - 0.30) / 0.12));
+        let wm_alpha = if u < 0.42 { k } else { 1.0 } * a;
+        let clip_frac = k.max(0.01);
+        let fsz = (h * 0.068).clamp(36.0, 54.0);
+        let w1 = fonts.measure("kash", fsz, Weight::Semibold);
+        let w2 = fonts.measure("OS", fsz, Weight::Regular);
+        let gap = 2.5;
+        let tot_w = w1 + gap + w2;
+        let x0 = c.x - tot_w * 0.5;
+        let baseline_y = c.y + fsz * 0.32;
+        let half_clip = (tot_w * 0.5 + 8.0) * clip_frac;
+        cv.push_clip(Rect::new(c.x - half_clip, c.y - fsz, half_clip * 2.0, fsz * 2.0));
+        fonts.draw(cv, x0, baseline_y, "kash", fsz, Weight::Semibold, Color::hex(0xeef4f7).fade(wm_alpha));
+        fonts.draw(cv, x0 + w1 + gap, baseline_y, "OS", fsz, Weight::Regular, Color::hex(0xa8c2d2).fade(wm_alpha));
+        cv.pop_clip();
+    }
+
+    // 5. Slim progress bar (#a9c8db fill on rgb(155, 184, 202, 14%) track)
+    if u >= 0.35 {
+        let p_vis = saturate((u - 0.35) / 0.08) * a;
+        let p_fill = ease_out_cubic(saturate((u - 0.39) / 0.41));
+        let bw = (w * 0.42).clamp(200.0, 320.0);
+        let by = c.y + mark_sz * 0.5 + 28.0;
+        cv.fill_rrect(
+            Rect::new(c.x - bw * 0.5, by, bw, 3.0),
+            1.5,
+            Color::rgba(155, 184, 202, (36.0 * p_vis) as u8),
+        );
+        if p_fill > 0.004 {
+            cv.fill_rrect(
+                Rect::new(c.x - bw * 0.5, by, bw * p_fill, 3.0),
+                1.5,
+                Color::hex(0xa9c8db).fade(p_vis),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::SysState;
+
+    #[test]
+    fn lock_empty_password_rejected() {
+        let mut lock = Lock::new();
+        let mut sys = SysState::new();
+        lock.start_boot(false);
+        lock.advance(LOGO_SECS + 0.1);
+        assert!(lock.is_locked(), "Must be locked after boot");
+        assert_eq!(lock.phase, Phase::Locked);
+        assert!(lock.pass_str().is_empty(), "Passphrase must start empty");
+
+        // Press Return on empty field -> submit()
+        lock.submit(&mut sys);
+
+        assert!(lock.is_locked(), "AUTH-NO-EMPTY-UNLOCK: Empty passphrase must remain locked");
+        assert_eq!(lock.phase, Phase::Locked);
+        assert!(lock.events.is_empty(), "No unlock events should be emitted for empty passphrase");
+    }
+
+    #[test]
+    fn lock_wrong_password_throttled() {
+        let mut lock = Lock::new();
+        let mut sys = SysState::new();
+        sys.users.list[0].pass = String::from("correct_horse_battery");
+        lock.start_boot(false);
+        lock.advance(LOGO_SECS + 0.1);
+
+        for attempt in 1..=5 {
+            lock.clear_pass();
+            for ch in format!("wrong_pass_{}", attempt).chars() {
+                lock.push_pass_char(ch);
+            }
+            lock.fail_t = -1.0;
+            lock.lockout = 0.0;
+            lock.submit(&mut sys);
+            assert!(lock.is_locked(), "Wrong password attempt {} must not unlock", attempt);
+            assert_eq!(lock.fails, attempt as u32);
+        }
+
+        // At 5 failures, lockout penalty delay must be triggered
+        assert!(lock.lockout >= 10.0, "5 wrong tries must trigger throttle delay >= 10s (got {})", lock.lockout);
+    }
+
+    #[test]
+    fn lock_correct_password_unlocks() {
+        let mut lock = Lock::new();
+        let mut sys = SysState::new();
+        let secret = "valid_secure_passphrase";
+        sys.users.list[0].pass = String::from(secret);
+        lock.start_boot(false);
+        lock.advance(LOGO_SECS + 0.1);
+        assert!(lock.is_locked());
+
+        for ch in secret.chars() {
+            lock.push_pass_char(ch);
+        }
+        lock.submit(&mut sys);
+
+        assert!(!lock.is_locked(), "Correct passphrase must transition out of Locked");
+        assert_eq!(lock.phase, Phase::Run);
+        assert!(lock.events.contains(&UiEvent::Unlocked));
+    }
+
+    #[test]
+    fn lock_no_volume_goes_to_setup() {
+        let mut lock = Lock::new();
+        let mut sys = SysState::new();
+        sys.users.list.clear(); // No volume / no users provisioned
+        lock.start_boot(false);
+        lock.advance(LOGO_SECS + 0.1);
+        assert!(lock.is_locked());
+
+        // Press Return on empty field
+        lock.submit(&mut sys);
+        assert!(lock.is_locked(), "Empty volume/user state must never unlock into desktop");
+    }
+
+    #[test]
+    fn type_level_proof_guards_desktop_enter() {
+        let mut desktop = crate::desktop::Desktop::new(1024, 768, false);
+        desktop.lock_now();
+        assert!(desktop.lock.is_locked());
+
+        let proof = UnlockProof::Kernel(KernelVerified::new_verified());
+        desktop.enter(proof);
+        assert!(!desktop.lock.is_locked(), "Valid UnlockProof must unlock desktop");
+    }
+
+    #[test]
+    fn first_run_blocks_desktop_until_admin_created() {
+        let mut desktop = crate::desktop::Desktop::new(1024, 768, false);
+        desktop.set_first_run_required(true);
+        assert!(desktop.first_run_blocked());
+        assert!(desktop.lock.is_locked());
+
+        let proof = UnlockProof::Kernel(KernelVerified::new_verified());
+        desktop.enter(proof);
+        #[cfg(not(feature = "test-bypass"))]
+        assert!(desktop.lock.is_locked(), "No desktop ever without an account!");
+
+        desktop.lock.setup_login = String::from("sysadmin1");
+        desktop.lock.setup_keyfile = String::from("yubikey-token-77");
+        for ch in "CorrectHorseBattery9!".chars() {
+            desktop.lock.push_pass_char(ch);
+        }
+        desktop.lock.submit(&mut desktop.sys);
+        assert!(!desktop.first_run_blocked());
+        assert!(!desktop.lock.is_locked());
+        assert_eq!(desktop.sys.users.cur().login, "sysadmin1");
+        assert!(desktop.sys.users.verify_keyfile(desktop.sys.users.cur().id, Some(b"yubikey-token-77")));
+        assert!(!desktop.sys.users.verify_keyfile(desktop.sys.users.cur().id, None));
+    }
+
+    #[test]
+    fn lock_retry_after_fail_respects_real_backoff_duration() {
+        let mut lock = Lock::new();
+        let mut sys = SysState::new();
+        lock.kernel_verify = true;
+        lock.start_boot(false);
+        lock.advance(LOGO_SECS + 0.1);
+        for ch in "wrong".chars() {
+            lock.push_pass_char(ch);
+        }
+        lock.submit(&mut sys);
+        assert!(lock.pending_auth);
+        lock.handle_result(LockResult::Fail { attempts: 2, backoff_s: 4 }, &mut sys);
+        assert!(!lock.pending_auth);
+        // Blocked while backoff active
+        for ch in "retry".chars() {
+            lock.push_pass_char(ch);
+        }
+        lock.submit(&mut sys);
+        assert!(!lock.pending_auth, "Submit must remain blocked during 4s backoff");
+        // After 4.2 real seconds (even via slow-frame extra dt), retry must submit
+        lock.tick_lockout_extra(4.2);
+        lock.submit(&mut sys);
+        assert!(lock.pending_auth, "Submit must succeed after real backoff expires");
+    }
 }

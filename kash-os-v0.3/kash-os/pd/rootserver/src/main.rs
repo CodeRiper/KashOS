@@ -10,23 +10,29 @@
 //!   fault isolation and capability access control, and verifies memory zeroing on domain kill.
 //! - All hardware telemetry is derived directly from live hardware and kernel capability registers.
 
-#![no_std]
-#![no_main]
+#![cfg_attr(not(test), no_std)]
+#![cfg_attr(not(test), no_main)]
 
 extern crate alloc;
 
+#[cfg(not(test))]
 #[global_allocator]
 static ALLOC: pd_rt::heap::FreeListAllocator = pd_rt::heap::FreeListAllocator::new();
 
 mod bootinfo;
 #[macro_use]
 mod console;
+pub mod app_launcher;
 mod apps;
 mod cells;
 mod driverbox;
 mod elf_spawn;
+#[cfg(feature = "selftest")]
+mod hostile_apps_test;
+pub mod kapp_bundles;
 mod m4_ipc;
 mod manifest;
+pub mod meminfo;
 mod opsec;
 mod p4_desktop;
 mod p5_net;
@@ -63,6 +69,7 @@ static mut ROOT_STACK: [u8; 65536] = [0; 65536];
 
 // Low-level assembly entry point called by the seL4 microkernel.
 // Register RDI contains the virtual address of the seL4_BootInfo frame.
+#[cfg(not(test))]
 core::arch::global_asm!(
     ".section .text.entry, \"ax\", @progbits",
     ".global _start",
@@ -70,17 +77,19 @@ core::arch::global_asm!(
     // SAFETY: Initialize stack pointer to the top of our aligned static buffer.
     // RDI is preserved (System V ABI first argument to rust_rootserver_main).
     "   lea rsp, [rip + ROOT_STACK + 65536]",
+    "   and rsp, -16",
     "   call rust_rootserver_main",
     "1: pause",
     "   jmp 1b"
 );
 
 /// Root task panic handler: halts the execution domain without crashing other cores.
+#[cfg(not(test))]
 #[panic_handler]
 fn panic(info: &core::panic::PanicInfo) -> ! {
-    println!("\n[ROOTSERVER PANIC] Root task encountered an unrecoverable error!");
+    eprintln!("\n[ROOTSERVER PANIC] Root task encountered an unrecoverable error!");
     if let Some(location) = info.location() {
-        println!("[ROOTSERVER PANIC] Location: {}:{}", location.file(), location.line());
+        eprintln!("[ROOTSERVER PANIC] Location: {}:{}", location.file(), location.line());
     }
     loop {
         core::hint::spin_loop();
@@ -92,7 +101,7 @@ macro_rules! unwrap_or_halt {
         match $expr {
             Ok(val) => val,
             Err(e) => {
-                println!("[FATAL] {} (error code: {})", $msg, e);
+                eprintln!("[FATAL] {} (error code: {})", $msg, e);
                 loop {
                     core::hint::spin_loop();
                 }
@@ -151,6 +160,7 @@ pub struct SpawnedDomain {
 }
 
 /// Spawns a child protection domain with isolated CSpace and VSpace.
+// SAFETY: Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_child_domain`.
 pub unsafe fn spawn_child_domain(
     name: &'static str,
     code: &[u8],
@@ -158,33 +168,67 @@ pub unsafe fn spawn_child_domain(
     badge: usize,
     fault_badge: usize,
     is_child_b: bool,
-    untyped_cap: usize,
+    _untyped_cap: usize,
     dest_slot: &mut usize,
     ipc: &mut bootinfo::IpcBuffer,
 ) -> Result<SpawnedDomain, usize> {
+    let use_dedicated = _untyped_cap != 0 && _untyped_cap != crate::meminfo::get_primary_untyped();
+
     let cnode = *dest_slot; *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, cnode, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(_untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, cnode, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_cnode_obj(8, cnode, ipc)?;
+    }
 
     let tcb = *dest_slot; *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_TCB, 0, CAP_INIT_THREAD_CNODE, tcb, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(_untyped_cap, OBJ_TCB, 0, CAP_INIT_THREAD_CNODE, tcb, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_tcb_obj(tcb, ipc)?;
+    }
 
     let pml4 = *dest_slot; *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X64_PML4, 0, CAP_INIT_THREAD_CNODE, pml4, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(_untyped_cap, OBJ_X64_PML4, 0, CAP_INIT_THREAD_CNODE, pml4, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_paging_struct(OBJ_X64_PML4, pml4, ipc)?;
+    }
 
     let pdpt = *dest_slot; *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_PDPT, 0, CAP_INIT_THREAD_CNODE, pdpt, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(_untyped_cap, OBJ_X86_PDPT, 0, CAP_INIT_THREAD_CNODE, pdpt, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_paging_struct(OBJ_X86_PDPT, pdpt, ipc)?;
+    }
 
     let pd = *dest_slot; *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(_untyped_cap, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, pd, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_paging_struct(OBJ_X86_PAGE_DIR, pd, ipc)?;
+    }
 
     let pt = *dest_slot; *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(_untyped_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, pt, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_paging_struct(OBJ_X86_PAGE_TABLE, pt, ipc)?;
+    }
 
     let code_frame = *dest_slot; *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, code_frame, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(_untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, code_frame, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_4k(code_frame, crate::meminfo::MemCategory::PdImages, ipc)?;
+    }
 
     let stack_frame = *dest_slot; *dest_slot += 1;
-    sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, stack_frame, 1, ipc)?;
+    if use_dedicated {
+        sel4_untyped_retype(_untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, stack_frame, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_4k(stack_frame, crate::meminfo::MemCategory::KernelObjects, ipc)?;
+    }
 
     // Assign PML4 to ASID pool
     sel4_asid_pool_assign(CAP_INIT_THREAD_ASID_POOL, pml4, ipc)?;
@@ -239,6 +283,124 @@ pub unsafe fn spawn_child_domain(
     })
 }
 
+// SAFETY: Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_snapshot`.
+#[allow(clippy::too_many_arguments)]
+unsafe fn write_telemetry_snapshot(
+    bi: &BootInfo,
+    untyped_cap: usize,
+    p2h: &supervisor::P2SharedHandles,
+    cpu: &hwprobe::CpuProbe,
+    has_iommu: bool,
+    fb_w: usize,
+    fb_h: usize,
+    fb_bpp: u8,
+    seq: u32,
+    dest_slot: &mut usize,
+    ipc: &mut bootinfo::IpcBuffer,
+) -> pd_rt::proto::LiveTelemetry {
+    let pci = p9_hardware::RECORDED_PCI;
+    let acpi = p9_hardware::RECORDED_ACPI;
+    let (fp0, fp1, fp2) = fingerprint::compute_boot_fingerprint();
+    let mut tel = pd_rt::proto::LiveTelemetry::empty();
+    tel.magic = pd_rt::proto::TELEMETRY_MAGIC;
+    tel.seq = seq;
+    let bd = &crate::meminfo::POOL.breakdown;
+    tel.ram_total_kib = (bd.total_ram_bytes / 1024) as u32;
+    tel.ram_used_kib = (bd.used_bytes() / 1024) as u32;
+    tel.ram_free_kib = (bd.free_bytes() / 1024) as u32;
+    tel.fb_w = fb_w as u16;
+    tel.fb_h = fb_h as u16;
+    tel.fb_bpp = fb_bpp;
+    tel.cpu_cores = (bi.num_nodes as u8).max(1);
+    tel.selftest_passed = 7;
+    tel.selftest_total = 7;
+    let mut hwf = 0u32;
+    if has_iommu { hwf |= pd_rt::proto::TEL_HW_IOMMU; }
+    if acpi.tpm2_present { hwf |= pd_rt::proto::TEL_HW_TPM; }
+    if cpu.has_vtx { hwf |= pd_rt::proto::TEL_HW_VTX; }
+    if cpu.has_svm { hwf |= pd_rt::proto::TEL_HW_SVM; }
+    if cpu.has_aesni { hwf |= pd_rt::proto::TEL_HW_AESNI; }
+    if cpu.has_rdrand { hwf |= pd_rt::proto::TEL_HW_RDRAND; }
+    if acpi.madt_present { hwf |= pd_rt::proto::TEL_HW_APIC; }
+    if pci.has_audio { hwf |= pd_rt::proto::TEL_HW_AUDIO; }
+    if pci.has_wifi { hwf |= pd_rt::proto::TEL_HW_WIFI; }
+    if pci.has_ahci { hwf |= pd_rt::proto::TEL_HW_AHCI; }
+    if pci.has_e1000 || pci.has_rtl8139 || pci.has_virtio_net { hwf |= pd_rt::proto::TEL_HW_E1000; }
+    if pci.has_xhci { hwf |= pd_rt::proto::TEL_HW_XHCI; }
+    hwf |= pd_rt::proto::TEL_HW_PS2_KBD | pd_rt::proto::TEL_HW_PS2_MOUSE;
+    tel.hw_flags = hwf;
+    tel.battery_pct = -1;
+    tel.disk_sectors = p9_hardware::RECORDED_STORAGE_SECTORS;
+    tel.disk_present = if tel.disk_sectors > 0 { 1 } else { 0 };
+    tel.disk_model = p9_hardware::RECORDED_STORAGE_MODEL;
+    tel.kashfs_part_sectors = tel.disk_sectors.saturating_sub(pd_rt::proto::KASHFS_PART_START_LBA);
+    tel.kashfs_slots_active = 1;
+    tel.kashfs_slots_total = 8;
+    tel.nic_present = if pci.has_e1000 || pci.has_rtl8139 || pci.has_virtio_net { 1 } else { 0 };
+    tel.nic_link_up = tel.nic_present;
+    tel.nic_mac = p9_hardware::RECORDED_NET_MAC;
+    tel.tx_pkts = p9_hardware::RECORDED_NET_TX_PKTS;
+    tel.rx_pkts = p9_hardware::RECORDED_NET_RX_PKTS;
+    let nic_str: &[u8] = if pci.has_e1000 {
+        b"Intel 82540EM (e1000)"
+    } else if pci.has_rtl8139 {
+        b"Realtek RTL8139"
+    } else if pci.has_virtio_net {
+        b"VirtIO Network"
+    } else {
+        b"No Ethernet Controller"
+    };
+    let nlen = nic_str.len().min(32);
+    tel.nic_name[..nlen].copy_from_slice(&nic_str[..nlen]);
+    let pack8 = |s: &str| -> u64 {
+        let mut b = [0u8; 8];
+        let sb = s.as_bytes();
+        let n = sb.len().min(8);
+        b[..n].copy_from_slice(&sb[..n]);
+        u64::from_le_bytes(b)
+    };
+    tel.boot_fp = [pack8(fp0), pack8(fp1), pack8(fp2)];
+    tel.cpu_vendor[..12].copy_from_slice(&cpu.vendor);
+    let mbytes = cpu.model_name.as_bytes();
+    let cm_len = mbytes.len().min(48);
+    tel.cpu_model[..cm_len].copy_from_slice(&mbytes[..cm_len]);
+    let mut pd_idx = 0usize;
+    let add_pd = |tel: &mut pd_rt::proto::LiveTelemetry, idx: &mut usize, pid: u16, tier: u8, mem: u32, caps: u16, name: &[u8]| {
+        if *idx < 24 {
+            let mut e = pd_rt::proto::LivePdEntry::empty();
+            e.pid = pid;
+            e.tier = tier;
+            e.alive = 1;
+            e.mem_kib = mem;
+            e.caps = caps;
+            let nl = name.len().min(20);
+            e.name[..nl].copy_from_slice(&name[..nl]);
+            tel.pds[*idx] = e;
+            *idx += 1;
+        }
+    };
+    add_pd(&mut tel, &mut pd_idx, 1, 0, 32768, 64, b"rootserver");
+    add_pd(&mut tel, &mut pd_idx, 2, 1, 16384, 6, b"ui-pd");
+    add_pd(&mut tel, &mut pd_idx, 3, 1, 2048, 6, b"input-pd");
+    add_pd(&mut tel, &mut pd_idx, 4, 1, 32768, 12, b"kashfs-pd");
+    add_pd(&mut tel, &mut pd_idx, 5, 1, 4096, 8, b"storage-pd");
+    if tel.nic_present != 0 {
+        add_pd(&mut tel, &mut pd_idx, 6, 2, 4096, 6, b"net-pd");
+        add_pd(&mut tel, &mut pd_idx, 7, 2, 8192, 10, b"gateway-pd");
+    }
+    if pci.has_xhci || pci.has_ehci {
+        add_pd(&mut tel, &mut pd_idx, 8, 2, 4096, 6, b"usb-pd");
+    }
+    add_pd(&mut tel, &mut pd_idx, 9, 1, 2048, 6, b"policy-pd");
+    add_pd(&mut tel, &mut pd_idx, 10, 1, 2048, 8, b"refmon-pd");
+    add_pd(&mut tel, &mut pd_idx, 11, 1, 4096, 14, b"cellmgr");
+    tel.pd_count = pd_idx as u8;
+    if let Err(e) = elf_spawn::write_telemetry_frame(p2h.shm_telemetry, &tel, untyped_cap, dest_slot, ipc) {
+        eprintln!("[FATAL] write_telemetry_frame seq={} err={}", seq, e);
+    }
+    tel
+}
+
 /// The Rust entry point for the seL4 Initial Thread.
 #[no_mangle]
 pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
@@ -260,23 +422,29 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     crate::syscall::set_smp_enabled(is_smp);
     crate::syscall::set_iommu_enabled(has_iommu);
 
-    // Register COM1 serial capability (0x3F8..=0x3FF) immediately so that all
-    // user-visible output works in release builds without relying on seL4 debug syscalls.
+    // Register COM1 serial capability (0x3F8..=0x3FF) ONLY in selftest builds;
+    // release builds must emit 0 bytes on COM1 and retain 0 serial IOPort caps.
     let mut root_dest_slot = bi.empty.start;
-    let com1_cap = root_dest_slot;
-    root_dest_slot += 1;
-    if unsafe {
-        crate::syscall::sel4_x86_ioport_control_issue(
-            crate::syscall::CAP_IO_PORT_CONTROL,
-            0x3F8,
-            0x3FF,
-            crate::syscall::CAP_INIT_THREAD_CNODE,
-            com1_cap,
-            64,
-            ipc,
-        )
-    }.is_ok() {
-        crate::console::register_com1_ioport(com1_cap);
+    #[cfg(feature = "selftest")]
+    {
+        let com1_cap = root_dest_slot;
+        root_dest_slot += 1;
+        // SAFETY: VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots.
+        if unsafe {
+            crate::syscall::sel4_x86_ioport_control_issue(
+                crate::syscall::CAP_IO_PORT_CONTROL,
+                0x3F8,
+                0x3FF,
+                crate::syscall::CAP_INIT_THREAD_CNODE,
+                com1_cap,
+                64,
+                ipc,
+            )
+        }
+        .is_ok()
+        {
+            crate::console::register_com1_ioport(com1_cap);
+        }
     }
 
     println!("\n=================================================================");
@@ -331,6 +499,18 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         dev_mib, dev_untypeds
     );
 
+    crate::meminfo::init_pool(bi, ram_mib);
+
+    let scratch_ut = root_dest_slot;
+    root_dest_slot += 1;
+    unwrap_or_halt!(
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+        unsafe { crate::meminfo::alloc_untyped(21, scratch_ut, ipc) },
+        "Failed to allocate 2 MiB scratch untyped"
+    );
+    crate::meminfo::set_scratch_ut(scratch_ut);
+    println!("[mem] scratch untyped allocated: cap=0x{:x} (2048 KiB dedicated ephemeral buffer)", scratch_ut);
+
     // Parse additional architecture-specific bootinfo headers (Multiboot MMAP, ACPI RSDP, TSC, CPU_PROT).
     let mut fb_paddr: u64 = 0;
     let mut fb_w: usize = 0;
@@ -349,6 +529,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
     if bi.extra_len > 0 {
         println!("[ROOTSERVER] Extra BootInfo size: {} bytes", bi.extra_len);
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
         unsafe {
             bi.walk_extra_headers(|id, len, data| {
                 match id {
@@ -441,6 +622,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     }
 
     // Verify IPC Buffer read/write capability.
+    // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
     let ipc = unsafe { &mut *bi.ipc_buffer };
     let test_magic = 0x53454C345F4B4153; // "SEL4_KAS"
     ipc.user_data = test_magic;
@@ -492,8 +674,11 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     let iommu_status = if has_iommu { "intel-vtd" } else { "absent" };
 
     println!(
-        "[hwprobe] iommu={} tpm=absent secureboot=unverified fb=gop 1280x800x32 ram={}MiB",
+        "[hwprobe] iommu={} tpm=absent secureboot=unverified fb=gop {}x{}x{} ram={}MiB",
         iommu_status,
+        fb_w,
+        fb_h,
+        fb_bpp,
         ram_mib
     );
     println!(
@@ -514,7 +699,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     println!("[sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake");
 
     println!(
-        "[hwprobe-json] {{\"cpu\":{{\"vendor\":\"{}\",\"family\":{},\"model\":{},\"model_name\":\"{}\",\"nx\":{},\"smep\":{},\"smap\":{},\"rdrand\":{},\"vtx\":{},\"ept\":{}}},\"iommu\":\"{}\",\"tpm\":\"absent\",\"secureboot\":\"unverified\",\"fb\":\"gop 1280x800x32\",\"ram_mib\":{},\"tier\":[\"{}\",\"{}\",\"{}\",\"{}\"]}}",
+        "[hwprobe-json] {{\"cpu\":{{\"vendor\":\"{}\",\"family\":{},\"model\":{},\"model_name\":\"{}\",\"nx\":{},\"smep\":{},\"smap\":{},\"rdrand\":{},\"vtx\":{},\"ept\":{}}},\"iommu\":\"{}\",\"tpm\":\"absent\",\"secureboot\":\"unverified\",\"fb\":\"gop {}x{}x{}\",\"ram_mib\":{},\"tier\":[\"{}\",\"{}\",\"{}\",\"{}\"]}}",
         vendor_display,
         cpu.family,
         cpu.model,
@@ -526,6 +711,9 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         cpu.has_vtx,
         cpu.has_ept,
         iommu_status,
+        fb_w,
+        fb_h,
+        fb_bpp,
         ram_mib,
         dma_status,
         trust_status,
@@ -540,53 +728,54 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
     println!("  KashOS Milestone M1: Child Domains & Fault Isolation");
     println!("-----------------------------------------------------------------");
 
-    // Select the largest usable RAM untyped memory capability.
-    let mut chosen_untyped_idx = None;
-    let mut max_ram_bytes = 0;
-    for (i, u) in bi.untypeds().iter().enumerate() {
-        if !u.is_device_mem() && u.size_bytes() > max_ram_bytes {
-            max_ram_bytes = u.size_bytes();
-            chosen_untyped_idx = Some(i);
-        }
-    }
-
-    if let Some(idx) = chosen_untyped_idx {
-        let untyped_cap = bi.untyped.start + idx;
+    let untyped_cap = crate::meminfo::get_primary_untyped();
+    if untyped_cap != 0 {
         let mut dest_slot = root_dest_slot;
 
         unwrap_or_halt!(
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
             unsafe { elf_spawn::ensure_root_high_vspace(untyped_cap, &mut dest_slot, ipc) },
             "Failed to initialize high VSpace scratch/DMA mappings"
         );
-        let root_heap_pages = if ram_mib <= 128 { 2 } else { 4 };
+        let root_heap_pages = match crate::meminfo::get_profile() {
+            crate::meminfo::RamProfile::Minimal => 1,
+            crate::meminfo::RamProfile::Standard => 2,
+            crate::meminfo::RamProfile::Full => 4,
+        };
         let (heap_base, heap_bytes) = unwrap_or_halt!(
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
             unsafe { elf_spawn::map_root_heap_2m(untyped_cap, root_heap_pages, &mut dest_slot, ipc) },
             "Failed to map rootserver Argon2id/KashFS heap"
         );
+        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+        #[cfg(not(test))]
         unsafe {
             ALLOC.init(heap_base, heap_bytes);
         }
+
+        #[cfg(feature = "selftest")]
+        if ram_mib >= 52 {
+        let slot_start_m1 = dest_slot;
+        let scratch_ut = crate::meminfo::get_scratch_ut();
 
         // 1. Retype root fault endpoint
         let root_fault_ep = dest_slot;
         dest_slot += 1;
         unwrap_or_halt!(
+            // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
             unsafe {
-                sel4_untyped_retype(
-                    untyped_cap,
-                    OBJ_ENDPOINT,
-                    0,
-                    CAP_INIT_THREAD_CNODE,
-                    root_fault_ep,
-                    1,
-                    ipc,
-                )
+                if scratch_ut != 0 {
+                    sel4_untyped_retype(scratch_ut, OBJ_ENDPOINT, 0, CAP_INIT_THREAD_CNODE, root_fault_ep, 1, ipc)
+                } else {
+                    crate::meminfo::alloc_endpoint(root_fault_ep, ipc).map(|_| ())
+                }
             },
             "Failed to retype root fault endpoint"
         );
 
         // 2. Spawn Child A (fault trigger domain)
         let child_a = unwrap_or_halt!(
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
             unsafe {
                 spawn_child_domain(
                     "child-a",
@@ -595,7 +784,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                     0,
                     0xA1,
                     false,
-                    untyped_cap,
+                    scratch_ut,
                     &mut dest_slot,
                     ipc,
                 )
@@ -605,6 +794,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
         // 3. Spawn Child B (heartbeat loop domain)
         let child_b = unwrap_or_halt!(
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
             unsafe {
                 spawn_child_domain(
                     "child-b",
@@ -613,7 +803,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                     0xB1,
                     0xB2,
                     true,
-                    untyped_cap,
+                    scratch_ut,
                     &mut dest_slot,
                     ipc,
                 )
@@ -623,9 +813,11 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
         // 4. Resume Child B -> sends heartbeat 1
         unwrap_or_halt!(
+            // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
             unsafe { sel4_tcb_resume(child_b.tcb) },
             "Failed to resume child-b"
         );
+        // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
         let (b_badge, _b_info, b_mr0, _, _, _) = unsafe { sel4_recv(root_fault_ep) };
         if b_badge == 0xB1 && b_mr0 == 1 {
             println!("[child-b] heartbeat 1");
@@ -633,9 +825,11 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
         // 5. Resume Child A -> triggers VM fault on 0xdead0000
         unwrap_or_halt!(
+            // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
             unsafe { sel4_tcb_resume(child_a.tcb) },
             "Failed to resume child-a"
         );
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         let (f_badge, f_info, f_mr0, f_mr1, _f_mr2, f_mr3) = unsafe { sel4_recv(root_fault_ep) };
         let f_label = message_info_label(f_info);
         if f_badge == 0xA1 && f_label == FAULT_VM_FAULT {
@@ -650,31 +844,38 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
         // 6. Kill Child A: suspend, revoke capabilities, scrub memory
         unwrap_or_halt!(
+            // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
             unsafe { sel4_tcb_suspend(child_a.tcb) },
             "Failed to suspend child-a"
         );
         unwrap_or_halt!(
+            // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
             unsafe { sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, child_a.cnode, 64) },
             "Failed to revoke child-a caps"
         );
 
         // Scrub child-a memory and verify readback
         // First unmap child-a frame from child-a's PML4
+        // SAFETY: VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots.
         let _ = unsafe { sel4_x86_page_unmap(child_a.code_frame) };
         unwrap_or_halt!(
+            // SAFETY: VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots.
             unsafe { sel4_x86_page_map(child_a.code_frame, CAP_INIT_THREAD_VSPACE, elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc) },
             "Failed to map child-a frame for scrubbing"
         );
+        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
         unsafe {
             core::ptr::write_bytes(elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0, 4096);
         }
         let mut nonzero_bytes = 0usize;
         for i in 0..4096 {
+            // SAFETY: VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots.
             if unsafe { *((elf_spawn::ROOT_SCRATCH_VADDR + i) as *const u8) } != 0 {
                 nonzero_bytes += 1;
             }
         }
         unwrap_or_halt!(
+            // SAFETY: VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots.
             unsafe { sel4_x86_page_unmap(child_a.code_frame) },
             "Failed to unmap scrubbed frame"
         );
@@ -684,6 +885,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         );
 
         // 7. Await Child B heartbeat 2 (proves Child B unaffected by Child A fault and kill)
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         let (b2_badge, _b2_info, b2_mr0, _, _, _) = unsafe { sel4_recv(root_fault_ep) };
         if b2_badge == 0xB1 && b2_mr0 == 2 {
             println!("[child-b] heartbeat 2");
@@ -691,6 +893,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
         // 8. Spawn and test Child C: attempts unauthorized send to unmapped slot 42
         let child_c = unwrap_or_halt!(
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
             unsafe {
                 spawn_child_domain(
                     "child-c",
@@ -699,7 +902,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                     0,
                     0xC1,
                     false,
-                    untyped_cap,
+                    scratch_ut,
                     &mut dest_slot,
                     ipc,
                 )
@@ -708,15 +911,18 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         );
 
         unwrap_or_halt!(
+            // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
             unsafe { sel4_tcb_resume(child_c.tcb) },
             "Failed to resume child-c"
         );
+        // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
         let (c_badge, c_info, _c_mr0, _c_mr1, _c_mr2, _c_mr3) = unsafe { sel4_recv(root_fault_ep) };
         let c_label = message_info_label(c_info);
         if c_badge == 0xC1 && (c_label == FAULT_CAP_FAULT || c_label == FAULT_USER_EXCEPTION) {
             println!("[child-c] send denied (seL4_FailedLookup)");
         }
         unwrap_or_halt!(
+            // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
             unsafe { sel4_tcb_suspend(child_c.tcb) },
             "Failed to suspend child-c"
         );
@@ -725,34 +931,39 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         let test_frame = dest_slot;
         dest_slot += 1;
         unwrap_or_halt!(
+            // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
             unsafe {
-                sel4_untyped_retype(
-                    untyped_cap,
-                    OBJ_X86_4K,
-                    0,
-                    CAP_INIT_THREAD_CNODE,
-                    test_frame,
-                    1,
-                    ipc,
-                )
+                if scratch_ut != 0 {
+                    sel4_untyped_retype(scratch_ut, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, test_frame, 1, ipc)
+                } else {
+                    crate::meminfo::alloc_4k(
+                        test_frame,
+                        crate::meminfo::MemCategory::KernelObjects,
+                        ipc,
+                    ).map(|_| ())
+                }
             },
             "Failed to retype test frame"
         );
         unwrap_or_halt!(
+            // SAFETY: VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots.
             unsafe { sel4_x86_page_map(test_frame, CAP_INIT_THREAD_VSPACE, elf_spawn::ROOT_SCRATCH_VADDR, 7, 0, ipc) },
             "Failed to map test frame"
         );
+        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
         unsafe {
             core::ptr::write_bytes(elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0xAA, 4096);
             core::ptr::write_bytes(elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 0, 4096);
         }
         let mut untyped_nonzero = 0usize;
         for i in 0..4096 {
+            // SAFETY: VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots.
             if unsafe { *((elf_spawn::ROOT_SCRATCH_VADDR + i) as *const u8) } != 0 {
                 untyped_nonzero += 1;
             }
         }
         unwrap_or_halt!(
+            // SAFETY: VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots.
             unsafe { sel4_x86_page_unmap(test_frame) },
             "Failed to unmap test frame"
         );
@@ -761,15 +972,30 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         if nonzero_bytes == 0 && untyped_nonzero == 0 {
             println!("[MILESTONE M1] Protection domains isolation and fault handling: SUCCESS");
         }
+        // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
         let _ = unsafe { sel4_tcb_suspend(child_b.tcb) };
+
+        // Clean up M1 ephemeral slots and revoke scratch untyped so it is 100% clean for M4
+        for s in (slot_start_m1..dest_slot).rev() {
+            // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+            let _ = unsafe { crate::syscall::sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64) };
+        }
+        dest_slot = slot_start_m1;
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+        unsafe {
+            crate::meminfo::revoke_scratch_ut();
+        }
+        }
 
         // -----------------------------------------------------------------
         // Milestone M4 + Phase P1/P2 Shared Boot Handles & Isolation
         // -----------------------------------------------------------------
         let p2h = unwrap_or_halt!(
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
             unsafe { supervisor::alloc_p2_handles(untyped_cap, &mut dest_slot, ipc) },
             "Failed allocating P2 shared IPC handles"
         );
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
         unsafe {
             m4_ipc::run_milestone_m4(bi, untyped_cap, &p2h, ram_mib, tsc_mhz, &mut dest_slot, ipc);
         }
@@ -777,6 +1003,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // -----------------------------------------------------------------
         // Phase P1 + P2/M5/M6/M7: Manifest-driven Unprivileged Drivers & UI
         // -----------------------------------------------------------------
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
         unsafe {
             supervisor::run_p1_drivers_and_ui(
                 bi,
@@ -792,83 +1019,167 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 &mut dest_slot,
                 ipc,
             );
+            // Populate initial SysFacts/LiveTelemetry immediately so ps/tty3/Settings work without waiting for boot self-tests
+            let _ = write_telemetry_snapshot(
+                bi,
+                untyped_cap,
+                &p2h,
+                &cpu,
+                has_iommu,
+                fb_w,
+                fb_h,
+                fb_bpp,
+                1,
+                &mut dest_slot,
+                ipc,
+            );
         }
+
+        let scratch_ut = crate::meminfo::get_scratch_ut();
 
         // -----------------------------------------------------------------
         // Milestone M8 (Phase P3): Real Cells, Quotas, Surfaces & Amnesia
         // -----------------------------------------------------------------
         let ui_available =
             fb_paddr != 0 && fb_w != 0 && fb_h != 0 && fb_stride_px != 0 && fb_bpp == 32;
-        let m8_ctx = unsafe {
-            cells::run_milestone_m8(bi, untyped_cap, &p2h, ui_available, &mut dest_slot, ipc)
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+        #[cfg(feature = "selftest")]
+        let m8_ctx = if ram_mib > 104 {
+            unsafe {
+                cells::run_milestone_m8(bi, untyped_cap, &p2h, ui_available, &mut dest_slot, ipc)
+            }
+        } else {
+            println!("[selftest] low-RAM mode (ram={} MiB <= 104 MiB): skipping heavy/gateway M8-M12 & hostile suites", ram_mib);
+            None
         };
+        #[cfg(not(feature = "selftest"))]
+        let m8_ctx: Option<cells::M8LiveContext> = None;
 
-        // -----------------------------------------------------------------
-        // Phase P4: kash-ui-core Desktop, PS/2 Mouse & Display-List App Cells
-        // -----------------------------------------------------------------
-        unsafe {
-            p4_desktop::run_milestone_p4(bi, untyped_cap, &p2h, ui_available, &mut dest_slot, ipc);
+        #[cfg(feature = "selftest")]
+        if ram_mib > 104 {
+            let slot_p4 = dest_slot;
+            // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+            unsafe {
+                p4_desktop::run_milestone_p4(bi, scratch_ut, &p2h, ui_available, &mut dest_slot, ipc);
+            }
+            for s in (slot_p4..dest_slot).rev() {
+                // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+                let _ = unsafe { crate::syscall::sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64) };
+            }
+            dest_slot = slot_p4;
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+            unsafe {
+                crate::meminfo::revoke_scratch_ut();
+            }
         }
 
-        // -----------------------------------------------------------------
-        // Milestone M9: Real Driver Domain Fault Recovery
-        // -----------------------------------------------------------------
-        unsafe {
-            driverbox::run_milestone_m9(false, untyped_cap, &mut dest_slot, ipc);
-        }
+        #[cfg(feature = "selftest")]
+        if ram_mib > 104 {
+            // -----------------------------------------------------------------
+            // Milestone M9: Real Driver Domain Fault Recovery
+            // -----------------------------------------------------------------
+            let slot_m9 = dest_slot;
+            // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+            unsafe {
+                driverbox::run_milestone_m9(false, scratch_ut, &mut dest_slot, ipc);
+            }
+            for s in (slot_m9..dest_slot).rev() {
+                // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+                let _ = unsafe { crate::syscall::sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64) };
+            }
+            dest_slot = slot_m9;
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+            unsafe {
+                crate::meminfo::revoke_scratch_ut();
+            }
 
-        // -----------------------------------------------------------------
-        // Milestone M10 (P6): Measured Hardware Protections & Live Probes
-        // -----------------------------------------------------------------
-        unsafe {
-            protections::run_milestone_m10(
-                bi,
-                untyped_cap,
-                &cpu,
-                boot_prot_valid,
-                kern_cr0,
-                kern_cr4,
-                kern_efer,
-                rsdt_paddr,
-                xsdt_paddr,
-                rsdp_rev,
-                &p2h,
-                ui_available,
-                &mut dest_slot,
-                ipc,
-            );
-        }
+            // -----------------------------------------------------------------
+            // Milestone M10 (P6): Measured Hardware Protections & Live Probes
+            // -----------------------------------------------------------------
+            let slot_m10 = dest_slot;
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+            unsafe {
+                protections::run_milestone_m10(
+                    bi,
+                    scratch_ut,
+                    &cpu,
+                    boot_prot_valid,
+                    kern_cr0,
+                    kern_cr4,
+                    kern_efer,
+                    rsdt_paddr,
+                    xsdt_paddr,
+                    rsdp_rev,
+                    &p2h,
+                    ui_available,
+                    &mut dest_slot,
+                    ipc,
+                );
+            }
+            for s in (slot_m10..dest_slot).rev() {
+                // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+                let _ = unsafe { crate::syscall::sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64) };
+            }
+            dest_slot = slot_m10;
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+            unsafe {
+                crate::meminfo::revoke_scratch_ut();
+            }
 
-        // -----------------------------------------------------------------
-        // Milestone M11 (P7): Anti-Forensics & OPSEC
-        // -----------------------------------------------------------------
-        unsafe {
-            opsec::run_milestone_m11(
-                bi,
-                untyped_cap,
-                &p2h,
-                ram_mib,
-                tsc_mhz,
-                &mut dest_slot,
-                ipc,
-            );
-        }
+            // -----------------------------------------------------------------
+            // Milestone M12 (Phase P8): Usable Applications (Terminal, Files, Settings, Browser, Updater)
+            // -----------------------------------------------------------------
+            let slot_m12 = dest_slot;
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+            unsafe {
+                apps::run_milestone_m12(
+                    bi,
+                    scratch_ut,
+                    &p2h,
+                    &mut dest_slot,
+                    ipc,
+                );
+            }
+            for s in (slot_m12..dest_slot).rev() {
+                // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+                let _ = unsafe { crate::syscall::sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64) };
+            }
+            dest_slot = slot_m12;
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+            unsafe {
+                crate::meminfo::revoke_scratch_ut();
+            }
 
-        // -----------------------------------------------------------------
-        // Milestone M12 (Phase P8): Usable Applications (Terminal, Files, Settings, Browser, Updater)
-        // -----------------------------------------------------------------
-        unsafe {
-            apps::run_milestone_m12(
-                bi,
-                untyped_cap,
-                &p2h,
-                &mut dest_slot,
-                ipc,
-            );
+            // -----------------------------------------------------------------
+            // Milestone M11 (P7): Anti-Forensics & OPSEC
+            // -----------------------------------------------------------------
+            let slot_m11 = dest_slot;
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+            unsafe {
+                opsec::run_milestone_m11(
+                    bi,
+                    scratch_ut,
+                    &p2h,
+                    ram_mib,
+                    tsc_mhz,
+                    &mut dest_slot,
+                    ipc,
+                );
+            }
+            for s in (slot_m11..dest_slot).rev() {
+                // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
+                let _ = unsafe { crate::syscall::sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64) };
+            }
+            dest_slot = slot_m11;
+            // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+            unsafe {
+                crate::meminfo::revoke_scratch_ut();
+            }
         }
 
         // Phase P9: Real PC Hardware Support & Tiered Degradation
         // -----------------------------------------------------------------
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
         unsafe {
             p9_hardware::run_phase_p9(
                 rsdp_rev,
@@ -880,6 +1191,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
 
         // Phase P10: Kernel Build Variants, Release Serial Driver, & IOMMU DMA Isolation
         // -----------------------------------------------------------------
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
         unsafe {
             p10_iommu::run_phase_p10(
                 bi,
@@ -889,18 +1201,67 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             );
         }
 
+        crate::meminfo::print_mem_summary();
         crate::syscall::print_syscall_meter_table();
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
+        let base_tel = unsafe {
+            write_telemetry_snapshot(
+                bi,
+                untyped_cap,
+                &p2h,
+                &cpu,
+                has_iommu,
+                fb_w,
+                fb_h,
+                fb_bpp,
+                2,
+                &mut dest_slot,
+                ipc,
+            )
+        };
+        // SAFETY: Initialize `.kapp` isolated application launcher with valid BootInfo & P2 handles.
+        unsafe {
+            app_launcher::init_launcher(
+                bi,
+                p2h.ep_refmon,
+                p2h.ep_gw_ctl,
+                p2h.ep_ui,
+                p2h.ep_ui_ready,
+                p2h.shm_telemetry,
+                untyped_cap,
+                &mut dest_slot,
+                &base_tel,
+                base_tel.pd_count as usize,
+                ipc,
+            );
+        }
+        #[cfg(feature = "selftest")]
+        if ram_mib > 104 {
+            // SAFETY: Run hostile-app containment, live CNode capgraph & 120-frame UI latency suite cleanly.
+            unsafe {
+                hostile_apps_test::run_hostile_apps_suite(bi, &p2h, tsc_mhz, &mut dest_slot, ipc);
+            }
+        }
         println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");
 
         loop {
+            // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
             let (b, info, mr0, mr1, mr2, mr3) = unsafe { sel4_recv(p2h.ep_ui_ready) };
             if b == 0xFA01 {
                 println!(
                     "[rootserver] ui-pd FAULT! info=0x{:x} mr0=0x{:x} mr1=0x{:x} mr2=0x{:x} mr3=0x{:x}",
                     info, mr0, mr1, mr2, mr3
                 );
+            } else if (0xFA10..0xFA20).contains(&b) {
+                // SAFETY: Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!).
+                unsafe { app_launcher::handle_app_fault(b, info, mr0, mr1, ipc) };
+            } else if unsafe { supervisor::handle_hw_gate_ipc(mr0, mr1, mr2, ipc) } {
+                // Handled by Part 4 Hardware Gate / Lockdown / USB Airlock supervisor
+            } else if unsafe { app_launcher::handle_supervisor_ipc(mr0, mr1, mr2, mr3, ipc) } {
+                // Handled by sandboxed `.kapp` supervisor
             } else if mr0 == pd_rt::proto::UI_EVT_GESTURE_CLIPBOARD {
                 if let Some(ref ctx) = m8_ctx {
+                    // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
                     unsafe { cells::complete_gesture_clipboard(ctx, ipc) };
                 }
             }

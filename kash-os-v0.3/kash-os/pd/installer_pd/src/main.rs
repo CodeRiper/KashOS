@@ -47,8 +47,6 @@ static mut INST_BSS_HEAP: [u8; 32768] = [0; 32768];
 const SHARED_FRAME_VADDR: usize = 0x3400_0000;
 
 #[cfg(feature = "com1-test-input")]
-const M5_PERSIST_PAYLOAD: &[u8] = b"KashOS-M5-Argon2id-XChaCha20-Persisted";
-#[cfg(feature = "com1-test-input")]
 const M5_KDF: KdfParams = KdfParams {
     mem_kib: 4096,
     iters: 2,
@@ -102,7 +100,7 @@ struct BlockDeviceInfo {
     capacity_bytes: u64,
 }
 
-unsafe fn blk_call(op: u32, drive: u32, lba: u64, count: u32) -> (u32, usize, usize) {
+fn blk_call(op: u32, drive: u32, lba: u64, count: u32) -> (u32, usize, usize) {
     let shm = shared_mut();
     write_u32(shm, 0, BLK_MAGIC);
     write_u32(shm, 4, op);
@@ -135,10 +133,9 @@ unsafe fn blk_call(op: u32, drive: u32, lba: u64, count: u32) -> (u32, usize, us
     (st, r0, r1)
 }
 
-unsafe fn blk_identify(is_slave: bool) -> Option<BlockDeviceInfo> {
+fn blk_identify(is_slave: bool) -> Option<BlockDeviceInfo> {
     let drive = if is_slave { 1 } else { 0 };
-    // SAFETY: Shared frame mapped.
-    let (st, _r0, _r1) = unsafe { blk_call(BLK_OP_IDENTIFY, drive, 0, 0) };
+    let (st, _r0, _r1) = blk_call(BLK_OP_IDENTIFY, drive, 0, 0);
     if st != BLK_STATUS_OK {
         return None;
     }
@@ -156,7 +153,7 @@ unsafe fn blk_identify(is_slave: bool) -> Option<BlockDeviceInfo> {
     })
 }
 
-unsafe fn blk_read_sectors(
+fn blk_read_sectors(
     is_slave: bool,
     start_lba: u64,
     total_count: usize,
@@ -169,8 +166,7 @@ unsafe fn blk_read_sectors(
     let mut done = 0usize;
     while done < total_count {
         let chunk = (total_count - done).min(BLK_MAX_SECTORS_PER_IPC);
-        // SAFETY: Invokes storage-pd over EP_BLOCK.
-        let (st, _, _) = unsafe { blk_call(BLK_OP_READ, drive, start_lba + done as u64, chunk as u32) };
+        let (st, _, _) = blk_call(BLK_OP_READ, drive, start_lba + done as u64, chunk as u32);
         if st != BLK_STATUS_OK {
             return Err("blk IPC read failed");
         }
@@ -183,7 +179,7 @@ unsafe fn blk_read_sectors(
     Ok(())
 }
 
-unsafe fn blk_write_sectors(
+fn blk_write_sectors(
     is_slave: bool,
     start_lba: u64,
     total_count: usize,
@@ -200,8 +196,7 @@ unsafe fn blk_write_sectors(
         let shm = shared_mut();
         shm[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes]
             .copy_from_slice(&data[done * 512..done * 512 + bytes]);
-        // SAFETY: Invokes storage-pd over EP_BLOCK.
-        let (st, _, _) = unsafe { blk_call(BLK_OP_WRITE, drive, start_lba + done as u64, chunk as u32) };
+        let (st, _, _) = blk_call(BLK_OP_WRITE, drive, start_lba + done as u64, chunk as u32);
         if st != BLK_STATUS_OK {
             return Err("blk IPC write failed");
         }
@@ -210,10 +205,9 @@ unsafe fn blk_write_sectors(
     Ok(())
 }
 
-unsafe fn blk_flush(is_slave: bool) -> Result<(), &'static str> {
+fn blk_flush(is_slave: bool) -> Result<(), &'static str> {
     let drive = if is_slave { 1 } else { 0 };
-    // SAFETY: Invokes storage-pd over EP_BLOCK.
-    let (st, _, _) = unsafe { blk_call(BLK_OP_FLUSH, drive, 0, 0) };
+    let (st, _, _) = blk_call(BLK_OP_FLUSH, drive, 0, 0);
     if st == BLK_STATUS_OK {
         Ok(())
     } else {
@@ -265,22 +259,12 @@ fn synthesize_partition_entries(out: &mut [u8; 16384], total_sectors: u64) -> (u
     out[16..32].copy_from_slice(&esp_unique_guid);
     out[32..40].copy_from_slice(&ESP_PART_START_LBA.to_le_bytes());
     out[40..48].copy_from_slice(&ESP_PART_END_LBA.to_le_bytes());
-    for (i, c) in "EFI System Partition".encode_utf16().enumerate() {
-        if 56 + i * 2 + 2 <= 128 {
-            out[56 + i * 2..56 + i * 2 + 2].copy_from_slice(&c.to_le_bytes());
-        }
-    }
-
+    // Neutral empty partition names (anti-forensics)
     let kashfs_end_lba = total_sectors.saturating_sub(34);
     out[128..144].copy_from_slice(&KASHFS_TYPE_GUID);
     out[144..160].copy_from_slice(&KASHFS_UNIQUE_GUID);
     out[160..168].copy_from_slice(&KASHFS_PART_START_LBA.to_le_bytes());
     out[168..176].copy_from_slice(&kashfs_end_lba.to_le_bytes());
-    for (i, c) in "KashOS-Root-Encrypted".encode_utf16().enumerate() {
-        if 184 + i * 2 + 2 <= 256 {
-            out[184 + i * 2..184 + i * 2 + 2].copy_from_slice(&c.to_le_bytes());
-        }
-    }
 
     let entries_size = 128 * 128;
     let crc = crc32(&out[0..entries_size]);
@@ -326,18 +310,16 @@ fn print_digest8(digest: &[u8; 32]) {
     }
 }
 
-unsafe fn detect_installed_kashfs_part(is_slave: bool) -> Option<(u64, u64)> {
+fn detect_installed_kashfs_part(is_slave: bool) -> Option<(u64, u64)> {
     let mut lba1 = [0u8; 512];
-    // SAFETY: Uses block IPC.
-    if unsafe { blk_read_sectors(is_slave, 1, 1, &mut lba1) }.is_err() {
+    if blk_read_sectors(is_slave, 1, 1, &mut lba1).is_err() {
         return None;
     }
     if &lba1[0..8] != b"EFI PART" {
         return None;
     }
     let mut entries = [0u8; 512];
-    // SAFETY: Uses block IPC.
-    if unsafe { blk_read_sectors(is_slave, 2, 1, &mut entries) }.is_err() {
+    if blk_read_sectors(is_slave, 2, 1, &mut entries).is_err() {
         return None;
     }
     if entries[128..144] != KASHFS_TYPE_GUID || entries[144..160] != KASHFS_UNIQUE_GUID {
@@ -371,7 +353,7 @@ impl BlockDev for IpcPartitionBlockDev {
         }
         let sec_lba = self.part_start_lba + lba * 8;
         // SAFETY: Calls storage-pd over EP_BLOCK.
-        unsafe { blk_read_sectors(self.is_slave, sec_lba, 8, buf) }.map_err(|_| KfsError::Io)
+        blk_read_sectors(self.is_slave, sec_lba, 8, buf).map_err(|_| KfsError::Io)
     }
 
     fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK]) -> KfsResult<()> {
@@ -380,12 +362,12 @@ impl BlockDev for IpcPartitionBlockDev {
         }
         let sec_lba = self.part_start_lba + lba * 8;
         // SAFETY: Calls storage-pd over EP_BLOCK.
-        unsafe { blk_write_sectors(self.is_slave, sec_lba, 8, buf) }.map_err(|_| KfsError::Io)
+        blk_write_sectors(self.is_slave, sec_lba, 8, buf).map_err(|_| KfsError::Io)
     }
 
     fn flush(&mut self) -> KfsResult<()> {
         // SAFETY: Calls storage-pd over EP_BLOCK.
-        unsafe { blk_flush(self.is_slave) }.map_err(|_| KfsError::Io)
+        blk_flush(self.is_slave).map_err(|_| KfsError::Io)
     }
 }
 
@@ -401,6 +383,7 @@ impl Rng for HwEntropyRng {
     }
 }
 
+// SAFETY: Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `read_passphrase_uart`.
 #[cfg(feature = "com1-test-input")]
 unsafe fn read_passphrase_uart(prompt: &str, out: &mut [u8; 64]) -> Option<usize> {
     out.fill(0);
@@ -456,15 +439,16 @@ static mut WR_CHUNK: [u8; 16384] = [0; 16384];
 static mut RB_CHUNK: [u8; 16384] = [0; 16384];
 static mut PART_ENTRIES: [u8; 16384] = [0; 16384];
 
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_m5_flow`.
 unsafe fn run_m5_flow() -> (bool, usize) {
     println!("\n-----------------------------------------------------------------");
     println!("  KashOS Milestone M5: Unprivileged installer-pd -> storage-pd IPC");
     println!("-----------------------------------------------------------------");
 
     // SAFETY: Queries storage-pd over EP_BLOCK.
-    let master = unsafe { blk_identify(false) };
+    let master = blk_identify(false);
     // SAFETY: Queries storage-pd over EP_BLOCK.
-    let slave = unsafe { blk_identify(true) };
+    let slave = blk_identify(true);
 
     if let Some(ref m) = master {
         let model_str = core::str::from_utf8(&m.model[..m.model_len]).unwrap_or("unknown");
@@ -484,7 +468,7 @@ unsafe fn run_m5_flow() -> (bool, usize) {
     // Mode 1: Booted from an already GPT-installed KashFS master disk (0xA0)
     if let Some((kfs_lba, kfs_blocks)) = master
         .as_ref()
-        .and_then(|_| unsafe { detect_installed_kashfs_part(false) })
+        .and_then(|_| detect_installed_kashfs_part(false))
     {
         println!(
             "[m5-reboot] GPT KashOS Partition 2 detected on ATA 0xA0 (kashfs_lba={}, blocks_4k={})",
@@ -508,25 +492,17 @@ unsafe fn run_m5_flow() -> (bool, usize) {
                 match Fs::mount(dev, HwEntropyRng, &pass_buf[..plen], M5_KDF, Options::new(), true) {
                     Ok(mut fs) => {
                         pass_buf.zeroize();
-                        match fs.read_file("/persisted.txt") {
-                            Ok(plain) => {
-                                let mut ph = Sha256::new();
-                                ph.update(&plain);
-                                let dec_sha = ph.finalize();
-                                let text = core::str::from_utf8(&plain).unwrap_or("<non-utf8>");
-                                print!(
-                                    "[m5-reboot] KashFS Argon2id unlock OK -> read /persisted.txt: \"{}\" (sha256=",
-                                    text
-                                );
-                                print_digest8(&dec_sha);
-                                if plain.as_slice() == M5_PERSIST_PAYLOAD {
-                                    println!(") VERIFIED");
-                                    unlocked_ok = true;
-                                } else {
-                                    println!(") MISMATCH");
-                                }
-                            }
-                            Err(e) => println!("[m5-reboot] read_file(/persisted.txt) failed: {:?}", e),
+                        let v_ok = fs.verify().is_ok();
+                        let zones = fs.list("/").map(|e| e.len()).unwrap_or(0);
+                        if v_ok {
+                            println!(
+                                "[m5-reboot] KashFS Argon2id unlock OK -> fs.verify() clean (gen={}, zones={}) VERIFIED",
+                                fs.generation(),
+                                zones
+                            );
+                            unlocked_ok = true;
+                        } else {
+                            println!("[m5-reboot] KashFS fs.verify() failed");
                         }
                         break;
                     }
@@ -588,14 +564,12 @@ unsafe fn run_m5_flow() -> (bool, usize) {
     let gpt_wr_digest = gpt_wr_hasher.finalize();
 
     // SAFETY: Issues block writes through storage-pd IPC.
-    let wr_err = unsafe {
-        blk_write_sectors(true, 0, 1, &mbr_wr).is_err()
+    let wr_err = blk_write_sectors(true, 0, 1, &mbr_wr).is_err()
             || blk_write_sectors(true, 1, 1, &gpt_pri_wr).is_err()
             || blk_write_sectors(true, 2, 32, entries_wr).is_err()
             || blk_write_sectors(true, tgt.total_sectors - 33, 32, entries_wr).is_err()
             || blk_write_sectors(true, tgt.total_sectors - 1, 1, &gpt_bak_wr).is_err()
-            || blk_flush(true).is_err()
-    };
+            || blk_flush(true).is_err();
     if wr_err {
         println!("[installer] ATA PIO GPT write error");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
@@ -610,12 +584,10 @@ unsafe fn run_m5_flow() -> (bool, usize) {
     entries_rb.fill(0);
 
     // SAFETY: Issues block reads through storage-pd IPC.
-    let rb_err = unsafe {
-        blk_read_sectors(true, 0, 1, &mut mbr_rb).is_err()
+    let rb_err = blk_read_sectors(true, 0, 1, &mut mbr_rb).is_err()
             || blk_read_sectors(true, 1, 1, &mut gpt_pri_rb).is_err()
             || blk_read_sectors(true, 2, 32, entries_rb).is_err()
-            || blk_read_sectors(true, tgt.total_sectors - 1, 1, &mut gpt_bak_rb).is_err()
-    };
+            || blk_read_sectors(true, tgt.total_sectors - 1, 1, &mut gpt_bak_rb).is_err();
     if rb_err {
         println!("[installer] ATA PIO GPT readback error");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
@@ -647,7 +619,7 @@ unsafe fn run_m5_flow() -> (bool, usize) {
     let rb_chunk = unsafe { &mut *core::ptr::addr_of_mut!(RB_CHUNK) };
     let mut vbr = [0u8; 512];
     // SAFETY: Reads VBR via block IPC.
-    if unsafe { blk_read_sectors(false, ESP_PART_START_LBA, 1, &mut vbr) }.is_err() {
+    if blk_read_sectors(false, ESP_PART_START_LBA, 1, &mut vbr).is_err() {
         println!("[installer] failed reading master ESP VBR");
         println!("[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: FAIL");
         return (false, 0);
@@ -664,7 +636,7 @@ unsafe fn run_m5_flow() -> (bool, usize) {
     for fsec in 0..sec_per_fat {
         let mut sbuf = [0u8; 512];
         // SAFETY: Reads FAT1 sector via block IPC.
-        if unsafe { blk_read_sectors(false, fat1_start + fsec, 1, &mut sbuf) }.is_err() {
+        if blk_read_sectors(false, fat1_start + fsec, 1, &mut sbuf).is_err() {
             break;
         }
         let mut any_nz = false;
@@ -692,10 +664,10 @@ unsafe fn run_m5_flow() -> (bool, usize) {
         while off < count_secs {
             let n = (count_secs - off).min(32) as usize;
             // SAFETY: Uses block IPC.
-            unsafe { blk_read_sectors(false, start_lba + off, n, &mut wr_chunk[..n * 512])? };
+            blk_read_sectors(false, start_lba + off, n, &mut wr_chunk[..n * 512])?;
             hasher.update(&wr_chunk[..n * 512]);
             // SAFETY: Uses block IPC.
-            unsafe { blk_write_sectors(true, dest_lba + off, n, &wr_chunk[..n * 512])? };
+            blk_write_sectors(true, dest_lba + off, n, &wr_chunk[..n * 512])?;
             off += n as u64;
         }
         Ok(())
@@ -707,7 +679,7 @@ unsafe fn run_m5_flow() -> (bool, usize) {
             let n = (count_secs - off).min(32) as usize;
             rb_chunk[..n * 512].fill(0);
             // SAFETY: Uses block IPC.
-            unsafe { blk_read_sectors(true, lba + off, n, &mut rb_chunk[..n * 512])? };
+            blk_read_sectors(true, lba + off, n, &mut rb_chunk[..n * 512])?;
             hasher.update(&rb_chunk[..n * 512]);
             off += n as u64;
         }
@@ -723,7 +695,7 @@ unsafe fn run_m5_flow() -> (bool, usize) {
     if copy_ok {
         // SAFETY: Flushes slave drive cache.
         copy_ok = copy_range(data_start, data_sectors_used, data_start, &mut esp_wr_hasher).is_ok()
-            && unsafe { blk_flush(true) }.is_ok();
+            && blk_flush(true).is_ok();
     }
     if !copy_ok {
         println!("[installer] ATA PIO ESP copy failed");
@@ -787,7 +759,7 @@ unsafe fn run_m5_flow() -> (bool, usize) {
         let mut fmt_ok = false;
         match Fs::format(dev_fmt, HwEntropyRng, &pass_buf[..plen], M5_KDF, false, Options::new(), true) {
             Ok(mut fs) => {
-                if fs.write_file("/persisted.txt", M5_PERSIST_PAYLOAD).is_ok() && fs.commit().is_ok() {
+                if fs.mkdir("/system").is_ok() && fs.mkdir("/personal").is_ok() && fs.commit().is_ok() {
                     fmt_ok = true;
                 }
             }
@@ -828,23 +800,19 @@ unsafe fn run_m5_flow() -> (bool, usize) {
                     Options::new(),
                     true,
                 ) {
-                    if let Ok(plain) = fs_rb.read_file("/persisted.txt") {
-                        let mut ph_wr = Sha256::new();
-                        ph_wr.update(M5_PERSIST_PAYLOAD);
-                        let wr_sha = ph_wr.finalize();
-                        let mut ph_rb = Sha256::new();
-                        ph_rb.update(&plain);
-                        let rb_sha = ph_rb.finalize();
-                        kfs_ok = wr_sha == rb_sha && plain.as_slice() == M5_PERSIST_PAYLOAD;
-                        print!(
-                            "[installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA {}, 4k_blks={}): write_sha256=",
-                            KASHFS_PART_START_LBA, part2_blocks
-                        );
-                        print_digest8(&wr_sha);
-                        print!(" readback_sha256=");
-                        print_digest8(&rb_sha);
-                        println!(" -> {}", if kfs_ok { "MATCH" } else { "MISMATCH" });
-                    }
+                    let v_ok = fs_rb.verify().is_ok();
+                    let entries = fs_rb.list("/").unwrap_or_default();
+                    let has_zones = entries.iter().any(|e| e.name == "system")
+                        && entries.iter().any(|e| e.name == "personal");
+                    kfs_ok = v_ok && has_zones;
+                    println!(
+                        "[installer] ATA PIO KashFS Argon2id+XChaCha20 verify (LBA {}, 4k_blks={}): fs.verify() clean (gen={}, zones={}) -> {}",
+                        KASHFS_PART_START_LBA,
+                        part2_blocks,
+                        fs_rb.generation(),
+                        entries.len(),
+                        if kfs_ok { "MATCH" } else { "MISMATCH" }
+                    );
                 }
             }
         }

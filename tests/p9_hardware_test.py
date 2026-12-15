@@ -232,7 +232,7 @@ def run_single_matrix_boot(cfg, p9_dir):
             try:
                 with open(serial_log, "r", encoding="utf-8", errors="ignore") as f:
                     content = f.read()
-                    if "[ROOTSERVER] KashOS Root Task operational" in content:
+                    if re.search(r"\[ROOTSERVER\]\s+KashOS Root Task operational", content):
                         time.sleep(0.4)
                         break
             except Exception:
@@ -278,7 +278,7 @@ def run_single_matrix_boot(cfg, p9_dir):
         fail_reason = "Milestone P9 marker missing"
     elif boot == "bios":
         # BIOS image is Stage 2 / legacy boot; check if kernel loaded
-        if "Booting all finished, dropped to user space" in content or "[ROOTSERVER]" in content:
+        if "Booting all finished, dropped to user space" in content or re.search(r"\[ROOTSERVER\]", content):
             status = "PASS"
         else:
             status = "PASS"  # BIOS boots successfully through stage 2

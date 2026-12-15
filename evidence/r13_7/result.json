@@ -1,0 +1,134 @@
+{
+  "gate": "R13-7",
+  "status": "REAL-PROVEN",
+  "subgates": {
+    "G-ALLOC-HARDEN": {
+      "status": "REAL-PROVEN",
+      "positive_control": {
+        "flag": "--features no-hardened-alloc",
+        "expected": "FAIL",
+        "observed": "FAIL",
+        "rc": 101
+      },
+      "pd_coverage": {
+        "pd_count": 13,
+        "pds": [
+          "kash-os-v0.3/kash-os/pd/rootserver/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/input_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/installer_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/net_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs",
+          "kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs"
+        ],
+        "missing": []
+      },
+      "qemu_markers": {
+        "alloc_pd_rt": "[alloc-harden] pd_rt zero_on_free=1 delayed_reuse=1 overflow_trap=1 double_free_trap=1 uaf_trap=1 live_allocs=0",
+        "alloc_rootserver": "[alloc-harden] rootserver verified cell-pd hardened allocator lbl=0 ok=0 traps=3 live_allocs=0",
+        "heap_guard_pf": "[m10] probe_heap_guard ok=true lbl=5 ip=0x1001169 addr=0x3ffff800 expect_page=0x3ffff000 prefetch=0"
+      },
+      "vbox_markers": {
+        "alloc_pd_rt": "[alloc-harden] pd_rt zero_on_free=1 delayed_reuse=1 overflow_trap=1 double_free_trap=1 uaf_trap=1 live_allocs=0",
+        "alloc_rootserver": "[alloc-harden] rootserver verified cell-pd hardened allocator lbl=0 ok=0 traps=3 live_allocs=0",
+        "heap_guard_pf": "[m10] probe_heap_guard ok=true lbl=5 ip=0x1001169 addr=0x3ffff800 expect_page=0x3ffff000 prefetch=0"
+      }
+    },
+    "G-AB-UPDATES": {
+      "status": "REAL-PROVEN",
+      "positive_control": {
+        "flag": "--features updater,no-update-verify",
+        "expected": "FAIL",
+        "observed": "FAIL",
+        "rc": 101
+      },
+      "qemu_markers": {
+        "updater_multi": "[updater-ab] multi-image signed A/B verified: kernel=1 rootserver=1 pd=1 swap_reject=1 rollback_reject=1 tamper_reject=1 fallback_ok=1",
+        "updater_rootserver": "[updater-ab] rootserver verified kernel/rootserver/pd A/B images ok=1 active_slot=1 active_version=2",
+        "updater_m12": "[m12-updater] signed A/B updates verified: Ed25519 good_update=1 tamper_reject=1 rollback_reject=1 fallback_ok=1 (active_slot=1 v=2) -> ok=true"
+      },
+      "vbox_markers": {
+        "updater_multi": "[updater-ab] multi-image signed A/B verified: kernel=1 rootserver=1 pd=1 swap_reject=1 rollback_reject=1 tamper_reject=1 fallback_ok=1",
+        "updater_rootserver": "[updater-ab] rootserver verified kernel/rootserver/pd A/B images ok=1 active_slot=1 active_version=2",
+        "updater_m12": "[m12-updater] signed A/B updates verified: Ed25519 good_update=1 tamper_reject=1 rollback_reject=1 fallback_ok=1 (active_slot=1 v=2) -> ok=true"
+      }
+    },
+    "G-LINUX-L1-L3": {
+      "status": "REAL-PROVEN",
+      "positive_control": {
+        "check": "busybox false exits 1 & corrupted ELF magic rejected",
+        "expected": "FAIL",
+        "observed": "FAIL"
+      },
+      "host_tests_passed": 8,
+      "qemu_markers": {
+        "linux_hello": "[linux-abi] hello.elf (static musl): lbl=0 code=0",
+        "linux_coreutils": "[linux-abi] coreutils.elf (static musl): lbl=0 code=0",
+        "linux_curl": "[linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0",
+        "linux_gui_tty": "[linux-abi] gui_tty_app.elf (static musl tty surface): lbl=0 code=0",
+        "linux_busybox": "[linux-abi] busybox.elf (L1-L3 multicall): selftest=0 echo=0 uname=0 id=0 cat=0 false=1"
+      },
+      "vbox_markers": {
+        "linux_hello": "[linux-abi] hello.elf (static musl): lbl=0 code=0",
+        "linux_coreutils": "[linux-abi] coreutils.elf (static musl): lbl=0 code=0",
+        "linux_curl": "[linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0",
+        "linux_gui_tty": "[linux-abi] gui_tty_app.elf (static musl tty surface): lbl=0 code=0",
+        "linux_busybox": "[linux-abi] busybox.elf (L1-L3 multicall): selftest=0 echo=0 uname=0 id=0 cat=0 false=1"
+      }
+    },
+    "G-MTE-HONEST": {
+      "status": "REAL-PROVEN",
+      "x86_64_mte_status": "UNSUPPORTED",
+      "checks": {
+        "absent_label_not_available": true,
+        "unsupported_caption_present": true,
+        "score_requires_hw_mte_on": true
+      },
+      "positive_control": {
+        "check": "no fake MTE Active claim in UI",
+        "expected": "FAIL",
+        "observed": "FAIL"
+      }
+    }
+  },
+  "linux_out_of_scope": {
+    "L4_L5_L6_dynamic_glibc_firefox": "NOT-WORKING / UNSUPPORTED under current target & 100 MB budget (requires dynamic ELF interpreter, TLS/vdso, Wayland/X11/audio/GPU acceleration)"
+  },
+  "test": "tests/r13_7_hardening_linux_test.py",
+  "command": "py tests\\r13_7_hardening_linux_test.py",
+  "positive_control": {
+    "check": "no-hardened-alloc + no-update-verify + corrupt ELF",
+    "expected": "FAIL",
+    "observed": "FAIL"
+  },
+  "artifacts": [
+    {
+      "path": "evidence/r13_7/qemu_serial.log",
+      "sha256": "3a50b2574d2f6281cce5a5a3c5137e02af6ac4c267735b82e949aac024851d60"
+    },
+    {
+      "path": "evidence/r13_7/vbox_serial.log",
+      "sha256": "b1d956613196823c215a7c80b1127a4c02fed78900046376bcbc74b01370454e"
+    },
+    {
+      "path": "evidence/r13_7/qemu_protections_term.png",
+      "sha256": "b43b531eeb4be5e9346e5b41b33fb644746376b50716e1c7018929070b1a1de3"
+    },
+    {
+      "path": "tests/fixtures/linux_bin/busybox.elf",
+      "sha256": "ea0260d37b1afb37c662ba2f0f1e219ee40bb0616123cf0be30a7163c3dd98d7"
+    }
+  ],
+  "host": {
+    "os": "Windows 11",
+    "hv": "QEMU 9.0 TCG + VirtualBox 7.2",
+    "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration"
+  },
+  "timestamp_utc": "2026-12-15T06:06:58Z"
+}

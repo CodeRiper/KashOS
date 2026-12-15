@@ -1,0 +1,16 @@
+{
+  "gate": "H-10",
+  "status": "REAL-PROVEN",
+  "timestamp": "2026-12-04T06:41:03.411087+00:00",
+  "host_secret_buf": {
+    "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib secret_buf_zeroizes_cleanly",
+    "returncode": 0,
+    "stdout_tail": "\nrunning 1 test\ntest panic_state::tests::secret_buf_zeroizes_cleanly ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+  },
+  "vm_pmemsave": {
+    "ram_before_bytes": 520093696,
+    "ram_after_bytes": 520093696,
+    "passphrase_hits_after_lock": 0,
+    "panic_lock_logged": true
+  }
+}

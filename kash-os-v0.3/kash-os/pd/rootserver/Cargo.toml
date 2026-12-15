@@ -4,6 +4,12 @@ version = "0.3.0"
 edition = "2021"
 publish = false
 
+[features]
+default = []
+selftest = ["pd_rt/selftest"]
+
 [dependencies]
 pd_rt = { path = "../pd_rt" }
 kash-trust = { path = "../../crates/kash-trust" }
+kash-app-abi = { path = "../../crates/kash-app-abi" }
+kash-kapp = { path = "../../crates/kash-kapp" }

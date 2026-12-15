@@ -423,3 +423,131 @@ pub fn parse_manifest(toml: &str) -> Result<ParsedManifest, ManifestError> {
 
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kash_toml_parses_all_pds_and_endpoints() {
+        let toml = include_str!("../../../../../system/kash.toml");
+        let parsed = parse_manifest(toml).expect("system/kash.toml must parse cleanly");
+        assert!(parsed.pd_count >= 10, "expected >= 10 static PDs in kash.toml, got {}", parsed.pd_count);
+        assert!(parsed.find_pd("ui").is_some(), "ui PD must exist");
+        assert!(parsed.find_pd("usb").is_some(), "usb PD must exist");
+        assert!(parsed.find_pd("kashfs").is_some(), "kashfs PD must exist");
+    }
+
+    #[test]
+    fn kash_toml_core_pds_present_and_uniquely_named() {
+        let parsed = parse_manifest(KASH_MANIFEST_TOML).unwrap();
+        for req in ["storage", "installer", "net", "gateway", "usb", "ui", "kashfs", "refmon", "policy", "input"] {
+            assert!(parsed.find_pd(req).is_some(), "missing PD '{req}'");
+        }
+        assert!(parsed.max_pds >= parsed.pd_count);
+        assert!(parsed.fault_restart_threshold >= 1);
+    }
+
+    #[test]
+    fn kash_toml_cells_present_with_valid_quotas() {
+        let parsed = parse_manifest(KASH_MANIFEST_TOML).unwrap();
+        assert!(parsed.cell_count >= 3);
+        let p = parsed.find_cell("personal").expect("personal cell");
+        let w = parsed.find_cell("work").expect("work cell");
+        let u = parsed.find_cell("untrusted").expect("untrusted cell");
+        assert!(p.quota_kib >= w.quota_kib);
+        assert!(w.quota_kib >= u.quota_kib);
+        assert!(u.quota_kib > 0);
+    }
+
+    #[test]
+    fn kash_toml_ui_has_framebuffer_and_endpoints() {
+        let parsed = parse_manifest(KASH_MANIFEST_TOML).unwrap();
+        let ui = parsed.find_pd("ui").unwrap();
+        assert!(ui.framebuffer);
+        assert!(ui.endpoint_count >= 1);
+        assert!(ui.cnode_bits >= 8 && ui.cnode_bits <= 12);
+    }
+
+    #[test]
+    fn kash_toml_gateway_holds_no_ioports_or_pci_bar() {
+        let parsed = parse_manifest(KASH_MANIFEST_TOML).unwrap();
+        let gw = parsed.find_pd("gateway").unwrap();
+        assert_eq!(gw.ioport_count, 0);
+        assert!(gw.pci_bar.is_none());
+        assert_eq!(gw.dma_bytes, 0);
+    }
+
+    #[test]
+    fn manifest_parses_hex_ints_and_ioport_ranges() {
+        let sample = "[system]\nmax_pds = 8\n[pd.drv]\nelf = \"drv.elf\"\nprio = 240\ncnode_bits = 10\nioport = [[0x1F0, 0x1F7], [0x3F6, 0x3F6]]\n";
+        let m = parse_manifest(sample).unwrap();
+        let drv = m.find_pd("drv").unwrap();
+        assert_eq!(m.max_pds, 8);
+        assert_eq!(drv.prio, 240);
+        assert_eq!(drv.cnode_bits, 10);
+        assert_eq!(drv.ioport_count, 2);
+        assert_eq!(drv.ioports[0].first_port, 0x1F0);
+        assert_eq!(drv.ioports[0].last_port, 0x1F7);
+        assert_eq!(drv.ioports[1].first_port, 0x3F6);
+    }
+
+    #[test]
+    fn manifest_parses_pci_bar_and_endpoints() {
+        let sample = "[pd.net]\npci_bar = { vendor = 0x8086, device = 0x100E, bar = 0 }\nendpoints = { rx = \"recv\", tx = \"send\", rpc = \"call\" }\n";
+        let m = parse_manifest(sample).unwrap();
+        let net = m.find_pd("net").unwrap();
+        let bar = net.pci_bar.unwrap();
+        assert_eq!(bar.vendor, 0x8086);
+        assert_eq!(bar.device, 0x100E);
+        assert_eq!(bar.bar, 0);
+        assert_eq!(net.endpoint_count, 3);
+        assert_eq!(net.endpoints[0].name_str(), "rx");
+        assert_eq!(net.endpoints[0].dir, EpDir::Recv);
+        assert_eq!(net.endpoints[1].dir, EpDir::Send);
+        assert_eq!(net.endpoints[2].dir, EpDir::Call);
+    }
+
+    #[test]
+    fn manifest_rejects_key_before_section() {
+        let bad = "max_pds = 4\n";
+        assert_eq!(parse_manifest(bad).unwrap_err(), ManifestError::MalformedSection);
+    }
+
+    #[test]
+    fn manifest_rejects_invalid_integer() {
+        let bad = "[system]\nmax_pds = notanumber\n";
+        assert_eq!(parse_manifest(bad).unwrap_err(), ManifestError::MalformedValue);
+    }
+
+    #[test]
+    fn manifest_rejects_invalid_ioport_order() {
+        let bad = "[pd.x]\nioport = [[0x200, 0x100]]\n";
+        assert_eq!(parse_manifest(bad).unwrap_err(), ManifestError::MalformedValue);
+    }
+
+    #[test]
+    fn manifest_rejects_invalid_pci_bar() {
+        let bad = "[pd.x]\npci_bar = \"8086:100E\"\n";
+        assert_eq!(parse_manifest(bad).unwrap_err(), ManifestError::MalformedValue);
+    }
+
+    #[test]
+    fn manifest_strips_hash_comments_and_blank_lines() {
+        let txt = "# header\n\n[cell.box] # inline\nzone = 3 # z\nquota_kib = 8192\ndisposable = true\nborder_rgb = 0xFF8800\n";
+        let m = parse_manifest(txt).unwrap();
+        let c = m.find_cell("box").unwrap();
+        assert_eq!(c.zone, 3);
+        assert_eq!(c.quota_kib, 8192);
+        assert!(c.disposable);
+        assert_eq!(c.border_rgb, 0xFF8800);
+    }
+
+    #[test]
+    fn manifest_empty_input_yields_zero_pds_and_cells() {
+        let m = parse_manifest("").unwrap();
+        assert_eq!(m.pd_count, 0);
+        assert_eq!(m.cell_count, 0);
+        assert!(m.find_pd("ui").is_none());
+    }
+}

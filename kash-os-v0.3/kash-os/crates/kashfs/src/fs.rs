@@ -23,6 +23,8 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::blockdev::BlockDev;
 use crate::crypto::{KdfParams, Rng, TAG};
+use crate::hidden::{self, ProtectedOuterDev, SliceBlockDev};
+use crate::merkle;
 use crate::store::{ChunkRef, Options, Store};
 use crate::{Error, Result, BLOCK};
 
@@ -86,16 +88,26 @@ pub struct Verify {
     pub chunks: u64,
 }
 
-/// One bit per chunk: 1 = in use. Next-fit allocation.
+/// One bit per chunk: 1 = in use. CSPRNG-uniform allocation within `[0..alloc_limit)`.
 struct Bitmap {
     bits: Vec<u64>,
     n: u64,
+    alloc_limit: u64,
     cursor: u64,
 }
 
 impl Bitmap {
     fn new(n: u64) -> Self {
-        Bitmap { bits: alloc::vec![0u64; ((n + 63) / 64) as usize], n, cursor: 0 }
+        Bitmap {
+            bits: alloc::vec![0u64; ((n + 63) / 64) as usize],
+            n,
+            alloc_limit: n,
+            cursor: 0,
+        }
+    }
+
+    fn set_alloc_limit(&mut self, limit: u64) {
+        self.alloc_limit = limit.min(self.n);
     }
 
     fn is_used(&self, i: u64) -> bool {
@@ -142,6 +154,46 @@ impl Bitmap {
             if (w >> (i % 64)) & 1 == 0 {
                 self.set(i);
                 self.cursor = i + 1;
+                return Ok(i);
+            }
+            i += 1;
+            scanned += 1;
+        }
+        Err(Error::NoSpace)
+    }
+
+    /// Uniformly allocate a free chunk using CSPRNG probes (H-5: zero sequential clusters).
+    fn alloc_random(&mut self, fill_rng: &mut dyn FnMut(&mut [u8]) -> Result<()>) -> Result<u64> {
+        let lim = self.alloc_limit.min(self.n);
+        if lim == 0 {
+            return Err(Error::NoSpace);
+        }
+        let mut b = [0u8; 8];
+        for _ in 0..32 {
+            fill_rng(&mut b)?;
+            let idx = u64::from_le_bytes(b) % lim;
+            if !self.is_used(idx) {
+                self.set(idx);
+                return Ok(idx);
+            }
+        }
+        fill_rng(&mut b)?;
+        let start = u64::from_le_bytes(b) % lim;
+        let mut i = start;
+        let mut scanned = 0u64;
+        while scanned < lim {
+            if i >= lim {
+                i = 0;
+            }
+            let w = self.bits[(i / 64) as usize];
+            if w == u64::MAX {
+                let skip = (64 - (i % 64)).min(lim - scanned);
+                i += skip;
+                scanned += skip;
+                continue;
+            }
+            if (w >> (i % 64)) & 1 == 0 {
+                self.set(i);
                 return Ok(i);
             }
             i += 1;
@@ -392,6 +444,42 @@ pub struct Fs<D: BlockDev, R: Rng> {
     /// Set when stored data failed authentication while running. Everything is refused until the
     /// volume is mounted again.
     lockdown: bool,
+    /// Latest committed live-ciphertext Merkle root & expected device block count (H-3).
+    merkle_root: [u8; 32],
+    expected_total: u64,
+    /// RAM-only ciphertext leaf hashes used by background `RamScrubber` (H-2, never written to disk).
+    scrub_data_leaves: Vec<[u8; 32]>,
+    scrub_parity_leaves: Vec<[u8; 32]>,
+}
+
+fn compute_live_merkle_for<D: BlockDev, R: Rng>(
+    store: &mut Store<D, R>,
+    generation: u64,
+    chain: &[u64],
+    inodes: &BTreeMap<u64, Inode>,
+) -> Result<[u8; 32]> {
+    let mut leaves: Vec<[u8; 32]> = Vec::with_capacity(chain.len() + inodes.len() + 1);
+    let mut buf = [0u8; BLOCK];
+    for &id in chain.iter() {
+        store.read_raw_data_block(id, &mut buf)?;
+        leaves.push(merkle::leaf_hash(id, &buf));
+    }
+    for (&ino, node) in inodes.iter() {
+        for (idx, c) in node.chunks.iter().enumerate() {
+            if c.id != HOLE {
+                store.read_raw_data_block(c.id, &mut buf)?;
+                let seq_id = ((ino as u64) << 32) ^ (idx as u64) ^ c.id.rotate_left(13);
+                leaves.push(merkle::leaf_hash(seq_id, &buf));
+            }
+        }
+    }
+    let mut tail = [0u8; BLOCK];
+    tail[0..8].copy_from_slice(&generation.to_le_bytes());
+    tail[8..16].copy_from_slice(&store.layout().total.to_le_bytes());
+    tail[16..24].copy_from_slice(&store.layout().chunks.to_le_bytes());
+    leaves.push(merkle::leaf_hash(u64::MAX, &tail));
+    buf.zeroize();
+    Ok(merkle::root_from_leaves(&leaves))
 }
 
 impl<D: BlockDev, R: Rng> Fs<D, R> {
@@ -419,9 +507,23 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         opts: Options,
         autocommit: bool,
     ) -> Result<Self> {
-        let mut store = Store::format_with_duress(dev, rng, pass, duress, kdf, fill_random)?;
-        store.set_options(opts);
+        let store = Store::format_with_options(
+            dev,
+            rng,
+            pass,
+            duress,
+            kdf,
+            fill_random,
+            opts.clone(),
+        )?;
+        let expected_total = store.layout().total;
         let n = store.layout().chunks;
+        let mut free = Bitmap::new(n);
+        let max_w = store.dev_max_writable_lba();
+        let data_base = store.layout().data_lba(0);
+        if max_w < expected_total {
+            free.set_alloc_limit(max_w.saturating_sub(data_base));
+        }
         let mut inodes: BTreeMap<u64, Inode> = BTreeMap::new();
         inodes.insert(
             ROOT,
@@ -431,7 +533,7 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             store,
             inodes,
             names: BTreeMap::new(),
-            free: Bitmap::new(n),
+            free,
             next_ino: ROOT + 1,
             generation: 0,
             meta_chain: Vec::new(),
@@ -442,9 +544,55 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             ops_since_commit: 0,
             commit_every: 1,
             lockdown: false,
+            merkle_root: [0u8; 32],
+            expected_total,
+            scrub_data_leaves: Vec::new(),
+            scrub_parity_leaves: Vec::new(),
         };
         fs.commit()?;
         Ok(fs)
+    }
+
+    /// Format a hidden filesystem in the upper half of `dev` (H-6, zero on-disk pointers).
+    pub fn format_hidden(
+        dev: D,
+        rng: R,
+        hidden_pass: &[u8],
+        kdf: KdfParams,
+        opts: Options,
+        autocommit: bool,
+    ) -> Result<Fs<SliceBlockDev<D>, R>> {
+        let (start, len) = hidden::hidden_region(dev.num_blocks())?;
+        let slice = SliceBlockDev::new(dev, start, len)?;
+        Fs::format(slice, rng, hidden_pass, kdf, true, opts, autocommit)
+    }
+
+    /// Mount the hidden filesystem stored in the upper half of `dev` (H-6).
+    pub fn mount_hidden(
+        dev: D,
+        rng: R,
+        hidden_pass: &[u8],
+        kdf: KdfParams,
+        opts: Options,
+        autocommit: bool,
+    ) -> Result<Fs<SliceBlockDev<D>, R>> {
+        let (start, len) = hidden::hidden_region(dev.num_blocks())?;
+        let slice = SliceBlockDev::new(dev, start, len)?;
+        Fs::mount(slice, rng, hidden_pass, kdf, opts, autocommit)
+    }
+
+    /// Mount the outer filesystem while protecting the hidden region `[hidden_start..]` from overwrites (H-6).
+    pub fn mount_outer_protected(
+        dev: D,
+        rng: R,
+        outer_pass: &[u8],
+        kdf: KdfParams,
+        opts: Options,
+        autocommit: bool,
+    ) -> Result<Fs<ProtectedOuterDev<D>, R>> {
+        let (start, _) = hidden::hidden_region(dev.num_blocks())?;
+        let prot = ProtectedOuterDev::new(dev, start);
+        Fs::mount(prot, rng, outer_pass, kdf, opts, autocommit)
     }
 
     /// Unlock and load an existing filesystem. Finishes an interrupted erase if there is one.
@@ -456,7 +604,21 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         opts: Options,
         autocommit: bool,
     ) -> Result<Self> {
-        Self::mount_anchored(dev, rng, pass, kdf, opts, autocommit, None)
+        Self::mount_anchored_with_deadline(dev, rng, pass, kdf, opts, autocommit, None, &|| 0, 0)
+    }
+
+    /// Unlock with an elapsed clock deadline (used on runtime/duress paths for constant-time auth failure).
+    pub fn mount_with_deadline(
+        dev: D,
+        rng: R,
+        pass: &[u8],
+        kdf: KdfParams,
+        opts: Options,
+        autocommit: bool,
+        clock: &dyn Fn() -> u64,
+        min_ticks: u64,
+    ) -> Result<Self> {
+        Self::mount_anchored_with_deadline(dev, rng, pass, kdf, opts, autocommit, None, clock, min_ticks)
     }
 
     /// Like `mount`, but refuses a disk that is older than `anchor` (an old copy put back).
@@ -471,13 +633,38 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         autocommit: bool,
         anchor: Option<&Anchor>,
     ) -> Result<Self> {
-        let mut store = Store::open(dev, rng, pass, kdf)?;
-        store.set_options(opts);
+        Self::mount_anchored_with_deadline(dev, rng, pass, kdf, opts, autocommit, anchor, &|| 0, 0)
+    }
+
+    /// Shared mount implementation supporting rollback anchors, adaptive KDF, RS repair & Merkle (H-1, H-3, H-4, H-9).
+    pub fn mount_anchored_with_deadline(
+        dev: D,
+        rng: R,
+        pass: &[u8],
+        kdf: KdfParams,
+        opts: Options,
+        autocommit: bool,
+        anchor: Option<&Anchor>,
+        clock: &dyn Fn() -> u64,
+        min_ticks: u64,
+    ) -> Result<Self> {
+        let mut store = Store::open_with_deadline(dev, rng, pass, kdf, clock, min_ticks)?;
+        let mut eff_opts = opts.clone();
+        eff_opts.parity = store.layout().parity;
+        store.set_options(eff_opts.clone());
         let n = store.layout().chunks;
-        let (generation, head) = store.load_root()?;
-        if let Some(a) = anchor {
-            if generation < a.generation || (generation == a.generation && !bool::from(head.tag.ct_eq(&a.head_tag))) {
+        let (generation, head, expected_merkle, expected_total) = store.load_root_with_merkle()?;
+        #[cfg(not(feature = "no-rollback-check"))]
+        {
+            if generation < eff_opts.min_rollback_epoch {
                 return Err(Error::Rollback);
+            }
+            if let Some(a) = anchor {
+                if generation < a.generation
+                    || (generation == a.generation && !bool::from(head.tag.ct_eq(&a.head_tag)))
+                {
+                    return Err(Error::Rollback);
+                }
             }
         }
         // The passphrase worked but the metadata does not authenticate: someone changed the disk.
@@ -491,7 +678,49 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             return Err(Error::Corrupt);
         }
 
+        // Verify live-ciphertext Merkle root & total block count (H-3), repairing single/double
+        // bit-rot from RS parity if needed (H-1). Skipped only with `no-merkle-verify`.
+        #[cfg(not(feature = "no-merkle-verify"))]
+        if eff_opts.merkle {
+            if store.layout().total != expected_total {
+                return Err(Error::Tamper);
+            }
+            let actual_merkle = compute_live_merkle_for(&mut store, generation, &chain, &dec.inodes)?;
+            if !bool::from(actual_merkle.ct_eq(&expected_merkle)) {
+                // Attempt RS parity repair across live file chunks before rejecting.
+                let mut tmp = [0u8; BLOCK];
+                let mut all_ok = store.layout().parity.is_some();
+                if all_ok {
+                    for node in dec.inodes.values() {
+                        for c in node.chunks.iter() {
+                            if c.id != HOLE && store.read_chunk(c, &mut tmp).is_err() {
+                                all_ok = false;
+                                break;
+                            }
+                        }
+                        if !all_ok {
+                            break;
+                        }
+                    }
+                }
+                tmp.zeroize();
+                if !all_ok {
+                    return Err(Error::Tamper);
+                }
+                let repaired_merkle =
+                    compute_live_merkle_for(&mut store, generation, &chain, &dec.inodes)?;
+                if !bool::from(repaired_merkle.ct_eq(&expected_merkle)) {
+                    return Err(Error::Tamper);
+                }
+            }
+        }
+
         let mut free = Bitmap::new(n);
+        let max_w = store.dev_max_writable_lba();
+        let data_base = store.layout().data_lba(0);
+        if max_w < store.layout().total {
+            free.set_alloc_limit(max_w.saturating_sub(data_base));
+        }
         for id in chain.iter().chain(dec.pending.iter()) {
             free.mark(*id)?;
         }
@@ -510,6 +739,11 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             }
         }
 
+        let (scrub_data_leaves, scrub_parity_leaves) = if store.options().eager_scrub_snapshot {
+            store.snapshot_scrub_leaves()?
+        } else {
+            (Vec::new(), Vec::new())
+        };
         let mut fs = Fs {
             store,
             inodes: dec.inodes,
@@ -525,6 +759,10 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             ops_since_commit: 0,
             commit_every: 1,
             lockdown: false,
+            merkle_root: expected_merkle,
+            expected_total,
+            scrub_data_leaves,
+            scrub_parity_leaves,
         };
         if !dec.pending.is_empty() {
             for id in dec.pending.iter() {
@@ -532,6 +770,11 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
                 fs.free.release(*id);
             }
             fs.store.sync()?;
+            if fs.store.options().eager_scrub_snapshot {
+                let (dl, pl) = fs.store.snapshot_scrub_leaves()?;
+                fs.scrub_data_leaves = dl;
+                fs.scrub_parity_leaves = pl;
+            }
         }
         Ok(fs)
     }
@@ -544,6 +787,11 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         kdf: KdfParams,
     ) -> Result<()> {
         self.store.set_duress_passphrase(current, duress, kdf)
+    }
+
+    /// Hand back the underlying `Store` without committing (used for crypto-erase/panic).
+    pub fn abandon_into_store(self) -> Store<D, R> {
+        self.store
     }
 
     /// Commit and hand the device back. Keys in RAM are wiped when the Fs is dropped.
@@ -590,10 +838,27 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         self.store.abandon()
     }
 
-    /// Read every chunk of every file and check its tag. A mismatch means someone changed the disk
-    /// (or it is damaged): the filesystem goes into lockdown and `Error::Tamper` is returned.
+    /// Read every chunk of every file WITHOUT parity repair and verify the ciphertext Merkle root
+    /// (`H-3`). A mismatch means someone changed the disk: enters lockdown and returns `Error::Tamper`.
     pub fn verify(&mut self) -> Result<Verify> {
         self.alive()?;
+        #[cfg(not(feature = "no-merkle-verify"))]
+        if self.store.options().merkle {
+            if self.store.layout().total != self.expected_total {
+                self.lockdown = true;
+                return Err(Error::Tamper);
+            }
+            let actual = compute_live_merkle_for(
+                &mut self.store,
+                self.generation,
+                &self.meta_chain,
+                &self.inodes,
+            )?;
+            if !bool::from(actual.ct_eq(&self.merkle_root)) {
+                self.lockdown = true;
+                return Err(Error::Tamper);
+            }
+        }
         let lists: Vec<Vec<ChunkRef>> = self
             .inodes
             .values()
@@ -602,22 +867,45 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             .collect();
         let mut files = 0u64;
         let mut chunks = 0u64;
+        let mut tmp = [0u8; BLOCK];
         for refs in lists.iter() {
-            for group in refs.chunks(BATCH) {
-                let mut pages = match self.store.read_chunks(group) {
-                    Ok(p) => p,
+            for r in refs.iter() {
+                match self.store.read_chunk_raw(r, &mut tmp) {
+                    Ok(()) => {
+                        tmp.zeroize();
+                        chunks += 1;
+                    }
                     Err(Error::Auth) => {
+                        tmp.zeroize();
                         self.lockdown = true;
                         return Err(Error::Tamper);
                     }
-                    Err(e) => return Err(e),
-                };
-                pages.zeroize();
-                chunks += group.len() as u64;
+                    Err(e) => {
+                        tmp.zeroize();
+                        return Err(e);
+                    }
+                }
             }
             files += 1;
         }
         Ok(Verify { files, chunks })
+    }
+
+    /// Background RAM-only ciphertext scrubber (H-2): inspects `scrub_stripes_per_tick` stripes
+    /// and repairs corruptions using RS parity without touching keys or plaintext.
+    pub fn scrub_background(&mut self) -> Result<usize> {
+        self.alive()?;
+        if self.scrub_data_leaves.is_empty() {
+            let (dl, pl) = self.store.snapshot_scrub_leaves()?;
+            self.scrub_data_leaves = dl;
+            self.scrub_parity_leaves = pl;
+        }
+        let max_stripes = self.store.options().scrub_stripes_per_tick;
+        self.store.scrub_stripes_with_leaves(
+            &self.scrub_data_leaves,
+            &self.scrub_parity_leaves,
+            max_stripes,
+        )
     }
 
     /// Replace the key of every FREE chunk, so chunks that were written but never committed (power
@@ -679,7 +967,11 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             }
             let mut ids: Vec<u64> = Vec::with_capacity(n);
             for _ in 0..n {
-                match self.free.alloc() {
+                let res = {
+                    let store = &mut self.store;
+                    self.free.alloc_random(&mut |b| store.fill_random(b))
+                };
+                match res {
                     Ok(id) => ids.push(id),
                     Err(e) => {
                         pages.zeroize();
@@ -934,7 +1226,11 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         let parts: Vec<&[u8]> = blob.chunks(CHAIN_DATA).collect();
         let mut ids: Vec<u64> = Vec::with_capacity(parts.len());
         for _ in 0..parts.len() {
-            match self.free.alloc() {
+            let res = {
+                let store = &mut self.store;
+                self.free.alloc_random(&mut |b| store.fill_random(b))
+            };
+            match res {
                 Ok(id) => ids.push(id),
                 Err(e) => {
                     self.discard(&ids);
@@ -985,11 +1281,35 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
                 return Err(e);
             }
         };
+        // H-5: write random dummy padding chunks into free space before sync() & Merkle commitment.
+        let pad_count = self.store.options().padding_chunks;
+        for _ in 0..pad_count {
+            let maybe_pad = {
+                let store = &mut self.store;
+                self.free.alloc_random(&mut |b| store.fill_random(b))
+            };
+            let Ok(pad_id) = maybe_pad else { break };
+            if to_erase.contains(&pad_id) {
+                self.free.release(pad_id);
+                break;
+            }
+            let _ = self.store.write_padding_block(pad_id);
+            self.free.release(pad_id);
+        }
         self.store.sync()?;
-        self.store.commit_root(next_gen, &head)?;
+        let next_merkle = if self.store.options().merkle {
+            compute_live_merkle_for(&mut self.store, next_gen, &ids, &self.inodes)?
+        } else {
+            [0u8; 32]
+        };
+        let total_blocks = self.store.layout().total;
+        self.store
+            .commit_root_with_merkle(next_gen, &head, &next_merkle, total_blocks)?;
         self.generation = next_gen;
         self.head = head;
         self.meta_chain = ids;
+        self.merkle_root = next_merkle;
+        self.expected_total = total_blocks;
 
         if erase {
             let mut i = 0;
@@ -1004,6 +1324,14 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
             self.store.sync()?;
         } else {
             self.pending_free = to_erase;
+        }
+        if self.store.options().eager_scrub_snapshot {
+            let (dl, pl) = self.store.snapshot_scrub_leaves()?;
+            self.scrub_data_leaves = dl;
+            self.scrub_parity_leaves = pl;
+        } else {
+            self.scrub_data_leaves.clear();
+            self.scrub_parity_leaves.clear();
         }
         self.dirty = false;
         self.ops_since_commit = 0;
@@ -1229,12 +1557,19 @@ mod tests {
         fs.write_file("/f", b"precious").unwrap();
         let ino = fs.lookup("/f").unwrap();
         let cref = fs.inodes[&ino].chunks[0];
-        // Someone flips one bit of the stored chunk.
-        let lba = fs.store.data_lba_of(cref.id);
-        let mut raw = [0u8; BLOCK];
-        fs.store.dev_mut().read_block(lba, &mut raw).unwrap();
-        raw[10] ^= 1;
-        fs.store.dev_mut().write_block(lba, &raw).unwrap();
+        // Tamper beyond RS parity capacity (data chunk + its stripe parity blocks).
+        let cfg = fs.store.layout().parity.unwrap();
+        let stripe = cref.id / cfg.data_shards as u64;
+        let mut targets = vec![fs.store.data_lba_of(cref.id)];
+        for j in 0..cfg.parity_shards as u64 {
+            targets.push(fs.store.parity_lba_of(stripe * cfg.parity_shards as u64 + j));
+        }
+        for lba in targets {
+            let mut raw = [0u8; BLOCK];
+            fs.store.dev_mut().read_block(lba, &mut raw).unwrap();
+            raw[10] ^= 1;
+            fs.store.dev_mut().write_block(lba, &raw).unwrap();
+        }
 
         assert_eq!(fs.read_file("/f").map(|_| ()), Err(Error::Tamper));
         // Lockdown: everything is refused until the volume is mounted again.
@@ -1370,5 +1705,211 @@ mod tests {
         fs.write_file("/secret", b"x").unwrap();
         let dev = fs.panic_wipe().unwrap();
         assert!(Fs::mount(dev, OsRng, PASS, KDF, Options::new(), true).is_err());
+    }
+
+    #[test]
+    fn h1_mount_and_read_silently_repair_flipped_ciphertext_blocks() {
+        let mut fs = new_fs();
+        let payload = vec![0x5Eu8; 12_000];
+        fs.write_file("/doc.bin", &payload).unwrap();
+        let ino = fs.lookup("/doc.bin").unwrap();
+        let c0 = fs.inodes[&ino].chunks[0];
+        let mut dev = fs.into_device().unwrap();
+        let tmp = Store::open(dev.clone(), OsRng, PASS, KDF).unwrap();
+        let lba0 = tmp.data_lba_of(c0.id);
+        drop(tmp);
+
+        let mut blk = [0u8; BLOCK];
+        dev.read_block(lba0, &mut blk).unwrap();
+        blk[42] ^= 0xFF;
+        dev.write_block(lba0, &blk).unwrap();
+
+        let mounted = Fs::mount(dev, OsRng, PASS, KDF, Options::new(), true);
+        let mut fs2 = mounted.unwrap();
+        assert_eq!(fs2.read_file("/doc.bin").unwrap().as_slice(), payload.as_slice());
+    }
+
+    #[test]
+    fn h2_background_ram_scrubber_repairs_without_keys_or_disk_logs() {
+        let mut fs = Fs::format(
+            MemDev::new(512),
+            OsRng,
+            PASS,
+            KDF,
+            true,
+            Options::new().scrub_stripes_per_tick(64),
+            true,
+        )
+        .unwrap();
+        fs.write_file("/s.txt", b"scrub-verified-plaintext").unwrap();
+        let ino = fs.lookup("/s.txt").unwrap();
+        let c0 = fs.inodes[&ino].chunks[0];
+        let lba = fs.store.data_lba_of(c0.id);
+
+        let mut blk = [0u8; BLOCK];
+        fs.store.dev_mut().read_block(lba, &mut blk).unwrap();
+        blk[111] ^= 0xA5;
+        fs.store.dev_mut().write_block(lba, &mut blk).unwrap();
+
+        let res = fs.scrub_background();
+        assert!(res.unwrap() >= 1);
+        // Verify now passes raw without extra repair because scrubber healed the disk.
+        assert!(fs.verify().is_ok());
+        assert_eq!(fs.read_file("/s.txt").unwrap().as_slice(), b"scrub-verified-plaintext");
+    }
+
+    #[test]
+    fn h3_merkle_catches_modify_reorder_truncate_and_block_injection() {
+        let mut fs = Fs::format(
+            MemDev::new(512),
+            OsRng,
+            PASS,
+            KDF,
+            true,
+            Options::new().parity(None),
+            true,
+        )
+        .unwrap();
+        let data: Vec<u8> = (0..10_000u32).map(|i| (i % 251) as u8).collect();
+        fs.write_file("/big.bin", &data).unwrap();
+        let ino = fs.lookup("/big.bin").unwrap();
+        let c0 = fs.inodes[&ino].chunks[0];
+        let c1 = fs.inodes[&ino].chunks[1];
+        let lba0 = fs.store.data_lba_of(c0.id);
+        let lba1 = fs.store.data_lba_of(c1.id);
+        let base = fs.into_device().unwrap();
+
+        // 1. Modify block
+        let mut modified = base.clone();
+        let mut b = [0u8; BLOCK];
+        modified.read_block(lba0, &mut b).unwrap();
+        b[10] ^= 1;
+        modified.write_block(lba0, &b).unwrap();
+        assert_eq!(Fs::mount(modified, OsRng, PASS, KDF, Options::new(), true).err(), Some(Error::Tamper));
+
+        // 2. Reorder two ciphertext blocks
+        let mut reordered = base.clone();
+        let mut b0 = [0u8; BLOCK];
+        let mut b1 = [0u8; BLOCK];
+        reordered.read_block(lba0, &mut b0).unwrap();
+        reordered.read_block(lba1, &mut b1).unwrap();
+        reordered.write_block(lba0, &b1).unwrap();
+        reordered.write_block(lba1, &b0).unwrap();
+        assert_eq!(Fs::mount(reordered, OsRng, PASS, KDF, Options::new(), true).err(), Some(Error::Tamper));
+
+        // 3. Truncate tail block
+        let mut trunc_bytes = base.raw().to_vec();
+        trunc_bytes.truncate(511 * BLOCK);
+        assert_eq!(
+            Fs::mount(MemDev::from_raw(trunc_bytes), OsRng, PASS, KDF, Options::new(), true).err(),
+            Some(Error::Tamper)
+        );
+
+        // 4. Inject extra trailing block (must reject with Tamper)
+        let mut inj_bytes = base.raw().to_vec();
+        inj_bytes.extend_from_slice(&[0x77u8; BLOCK]);
+        let res_inj = Fs::mount(MemDev::from_raw(inj_bytes), OsRng, PASS, KDF, Options::new(), true);
+        assert_eq!(res_inj.err(), Some(Error::Tamper));
+    }
+
+    #[test]
+    fn h4_min_rollback_epoch_rejects_old_snapshot() {
+        let mut fs = new_fs();
+        fs.write_file("/state", b"v1").unwrap();
+        let old_snap = fs.into_device().unwrap();
+        let mut fs2 = Fs::mount(old_snap.clone(), OsRng, PASS, KDF, Options::new(), true).unwrap();
+        fs2.write_file("/state", b"v2").unwrap();
+        let new_epoch = fs2.generation();
+
+        let opts = Options::new().min_rollback_epoch(new_epoch);
+        let res = Fs::mount(old_snap, OsRng, PASS, KDF, opts, true);
+        assert_eq!(res.err(), Some(Error::Rollback));
+    }
+
+    #[test]
+    fn h5_randomized_allocation_has_no_sequential_runs_and_passes_chi_square() {
+        let mut fs = Fs::format(
+            MemDev::new(2048),
+            OsRng,
+            PASS,
+            KDF,
+            true,
+            Options::new().padding_chunks(4),
+            true,
+        )
+        .unwrap();
+        let mut ids = Vec::new();
+        for idx in 0..10u32 {
+            let name = format!("/f{:02}.bin", idx);
+            let payload = vec![idx as u8; BLOCK * 3];
+            fs.write_file(&name, &payload).unwrap();
+            let ino = fs.lookup(&name).unwrap();
+            for c in fs.inodes[&ino].chunks.iter() {
+                ids.push(c.id);
+            }
+        }
+        assert_eq!(ids.len(), 30);
+        // Zero strictly monotonic sequential clusters across 10 sequential files.
+        let adj_runs = ids.windows(2).filter(|w| w[1] == w[0] + 1).count();
+        assert!(adj_runs < 4, "too many adjacent sequential blocks: {}", adj_runs);
+
+        // Chi-square over 8 equal buckets across chunk range (df=7, 99.9% critical value ~ 24.32).
+        let n = fs.store.layout().chunks;
+        let mut counts = [0f64; 8];
+        for id in ids {
+            let bucket = ((id as usize) * 8 / (n as usize)).min(7);
+            counts[bucket] += 1.0;
+        }
+        let expected = 30.0 / 8.0;
+        let chi2: f64 = counts.iter().map(|c| (c - expected).powi(2) / expected).sum();
+        assert!(chi2 < 24.32, "non-uniform LBA allocation chi2={}", chi2);
+    }
+
+    #[test]
+    fn h6_hidden_volume_lives_in_upper_slice_with_zero_outer_metadata() {
+        let mut raw_dev = MemDev::new(512);
+        // Pre-fill entire partition with CSPRNG noise so outer/hidden regions look indistinguishable.
+        for lba in 0..512u64 {
+            let mut noise = [0u8; BLOCK];
+            OsRng.fill(&mut noise).unwrap();
+            raw_dev.write_block(lba, &noise).unwrap();
+        }
+        let (start, _) = hidden::hidden_region(raw_dev.num_blocks()).unwrap();
+        let outer = Fs::format(
+            ProtectedOuterDev::new(raw_dev, start),
+            OsRng,
+            b"outer-pass",
+            KDF,
+            false,
+            Options::new().padding_chunks(0),
+            true,
+        )
+        .unwrap();
+        let mut dev = outer.into_device().unwrap().into_inner();
+        // Format hidden volume in upper half (`256..512`).
+        let mut hfs = Fs::format_hidden(dev, OsRng, b"hidden-pass", KDF, Options::new(), true).unwrap();
+        hfs.write_file("/secret.txt", b"hidden-vault-payload").unwrap();
+        dev = hfs.into_device().unwrap().into_inner();
+
+        // Outer mounts normally without protection flag too (sees outer files, zero pointer to hidden).
+        let ofs_plain = Fs::mount(dev.clone(), OsRng, b"outer-pass", KDF, Options::new(), true).unwrap();
+        drop(ofs_plain);
+
+        // Mount outer in protected mode: writes work safely without touching [256..512).
+        let mut ofs = Fs::mount_outer_protected(
+            dev,
+            OsRng,
+            b"outer-pass",
+            KDF,
+            Options::new().padding_chunks(0),
+            true,
+        )
+        .unwrap();
+        ofs.mkdir("/public").unwrap();
+        ofs.write_file("/public/readme.txt", b"benign outer cover text").unwrap();
+        dev = ofs.into_device().unwrap().into_inner();
+
+        let mut hfs2 = Fs::mount_hidden(dev, OsRng, b"hidden-pass", KDF, Options::new(), true).unwrap();
+        assert_eq!(hfs2.read_file("/secret.txt").unwrap().as_slice(), b"hidden-vault-payload");
     }
 }

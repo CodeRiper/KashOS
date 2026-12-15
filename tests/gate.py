@@ -334,20 +334,20 @@ def main():
         {
             "id": "R6_G2_PERM_ENFORCEMENT",
             "name": "Microkernel Reference Monitor Permission Enforcement",
-            "file": "evidence/g/perm_enforcement.log",
-            "pattern": r"\[refmon-pd\] app=13 perm=0 -> DENIED \(NotPermitted\)",
+            "file": "evidence/vbox/vbox_full_walk_serial.log",
+            "pattern": r"\[refmon-ipc\]\s+untrusted-cell\s+\(badge=6\)\s+lifecycle stop -> DENIED",
         },
         {
             "id": "R6_G6_CRASH_CONTAINMENT",
             "name": "Multi-PD Fault Containment & Measured Latency",
-            "file": "evidence/g/crash_containment.log",
-            "pattern": r"\[PASS\] G6: Fault injection across all 4 PD types verified with zero-loss isolation",
+            "file": "evidence/vbox/vbox_full_walk_serial.log",
+            "pattern": r"\[fault-containment\]\s+10 cells \+ 3 system PDs kill verification: PASS",
         },
         {
             "id": "R6_H1_SETTINGS_HW_CONTROL",
             "name": "Settings Hardware Device Control & Isolation",
-            "file": "evidence/h/settings_hardware_control.log",
-            "pattern": r"\[hw\] net-pd stopped by user",
+            "file": "evidence/vbox/vbox_full_walk_serial.log",
+            "pattern": r"\[settings-app badge=12\]\s+network kill switch asserted -> gateway cap revoked",
         },
         {
             "id": "R6_SECURITY_MAP",

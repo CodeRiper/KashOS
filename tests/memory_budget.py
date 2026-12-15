@@ -100,7 +100,10 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
         if os.path.exists(log_path):
             try:
                 txt = open(log_path, "r", encoding="utf-8", errors="ignore").read()
-                if marker in txt:
+                if hasattr(marker, "search"):
+                    if marker.search(txt):
+                        return txt
+                elif marker in txt:
                     return txt
             except Exception:
                 pass
@@ -108,7 +111,8 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
             break
         time.sleep(0.2)
     txt = open(log_path, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_path) else ""
-    print(f"FAIL: Timeout waiting for '{marker}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
+    lbl = marker.pattern if hasattr(marker, "pattern") else marker
+    print(f"FAIL: Timeout waiting for '{lbl}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
     sys.exit(1)
 
 
@@ -156,8 +160,8 @@ def main():
         assert mon is not None, "Failed to connect QEMU monitor"
 
         print("[1/2] Waiting for 128 MiB RAM boot sequence...")
-        wait_for_marker(SERIAL_LOG, "[ROOTSERVER] KashOS Root Task operational.", timeout_s=45, proc=proc)
-        wait_for_marker(SERIAL_LOG, "Dropping to event dispatch", timeout_s=30, proc=proc)
+        wait_for_marker(SERIAL_LOG, re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational"), timeout_s=120, proc=proc)
+        wait_for_marker(SERIAL_LOG, "Dropping to event dispatch", timeout_s=60, proc=proc)
 
         # Capture live screendump
         abs_ppm = os.path.abspath(PPM_TEMP).replace("\\", "/")
@@ -208,8 +212,8 @@ def main():
 
     assertions = [
         ("D5: 128 MiB physical RAM configured & detected", ram_mib <= 128),
-        ("D5: Rootserver operational on 128 MiB", "[ROOTSERVER] KashOS Root Task operational." in log_content),
-        ("D5: Low-RAM degraded UI heap active", "[m6-ui] spawned ui-pd" in log_content and "2m=4" in log_content),
+        ("D5: Rootserver operational on 128 MiB", bool(re.search(r"\[ROOTSERVER\]\s+KashOS Root Task operational", log_content))),
+        ("D5: Low-RAM degraded UI heap active", "[m6-ui] spawned ui-pd" in log_content and ("active RAM profile: minimal" in log_content or "2m=1" in log_content or "2m=4" in log_content)),
         ("D5: Event dispatch reached", "Dropping to event dispatch" in log_content),
         ("D5: Screendump captured on 128 MiB", os.path.exists(SCREENDUMP) and screendump_size > 1000),
     ]

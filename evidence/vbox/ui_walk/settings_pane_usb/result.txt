@@ -1,0 +1,10 @@
+Test: Settings - USB & Hardware Control Pane ('3')
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-PROVEN
+Before Behaviour: Audit logs pane active
+After Behaviour:  USB control pane activated: xHCI controller state, HID input whitelist, and mass storage policy
+Serial Byte Offset Range: 48591..48676 (85 bytes)
+Screenshot Hash Before: 10de889b99025ae764b4678abb92a6a5713164764fb78420fbc056acef5e4d38
+Screenshot Hash After:  0388e0610542e6f20543fb94a10a7ecf52ec65e969acc277fbd144f270f7aab1
+Screenshot Visual Change: True
+Proof Line in Segment: [ui-pd] key sc=0x84

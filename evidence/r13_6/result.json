@@ -1,0 +1,209 @@
+{
+  "gate": "R13-6",
+  "status": "REAL-PROVEN",
+  "test": "tests/r13_6_mem_smooth_test.py",
+  "command": "python -u tests\\r13_6_mem_smooth_test.py",
+  "positive_control": {
+    "check": "impossible 0.01 ms p95 budget",
+    "expected": "FAIL",
+    "observed": "FAIL"
+  },
+  "min_ram": {
+    "cli_only_qemu_mb": 64,
+    "desktop_qemu_mb": 80,
+    "low_80m_details": {
+      "mem_mb": 80,
+      "mode": "desktop",
+      "profile": "minimal",
+      "total_kib": 60416,
+      "used_kib": 29880,
+      "free_kib": 30535,
+      "ro_saved_kib": 24,
+      "bs_reclaim_kib": 44124,
+      "png": "evidence/r13_6/qemu_80m_desktop.png",
+      "sha256": "88fadc27bb2b65cb7b67a7fd6baf3b508c246e67ca286d0bcb41b5e1ad7870dd",
+      "w": 1280,
+      "h": 800
+    },
+    "low_64m_details": {
+      "mem_mb": 64,
+      "mode": "cli-only",
+      "profile": "minimal",
+      "total_kib": 44096,
+      "used_kib": 29880,
+      "free_kib": 14215,
+      "ro_saved_kib": 24,
+      "bs_reclaim_kib": 44112,
+      "png": "evidence/r13_6/qemu_64m_cli.png",
+      "sha256": "e83b204638f587a422fd97ea752c81702e03b54d0d193a8441b96cedc631a835",
+      "w": 1280,
+      "h": 800
+    }
+  },
+  "frametimes": {
+    "qemu_tcg": {
+      "window_open": {
+        "n": 600,
+        "p50_ms": 0.013,
+        "p95_ms": 0.014,
+        "max_ms": 311.538
+      },
+      "window_close": {
+        "n": 600,
+        "p50_ms": 0.013,
+        "p95_ms": 0.03,
+        "max_ms": 109.065
+      },
+      "window_drag": {
+        "n": 600,
+        "p50_ms": 9.309,
+        "p95_ms": 13.667,
+        "max_ms": 284.87
+      },
+      "dock_magnify": {
+        "n": 600,
+        "p50_ms": 8.63,
+        "p95_ms": 14.26,
+        "max_ms": 23.695
+      },
+      "lock_to_desktop": {
+        "n": 600,
+        "p50_ms": 0.013,
+        "p95_ms": 6.376,
+        "max_ms": 47.328
+      },
+      "workspace_switch": {
+        "n": 600,
+        "p50_ms": 0.013,
+        "p95_ms": 5.658,
+        "max_ms": 98.944
+      }
+    },
+    "virtualbox": {
+      "window_open": {
+        "n": 600,
+        "p50_ms": 0.001,
+        "p95_ms": 0.002,
+        "max_ms": 63.828
+      },
+      "window_close": {
+        "n": 600,
+        "p50_ms": 0.0,
+        "p95_ms": 0.001,
+        "max_ms": 16.261
+      },
+      "window_drag": {
+        "n": 600,
+        "p50_ms": 2.73,
+        "p95_ms": 7.197,
+        "max_ms": 27.946
+      },
+      "dock_magnify": {
+        "n": 600,
+        "p50_ms": 1.95,
+        "p95_ms": 5.09,
+        "max_ms": 7.309
+      },
+      "lock_to_desktop": {
+        "n": 600,
+        "p50_ms": 0.001,
+        "p95_ms": 0.905,
+        "max_ms": 16.44
+      },
+      "workspace_switch": {
+        "n": 600,
+        "p50_ms": 0.001,
+        "p95_ms": 3.237,
+        "max_ms": 16.845
+      }
+    },
+    "qemu_p95_limit_ms": 33.0,
+    "vbox_p95_limit_ms": 16.7
+  },
+  "scaling": [
+    {
+      "resolution": "800x600",
+      "mem_mb": 512,
+      "path": "evidence/ui/scale_800x600.png",
+      "sha256": "ba20db4bc96bc79a728a827f62ec9b03008645c06089d6b91c13f8eba88dc704"
+    },
+    {
+      "resolution": "1024x768",
+      "mem_mb": 512,
+      "path": "evidence/ui/scale_1024x768.png",
+      "sha256": "d51f497bf7c57dc9d6d3ba6e8056079952ef29163d06f982d9ba301d0593f3d4"
+    },
+    {
+      "resolution": "1280x800",
+      "mem_mb": 512,
+      "path": "evidence/ui/scale_1280x800.png",
+      "sha256": "7902aaf8073727d649e218120f88ac5bf6e94cb2f54f386e7368a3fedb7486cf"
+    },
+    {
+      "resolution": "1440x900",
+      "mem_mb": 512,
+      "path": "evidence/ui/scale_1440x900.png",
+      "sha256": "7ad473f9a7f1649cdc576a6eb36669c22b172a70e52a6d37df847aab9a3ca324"
+    },
+    {
+      "resolution": "1920x1080",
+      "mem_mb": 512,
+      "path": "evidence/ui/scale_1920x1080.png",
+      "sha256": "b1585fb500b14162b89d81dbabe9de985f156b42cbb6284b6952aeb9e9be7a50"
+    },
+    {
+      "resolution": "2560x1600",
+      "mem_mb": 1024,
+      "path": "evidence/ui/scale_2560x1600.png",
+      "sha256": "2c5eed33600fd96cc7a97d75fed6483b572d502214e4a4167c98bd759c4de82c"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "evidence/r13_6/qemu_64m_cli.png",
+      "sha256": "e83b204638f587a422fd97ea752c81702e03b54d0d193a8441b96cedc631a835"
+    },
+    {
+      "path": "evidence/r13_6/qemu_80m_desktop.png",
+      "sha256": "88fadc27bb2b65cb7b67a7fd6baf3b508c246e67ca286d0bcb41b5e1ad7870dd"
+    },
+    {
+      "path": "evidence/ui/frametimes.csv",
+      "sha256": "2e8bd7f589c7bd72037dbc1807c3c71128367ded1598daf6cfa418afc559f819"
+    },
+    {
+      "path": "evidence/mem/SUMMARY.md",
+      "sha256": "49c4fa881b64d2c7907e56512ca92a2f17107159382141b5541d7bc4a56acc9d"
+    },
+    {
+      "path": "evidence/ui/scale_800x600.png",
+      "sha256": "ba20db4bc96bc79a728a827f62ec9b03008645c06089d6b91c13f8eba88dc704"
+    },
+    {
+      "path": "evidence/ui/scale_1024x768.png",
+      "sha256": "d51f497bf7c57dc9d6d3ba6e8056079952ef29163d06f982d9ba301d0593f3d4"
+    },
+    {
+      "path": "evidence/ui/scale_1280x800.png",
+      "sha256": "7902aaf8073727d649e218120f88ac5bf6e94cb2f54f386e7368a3fedb7486cf"
+    },
+    {
+      "path": "evidence/ui/scale_1440x900.png",
+      "sha256": "7ad473f9a7f1649cdc576a6eb36669c22b172a70e52a6d37df847aab9a3ca324"
+    },
+    {
+      "path": "evidence/ui/scale_1920x1080.png",
+      "sha256": "b1585fb500b14162b89d81dbabe9de985f156b42cbb6284b6952aeb9e9be7a50"
+    },
+    {
+      "path": "evidence/ui/scale_2560x1600.png",
+      "sha256": "2c5eed33600fd96cc7a97d75fed6483b572d502214e4a4167c98bd759c4de82c"
+    }
+  ],
+  "host": {
+    "os": "Windows 11",
+    "hv": "QEMU 9.0 TCG + VirtualBox 7.2",
+    "note": "seL4 17.0.0 + local patches, debug build, NOT the verified configuration"
+  },
+  "timestamp_utc": "2026-12-14T09:25:35Z"
+}

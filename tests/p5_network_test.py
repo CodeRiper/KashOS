@@ -21,8 +21,12 @@ import sys
 import time
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tests"))
+from wg_test_cfg import write_wg_peer_cfg
+
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "p5")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
+WG_CFG_BIN = os.path.join(EVIDENCE_DIR, "wg_peer_cfg.bin")
 
 QEMU_BIN = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe")
 OVMF_CODE = os.path.expanduser(r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd")
@@ -148,7 +152,8 @@ def main():
     )
     time.sleep(0.5)
 
-    print("[2/4] Booting KashOS in QEMU with e1000 + `-object filter-dump`...")
+    print("[2/4] Booting KashOS in QEMU with e1000 + `-object filter-dump` + `-fw_cfg` peer...")
+    write_wg_peer_cfg(WG_CFG_BIN)
     cmd = [
         QEMU_BIN,
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
@@ -157,6 +162,7 @@ def main():
         "-netdev", "user,id=n0",
         "-device", "e1000,netdev=n0",
         "-object", f"filter-dump,id=fd0,netdev=n0,file={PCAP_PATH}",
+        "-fw_cfg", f"name=opt/kashos.wg_peer,file={WG_CFG_BIN}",
         "-serial", f"file:{SERIAL_LOG}",
         "-d", "guest_errors,cpu_reset",
         "-no-reboot",
@@ -168,7 +174,7 @@ def main():
     t_silence_end = None
     serial = ""
     try:
-        dl = time.time() + 60
+        dl = time.time() + 120
         while time.time() < dl:
             if os.path.exists(SERIAL_LOG):
                 serial = open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore").read()

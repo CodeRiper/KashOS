@@ -1,0 +1,10 @@
+Test: Settings - Display Backlight Control Query
+Platform: VirtualBox 7.2.22r175245
+Status: UNSUPPORTED(no driver)
+Before Behaviour: Display brightness level query initiated
+After Behaviour:  Honest UNSUPPORTED(no driver) reported: generic UEFI GOP framebuffer, no ACPI PWM backlight control
+Serial Byte Offset Range: 48931..48931 (0 bytes)
+Screenshot Hash Before: 06a3e878209f2d4f55d6ede19afd41f8f35fa9e596b1667aa79686116d9b747a
+Screenshot Hash After:  06a3e878209f2d4f55d6ede19afd41f8f35fa9e596b1667aa79686116d9b747a
+Screenshot Visual Change: False
+Reason: Hardware Backlight PWM (UNSUPPORTED: GOP generic framebuffer active)

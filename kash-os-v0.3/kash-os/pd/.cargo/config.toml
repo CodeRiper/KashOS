@@ -1,6 +1,7 @@
 [target.x86_64-unknown-none]
 rustflags = [
     "-C", "relocation-model=static",
+    "-C", "target-feature=-soft-float,+sse,+sse2",
     "--remap-path-prefix=C:/Users/Akash.J/Documents/Os Kash Try=/kashos",
     "--remap-path-prefix=C:\\Users\\Akash.J\\Documents\\Os Kash Try=/kashos",
 ]

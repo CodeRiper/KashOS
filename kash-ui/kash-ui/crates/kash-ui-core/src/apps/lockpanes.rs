@@ -44,7 +44,7 @@ impl Settings {
         cx.row_toggle(&mut g, "lk_clock", "Show large clock", "", &mut a);
         cx.row_toggle(&mut g, "lk_user", "Show user name and Kash ID photo", "", &mut b);
         cx.row_toggle(&mut g, "lk_btn", "Show sleep, restart and shut down buttons", "", &mut c);
-        cx.row_toggle(&mut g, "lk_gw", "Show Anonymity Gateway status", "", &mut d);
+        cx.row_toggle(&mut g, "lk_gw", "Show Network Gateway status", "", &mut d);
         cx.row_toggle(&mut g, "lk_bios", "Show firmware startup screen", "POST lines and boot logo before the lock screen", &mut e);
         cx.sys.lock_clock = a; cx.sys.lock_user = b; cx.sys.lock_buttons = c; cx.sys.lock_gateway = d; cx.sys.bios_on_boot = e;
         cx.caption(f, "The lock screen never reveals notification contents while Lockdown Mode is on.");
@@ -115,7 +115,16 @@ impl Settings {
         f.y += 34.0;
         let dm = self.dz_msg.clone(); msg_line(cx, f, &dm);
         self.dz_f = df;
-        cx.caption(f, "Typing the duress passphrase on the lock screen unlocks the desktop normally and looks identical, but silently tells the kernel to mount the decoy vault, lock the real keys and alert your gateway.");
+        {
+            let mut g = cx.group_begin(f, 1, 52.0);
+            let r = cx.group_row(&mut g);
+            let lc = cx.th.label();
+            cx.text(r.x + 14.0, r.cy() + 4.7, "Duress trigger mode", 13.5, Weight::Regular, lc);
+            let mut m = if cx.sys.duress_decoy_mode { 0 } else { 1 };
+            cx.segmented("seg_dmode", Rect::new(r.right() - 14.0 - 240.0, r.cy() - 14.0, 240.0, 28.0), &["Open Decoy", "Crypto-Erase"], &mut m);
+            cx.sys.duress_decoy_mode = m == 0;
+        }
+        cx.caption(f, "Open Decoy unlocks a clean decoy workspace; Crypto-Erase overwrites the volume header and wipes keys immediately.");
         let mut g = cx.group_begin(f, 2, 54.0);
         self.opt(cx, &mut g, 44, "Erase kvault keys after 10 failed attempts", "Cannot be undone — requires recovery key");
         self.opt(cx, &mut g, 45, "Lock the screen when the hardware key is removed", "");
@@ -211,51 +220,79 @@ impl Settings {
         cx.app_icon(AppKind::About, Rect::new(r.cx() - 52.0, r.y + 22.0, 104.0, 104.0));
         let lc = cx.th.label(); let l2 = cx.th.label2();
         cx.text_in(Rect::new(r.x, r.y + 136.0, r.w, 30.0), "KashOS", 26.0, Weight::Bold, lc, Align::Center);
-        cx.text_in(Rect::new(r.x, r.y + 166.0, r.w, 20.0), "Version 27.0 · Golden Gate", 13.0, Weight::Regular, l2, Align::Center);
+        cx.text_in(Rect::new(r.x, r.y + 166.0, r.w, 20.0), "Version 0.3 · seL4 17.0.0", 13.0, Weight::Regular, l2, Align::Center);
         let b = Rect::new(r.cx() - 62.0, r.y + 192.0, 124.0, 28.0);
         if cx.button("about_upd", b, "Software Update…", false) { cx.sys.settings_pane_request = Some(19); }
         f.y += 250.0;
 
+        let hw = cx.sys.backend.with(|b| b.hardware()).ok();
+        let mem = cx.sys.backend.with(|b| b.mem()).ok();
+        let st = cx.sys.backend.with(|b| b.storage()).ok();
+        let vault = cx.sys.backend.with(|b| b.vault()).ok();
+        let tests = cx.sys.backend.with(|b| b.selftest()).ok();
+
+        let proc_str = hw.as_ref().map(|h| format!("x86-64 · {} cores · {}", h.cpu_cores, if h.cpu_model.is_empty() { h.cpu_vendor.as_str() } else { h.cpu_model.as_str() })).unwrap_or_else(|| String::from("x86-64"));
+        let mem_str = mem.as_ref().map(|m| format!("{} MiB total ({} MiB free)", m.total_kib / 1024, m.free_kib / 1024)).unwrap_or_else(|| String::from("Unavailable"));
+        let disk_str = st.as_ref().filter(|s| s.disk_present && !s.disk_model.is_empty()).map(|s| format!("{} ({:.1} MB)", s.disk_model, s.total_bytes as f32 / 1e6)).unwrap_or_else(|| String::from("Live RAM Session"));
+        let fb_str = hw.as_ref().filter(|h| h.fb_w > 0).map(|h| format!("{} × {} × {} bpp", h.fb_w, h.fb_h, h.fb_bpp)).unwrap_or_else(|| format!("{} × {}", cx.sys.screen.w as i32, cx.sys.screen.h as i32));
+        let fp_str = hw.as_ref().map(|h| {
+            let unp = |v: u64| -> String {
+                let b = v.to_le_bytes();
+                let end = b.iter().position(|&c| c == 0).unwrap_or(8);
+                String::from(core::str::from_utf8(&b[..end]).unwrap_or(""))
+            };
+            format!("{}-{}-{}", unp(h.boot_fp[0]), unp(h.boot_fp[1]), unp(h.boot_fp[2]))
+        }).unwrap_or_else(|| String::from("Unmeasured"));
+
         cx.heading(f, "Device");
         let mut g = cx.group_begin(f, 7, 40.0);
-        cx.row_value(&mut g, "Name", "akash@kash");
-        cx.row_value(&mut g, "Processor", "x86-64 · 4 cores · NX · SMEP · SMAP");
-        cx.row_value(&mut g, "Memory", "512 MiB");
-        cx.row_value(&mut g, "Startup disk", "Kash HD");
-        cx.row_value(&mut g, "Display", &format!("{} × {} · 60 Hz", cx.sys.screen.w as i32, cx.sys.screen.h as i32));
-        cx.row_value(&mut g, "Serial number", "KASH-0027-A1B2C3");
+        cx.row_value(&mut g, "User", &cx.sys.users.cur().name.clone());
+        cx.row_value(&mut g, "Processor", &proc_str);
+        cx.row_value(&mut g, "Memory", &mem_str);
+        cx.row_value(&mut g, "Startup disk", &disk_str);
+        cx.row_value(&mut g, "Display", &fb_str);
+        cx.row_value(&mut g, "Boot fingerprint", &fp_str);
         let up = cx.io.time as i64;
         cx.row_value(&mut g, "Uptime", &format!("{} min {} s", up / 60, up % 60));
 
+        let test_str = tests.as_ref().map(|t| format!("{} / {} passed", t.iter().filter(|x| x.ok).count(), t.len())).unwrap_or_else(|| String::from("Unavailable"));
+        let vault_str = vault.as_ref().map(|v| if v.sealed { "KashFS · L0 Ready (sealed)" } else { "KashFS · Unlocked" }).unwrap_or("Unknown");
         cx.heading(f, "System");
         let mut g = cx.group_begin(f, 5, 40.0);
-        cx.row_value(&mut g, "Kernel", "seL4 17.0.0 + local patches, not the formally verified configuration; DebugBuild");
-        cx.row_value(&mut g, "Capability self-tests", "7 / 7 passed");
-        cx.row_value(&mut g, "Encrypted vault", "kvault · AEAD sealed");
-        let (a, k, d) = cx.sys.reg.totals(); let _ = (a, k, d);
+        cx.row_value(&mut g, "Kernel", "seL4 17.0.0 Microkernel");
+        cx.row_value(&mut g, "Capability self-tests", &test_str);
+        cx.row_value(&mut g, "Encrypted storage", vault_str);
         let tot = cx.sys.reg.apps.len();
         cx.row_value(&mut g, "Registered software", &format!("{} items (apps, CLI tools, drivers)", tot));
         cx.row_value(&mut g, "Lockdown Mode", if cx.sys.reg.lockdown { "On" } else { "Off" });
 
+        let s_hw = cx.sys.sec.hw.clone();
+        fn feat_s<'a>(f: crate::security::Feat, on: &'a str, off: &'a str, abs: &'a str) -> &'a str {
+            match f {
+                crate::security::Feat::On => on,
+                crate::security::Feat::Off => off,
+                crate::security::Feat::Absent => abs,
+            }
+        }
         cx.heading(f, "Hardware Capabilities Audit");
         let mut g_caps = cx.group_begin(f, 7, 42.0);
-        cx.row_value(&mut g_caps, "TPM2", "Software fallback active (No hardware TPM2 in ACPI)");
-        cx.row_value(&mut g_caps, "VT-x", "Software fallback active (VT-x absent under QEMU TCG; native cells used)");
-        cx.row_value(&mut g_caps, "IOMMU", "Software fallback active (Software bounce buffers active)");
-        cx.row_value(&mut g_caps, "AES-NI", "Hardware present (Hardware AES-NI instructions active)");
-        cx.row_value(&mut g_caps, "RDRAND", "Hardware present (Hardware RDRAND entropy seed active)");
-        cx.row_value(&mut g_caps, "APIC", "Hardware present (MADT APIC interrupt routing active)");
-        cx.row_value(&mut g_caps, "Kernel notice", "seL4 17.0.0 + local patches, not the formally verified configuration; DebugBuild");
-        cx.caption(f, "Audited at boot against ACPI/CPUID hardware registers with graceful software fallbacks.");
+        cx.row_value(&mut g_caps, "TPM2", feat_s(s_hw.measured_boot, "Hardware active", "Present (unconfigured)", "Absent — Software Root of Trust active"));
+        cx.row_value(&mut g_caps, "NX / W^X", feat_s(s_hw.nx, "Hardware Enforced (XD bit)", "Disabled", "Absent"));
+        cx.row_value(&mut g_caps, "IOMMU", feat_s(s_hw.iommu, "Hardware DMA Remapping active", "ACPI DMAR present (off)", "Absent — Bounded software DMA pool"));
+        cx.row_value(&mut g_caps, "SMEP", feat_s(s_hw.smep, "Hardware Enforced (CR4.SMEP)", "Present (disabled)", "Absent"));
+        cx.row_value(&mut g_caps, "SMAP", feat_s(s_hw.smap, "Hardware Enforced (CR4.SMAP)", "Present (disabled)", "Absent"));
+        cx.row_value(&mut g_caps, "UMIP", feat_s(s_hw.umip, "Hardware Enforced (CR4.UMIP)", "Present (disabled)", "Absent"));
+        cx.row_value(&mut g_caps, "Source", s_hw.source);
+        cx.caption(f, "Audited live at boot against CPUID / CR4 / ACPI hardware registers.");
 
         cx.heading(f, "Kash UI");
         let mut g = cx.group_begin(f, 6, 40.0);
-        cx.row_value(&mut g, "Version", "1.0.0");
-        cx.row_value(&mut g, "Crate", "kash-ui · Rust 2021 · no_std + alloc");
-        cx.row_value(&mut g, "Renderer", "Software · 0x00RRGGBB framebuffer");
+        cx.row_value(&mut g, "Version", "0.3.0");
+        cx.row_value(&mut g, "Crate", "kash-ui-core · Rust · no_std + alloc");
+        cx.row_value(&mut g, "Renderer", "Software · 0x00RRGGBB GOP compositor");
         cx.row_value(&mut g, "Effects", "Liquid Glass · spring animations");
         cx.row_value(&mut g, "Typefaces", "Inter · DejaVu Sans Mono");
         cx.row_value(&mut g, "License", "MIT");
-        cx.caption(f, "© Kash Labs. KashOS and Kash UI are built entirely in Rust.");
+        cx.caption(f, "KashOS and Kash UI are built in Rust on seL4.");
     }
 }

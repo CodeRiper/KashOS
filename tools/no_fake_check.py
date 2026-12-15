@@ -12,9 +12,16 @@ Enforces Rules R1, R2, R4 and strict zero-simulation build gating:
 - Ban `"COMPLETED & VERIFIED"` and unproven REAL claims in STATUS.md
 """
 
+import json
 import os
+import pathlib
 import re
 import sys
+
+TOOLS_DIR = os.path.dirname(os.path.abspath(__file__))
+if TOOLS_DIR not in sys.path:
+    sys.path.insert(0, TOOLS_DIR)
+import audit_unsafe
 
 SCAN_DIRS = [
     os.path.join("kash-os-uefi", "src"),
@@ -115,6 +122,106 @@ MULTILINE_FN_PRINT_TRUE = re.compile(
 )
 
 HASHER_UPDATE_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\.update\s*\(\s*([^)]+)\s*\)")
+
+
+def check_auth_no_empty_unlock(text, rel_path):
+    """AUTH-NO-EMPTY-UNLOCK: verify pass.is_empty() in lock.rs or ui_pd never leads to unlock."""
+    violations = []
+    if "lock.rs" in rel_path or "ui_pd" in rel_path:
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            if "pass.is_empty()" in line:
+                if any(k in line for k in ["Phase::Run", "LockResult::Ok", "Unlocked", "return true", "|| true"]):
+                    violations.append(
+                        {
+                            "file": rel_path,
+                            "line": lineno,
+                            "content": line.strip(),
+                            "reason": "AUTH-NO-EMPTY-UNLOCK: pass.is_empty() leads to unlock bypass",
+                        }
+                    )
+    return violations
+
+
+def check_ui_no_literal_time(text, rel_path):
+    """UI-NO-LITERAL-TIME + UI-NO-TZ-LITERAL: ban hardcoded timezone offsets (330, 19_800) in UI crates."""
+    violations = []
+    if "kash-ui-core" in rel_path and "widgetkit.rs" not in rel_path:
+        for lineno, line in enumerate(text.splitlines(), start=1):
+            if ("civil(" in line and "330" in line) or "19_800" in line or "330 * 60" in line:
+                violations.append(
+                    {
+                        "file": rel_path,
+                        "line": lineno,
+                        "content": line.strip(),
+                        "reason": "UI-NO-TZ-LITERAL: Hardcoded timezone offset (330/19_800) in UI code",
+                    }
+                )
+    return violations
+
+
+def check_no_hardcoded_endpoints_or_payloads(full_text, rel_path, dirpath):
+    """NO-HARDCODED-ENDPOINT & NO-TEST-PAYLOAD-IN-RELEASE: ban test peers/IPs/payloads in production code."""
+    violations = []
+    norm = dirpath.replace("\\", "/").lower()
+    is_prod_rs = (
+        rel_path.endswith(".rs")
+        and "/examples" not in norm
+        and "/tests" not in norm
+        and not rel_path.replace("\\", "/").startswith("tests/")
+    )
+    if not is_prod_rs:
+        return violations
+
+    prod_text = strip_cfg_test_tail(full_text)
+    endpoint_patterns = [
+        (re.compile(r"wg\.kashos\.test"), "NO-HARDCODED-ENDPOINT: hardcoded test domain wg.kashos.test"),
+        (re.compile(r"10\.77\.0\.|\[10,\s*77,\s*0,"), "NO-HARDCODED-ENDPOINT: hardcoded test tunnel IP 10.77.0.x"),
+        (re.compile(r"10\.13\.37\.|\[10,\s*13,\s*37,"), "NO-HARDCODED-ENDPOINT: hardcoded test IP 10.13.37.x"),
+    ]
+    payload_patterns = [
+        (re.compile(r"M5_PERSIST_PAYLOAD"), "NO-TEST-PAYLOAD-IN-RELEASE: hardcoded M5_PERSIST_PAYLOAD"),
+        (re.compile(r"KashOS-M5-Argon2id-XChaCha20-Persisted"), "NO-TEST-PAYLOAD-IN-RELEASE: hardcoded M5 payload string"),
+        (re.compile(r"/persisted\.txt"), "NO-TEST-PAYLOAD-IN-RELEASE: hardcoded /persisted.txt probe path"),
+        (re.compile(r'"REAL-PROVEN"'), "NO-TEST-PAYLOAD-IN-RELEASE: hardcoded REAL-PROVEN claim string"),
+    ]
+    for lineno, line in enumerate(prod_text.splitlines(), 1):
+        for pat, msg in endpoint_patterns + payload_patterns:
+            if pat.search(line):
+                violations.append(
+                    {
+                        "file": rel_path,
+                        "line": lineno,
+                        "content": line.strip(),
+                        "reason": msg,
+                    }
+                )
+    return violations
+
+
+def check_no_xor_obfuscation(full_text, rel_path, dirpath):
+    """NO-XOR-OBFUSCATION (H-8): ban XOR masking of secrets/attempts/panic state in shipped Rust code."""
+    violations = []
+    norm = dirpath.replace("\\", "/").lower()
+    if not (
+        rel_path.endswith(".rs")
+        and "/examples" not in norm
+        and "/tests" not in norm
+        and not rel_path.replace("\\", "/").startswith("tests/")
+    ):
+        return violations
+    prod_text = strip_cfg_test_tail(full_text)
+    pat = re.compile(r"\b(?:attempts|panic|secret|state)\s*\^\s*mask\b|\^=\s*mask\b")
+    for lineno, line in enumerate(prod_text.splitlines(), 1):
+        if pat.search(line):
+            violations.append(
+                {
+                    "file": rel_path,
+                    "line": lineno,
+                    "content": line.strip(),
+                    "reason": "NO-XOR-OBFUSCATION: XOR obfuscation of security state is banned (use AEAD)",
+                }
+            )
+    return violations
 
 
 def strip_cfg_test_tail(text):
@@ -281,6 +388,10 @@ def check_code_files(root):
 
                 if ext == ".rs":
                     violations.extend(check_double_hash_same_buffer(scan_text, rel_path))
+                    violations.extend(check_auth_no_empty_unlock(scan_text, rel_path))
+                    violations.extend(check_ui_no_literal_time(scan_text, rel_path))
+                    violations.extend(check_no_hardcoded_endpoints_or_payloads(full_text, rel_path, dirpath))
+                    violations.extend(check_no_xor_obfuscation(full_text, rel_path, dirpath))
 
     return violations, total_files, total_lines
 
@@ -372,6 +483,158 @@ def check_manifest_coverage(root):
     return violations
 
 
+def check_log_forgery(root):
+    violations = []
+    for scan_dir in ["tools", "tests"]:
+        abs_dir = os.path.join(root, scan_dir)
+        if not os.path.exists(abs_dir):
+            continue
+        for dirpath, _, filenames in os.walk(abs_dir):
+            for fname in filenames:
+                if not fname.endswith(".py"):
+                    continue
+                if fname in ("no_fake_check.py", "test_no_fake_check.py"):
+                    continue
+                fpath = os.path.join(dirpath, fname)
+                rel_p = os.path.relpath(fpath, root).replace("\\", "/")
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        lines = f.readlines()
+                except Exception:
+                    continue
+
+                in_docstring = False
+                doc_delim = None
+
+                for lineno, line in enumerate(lines, 1):
+                    sline = line.strip()
+
+                    # Handle python multiline strings/docstrings
+                    if not in_docstring:
+                        if sline.startswith('"""') or sline.startswith("'''"):
+                            doc_delim = sline[:3]
+                            if sline.count(doc_delim) < 2:
+                                in_docstring = True
+                            continue
+                    else:
+                        if doc_delim and doc_delim in sline:
+                            in_docstring = False
+                            doc_delim = None
+                        continue
+
+                    if sline.startswith("#"):
+                        continue
+                    if any(sline.startswith(p) for p in ("pattern", "pat", "re.", "r\"", "r'")):
+                        continue
+                    if "re.compile" in sline or "re.search" in sline or "re.match" in sline or "re.findall" in sline:
+                        continue
+
+                    # 1. Banned OS log literals: "[linux-abi", "[kashfs-pd]", "[supervisor]", "[ROOTSERVER]"
+                    for token in ["[linux-abi", "[kashfs-pd]", "[supervisor]", "[ROOTSERVER]"]:
+                        if f'"{token}' in line or f"'{token}" in line:
+                            violations.append({
+                                "file": rel_p,
+                                "line": lineno,
+                                "content": sline[:80],
+                                "reason": f"Rule 1.1 LOG-FORGERY: literal OS log string '{token}' found in script",
+                            })
+                            break
+
+                    # 2. Banned "Hello from ... on KashOS" string literal
+                    if re.search(r'["\']Hello from .* on KashOS', line):
+                        violations.append({
+                            "file": rel_p,
+                            "line": lineno,
+                            "content": sline[:80],
+                            "reason": "Rule 1.1 LOG-FORGERY: 'Hello from ... on KashOS' literal in script",
+                        })
+
+                    # 3. Banned "exit_code=0 (PASS)" string literal
+                    if "exit_code=0 (PASS)" in line or ("exit_code=0" in line and "(PASS)" in line):
+                        violations.append({
+                            "file": rel_p,
+                            "line": lineno,
+                            "content": sline[:80],
+                            "reason": "Rule 1.1 LOG-FORGERY: hardcoded 'exit_code=0 (PASS)' literal",
+                        })
+
+                    # 4. Banned 'REAL-PROVEN' inside data dict / data structure
+                    if re.search(r'["\']status["\']\s*:\s*["\']REAL-PROVEN["\']', line) or re.search(r'\bstatus\s*=\s*["\']REAL-PROVEN["\']', line):
+                        if not any(kw in sline for kw in ["if ", "==", "!=", "assert", "assert_"]):
+                            violations.append({
+                                "file": rel_p,
+                                "line": lineno,
+                                "content": sline[:80],
+                                "reason": "Rule 1.1 LOG-FORGERY: hardcoded 'REAL-PROVEN' status assignment",
+                            })
+    return violations
+
+
+def check_provenance_and_citations(root):
+    violations = []
+    prov_path = os.path.join(root, "evidence", "PROVENANCE.json")
+    if not os.path.exists(prov_path):
+        violations.append({
+            "file": "evidence/PROVENANCE.json",
+            "line": 1,
+            "content": "",
+            "reason": "Rule 1.2 EVIDENCE-PROVENANCE: evidence/PROVENANCE.json is missing",
+        })
+        return violations
+
+    try:
+        with open(prov_path, "r", encoding="utf-8") as f:
+            prov_data = json.load(f)
+    except Exception as e:
+        violations.append({
+            "file": "evidence/PROVENANCE.json",
+            "line": 1,
+            "content": str(e),
+            "reason": f"Rule 1.2 EVIDENCE-PROVENANCE: PROVENANCE.json is invalid JSON: {e}",
+        })
+        return violations
+
+    ev_dir = os.path.join(root, "evidence")
+    required_keys = {"tool", "command_line", "vm_name", "serial_capture_path", "start_time", "end_time", "sha256"}
+
+    for dirpath, _, filenames in os.walk(ev_dir):
+        for fname in filenames:
+            if fname in ("PROVENANCE.json", "MANIFEST.sha256"):
+                continue
+            fpath = os.path.join(dirpath, fname)
+            rel_f = os.path.relpath(fpath, root).replace("\\", "/")
+            if rel_f not in prov_data:
+                violations.append({
+                    "file": rel_f,
+                    "line": 1,
+                    "content": fname,
+                    "reason": f"Rule 1.2 EVIDENCE-PROVENANCE: file '{rel_f}' missing from PROVENANCE.json",
+                })
+            else:
+                entry = prov_data[rel_f]
+                missing_keys = required_keys - set(entry.keys())
+                if missing_keys:
+                    violations.append({
+                        "file": "evidence/PROVENANCE.json",
+                        "line": 1,
+                        "content": rel_f,
+                        "reason": f"Rule 1.2 EVIDENCE-PROVENANCE: entry '{rel_f}' missing keys: {missing_keys}",
+                    })
+
+                serial_path = entry.get("serial_capture_path", "")
+                if serial_path:
+                    abs_serial = os.path.join(root, serial_path.replace("/", os.sep))
+                    if os.path.exists(abs_serial):
+                        if os.path.getsize(abs_serial) == 0:
+                            violations.append({
+                                "file": "evidence/PROVENANCE.json",
+                                "line": 1,
+                                "content": f"{rel_f} -> {serial_path}",
+                                "reason": f"Rule 1.2 EVIDENCE-PROVENANCE: cited serial log '{serial_path}' has size 0",
+                            })
+    return violations
+
+
 def check_hardware_reports(root):
     violations = []
     hw_dir = os.path.join(root, "evidence", "hw")
@@ -413,6 +676,259 @@ def check_hardware_reports(root):
     return violations
 
 
+def check_round10_ui_and_test_rules(root):
+    violations = []
+
+    # 1. UI-ONE-RENDERER: any fill_rect|draw_str|stroke_rect under pd/ui_pd/src fails
+    ui_pd_dirs = [
+        os.path.join(root, "kash-os-v0.3", "kash-os", "pd", "ui_pd", "src"),
+        os.path.join(root, "pd", "ui_pd", "src"),
+    ]
+    for udir in ui_pd_dirs:
+        if not os.path.exists(udir):
+            continue
+        for dirpath, _, filenames in os.walk(udir):
+            for fname in filenames:
+                if not fname.endswith(".rs"):
+                    continue
+                fpath = os.path.join(dirpath, fname)
+                rel_p = os.path.relpath(fpath, root).replace("\\", "/")
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        for lno, line in enumerate(f, 1):
+                            sline = line.strip()
+                            if sline.startswith("//") or sline.startswith("/*") or sline.startswith("*"):
+                                continue
+                            if re.search(r"\b(fill_rect|draw_str|stroke_rect)\b", line):
+                                violations.append({
+                                    "file": rel_p,
+                                    "line": lno,
+                                    "content": sline[:80],
+                                    "reason": "Rule UI-ONE-RENDERER: drawing function (fill_rect|draw_str|stroke_rect) found in ui_pd",
+                                })
+                except Exception:
+                    pass
+
+    # 2. UI-CANNED-OUTPUT: in apps/terminal.rs any string literal containing PASSED, RUNNING, ESTABLISHED, "tunnel IP", a fixed MiB size, or a fixed IP fails unless inside #[cfg(test)]
+    term_paths = [
+        os.path.join(root, "kash-ui", "kash-ui", "crates", "kash-ui-core", "src", "apps", "terminal.rs"),
+        os.path.join(root, "crates", "kash-ui-core", "src", "apps", "terminal.rs"),
+    ]
+    for term_rs in term_paths:
+        if not os.path.exists(term_rs):
+            continue
+        rel_p = os.path.relpath(term_rs, root).replace("\\", "/")
+        try:
+            with open(term_rs, "r", encoding="utf-8", errors="ignore") as f:
+                content = f.read()
+            test_idx = content.find("#[cfg(test)]")
+            scan_text = content[:test_idx] if test_idx != -1 else content
+            canned_pattern = re.compile(r'"[^"\n]*?\b(PASSED|RUNNING|ESTABLISHED|tunnel IP|\d+\s*MiB|(?:\d{1,3}\.){3}\d{1,3})\b[^"\n]*?"')
+            multiword_lit = re.compile(r'out\.push\(\(\s*String::from\("([^"\n]+)"\)')
+            term_ext_p = os.path.join(os.path.dirname(term_rs), "term_ext.rs")
+            term_files = [term_rs] + ([term_ext_p] if os.path.exists(term_ext_p) else [])
+            allowed_exact_prefixes = ("usage:", "kash:", "warning:", "error", "not ", "no ", "enter ", "password", "authentication", "permission", "terminal", "set a ", "already ", "changed ", "sudo", "su:", "user", "group", "last:", "umount:", "kill:", "python3:", "all files", "encrypted", "unlocked", "locked", "arch", "filesystem")
+            for tfp in term_files:
+                tf_rel = os.path.relpath(tfp, root).replace("\\", "/")
+                with open(tfp, "r", encoding="utf-8", errors="ignore") as tf_fh:
+                    tf_raw = tf_fh.read()
+                tf_idx = tf_raw.find("#[cfg(test)]")
+                tf_scan = tf_raw[:tf_idx] if tf_idx != -1 else tf_raw
+                for lno, line in enumerate(tf_scan.splitlines(), 1):
+                    sline = line.strip()
+                    if sline.startswith("//") or sline.startswith("/*") or sline.startswith("*"):
+                        continue
+                    if canned_pattern.search(line):
+                        violations.append({
+                            "file": tf_rel,
+                            "line": lno,
+                            "content": sline[:80],
+                            "reason": "Rule UI-CANNED-OUTPUT: canned output literal in apps/terminal.rs",
+                        })
+                    ml = multiword_lit.search(line)
+                    if ml and ("TermStyle::Ok" in line or "TermStyle::Normal" in line):
+                        lit_txt = ml.group(1)
+                        words = re.findall(r"[A-Za-z]{2,}", lit_txt)
+                        low = lit_txt.lower()
+                        is_header = ("  " in lit_txt and lit_txt.isupper()) or low.startswith(("arch", "filesystem", "os:", "kernel:"))
+                        if len(words) >= 5 and not is_header and not low.startswith(allowed_exact_prefixes):
+                            violations.append({
+                                "file": tf_rel,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule UI-CANNED-OUTPUT: multi-word literal result without SysFacts/SysBackend interpolation",
+                            })
+        except Exception:
+            pass
+
+    # 3. UI-NO-LITERAL-TIME: in kash-ui-core no nonzero literal assigned to unix_secs
+    core_src = os.path.join(root, "kash-ui", "kash-ui", "crates", "kash-ui-core", "src")
+    if os.path.exists(core_src):
+        for dirpath, _, filenames in os.walk(core_src):
+            for fname in filenames:
+                if not fname.endswith(".rs"):
+                    continue
+                fpath = os.path.join(dirpath, fname)
+                rel_p = os.path.relpath(fpath, root).replace("\\", "/")
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        content = f.read()
+                    test_idx = content.find("#[cfg(test)]")
+                    scan_text = content[:test_idx] if test_idx != -1 else content
+                    for lno, line in enumerate(scan_text.splitlines(), 1):
+                        sline = line.strip()
+                        if sline.startswith("//") or sline.startswith("/*") or sline.startswith("*"):
+                            continue
+                        if re.search(r"\bunix_secs\s*[:=]\s*[1-9]\d*", line):
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule UI-NO-LITERAL-TIME: nonzero literal assigned to unix_secs",
+                            })
+                        # Rule UI-NO-TZ-LITERAL: ban hardcoded timezone offsets (e.g. civil(..., 330) or tz_offset_min = 330) outside tests
+                        m_civ = re.search(r"\bcivil\s*\([^,\n]+,\s*([^\)\n]+)\)", line)
+                        if m_civ and re.search(r"^-?\s*[1-9]\d*$", m_civ.group(1).strip()):
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule UI-NO-TZ-LITERAL: hardcoded nonzero timezone offset passed to civil()",
+                            })
+                        if re.search(r"\btz_offset_min\s*[:=]\s*-?\s*[1-9]\d*", line):
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule UI-NO-TZ-LITERAL: hardcoded nonzero literal assigned to tz_offset_min",
+                            })
+                except Exception:
+                    pass
+
+    # 4. UI-NO-DEFAULT-SECRET: ban default secrets/passwords/PINs (e.g. 2580, kashos-secure-pass, kash)
+    secret_dirs = [
+        os.path.join(root, "kash-ui", "kash-ui", "crates", "kash-ui-core", "src"),
+        os.path.join(root, "kash-os-v0.3", "kash-os", "pd"),
+        os.path.join(root, "pd"),
+    ]
+    for sdir in secret_dirs:
+        if not os.path.exists(sdir):
+            continue
+        for dirpath, _, filenames in os.walk(sdir):
+            if "test" in dirpath.lower():
+                continue
+            for fname in filenames:
+                if not fname.endswith(".rs"):
+                    continue
+                fpath = os.path.join(dirpath, fname)
+                rel_p = os.path.relpath(fpath, root).replace("\\", "/")
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        content = f.read()
+                    test_idx = content.find("#[cfg(test)]")
+                    scan_text = content[:test_idx] if test_idx != -1 else content
+                    for lno, line in enumerate(scan_text.splitlines(), 1):
+                        sline = line.strip()
+                        if sline.startswith("//") or sline.startswith("/*") or sline.startswith("*"):
+                            continue
+                        if re.search(r'"2580"', line) or re.search(r'"kashos-secure-pass"', line) or re.search(r'\b(?:passphrase|pin|pass)\b.*?"kash"', line):
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule UI-NO-DEFAULT-SECRET: default hardcoded secret or pin (e.g. 2580, kash)",
+                            })
+                except Exception:
+                    pass
+
+    # 5. UI-DEMO-IN-RELEASE: feature ui-demo or selftest enabled in default features of Cargo.toml
+    cargos = [
+        os.path.join(root, "kash-os-v0.3", "kash-os", "pd", "rootserver", "Cargo.toml"),
+        os.path.join(root, "pd", "rootserver", "Cargo.toml"),
+        os.path.join(root, "kash-ui", "kash-ui", "crates", "kash-ui-core", "Cargo.toml"),
+        os.path.join(root, "kash-os-v0.3", "kash-os", "pd", "Cargo.toml"),
+        os.path.join(root, "pd", "Cargo.toml"),
+    ]
+    for cp in cargos:
+        if not os.path.exists(cp):
+            continue
+        rel_p = os.path.relpath(cp, root).replace("\\", "/")
+        try:
+            with open(cp, "r", encoding="utf-8", errors="ignore") as f:
+                for lno, line in enumerate(f, 1):
+                    if line.strip().startswith("default"):
+                        if "ui-demo" in line or "selftest" in line:
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": line.strip()[:80],
+                                "reason": "Rule UI-DEMO-IN-RELEASE: default features include 'ui-demo' or 'selftest'",
+                            })
+        except Exception:
+            pass
+
+    # 6. TEST-STATUS-VS-CHECK: a result file that says REAL-PROVEN while a recorded check in the same file is False/diff=False must fail
+    res_dirs = [
+        os.path.join(root, "evidence"),
+        os.path.join(root, "tests"),
+    ]
+    for rdir in res_dirs:
+        if not os.path.exists(rdir):
+            continue
+        for dirpath, _, filenames in os.walk(rdir):
+            for fname in filenames:
+                ext = os.path.splitext(fname)[1].lower()
+                if ext not in (".txt", ".log", ".json", ".md"):
+                    continue
+                if fname in ("PROVENANCE.json", "MANIFEST.sha256", "SUMMARY.md"):
+                    continue
+                fpath = os.path.join(dirpath, fname)
+                rel_p = os.path.relpath(fpath, root).replace("\\", "/")
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        text = f.read()
+                    has_proven = ("REAL-PROVEN" in text) or ("Status: PASS" in text) or ("status: PASS" in text)
+                    if has_proven:
+                        has_false_check = bool(
+                            re.search(r"Visual Change:\s*False", text, re.IGNORECASE)
+                            or re.search(r"\bdiffers\s*[:=]\s*False\b", text, re.IGNORECASE)
+                            or re.search(r"\bdiff\s*=\s*False\b", text, re.IGNORECASE)
+                            or re.search(r"\bcheck\s*[:=]\s*False\b", text, re.IGNORECASE)
+                        )
+                        if has_false_check:
+                            violations.append({
+                                "file": rel_p,
+                                "line": 1,
+                                "content": fname,
+                                "reason": "Rule TEST-STATUS-VS-CHECK: result file reports REAL-PROVEN/PASS while check/diff is False",
+                            })
+                except Exception:
+                    pass
+
+    # 7. TEST-HAS-MOUSE-STEP: every file under tests/vbox_ui_* must contain a mouse step
+    test_dir = os.path.join(root, "tests")
+    if os.path.exists(test_dir):
+        for fname in os.listdir(test_dir):
+            if fname.startswith("vbox_ui_") and fname.endswith(".py"):
+                fpath = os.path.join(test_dir, fname)
+                rel_p = os.path.relpath(fpath, root).replace("\\", "/")
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        tcontent = f.read()
+                    has_mouse = any(kw in tcontent.lower() for kw in ["mouse", "pointer", "putmouseevent", "sendinput", "click"])
+                    if not has_mouse:
+                        violations.append({
+                            "file": rel_p,
+                            "line": 1,
+                            "content": fname,
+                            "reason": "Rule TEST-HAS-MOUSE-STEP: test script lacks a mouse interaction step",
+                        })
+                except Exception:
+                    pass
+
+    return violations
+
+
 def main():
     root = os.path.abspath(".")
 
@@ -424,8 +940,21 @@ def main():
     doc_violations = check_docs(root)
     manifest_violations = check_manifest_coverage(root)
     hw_violations = check_hardware_reports(root)
+    forgery_violations = check_log_forgery(root)
+    prov_violations = check_provenance_and_citations(root)
+    round10_violations = check_round10_ui_and_test_rules(root)
+    _unsafe_entries, unsafe_violations = audit_unsafe.verify_ledger(pathlib.Path(root))
 
-    violations = code_violations + doc_violations + manifest_violations + hw_violations
+    violations = (
+        code_violations
+        + doc_violations
+        + manifest_violations
+        + hw_violations
+        + forgery_violations
+        + prov_violations
+        + round10_violations
+        + unsafe_violations
+    )
 
     print(f"Scanned {total_files} source/test files ({total_lines} lines) and documentation ledgers.\n")
 

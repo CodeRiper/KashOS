@@ -57,7 +57,10 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
         if os.path.exists(log_path):
             try:
                 txt = open(log_path, "r", encoding="utf-8", errors="ignore").read()
-                if marker in txt:
+                if hasattr(marker, "search"):
+                    if marker.search(txt):
+                        return txt
+                elif marker in txt:
                     return txt
             except Exception:
                 pass
@@ -65,7 +68,8 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
             break
         time.sleep(0.2)
     txt = open(log_path, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_path) else ""
-    print(f"FAIL: Timeout waiting for '{marker}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
+    lbl = marker.pattern if hasattr(marker, "pattern") else marker
+    print(f"FAIL: Timeout waiting for '{lbl}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
     sys.exit(1)
 
 
@@ -126,7 +130,7 @@ def main():
         assert mon is not None, "Failed to connect QEMU monitor"
 
         print("[1/3] Waiting for boot to reach lock screen (booted-but-not-unlocked)...")
-        wait_for_marker(SERIAL_LOG, "[kashfs-pd] online", timeout_s=45, proc=proc)
+        wait_for_marker(SERIAL_LOG, re.compile(r"\[kashfs-pd\]\s+online"), timeout_s=45, proc=proc)
 
         print("[2/3] Dumping physical RAM in LOCKED state (512 MiB)...")
         dump_target = RAM_DUMP.replace("\\", "/")

@@ -1,0 +1,10 @@
+Test: Dock Mouse Click - Settings Launch
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-UNPROVEN
+Before Behaviour: Terminal active on desktop
+After Behaviour:  Mouse clicked Settings icon in Dock, settings application loaded
+Serial Byte Offset Range: 48031..48421 (390 bytes)
+Screenshot Hash Before: 763ecd4070a77ce174d19d6fadde4d6ebe1d8d88bfd79c8cd32559dc686d118a
+Screenshot Hash After:  e2e79cc31dbff045e4362ea86c8dc6d0cb7084bfdfddceeaef8e2fc4cd91b3f1
+Screenshot Visual Change: True
+Note: Evaluated across segment 48031..48421

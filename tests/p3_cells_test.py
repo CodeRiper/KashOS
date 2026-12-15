@@ -96,14 +96,20 @@ def wait_for_marker(log_path, marker, start_pos=0, timeout_s=45, proc=None):
     while time.time() < dl:
         if os.path.exists(log_path):
             txt = open(log_path, "r", encoding="utf-8", errors="ignore").read()
-            idx = txt.find(marker, start_pos)
-            if idx != -1:
-                return txt, idx + len(marker)
+            if hasattr(marker, "search"):
+                m = marker.search(txt, start_pos)
+                if m:
+                    return txt, m.end()
+            else:
+                idx = txt.find(marker, start_pos)
+                if idx != -1:
+                    return txt, idx + len(marker)
         if proc and proc.poll() is not None:
             break
         time.sleep(0.2)
     txt = open(log_path, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_path) else ""
-    print(f"FAIL: Timeout waiting for '{marker}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
+    lbl = marker.pattern if hasattr(marker, "pattern") else marker
+    print(f"FAIL: Timeout waiting for '{lbl}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
     sys.exit(1)
 
 
@@ -144,7 +150,7 @@ def main():
         assert mon is not None, "Failed to connect QEMU monitor"
 
         print("[1/4] Waiting for boot & P3 quota flood / amnesia / pre-gesture deny checks...")
-        _, pos = wait_for_marker(SERIAL_LOG, "[ROOTSERVER] KashOS Root Task operational.", timeout_s=45, proc=proc)
+        _, pos = wait_for_marker(SERIAL_LOG, re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational"), timeout_s=90, proc=proc)
 
         print("[2/4] Triggering PS/2 F9 -> 3-cell compositor screen -> capturing cells_desktop.png...")
         time.sleep(0.3)

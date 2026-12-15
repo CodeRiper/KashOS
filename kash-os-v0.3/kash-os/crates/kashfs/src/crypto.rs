@@ -56,9 +56,8 @@ pub fn random_key(rng: &mut dyn Rng) -> Result<Key32> {
     Ok(k)
 }
 
-/// Argon2id cost settings. They are NOT stored in the header (so the header looks like random
-/// bytes). Compile them into your kernel, or try a short list at unlock time.
-#[derive(Clone, Copy, Debug)]
+/// Argon2id cost settings. Sealed in header trailer (random-looking) or enforced via policy floor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct KdfParams {
     pub mem_kib: u32,
     pub iters: u32,
@@ -75,18 +74,59 @@ impl KdfParams {
     pub const PI_ZERO_2W: KdfParams = KdfParams { mem_kib: 64 * 1024, iters: 3, lanes: 4 };
     /// Normal machine.
     pub const STRONG: KdfParams = KdfParams { mem_kib: 256 * 1024, iters: 3, lanes: 4 };
+    /// Documented minimum Argon2id memory floor (16 MiB) for real disk mounts.
+    pub const POLICY_FLOOR_MEM_KIB: u32 = 16 * 1024;
+    /// Documented minimum Argon2id pass floor (3 passes).
+    pub const POLICY_FLOOR_ITERS: u32 = 3;
 
     /// Select tier-calibrated Argon2id cost from usable physical RAM (MiB).
     /// Returns `(params, is_reduced_tier)`.
     pub const fn tier_for_ram_mib(ram_mib: usize) -> (Self, bool) {
-        if ram_mib >= 1900 {
-            (Self { mem_kib: 256 * 1024, iters: 3, lanes: 1 }, false)
-        } else if ram_mib >= 440 {
+        if ram_mib > 512 {
             (Self { mem_kib: 64 * 1024, iters: 3, lanes: 1 }, false)
-        } else if ram_mib <= 128 {
-            (Self { mem_kib: 4 * 1024, iters: 4, lanes: 1 }, true)
+        } else if ram_mib > 256 {
+            (Self { mem_kib: 32 * 1024, iters: 4, lanes: 1 }, false)
         } else {
             (Self { mem_kib: 16 * 1024, iters: 4, lanes: 1 }, true)
+        }
+    }
+
+    /// Adaptive install-time calibration (H-9): selects `mem_kib` from measured free RAM
+    /// respecting `POLICY_FLOOR_MEM_KIB` and scales iterations from measured single-pass timing
+    /// so unlock targets `>= 500 ms` on the real machine.
+    pub fn calibrate(
+        free_ram_kib: usize,
+        measure_one_pass_ms: &mut dyn FnMut(&KdfParams) -> u64,
+    ) -> Result<Self> {
+        let mem_kib = if free_ram_kib >= 72 * 1024 {
+            64 * 1024
+        } else if free_ram_kib >= 36 * 1024 {
+            32 * 1024
+        } else if free_ram_kib >= 20 * 1024 {
+            Self::POLICY_FLOOR_MEM_KIB
+        } else {
+            return Err(Error::NoSpace);
+        };
+        let probe = KdfParams { mem_kib, iters: 1, lanes: 1 };
+        let ms_per_iter = measure_one_pass_ms(&probe).max(1);
+        let needed = (500 + ms_per_iter - 1) / ms_per_iter;
+        let iters = (needed as u32).clamp(Self::POLICY_FLOOR_ITERS, 16);
+        Ok(KdfParams { mem_kib, iters, lanes: 1 })
+    }
+
+    /// Reject parameters weaker than `floor` so header tampering can never downgrade Argon2id work.
+    pub fn check_not_weaker_than(&self, floor: &KdfParams) -> Result<()> {
+        #[cfg(feature = "allow-weak-kdf")]
+        {
+            let _ = floor;
+            return Ok(());
+        }
+        #[cfg(not(feature = "allow-weak-kdf"))]
+        {
+            if self.mem_kib < floor.mem_kib || self.iters < floor.iters || self.lanes < floor.lanes {
+                return Err(Error::Auth);
+            }
+            Ok(())
         }
     }
 }

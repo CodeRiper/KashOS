@@ -138,6 +138,147 @@ impl Canvas {
             }
         }
     }
+
+    /// Copy sub-rect `(ox, oy, w, h)` of `src` at `(rx, ry)` with rounded-rect mask `r`.
+    pub fn blit_subrect_rounded(&mut self, src: &Canvas, ox: i32, oy: i32, rx: i32, ry: i32, w: i32, h: i32, r: f32) {
+        if w <= 0 || h <= 0 { return; }
+        let clip = self.clip();
+        let bb = IRect::new(rx, ry, rx + w, ry + h).intersect(&clip);
+        if bb.is_empty() { return; }
+        let r = r.min(w as f32 * 0.5).min(h as f32 * 0.5).max(0.0);
+        let ri = ceil(r) as i32 + 1;
+        let (cx, cy, hw, hh) = (rx as f32 + w as f32 * 0.5, ry as f32 + h as f32 * 0.5, w as f32 * 0.5, h as f32 * 0.5);
+        for yy in bb.y0..bb.y1 {
+            let sy = yy - ry + oy;
+            if sy < 0 || sy >= src.h { continue; }
+            let corner_row = yy - ry < ri || yy - ry >= h - ri;
+            let drow = (yy * self.w) as usize;
+            let srow = (sy * src.w) as usize;
+            let (xa, xb) = if corner_row {
+                ((rx + ri).clamp(bb.x0, bb.x1), (rx + w - ri).clamp(bb.x0, bb.x1).max((rx + ri).clamp(bb.x0, bb.x1)))
+            } else {
+                (bb.x0, bb.x1)
+            };
+            if xb > xa {
+                let sx_start = (xa - rx + ox).clamp(0, src.w - 1) as usize;
+                let len = (xb - xa).min(src.w - sx_start as i32) as usize;
+                if len > 0 {
+                    self.px[drow + xa as usize..drow + xa as usize + len]
+                        .copy_from_slice(&src.px[srow + sx_start..srow + sx_start + len]);
+                }
+            }
+            if corner_row {
+                let mut edge = |xx: i32| {
+                    let sx = xx - rx + ox;
+                    if sx < 0 || sx >= src.w { return; }
+                    let sd = rrect_sd(xx as f32 + 0.5, yy as f32 + 0.5, cx, cy, hw, hh, r);
+                    let cov = (saturate(0.5 - sd) * 256.0) as u32;
+                    if cov == 0 { return; }
+                    let i = drow + xx as usize;
+                    self.px[i] = mix_pix(self.px[i], src.px[srow + sx as usize], cov);
+                };
+                for xx in bb.x0..xa.min(bb.x1) { edge(xx); }
+                for xx in xb.max(bb.x0)..bb.x1 { edge(xx); }
+            }
+        }
+    }
+
+    /// Fast fixed-point scaled blit for smooth full-screen and window transitions.
+    pub fn blit_scaled_fast(&mut self, src: &Canvas, dest: Rect, r: f32, alpha: f32) {
+        if dest.w <= 1.0 || dest.h <= 1.0 || src.w <= 0 || src.h <= 0 { return; }
+        let a256 = (saturate(alpha) * 256.0 + 0.5) as u32;
+        if a256 == 0 { return; }
+        let clip = self.clip();
+        let bb = IRect::from_rect_outer(&dest).intersect(&clip);
+        if bb.is_empty() { return; }
+        let sx_f = src.w as f32 / dest.w;
+        let sy_f = src.h as f32 / dest.h;
+        let du = (sx_f * 65536.0) as i64;
+        let dv = (sy_f * 65536.0) as i64;
+        let u_start = (((bb.x0 as f32 + 0.5 - dest.x) * sx_f) * 65536.0) as i64;
+        let mut v_fp = (((bb.y0 as f32 + 0.5 - dest.y) * sy_f) * 65536.0) as i64;
+        let max_u = (src.w - 1) as i64;
+        let max_v = (src.h - 1) as i64;
+        let r_clamped = r.min(dest.w * 0.5).min(dest.h * 0.5).max(0.0);
+        let fast_rect = r_clamped <= 0.5;
+        let (cx, cy, hw, hh) = (dest.cx(), dest.cy(), dest.w * 0.5, dest.h * 0.5);
+        let ri = ceil(r_clamped) as i32 + 1;
+        let y_top_edge = dest.y + ri as f32;
+        let y_bot_edge = dest.bottom() - ri as f32;
+        let x_l_edge = ceil(dest.x) as i32 + ri;
+        let x_r_edge = floor(dest.right()) as i32 - ri;
+
+        for y in bb.y0..bb.y1 {
+            let sy = (v_fp >> 16).clamp(0, max_v) as usize;
+            v_fp += dv;
+            let srow = sy * src.w as usize;
+            let drow = (y * self.w) as usize;
+            let yf = y as f32 + 0.5;
+            let corner_row = !fast_rect && (yf < y_top_edge || yf > y_bot_edge);
+            let (xa, xb) = if fast_rect {
+                (bb.x0, bb.x1)
+            } else if corner_row {
+                (x_l_edge.clamp(bb.x0, bb.x1), x_r_edge.clamp(bb.x0, bb.x1).max(x_l_edge.clamp(bb.x0, bb.x1)))
+            } else {
+                ((ceil(dest.x) as i32 + 1).clamp(bb.x0, bb.x1), (floor(dest.right()) as i32 - 1).clamp(bb.x0, bb.x1))
+            };
+            let mut u_fp = u_start + ((xa - bb.x0) as i64) * du;
+            let srow_sl = &src.px[srow..srow + src.w as usize];
+            let drow_sl = &mut self.px[drow + xa as usize..drow + xb as usize];
+            let safe_in = u_fp >= 0 && ((u_fp + ((drow_sl.len().saturating_sub(1)) as i64) * du) >> 16) <= max_u;
+            if a256 >= 256 {
+                if safe_in {
+                    for dp in drow_sl.iter_mut() {
+                        *dp = srow_sl[(u_fp >> 16) as usize];
+                        u_fp += du;
+                    }
+                } else {
+                    for dp in drow_sl.iter_mut() {
+                        let sx = (u_fp >> 16).clamp(0, max_u) as usize;
+                        u_fp += du;
+                        *dp = srow_sl[sx];
+                    }
+                }
+            } else {
+                let t = a256.min(256);
+                let it = 256 - t;
+                if safe_in {
+                    for dp in drow_sl.iter_mut() {
+                        let b = srow_sl[(u_fp >> 16) as usize];
+                        u_fp += du;
+                        let a = *dp;
+                        let rb = (((a & 0x00FF_00FF) * it + (b & 0x00FF_00FF) * t) >> 8) & 0x00FF_00FF;
+                        let g = (((a & 0x0000_FF00) * it + (b & 0x0000_FF00) * t) >> 8) & 0x0000_FF00;
+                        *dp = rb | g;
+                    }
+                } else {
+                    for dp in drow_sl.iter_mut() {
+                        let sx = (u_fp >> 16).clamp(0, max_u) as usize;
+                        u_fp += du;
+                        let b = srow_sl[sx];
+                        let a = *dp;
+                        let rb = (((a & 0x00FF_00FF) * it + (b & 0x00FF_00FF) * t) >> 8) & 0x00FF_00FF;
+                        let g = (((a & 0x0000_FF00) * it + (b & 0x0000_FF00) * t) >> 8) & 0x0000_FF00;
+                        *dp = rb | g;
+                    }
+                }
+            }
+            if !fast_rect {
+                let mut edge_x = |x: i32, u: i64| {
+                    let sd = rrect_sd(x as f32 + 0.5, yf, cx, cy, hw, hh, r_clamped);
+                    let cov = (saturate(0.5 - sd) * a256 as f32) as u32;
+                    if cov == 0 { return; }
+                    let sx = (u >> 16).clamp(0, max_u) as usize;
+                    let di = drow + x as usize;
+                    self.px[di] = mix_pix(self.px[di], src.px[srow + sx], cov);
+                };
+                let mut ul = u_start;
+                for x in bb.x0..xa { edge_x(x, ul); ul += du; }
+                let mut ur = u_start + ((xb - bb.x0) as i64) * du;
+                for x in xb..bb.x1 { edge_x(x, ur); ur += du; }
+            }
+        }
+    }
 }
 
 fn ease_curve(e: f32) -> f32 { let u = saturate(e); u * u * (1.5 - 0.5 * u) }

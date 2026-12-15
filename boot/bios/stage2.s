@@ -275,9 +275,13 @@ copy_cmdline:
     testb %al, %al
     jnz copy_cmdline
 
-    /* mods_count = 2 */
-    movl $0x7000, %edi
+    /* mods_count = 1 if mod1_start_paddr == 0 else 2 */
+    movl $1, %eax
+    cmpl $0, (mod1_start_paddr)
+    je 1f
     movl $2, %eax
+1:
+    movl $0x7000, %edi
     movl %eax, %fs:20(%edi)
 
     /* mods_addr = 0x7100 */
@@ -305,6 +309,9 @@ copy_mod0_name:
     testb %al, %al
     jnz copy_mod0_name
 
+    cmpl $0, (mod1_start_paddr)
+    je skip_mod1
+
     /* Populate Module 1 (storage.elf) at 0x7110 */
     movl $0x7110, %edi
     movl (mod1_start_paddr), %eax
@@ -325,6 +332,7 @@ copy_mod1_name:
     incl %edi
     testb %al, %al
     jnz copy_mod1_name
+skip_mod1:
 
     /* mmap_length = count * 24 */
     movw (mmap_entry_count), %ax
@@ -496,3 +504,5 @@ disk_table:
     .long 70                    /* Sector count */
     .long 0x01000000            /* Target physical address */
     .long 0x00000000            /* Zero fill bytes */
+    /* Extra zero slots (Entries 4..7) */
+    .space 64, 0

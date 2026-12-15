@@ -16,8 +16,12 @@ import sys
 import time
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tests"))
+from wg_test_cfg import write_wg_peer_cfg
+
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "m7")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
+WG_CFG_BIN = os.path.join(EVIDENCE_DIR, "wg_peer_cfg.bin")
 
 QEMU_BIN = os.path.expanduser(r"C:\Users\Akash.J\qemu\qemu-system-x86_64.exe")
 OVMF_CODE = os.path.expanduser(r"C:\Users\Akash.J\qemu\share\edk2-x86_64-code.fd")
@@ -88,7 +92,7 @@ def parse_dhcp_options(bootp_payload):
     return opts
 
 
-def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, pcap_out=PCAP_PATH, with_peer=True):
+def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, pcap_out=PCAP_PATH, with_peer=True, with_fw_cfg=True):
     for p in (serial_out, debug_out, pcap_out):
         if p and os.path.exists(p):
             os.remove(p)
@@ -99,7 +103,7 @@ def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, 
             os.remove(WG_PEER_LOG)
         peer_proc = subprocess.Popen(
             [sys.executable, os.path.join(ROOT_DIR, "tests", "wg_peer.py"),
-             "--bind", "127.0.0.1", "--port", "51820", "--log", WG_PEER_LOG, "--timeout", "30"],
+             "--bind", "127.0.0.1", "--port", "51820", "--log", WG_PEER_LOG, "--timeout", "90"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
@@ -111,11 +115,14 @@ def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, 
         "-drive", f"file={UEFI_DISK},format=raw,if=ide",
         "-m", "512",
         "-serial", f"file:{serial_out}",
-        "-d", "int,cpu_reset",
+        "-d", "guest_errors,cpu_reset",
         "-no-reboot",
         "-D", debug_out,
         "-display", "none",
     ]
+    if with_fw_cfg:
+        write_wg_peer_cfg(WG_CFG_BIN)
+        cmd.extend(["-fw_cfg", f"name=opt/kashos.wg_peer,file={WG_CFG_BIN}"])
     if with_nic:
         cmd.extend([
             "-netdev", "user,id=net0",
@@ -126,11 +133,12 @@ def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, 
         cmd.extend(["-nic", "none"])
 
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.time() + 30
+    deadline = time.time() + 90
     markers = (
         "[MILESTONE M7] Network and privacy gateway: SUCCESS",
+        "[MILESTONE M7] Network and privacy gateway: NOT-RUN",
         "[MILESTONE M7] Network and privacy gateway: FAIL",
-        "[ROOTSERVER] KashOS Root Task operational",
+        re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational"),
     )
     try:
         while time.time() < deadline:
@@ -139,7 +147,7 @@ def run_qemu_capture(with_nic=True, serial_out=SERIAL_LOG, debug_out=DEBUG_LOG, 
             if os.path.exists(serial_out):
                 with open(serial_out, "r", encoding="utf-8", errors="ignore") as f:
                     txt = f.read()
-                if any(m in txt for m in markers):
+                if any(m.search(txt) if hasattr(m, "search") else m in txt for m in markers):
                     time.sleep(0.5)
                     break
             time.sleep(0.3)
@@ -233,20 +241,34 @@ def main():
         assert peer_req in peer_log, f"Missing '{peer_req}' in {WG_PEER_LOG}:\n{peer_log}"
     print(f"  WG PEER LOG VERIFIED:\n{peer_log.strip()}")
 
-    print("\n[3/3] Testing `-nic none` fail-closed behavior...")
+    print("\n[3/4] Testing `-nic none` fail-closed behavior...")
     no_nic_log = os.path.join(EVIDENCE_DIR, "no_nic_serial.log")
     no_nic_dbg = os.path.join(EVIDENCE_DIR, "no_nic_debug.log")
     no_nic_serial = run_qemu_capture(with_nic=False, serial_out=no_nic_log, debug_out=no_nic_dbg, pcap_out=None)
     for req in (
         "[network] NIC not detected on PCI bus 0",
-        "[MILESTONE M7] Network and privacy gateway: FAIL",
+        "[MILESTONE M7] Network and privacy gateway: NOT-RUN (NIC absent)",
     ):
         if req not in no_nic_serial:
             print(f"FAIL: Missing '{req}' in {no_nic_log}")
             sys.exit(1)
         print(f"  ASSERTION PASS: {req}")
 
-    print("\nMILESTONE M7 REAL DHCP + ARP + WIREGUARD NOISE_IK + FILTER-DUMP PCAP + NO-NIC FAIL PASSED.")
+    print("\n[4/4] Testing no peer configured behavior (no fw_cfg peer -> zero hardcoded endpoints)...")
+    no_peer_log = os.path.join(EVIDENCE_DIR, "no_peer_serial.log")
+    no_peer_dbg = os.path.join(EVIDENCE_DIR, "no_peer_debug.log")
+    no_peer_pcap = os.path.join(EVIDENCE_DIR, "no_peer_egress.pcap")
+    no_peer_serial = run_qemu_capture(with_nic=True, serial_out=no_peer_log, debug_out=no_peer_dbg, pcap_out=no_peer_pcap, with_peer=False, with_fw_cfg=False)
+    for req in (
+        "[network] No peer configured",
+        "[MILESTONE M7] Network and privacy gateway: NOT-RUN (No peer configured)",
+    ):
+        if req not in no_peer_serial:
+            print(f"FAIL: Missing '{req}' in {no_peer_log}")
+            sys.exit(1)
+        print(f"  ASSERTION PASS: {req}")
+
+    print("\nMILESTONE M7 REAL DHCP + ARP + WIREGUARD NOISE_IK + FILTER-DUMP PCAP + NO-NIC/NO-PEER FAIL PASSED.")
 
 
 if __name__ == "__main__":

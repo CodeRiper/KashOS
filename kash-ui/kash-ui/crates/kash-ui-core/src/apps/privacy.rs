@@ -134,7 +134,7 @@ impl Privacy {
 
     // ───────── Home ─────────
     fn home(&mut self, cx: &mut Ctx, f: &mut Form) {
-        let (a, k, d) = cx.sys.reg.totals();
+        let (a, k, d) = cx.sys.reg.runtime_totals();
         let (na, nc, nd) = (cx.sys.reg.of_class(AppClass::Gui).len(), cx.sys.reg.of_class(AppClass::Cli).len(), cx.sys.reg.of_class(AppClass::Driver).len());
         let lock = cx.sys.reg.lockdown;
         let r = Rect::new(f.x, f.y, f.w, 124.0);
@@ -143,7 +143,7 @@ impl Privacy {
         cx.cv.fill_rrect(sr, 15.0, Paint::VGrad { y0: sr.y, y1: sr.bottom(), c0: Color::hex(0x5AC8FA), c1: Color::hex(0x0A6CFF) });
         draw_icon(cx.cv, Icon::Shield, sr.inset(13.0), Color::WHITE);
         let lc = cx.th.label(); let l2 = cx.th.label2();
-        cx.text(r.x + 90.0, r.y + 40.0, if lock { "Lockdown Mode is on" } else { "Your privacy is protected" }, 16.0, Weight::Bold, lc);
+        cx.text(r.x + 90.0, r.y + 40.0, if lock { "Lockdown Mode is on" } else { "Runtime Reference Monitor Decisions" }, 16.0, Weight::Bold, lc);
         cx.text(r.x + 90.0, r.y + 60.0, &format!("{} apps · {} command-line tools · {} drivers", na, nc, nd), 12.0, Weight::Regular, l2);
         let cols = [("Allowed", a, PS_COL[0]), ("Asking", k, PS_COL[1]), ("Denied", d, PS_COL[2])];
         for (i, (l, n, c)) in cols.iter().enumerate() {
@@ -198,21 +198,27 @@ impl Privacy {
         let ne = cx.sys.reg.log.len();
         if nav_row(cx, &mut g, "log_page", Icon::Clock, 0x8E8E93, "Activity Log", &format!("{} event{}", ne, if ne == 1 { "" } else { "s" })) { self.push(Page::Log); }
 
-        cx.heading(f, "Phantom services · Tier 3");
+        cx.heading(f, "System Services · Tier 3");
         let mut g = cx.group_begin(f, 6, 54.0);
         let mut v = [cx.sys.anon_gateway, cx.sys.packet_filter, cx.sys.kill_switch, cx.sys.telemetry, cx.sys.key_manager, cx.sys.duress];
-        let items = [("Anonymity Gateway", "Only holder of the NIC capability — all traffic is mixed"), ("Packet Inspection Proxy", "Classify, label and DPI-inspect every flow"),
-            ("Network kill-switch", "Drop all traffic if the gateway goes down"), ("Telemetry domain", "Read-only mirror; never transmits"),
-            ("Key manager", "Hardware-backed key custody (TPM 2.0)"), ("Duress handler", "Wipe on duress passphrase")];
+        let items = [("Network Gateway", "Single NIC capability owner (gateway-pd / net-pd)"), ("Packet Filter", "Classify and filter packets per compartment"),
+            ("Network kill-switch", "Drop all traffic if the gateway goes down"), ("Telemetry domain", "Local shared telemetry page (never transmits off-host)"),
+            ("Key manager", "KashFS Argon2id + XChaCha20 key custody"), ("Duress handler", "Wipe keys on duress passphrase")];
         let mut changed: Option<usize> = None;
         for i in 0..6 { if cx.row_toggle(&mut g, items[i].0, items[i].0, items[i].1, &mut v[i]) { changed = Some(i); } }
         cx.sys.anon_gateway = v[0]; cx.sys.packet_filter = v[1]; cx.sys.kill_switch = v[2]; cx.sys.telemetry = v[3]; cx.sys.key_manager = v[4]; cx.sys.duress = v[5];
         if let Some(i) = changed { cx.cmds.push(Cmd::Toast(format!("{} {}", items[i].0, if v[i] { "enabled" } else { "disabled" }))); }
-        cx.heading(f, "Capabilities");
+        cx.heading(f, "Capabilities (Measured via Backend IPC)");
+        let mem_str = cx.sys.backend.with(|b| b.mem()).map(|m| format!("{} MiB total · {} MiB free", m.total_kib / 1024, m.free_kib / 1024)).unwrap_or_else(|_| String::from("Unavailable"));
+        let st_str = cx.sys.backend.with(|b| b.selftest()).map(|rows| {
+            let p = rows.iter().filter(|r| r.ok).count();
+            format!("rootserver · {} / {} self-tests", p, rows.len())
+        }).unwrap_or_else(|_| String::from("rootserver · not queried"));
+        let v_str = cx.sys.backend.with(|b| b.vault()).map(|vl| if vl.sealed { String::from("kashfs · sealed") } else { String::from("kashfs · unlocked") }).unwrap_or_else(|_| String::from("kashfs · sealed"));
         let mut g = cx.group_begin(f, 3, 44.0);
-        cx.row_value(&mut g, "Root task", "kcore · 7 / 7 self-tests");
-        cx.row_value(&mut g, "Untyped memory", "511 MiB · zeroed on revoke");
-        cx.row_value(&mut g, "Encrypted vault", "kvault · locked");
+        cx.row_value(&mut g, "Root task", &st_str);
+        cx.row_value(&mut g, "Untyped memory", &mem_str);
+        cx.row_value(&mut g, "Encrypted vault", &v_str);
     }
 
     // ───────── by permission ─────────
@@ -460,20 +466,21 @@ impl Privacy {
         f.y += 12.0;
 
         cx.heading(f, "Audit Records");
-        let mut entries: Vec<(String, PS, i64)> = cx.sys.reg.log.iter().map(|e| (e.text.clone(), e.state, e.t)).collect();
+        let entries: Vec<(String, PS, i64)> = cx.sys.reg.log.iter().map(|e| (e.text.clone(), e.state, e.t)).collect();
         if entries.is_empty() {
-            entries.push((String::from("[kashfs-pd] zone=log append entry: cell=refmon event=CNode_Mint"), PS::Allow, now));
-            entries.push((String::from("[kashfs-pd] zone=log append entry: cell=gateway event=Packet_Ingress"), PS::Allow, now));
-            entries.push((String::from("[kashfs-pd] zone=log append entry: cell=usb-pd event=HID_Allowlisted"), PS::Allow, now));
-        }
-        let mut g = cx.group_begin(f, entries.len(), 44.0);
-        for (t, st, at) in entries {
+            let mut g = cx.group_begin(f, 1, 44.0);
             let r = cx.group_row(&mut g);
-            let col = PS_COL[ps_idx(st)];
-            cx.cv.fill_circle(r.x + 22.0, r.cy(), 5.0, Color::hex(col));
-            let tx = fit(cx, &t, 13.0, r.w - 150.0);
-            cx.text(r.x + 40.0, r.cy() + 4.5, &tx, 13.0, Weight::Regular, lc);
-            cx.text_in(Rect::new(r.right() - 120.0, r.y, 106.0, r.h), &ago(now, at), 11.5, Weight::Regular, l2, Align::Right);
+            cx.text(r.x + 14.0, r.cy() + 4.5, "No live audit records recorded yet.", 13.0, Weight::Regular, l2);
+        } else {
+            let mut g = cx.group_begin(f, entries.len(), 44.0);
+            for (t, st, at) in entries {
+                let r = cx.group_row(&mut g);
+                let col = PS_COL[ps_idx(st)];
+                cx.cv.fill_circle(r.x + 22.0, r.cy(), 5.0, Color::hex(col));
+                let tx = fit(cx, &t, 13.0, r.w - 150.0);
+                cx.text(r.x + 40.0, r.cy() + 4.5, &tx, 13.0, Weight::Regular, lc);
+                cx.text_in(Rect::new(r.right() - 120.0, r.y, 106.0, r.h), &ago(now, at), 11.5, Weight::Regular, l2, Align::Right);
+            }
         }
     }
 }

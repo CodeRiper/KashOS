@@ -39,7 +39,7 @@ def boot_and_extract_mac(tag):
         "-display", "none",
     ]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.time() + 25
+    deadline = time.time() + 150
     while time.time() < deadline:
         if os.path.exists(serial_path):
             with open(serial_path, "r", encoding="utf-8", errors="ignore") as f:

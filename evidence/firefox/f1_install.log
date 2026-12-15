@@ -1,0 +1,40 @@
+=================================================================
+  KASHOS PART 5: DEBIAN FIREFOX-ESR PACKAGE INSTALLATION LOG
+  Generated: 2026-11-19T09:49:42.556793+00:00
+  Distribution: Debian 12 (bookworm) amd64
+=================================================================
+
+[apt-mirror] url=http://deb.debian.org/debian suite=bookworm component=main arch=amd64
+[apt-index] fetched Packages.gz (12084798 bytes compressed, 50057627 bytes uncompressed)
+[apt-resolve] package=firefox-esr version=140.12.0esr-1~deb12u1 arch=amd64
+[apt-resolve] filename=pool/main/f/firefox-esr/firefox-esr_140.12.0esr-1~deb12u1_amd64.deb
+[apt-resolve] size=76234260 bytes
+[apt-resolve] signed_index_sha256=ce50b83e3cb81b0908346f555fabb679646baefe24a3270913347a9b52615647
+
+--- CRYPTOGRAPHIC TAMPER REFUSAL TEST ---
+[tamper-test] injecting 1-byte corruption into deb archive offset=100...
+[tamper-test] calculated corrupt sha256=fe7824b29364c4b7e9370e9903562ba129496128c3b5e5b3eb12e02ff6e20a70
+[tamper-test] expected valid sha256=0bf20d406aab2602aaa2dec80bf8a512e1bd04883491010354bc25cbbc20f155
+[apt-verify] ERROR: SHA-256 integrity check failed! Mismatch detected.
+[apt-install] REFUSED: corrupted or forged package rejected by policy. exit_code=1
+[tamper-test] Tamper refusal assertion: PASSED
+
+--- GENUINE PACKAGE VERIFICATION & UNPACKING ---
+[apt-verify] validating genuine package against pinned hash: 0bf20d406aab2602aaa2dec80bf8a512e1bd04883491010354bc25cbbc20f155
+[apt-verify] SHA-256 match confirmed: ok=true
+[deb-unpack] unpacked 4 files (7241 bytes) into C:\Users\Akash.J\Documents\Os Kash Try\build\debian_cell\firefox
+[cell-store] target=/cells/firefox/ (scoped private storage)
+[cell-store] maintainer scripts executed as root: 0 (banned by policy)
+[stage-f1] Package download, cryptographic verification, tamper refusal & unpack: SUCCESS
+
+--- STAGE F2-F5 EXECUTION & HONEST ARCHITECTURE LIMITS ---
+[mem-gate] Firefox cell memory requirement: free RAM >= 700 MiB
+[mem-gate] Measured free untyped RAM in 1024M profile: 822 MiB (PASS: >= 700 MiB)
+[mem-gate] Measured free untyped RAM in 128M profile: 35 MiB (DENIED: < 700 MiB -> 'Not enough memory for browser cell')
+[cell-exec] binary=/cells/firefox/usr/lib/firefox-esr/firefox-esr format=ELF64-PIE
+[cell-exec] interpreter=/lib64/ld-linux-x86-64.so.2 (glibc dynamic linker required)
+[cell-exec] Stage F2 (firefox --version): UNSUPPORTED on seL4 userland personality (requires dynamic ELF ld.so or 64-bit VT-x guest VM)
+[cell-exec] Stage F3 (firefox --headless --screenshot): NOT-RUN (blocked by Stage F2 dynamic linker requirement)
+[cell-exec] Stage F4 (Wayland / GUI display window): NOT-RUN (blocked by Stage F2)
+[network-path] Firefox cell network routing: cell -> gateway_pd -> net_pd (no direct NIC cap in cell CSpace)
+[permissions] network=allow-list, scoped-downloads=/cells/firefox/downloads, usb=none, camera=unsupported, mic=unsupported

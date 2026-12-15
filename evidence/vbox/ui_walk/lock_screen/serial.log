@@ -1,0 +1,27 @@
+[ui-pd] key sc=0x25
+[ui-pd] key sc=0xa5
+[ui-pd] key sc=0x1e
+[ui-pd] pane blit spans=249 px=1349
+[ui-pd] key sc=0x9e
+[ui-pd] key sc=0x1f
+[ui-pd] pane blit spans=9 px=126
+[ui-pd] key sc=0x9f
+[ui-pd] key sc=0x23
+[ui-pd] pane blit spans=11 px=206
+[ui-pd] key sc=0xa3
+[ui-pd] key sc=0x18
+[ui-pd] pane blit spans=13 px=286
+[ui-pd] key sc=0x98
+[ui-pd] key sc=0x1f
+[ui-pd] pane blit spans=15 px=366
+[ui-pd] key sc=0x9f
+[ui-pd] key sc=0x1c
+[ui-pd] pane blit spans=278 px=1838
+[ui-pd] key submit blit spans=278 px=1838
+[sel4-usage] total=172520 calls=0 sends=1 recvs=172519 reply_recvs=0 replies=0
+[ui-pd] lock screen submitted passphrase (len=6), forwarding to kashfs-pd...
+[kashfs-pd] unlock OK -> live RAM session mounted (tier m=65536KiB t=3 reduced=no); passphrase frame readback: 0 nonzero bytes of 4096
+[bench] argon2_ms=40 mem_kib=65536 t=3 p=1
+[bench] unlock_total_ms=44
+[ui-pd] key sc=0x9c
+[ui-pd] desktop start approved by kashfs-pd badge=5 (checked)

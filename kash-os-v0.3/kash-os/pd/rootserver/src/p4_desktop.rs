@@ -14,6 +14,7 @@ use crate::syscall::{
 };
 use pd_rt::proto::*;
 
+// SAFETY: Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_ep`.
 #[inline]
 unsafe fn alloc_ep(
     untyped_cap: usize,
@@ -22,11 +23,24 @@ unsafe fn alloc_ep(
 ) -> Result<usize, usize> {
     let ep = *dest_slot;
     *dest_slot += 1;
-    // SAFETY: Caller manages monotonic `dest_slot` and root untyped capability.
-    unsafe { sel4_untyped_retype(untyped_cap, OBJ_ENDPOINT, 0, CAP_INIT_THREAD_CNODE, ep, 1, ipc)? };
+    let use_dedicated = untyped_cap != 0 && untyped_cap != crate::meminfo::get_primary_untyped();
+    if use_dedicated {
+        crate::syscall::sel4_untyped_retype(
+            untyped_cap,
+            crate::syscall::OBJ_ENDPOINT,
+            0,
+            crate::syscall::CAP_INIT_THREAD_CNODE,
+            ep,
+            1,
+            ipc,
+        )?;
+    } else {
+        crate::meminfo::alloc_endpoint(ep, ipc)?;
+    }
     Ok(ep)
 }
 
+// SAFETY: Caller must uphold hardware, capability, and pointer preconditions required by `submit_app_dlist`.
 unsafe fn submit_app_dlist(ep_coord: usize, badge: usize, seq: usize) -> bool {
     // SAFETY: Rendezvous wait for app cell readiness on its private coordinator endpoint.
     let (b0, _, _, _, _, _) = unsafe { sel4_recv(ep_coord) };
@@ -47,6 +61,7 @@ unsafe fn submit_app_dlist(ep_coord: usize, badge: usize, seq: usize) -> bool {
     message_info_label(inf) == RES_OK as usize && len_sent > 0
 }
 
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_p4`.
 pub unsafe fn run_milestone_p4(
     bi: &BootInfo,
     untyped_cap: usize,
@@ -64,6 +79,7 @@ pub unsafe fn run_milestone_p4(
         return;
     }
 
+    // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
     let (Ok(fault_ep), Ok(ep_term), Ok(ep_files), Ok(ep_settings)) = (unsafe {
         (
             alloc_ep(untyped_cap, dest_slot, ipc),
@@ -91,6 +107,7 @@ pub unsafe fn run_milestone_p4(
                 badge,
             },
         ];
+        // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
         unsafe {
             spawn_elf_domain(
                 bi,
@@ -121,8 +138,11 @@ pub unsafe fn run_milestone_p4(
         return;
     };
 
+    // SAFETY: Low-level capability, MMIO, or raw pointer operation with caller-verified bounds.
     let ok_t = unsafe { submit_app_dlist(ep_term, BADGE_APP_TERMINAL, 1) };
+    // SAFETY: Low-level capability, MMIO, or raw pointer operation with caller-verified bounds.
     let ok_f = unsafe { submit_app_dlist(ep_files, BADGE_APP_FILES, 1) };
+    // SAFETY: Low-level capability, MMIO, or raw pointer operation with caller-verified bounds.
     let ok_s = unsafe { submit_app_dlist(ep_settings, BADGE_APP_SETTINGS, 1) };
 
     println!(

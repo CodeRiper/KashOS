@@ -1,11 +1,9 @@
 //! The desktop: window manager + shell. Feed it `Input` each frame, read `screen` back.
-use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 use crate::anim::*;
 use crate::app::*;
-use crate::apps::{about::About, files::Files, misc::*, settings::Settings, terminal::Terminal};
 use crate::color::*;
 use crate::cursor::draw_cursor;
 use crate::geom::*;
@@ -35,14 +33,96 @@ impl Default for Input { fn default() -> Input { Input { mouse: Pt::new(0.0, 0.0
 
 #[inline] fn is_focus_changed(w: &Window) -> bool { !w.focus.settled() }
 
-fn make_app(k: AppKind) -> Box<dyn App> {
-    match k {
-        AppKind::Files => Box::new(Files::new()), AppKind::Settings => Box::new(Settings::new()), AppKind::Terminal => Box::new(Terminal::new()),
-        AppKind::About => Box::new(About::new()), AppKind::Notes => Box::new(Notes::new()), AppKind::Browser => Box::new(crate::apps::browser::Browser::new()),
-        AppKind::Photos => Box::new(Photos::new()), AppKind::Music => Box::new(Music::new()), AppKind::Messages => Box::new(Messages::new()),
-        AppKind::ActivityMonitor => Box::new(crate::apps::tools::ActivityMonitor::new()), AppKind::Calculator => Box::new(crate::apps::tools::Calculator::new()),
-        AppKind::Player => Box::new(crate::apps::player::Player::new()),
-        AppKind::Installer => Box::new(crate::apps::installer::InstallerApp::new()),
+/// Remote compositor surface backed by an isolated `.kapp` Protection Domain (`badge` 10..=19).
+#[derive(Clone, Debug)]
+pub struct RemoteSurface {
+    pub badge: usize,
+    pub slot_idx: Option<usize>,
+    pub title: String,
+    pub default_w: f32,
+    pub default_h: f32,
+    pub unsigned_dev: bool,
+    pub dirty_seq: u32,
+    pub surf_w: usize,
+    pub surf_h: usize,
+    pub px: Vec<u32>,
+    pub deny_reason: Option<String>,
+}
+
+impl RemoteSurface {
+    pub fn for_kind(k: AppKind) -> Self {
+        let badge = k.badge().unwrap_or(0);
+        let (dw, dh) = match k {
+            AppKind::Calculator => (320.0, 442.0),
+            AppKind::About => (520.0, 382.0),
+            _ => (640.0, 462.0),
+        };
+        Self {
+            badge,
+            slot_idx: None,
+            title: String::from(k.name()),
+            default_w: dw,
+            default_h: dh,
+            unsigned_dev: false,
+            dirty_seq: 0,
+            surf_w: 0,
+            surf_h: 0,
+            px: Vec::new(),
+            deny_reason: None,
+        }
+    }
+}
+
+pub const WIN_TITLE_H: f32 = 42.0;
+
+fn draw_remote_window(cx: &mut Ctx, remote: &RemoteSurface, area: Rect) {
+    let th = *cx.th;
+    let title_bg = Rect::new(area.x, area.y, area.w, WIN_TITLE_H);
+    let st = th.glass(GlassKind::Sidebar, 16.0);
+    cx.glass_style(title_bg, &st);
+    // Title bar divider
+    cx.cv.fill_rect(
+        Rect::new(area.x, area.y + WIN_TITLE_H - 1.0, area.w, 1.0),
+        th.pick(Color::rgba(0, 0, 0, 22), Color::rgba(255, 255, 255, 24)),
+    );
+    let title_r = Rect::new(area.x + 12.0, area.y, (area.w - CAPTION_RESERVE - 16.0).max(60.0), WIN_TITLE_H);
+    cx.text_in(title_r, &remote.title, 13.5, Weight::Semibold, th.label(), Align::Left);
+    if remote.unsigned_dev {
+        let tag_w = 52.0;
+        let tag_r = Rect::new((area.right() - CAPTION_RESERVE - tag_w - 8.0).max(area.x + 120.0), area.y + 11.0, tag_w, 20.0);
+        cx.cv.fill_rrect(tag_r, 6.0, Color::hex(0xFF9F0A).fade(0.25));
+        cx.text_in(tag_r, "DEV", 10.5, Weight::Bold, Color::hex(0xFF9F0A), Align::Center);
+    }
+
+    let cy0 = (area.y + WIN_TITLE_H) as i32;
+    let cw = (area.w as i32).max(1);
+    let ch = (area.h as i32 - cy0).max(1);
+    let client_r = Rect::new(area.x, cy0 as f32, cw as f32, ch as f32);
+    cx.cv.fill_rect(client_r, Color::rgb(15, 23, 42));
+
+    if !remote.px.is_empty() && remote.surf_w > 0 && remote.surf_h > 0 {
+        let copy_w = cw.min(remote.surf_w as i32).min(cx.cv.w);
+        let copy_h = ch.min(remote.surf_h as i32).min(cx.cv.h - cy0);
+        for y in 0..copy_h.max(0) {
+            let dst_off = ((cy0 + y) * cx.cv.w) as usize;
+            let src_off = (y as usize) * remote.surf_w;
+            if src_off + (copy_w as usize) <= remote.px.len() && dst_off + (copy_w as usize) <= cx.cv.px.len() {
+                for x in 0..(copy_w as usize) {
+                    cx.cv.px[dst_off + x] = 0xFF00_0000 | remote.px[src_off + x];
+                }
+            }
+        }
+    } else if let Some(ref err) = remote.deny_reason {
+        cx.text_in(client_r, err, 14.0, Weight::Medium, Color::hex(0xFF453A), Align::Center);
+    } else {
+        cx.text_in(
+            client_r,
+            "Starting isolated .kapp cell…",
+            13.5,
+            Weight::Medium,
+            Color::rgba(226, 232, 240, 210),
+            Align::Center,
+        );
     }
 }
 
@@ -56,7 +136,8 @@ pub const MAX_WS: usize = 8;
 struct Window {
     id: u32,
     kind: AppKind,
-    app: Box<dyn App>,
+    remote: RemoteSurface,
+    remote_dirty: bool,
     restore: Rect,
     zoomed: bool,
     zoom: Spring,
@@ -94,6 +175,9 @@ struct Window {
     layer_ok: bool,
     layer_dims: (i32, i32),
     layer_draws: u32,
+    shadow_key: u64,
+    shadow_a: Option<crate::gfx::ShadowStamp>,
+    shadow_b: Option<crate::gfx::ShadowStamp>,
 }
 
 impl Window {
@@ -210,10 +294,20 @@ fn draw_caption(cx: &mut Ctx, style: CaptionStyle, lw: f32, zoomed: bool, hot: b
     clicked
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DisplayMode {
+    Gui,
+    Tty3,
+}
+
 pub struct Desktop {
     pub screen: Canvas,
     pub sys: SysState,
     pub exit_requested: bool,
+    pub display_mode: DisplayMode,
+    pub tty_lines: Vec<String>,
+    pub tty_input: String,
+    pub tty_shell: crate::apps::terminal::ShellState,
     th: Theme,
     dark: Spring,
     fonts: Fonts,
@@ -252,6 +346,7 @@ pub struct Desktop {
     ws_pos: Spring,
     ws_n: usize,
     ws_osd: f32,
+    ws_osd_cache: Option<(usize, usize, u8, i32, i32, Canvas, crate::gfx::ShadowStamp)>,
     hud_t: f32,
     hud_kind: u8,
     hud_v: Spring,
@@ -275,6 +370,11 @@ pub struct Desktop {
     clock_acc: f32,
     last_click: (f32, Pt),
     prev_mouse: Pt,
+    cursor_box: IRect,
+    ws_osd_box: IRect,
+    drag_bg_id: u32,
+    drag_bg: Option<Canvas>,
+    drag_box: IRect,
     shake: f32,
     shake_dir: f32,
     /// shake-to-minimise: windows hidden by the last shake (a second shake brings them back), and a latch so one shake fires once
@@ -282,11 +382,15 @@ pub struct Desktop {
     shake_used: bool,
     cur_scale: Spring,
     cursor_shape: CursorShape,
-    boot: f32,
+    pub boot: f32,
     power: Spring,
     anims: Anims,
-    scene: Canvas,
-    scene_valid: bool,
+    pub scene: Canvas,
+    pub scene_valid: bool,
+    pub lock_scene_valid: bool,
+    pub frame_clean: bool,
+    pub dirty_y_hint: Option<(i32, i32)>,
+    desktop_cursor_cached: bool,
     last_clock_min: i64,
     base_chain: u64,
     seen_rev: (u32, u32, u32),
@@ -325,7 +429,7 @@ pub struct Desktop {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum MemProfile { Low, Balanced, High }
 impl MemProfile {
-    pub fn for_ram_mib(mib: u32) -> MemProfile { if mib < 256 { MemProfile::Low } else if mib < 2048 { MemProfile::Balanced } else { MemProfile::High } }
+    pub fn for_ram_mib(mib: u32) -> MemProfile { if mib <= 384 { MemProfile::Low } else if mib < 2048 { MemProfile::Balanced } else { MemProfile::High } }
     pub fn name(self) -> &'static str { match self { MemProfile::Low => "Low memory", MemProfile::Balanced => "Balanced", MemProfile::High => "High performance" } }
 }
 
@@ -346,11 +450,12 @@ pub fn compute_dpi_scale(px_w: u32, mm_w: u32) -> (f32, f32) {
         }
     };
     let dpi = (px_w as f32) / (mm / 25.4);
-    let scale = match dpi {
-        d if d < 130.0 => 1.0,
-        d if d < 170.0 => 1.5,
-        d if d < 240.0 => 2.0,
-        _ => 3.0,
+    let scale = match px_w {
+        w if w <= 1280 => 1.0,
+        w if w <= 1440 => 1.0, // Mac-class 1280x800 and 1440x900 correct without scaling
+        w if w <= 1680 => 1.25,
+        w if w <= 2000 => 1.5,
+        _ => 2.0,
     };
     (dpi, scale)
 }
@@ -360,15 +465,30 @@ impl Desktop {
     /// Pass the machine's RAM (MiB) and the shell picks its cache policy: `Desktop::with_memory(w, h, true, 100)` → Low.
     pub fn with_memory(w: i32, h: i32, boot: bool, ram_mib: u32) -> Desktop { Desktop::with_profile(w, h, boot, MemProfile::for_ram_mib(ram_mib)) }
     pub fn with_profile(w: i32, h: i32, boot: bool, mem: MemProfile) -> Desktop {
+        let (wp_w, wp_h, sc_w, sc_h) = if mem == MemProfile::Low {
+            (1, 1, 1, 1)
+        } else {
+            (w, h, w, h)
+        };
         let mut d = Desktop {
             mem,
-            screen: Canvas::new(w, h), sys: SysState::new(), exit_requested: false, th: Theme::new(), dark: Spring::new(0.0, 0.5, 1.0), fonts: Fonts::new(),
-            scratch: GlassScratch::default(), wp: Canvas::new(w, h), wp_prev: None, wp_fade: Spring::new(1.0, 0.5, 1.0), wp_idx: usize::MAX, windows: Vec::new(), next_id: 1,
+            screen: Canvas::new(w, h), sys: SysState::new(), exit_requested: false,
+            display_mode: DisplayMode::Gui,
+            tty_lines: alloc::vec![
+                String::from("KashOS 0.3.0 (x86_64 seL4-17.0.0 microkernel) — /dev/tty3 [Hardware CLI Console]"),
+                String::from("Type 'help' for commands. Press Ctrl+Alt+F1 (or type 'desktop') to switch to GUI."),
+                String::from("Logged in as kash (uid 1000, principal 0x0001, OPSEC & Anti-Forensics active)."),
+                String::from(""),
+            ],
+            tty_input: String::new(),
+            tty_shell: crate::apps::terminal::ShellState::new(),
+            th: Theme::new(), dark: Spring::new(0.0, 0.5, 1.0), fonts: Fonts::new(),
+            scratch: GlassScratch::default(), wp: Canvas::new(wp_w, wp_h), wp_prev: None, wp_fade: Spring::new(1.0, 0.5, 1.0), wp_idx: usize::MAX, windows: Vec::new(), next_id: 1,
             dock: Dock::new(), bar: MenuBar::new(), cc: ControlCenter::new(), spot: Spotlight::new(), toasts: Toasts::new(), drag: Drag::None, cmds: Vec::new(),
-            prev_left: false, prev_right: false, lp: Launchpad::new(), pp: PermPrompt::new(), auth: crate::shell::allfiles::AuthPrompt::new(), mc: Overview::new(), widgets: WidgetsPanel::new(), cards: DeskCards::new(), snap_fly: SnapFlyout::new(), assist: SnapAssist::new(), nc: NotificationCenter::new(), sw: Switcher::new(), dm: DesktopMenu::new(), ctx: CtxMenu::new(), ws_cur: 0, ws_pos: Spring::new(0.0, 0.36, 0.92), ws_n: 1, ws_osd: 0.0, hud_t: 0.0, hud_kind: 0, hud_v: Spring::new(0.0, 0.3, 0.9), vol_seen: 0.0, bri_seen: 0.0, hud_init: false, tile_sig: 0, desk_stash: Vec::new(), snap_a: Spring::new(0.0, 0.22, 0.9), snap_cur: Rect::new(0.0, 0.0, 0.0, 0.0), snap_tgt: None, hc_t: 0.0, hc_armed: true, lock: Lock::new(), restart_requested: false, lock_snap: None, time: 0.0, clock_acc: 0.0, last_click: (-10.0, Pt::new(-99.0, -99.0)), prev_mouse: Pt::new(w as f32 * 0.5, h as f32 * 0.5),
+            prev_left: false, prev_right: false, lp: Launchpad::new(), pp: PermPrompt::new(), auth: crate::shell::allfiles::AuthPrompt::new(), mc: Overview::new(), widgets: WidgetsPanel::new(), cards: DeskCards::new(), snap_fly: SnapFlyout::new(), assist: SnapAssist::new(), nc: NotificationCenter::new(), sw: Switcher::new(), dm: DesktopMenu::new(), ctx: CtxMenu::new(), ws_cur: 0, ws_pos: Spring::new(0.0, 0.36, 0.92), ws_n: 1, ws_osd: 0.0, ws_osd_cache: None, hud_t: 0.0, hud_kind: 0, hud_v: Spring::new(0.0, 0.3, 0.9), vol_seen: 0.0, bri_seen: 0.0, hud_init: false, tile_sig: 0, desk_stash: Vec::new(), snap_a: Spring::new(0.0, 0.22, 0.9), snap_cur: Rect::new(0.0, 0.0, 0.0, 0.0), snap_tgt: None, hc_t: 0.0, hc_armed: true, lock: Lock::new(), restart_requested: false, lock_snap: None, time: 0.0, clock_acc: 0.0, last_click: (-10.0, Pt::new(-99.0, -99.0)), prev_mouse: Pt::new(w as f32 * 0.5, h as f32 * 0.5), cursor_box: IRect::new(0, 0, 0, 0), ws_osd_box: IRect::new(0, 0, 0, 0), drag_bg_id: 0, drag_bg: None, drag_box: IRect::new(0, 0, 0, 0),
             shake: 0.0, shake_dir: 0.0, shake_stash: Vec::new(), shake_used: false, cur_scale: Spring::new(1.0, 0.25, 0.7), cursor_shape: CursorShape::Arrow, boot: if boot { 0.0 } else { 9.0 },
             power: Spring::new(0.0, 0.6, 1.0), anims: Anims::new(),
-            scene: Canvas::new(w, h), scene_valid: false, last_clock_min: 0, base_chain: 1, seen_rev: (0, 0, 0), state_dirty: false, last_clock_min_dirty: false, wid_seen: 0, chain_ctr: 1, th_sig: 0, cfg_seen: 0, stats_win_cached: 0, owed_frames: 0, dbg_reasons: [0; 17], clock: None, prof: [0.0; 8], windows_force_dirty: false, cfg_dirty: false, dark_seen: -1.0, blocked_seen: false, stats_win_drawn: 0, stats_full: 0, stats_fast: 0,
+            scene: Canvas::new(sc_w, sc_h), scene_valid: false, lock_scene_valid: false, frame_clean: false, dirty_y_hint: None, desktop_cursor_cached: false, last_clock_min: 0, base_chain: 1, seen_rev: (0, 0, 0), state_dirty: false, last_clock_min_dirty: false, wid_seen: 0, chain_ctr: 1, th_sig: 0, cfg_seen: 0, stats_win_cached: 0, owed_frames: 0, dbg_reasons: [0; 17], clock: None, prof: [0.0; 8], windows_force_dirty: false, cfg_dirty: false, dark_seen: -1.0, blocked_seen: false, stats_win_drawn: 0, stats_full: 0, stats_fast: 0,
         };
         let (dpi, scale) = compute_dpi_scale(w as u32, 0);
         d.sys.display_dpi = dpi;
@@ -399,6 +519,9 @@ impl Desktop {
         d.sync_theme(0.0, true);
         d.ensure_wallpaper();
         d.prewarm();
+        if boot {
+            d.lock.start_boot(false);
+        }
         d
     }
 
@@ -412,11 +535,11 @@ impl Desktop {
 
     /// Fill the glyph + dock-icon caches for both themes so the first window/dock frame doesn't hitch.
     pub fn prewarm(&mut self) {
-        if self.mem == MemProfile::Low { self.fonts.prewarm_light(); return; }
+        if self.mem != MemProfile::High { self.fonts.prewarm_light(); return; }
         self.fonts.prewarm();
         let mut tmp = Canvas::new(160, 160);
         for dark in [false, true] {
-            for k in [AppKind::Files, AppKind::Browser, AppKind::Messages, AppKind::Photos, AppKind::Music, AppKind::Notes, AppKind::Terminal, AppKind::Settings, AppKind::ActivityMonitor, AppKind::Calculator, AppKind::Player, AppKind::Installer].iter() {
+            for k in [AppKind::Files, AppKind::Browser, AppKind::Photos, AppKind::Notes, AppKind::Terminal, AppKind::Settings, AppKind::ActivityMonitor, AppKind::Calculator, AppKind::About].iter() {
                 for sz in [60.0f32, 90.0, 120.0] {
                     let (k2, r) = (*k, Rect::new(0.0, 0.0, sz, sz));
                     self.fonts.icons.draw(&mut tmp, app_key(k2) + if dark { 500 } else { 0 }, r, 1.0, &|cv, rr| app_icon_t(cv, k2, rr, dark));
@@ -429,7 +552,16 @@ impl Desktop {
 
     pub fn resize(&mut self, w: i32, h: i32) {
         if w == self.screen.w && h == self.screen.h { return; }
-        self.screen.resize(w, h); self.scene.resize(w, h); self.scene_valid = false; self.chain_ctr += 1; self.base_chain = self.chain_ctr; self.wp.resize(w, h); self.wp_prev = None; self.wp_idx = usize::MAX;
+        if self.mem == MemProfile::Low {
+            self.screen.resize(w, h);
+            self.scene_valid = false;
+            self.chain_ctr += 1;
+            self.base_chain = self.chain_ctr;
+            self.wp_prev = None;
+            self.wp_idx = usize::MAX;
+        } else {
+            self.screen.resize(w, h); self.scene.resize(w, h); self.scene_valid = false; self.chain_ctr += 1; self.base_chain = self.chain_ctr; self.wp.resize(w, h); self.wp_prev = None; self.wp_idx = usize::MAX;
+        }
         self.sys.screen = Rect::new(0.0, 0.0, w as f32, h as f32);
         self.ensure_wallpaper();
     }
@@ -451,7 +583,7 @@ impl Desktop {
         for (wi, w) in self.windows.iter().enumerate() {
             if Some(wi) == fid && w.blinks && w.cache_blink != (self.time * 10.0) as u64 { o.push_str(&format!("blink{} ", wi)); }
             if !w.open.settled() { o.push_str(&format!("open{} ", wi)); } if !w.min.settled() { o.push_str(&format!("min{} ", wi)); } if !w.zoom.settled() { o.push_str("zoom "); }
-            if !w.focus.settled() { o.push_str(&format!("focus{} ", wi)); } if !w.light_hover.settled() { o.push_str("lh "); } if w.anims.animating() { o.push_str(&format!("wanims{} ", wi)); } if w.app.animating() { o.push_str(&format!("app{} ", wi)); }
+            if !w.focus.settled() { o.push_str(&format!("focus{} ", wi)); } if !w.light_hover.settled() { o.push_str("lh "); } if w.anims.animating() { o.push_str(&format!("wanims{} ", wi)); } if w.remote_dirty { o.push_str(&format!("app{} ", wi)); }
         }
         o
     }
@@ -468,7 +600,32 @@ impl Desktop {
         for (wi, w) in self.windows.iter().enumerate() {
             if Some(wi) == fid && w.blinks && w.cache_blink != bp { return true; }
             if w.closing || w.minimized && !w.min.settled() { return true; }
-            if !w.open.settled() || !w.min.settled() || !w.zoom.settled() || !w.glide.settled() || !w.focus.settled() || !w.light_hover.settled() || w.anims.animating() || w.app.animating() { return true; }
+            if !w.open.settled() || !w.min.settled() || !w.zoom.settled() || !w.glide.settled() || !w.focus.settled() || !w.light_hover.settled() || w.anims.animating() || w.remote_dirty { return true; }
+        }
+        false
+    }
+
+    /// True while active animations (boot logo, lock fade, window springs, HUDs) are in motion and need smooth 60fps pacing.
+    pub fn is_animating(&self) -> bool {
+        if self.display_mode == DisplayMode::Tty3 {
+            return false;
+        }
+        if self.lock.visible() {
+            return self.lock.animating();
+        }
+        if self.owed_frames > 0 || self.boot < 1.9 || !self.power.settled() || self.power.x > 0.003 || !self.wp_fade.settled() || self.wp_prev.is_some() {
+            return true;
+        }
+        if !self.dark.settled() || !self.cur_scale.settled() || self.anims.animating() || !self.ws_pos.settled() || self.ws_osd > 0.0 || self.hud_t > 0.0 {
+            return true;
+        }
+        if self.dock.busy() || self.bar.busy() || self.toasts.busy() || self.cc.busy() || self.nc.busy() || self.mc.busy() || self.sw.busy() || self.snap_fly.busy() || self.assist.busy() || self.ctx.busy() || !self.snap_a.settled() {
+            return true;
+        }
+        for w in self.windows.iter() {
+            if w.closing || (w.minimized && !w.min.settled()) || !w.open.settled() || !w.min.settled() || !w.zoom.settled() || !w.glide.settled() || !w.focus.settled() || w.anims.animating() {
+                return true;
+            }
         }
         false
     }
@@ -495,9 +652,27 @@ impl Desktop {
     pub fn window_rect(&self, k: AppKind) -> Option<Rect> { let m = self.max_rect(); self.windows.iter().rev().find(|w| w.kind == k && !w.closing).map(|w| w.rect(m)) }
     pub fn dock_item_center(&self, id: u32) -> Pt { self.dock.center_of(id, Rect::new(0.0, 0.0, self.screen.w as f32, self.screen.h as f32)) }
     pub fn dock_rect(&self) -> Rect { self.dock.rect }
-    pub fn open_app(&mut self, k: AppKind) { self.cmds.push(Cmd::Open(k)); }
-    pub fn open_settings_pane(&mut self, p: usize) { self.sys.settings_pane_request = Some(p); self.cmds.push(Cmd::Open(AppKind::Settings)); }
-    pub fn open_settings_logs(&mut self) { self.sys.privacy_goto_log = true; self.sys.settings_pane_request = Some(14); self.cmds.push(Cmd::Open(AppKind::Settings)); }
+    pub fn open_app(&mut self, k: AppKind) {
+        self.cmds.push(Cmd::Open(k));
+        self.process_cmds();
+        self.windows_force_dirty = true;
+        self.scene_valid = false;
+    }
+    pub fn open_settings_pane(&mut self, p: usize) {
+        self.sys.settings_pane_request = Some(p);
+        self.cmds.push(Cmd::Open(AppKind::Settings));
+        self.process_cmds();
+        self.windows_force_dirty = true;
+        self.scene_valid = false;
+    }
+    pub fn open_settings_logs(&mut self) {
+        self.sys.privacy_goto_log = true;
+        self.sys.settings_pane_request = Some(14);
+        self.cmds.push(Cmd::Open(AppKind::Settings));
+        self.process_cmds();
+        self.windows_force_dirty = true;
+        self.scene_valid = false;
+    }
     /// Queue a command as if a button had been pressed (hosts, tests and shortcuts use this).
     pub fn push_cmd(&mut self, c: Cmd) { self.cmds.push(c); }
     /// Switch the whole desktop to a preset (0 Kash · 1 Windows 11 · 2 GNOME · 3 HarmonyOS).
@@ -532,6 +707,10 @@ impl Desktop {
 
     fn ensure_wallpaper(&mut self) {
         if self.wp_idx == self.sys.wallpaper { return; }
+        if self.mem == MemProfile::Low {
+            self.wp_idx = self.sys.wallpaper;
+            return;
+        }
         let (w, h) = (self.screen.w, self.screen.h);
         if self.wp_idx != usize::MAX && self.mem != MemProfile::Low {
             let mut old = Canvas::new(w, h);
@@ -548,7 +727,7 @@ impl Desktop {
     fn sync_theme(&mut self, dt: f32, snap: bool) {
         let want_dark = match self.sys.appearance {
             Appearance::Dark => true, Appearance::Light => false,
-            Appearance::Auto => { let (_, _, _, _, h, _) = civil(self.sys.unix_secs, 330); h >= 19 || h < 6 }
+            Appearance::Auto => { let (_, _, _, _, h, _) = self.sys.clock.local_civil_at(self.sys.unix_secs); h >= 19 || h < 6 }
         };
         self.dark.set(if want_dark { 1.0 } else { 0.0 });
         if snap { self.dark.snap(if want_dark { 1.0 } else { 0.0 }); } else { self.dark.update(dt); if self.dark.settled() { self.dark.snap(if want_dark { 1.0 } else { 0.0 }); } } // land exactly: the retained scene freezes the frame the spring settles on
@@ -707,9 +886,67 @@ impl Desktop {
     fn tile_pending(&self) -> bool { self.is_tiling() && self.tile_sig == 0 }
     fn is_tiling(&self) -> bool { self.sys.wm.tile[self.ws_cur.min(MAX_WS - 1)] != 0 }
 
-    fn spawn(&mut self, k: AppKind, app: Option<Box<dyn App>>) {
-        let app = app.unwrap_or_else(|| make_app(k));
-        let (mut w, mut h) = app.default_size();
+    /// Bind a newly launched sandboxed `.kapp` Protection Domain surface slot to its window.
+    pub fn bind_remote_surface(&mut self, badge: usize, slot_idx: usize, unsigned_dev: bool) {
+        for w in self.windows.iter_mut() {
+            if w.remote.badge == badge && !w.closing {
+                w.remote.slot_idx = Some(slot_idx);
+                w.remote.unsigned_dev = unsigned_dev;
+                w.remote_dirty = true;
+            }
+        }
+        self.windows_force_dirty = true;
+        self.scene_valid = false;
+    }
+
+    /// Update pixels copied from `[UI_APP_SURF_BASE + slot * 0x20_0000]` for a running `.kapp` window.
+    pub fn update_remote_surface_pixels(&mut self, badge: usize, seq: u32, sw: usize, sh: usize, pixels: &[u32]) {
+        for w in self.windows.iter_mut() {
+            if w.remote.badge == badge && !w.closing {
+                w.remote.dirty_seq = seq;
+                w.remote.surf_w = sw;
+                w.remote.surf_h = sh;
+                w.remote.px.clear();
+                w.remote.px.extend_from_slice(pixels);
+                w.remote_dirty = true;
+            }
+        }
+        self.windows_force_dirty = true;
+        self.scene_valid = false;
+    }
+
+    /// Mark an app launch as denied by `.kapp` signature/policy verification.
+    pub fn deny_remote_launch(&mut self, badge: usize, reason: &str) {
+        for w in self.windows.iter_mut() {
+            if w.remote.badge == badge && !w.closing {
+                w.remote.deny_reason = Some(String::from(reason));
+                w.remote_dirty = true;
+            }
+        }
+        self.cmds.push(Cmd::Toast(format!("Launch refused: {}", reason)));
+        self.windows_force_dirty = true;
+        self.scene_valid = false;
+    }
+
+    /// Close any window matching a faulted or terminated app badge (`ui-pd` stays alive!).
+    pub fn close_remote_badge(&mut self, badge: usize) {
+        self.windows.retain(|w| w.remote.badge != badge);
+        self.windows_force_dirty = true;
+        self.scene_valid = false;
+    }
+
+    /// Look up active `.kapp` surface slot index by badge.
+    pub fn remote_slot_for_badge(&self, badge: usize) -> Option<usize> {
+        self.windows.iter().find(|w| w.remote.badge == badge && !w.closing).and_then(|w| w.remote.slot_idx)
+    }
+
+    fn spawn(&mut self, k: AppKind, _custom: Option<()>) {
+        let Some(badge) = k.badge() else {
+            self.toasts.push(format!("{} is disabled in this build (no driver/protocol)", k.name()));
+            return;
+        };
+        let remote = RemoteSurface::for_kind(k);
+        let (mut w, mut h) = (remote.default_w, remote.default_h);
         let sw = self.screen.w as f32; let sh = self.screen.h as f32;
         w = w.min(sw - 60.0); h = h.min(sh - 160.0);
         let n = self.windows.len() as f32;
@@ -720,17 +957,23 @@ impl Desktop {
             (((sw - w) * 0.5 + (n % 6.0) * 30.0 - 60.0).clamp(10.0, (sw - w - 10.0).max(10.0)), (bar_h() + 40.0 + (n % 6.0) * 26.0).clamp(bar_h() + 6.0, (sh - h - 110.0).max(bar_h() + 6.0)))
         };
         let r = Rect::new(round(x), round(y), round(w), round(h));
-        let mut open = Spring::new(0.0, 0.36, 0.7); open.set(1.0);
+        let mut open = if self.mem == MemProfile::High {
+            Spring::new(0.80, 0.08, 1.0)
+        } else {
+            Spring::new(0.92, 0.04, 1.0)
+        };
+        open.set(1.0);
         self.windows.push(Window {
-            id: self.next_id, kind: k, app, restore: r, zoomed: false, zoom: Spring::new(0.0, 0.34, 0.9), open, closing: false, min: Spring::new(0.0, 0.42, 0.85), minimized: false,
+            id: self.next_id, kind: k, remote, remote_dirty: true, restore: r, zoomed: false, zoom: Spring::new(0.0, 0.34, 0.9), open, closing: false, min: Spring::new(0.0, 0.42, 0.85), minimized: false,
             layer: Canvas::new(r.w as i32, r.h as i32), anims: Anims::new(), focus: Spring::new(1.0, 0.25, 1.0), light_down: None, light_hover: Spring::new(0.0, 0.2, 1.0), glide: Spring::new(1.0, 0.34, 0.86), glide_from: r, last_cursor: CursorShape::Arrow, last_click_t: -10.0, ws: self.ws_cur as u8, order: self.next_id, floating: false, on_top: false,
             was_hot: false, in_chain: 0, out_chain: 0, snap: Vec::new(), snap_box: (0, 0, 0, 0), snap_ok: false, cache_rect: (0, 0, 0, 0), cache_blink: u64::MAX, cache_spot: false, blinks: false, layer_ok: false, layer_dims: (0, 0), layer_draws: 0,
+            shadow_key: 0, shadow_a: None, shadow_b: None,
         });
         self.next_id += 1;
-        if self.sys.dock_bounce { self.dock.bounce_kind(k); }
+        self.lock.events.push(UiEvent::AppLaunchRequested { badge });
+        if self.sys.dock_bounce && self.mem == MemProfile::High { self.dock.bounce_kind(k); }
         let now = self.sys.unix_secs;
         self.sys.reg.touch(k, now);
-        if !matches!(k, AppKind::Files | AppKind::Settings | AppKind::About | AppKind::Calculator) { self.sys.reg.queue_launch_prompt(k); }
     }
 
     fn raise(&mut self, id: u32) {
@@ -745,7 +988,7 @@ impl Desktop {
         if let Some(w) = self.windows.iter_mut().find(|w| w.id == id && !w.closing) {
             if w.minimized { w.minimized = false; w.min.set(0.0); }
             let k = w.kind; self.raise(id);
-            if self.sys.dock_bounce { self.dock.bounce_kind(k); }
+            if self.sys.dock_bounce && self.mem == MemProfile::High { self.dock.bounce_kind(k); }
             let now = self.sys.unix_secs; self.sys.reg.touch(k, now);
         }
     }
@@ -784,9 +1027,9 @@ impl Desktop {
                 Cmd::Launchpad => match self.sys.shell.launcher {
                     _ => { self.mc.close(); self.lp.toggle(); }
                 },
-                Cmd::OpenPath(p) => self.spawn(AppKind::Files, Some(Box::new(Files::with_path(&p)))),
+                Cmd::OpenPath(_p) => self.spawn(AppKind::Files, None),
                 Cmd::AllFiles => {
-                    if self.sys.access.unlocked { let now = self.sys.unix_secs; self.sys.access.touch(now); self.spawn(AppKind::Files, Some(Box::new(Files::all_files()))); }
+                    if self.sys.access.unlocked { let now = self.sys.unix_secs; self.sys.access.touch(now); self.spawn(AppKind::Files, None); }
                     else { self.mc.close(); self.cc.open = false; self.auth.show(); }
                 }
                 Cmd::AllFilesLock => { self.sys.access.lock(); }
@@ -806,8 +1049,7 @@ impl Desktop {
                             (_, FileKind::Folder) => self.cmds.push(Cmd::OpenPath(p)),
                             (_, FileKind::Vault) => self.cmds.push(Cmd::Toast(String::from("Vault is sealed — unlock it with your passphrase (kvault)"))),
                             (_, FileKind::Image) => { self.sys.media_request = Some(p); self.cmds.push(Cmd::Open(AppKind::Photos)); }
-                            (_, FileKind::Audio) => self.cmds.push(Cmd::Open(AppKind::Music)),
-                            (_, FileKind::Video) => { self.sys.video_request = Some(p); self.cmds.push(Cmd::Open(AppKind::Player)); }
+                            (_, FileKind::Audio) | (_, FileKind::Video) => self.cmds.push(Cmd::Toast(String::from("Media playback disabled (no hardware driver)"))),
                             (_, FileKind::Text) | (_, FileKind::Code) | (_, FileKind::Doc) => self.cmds.push(Cmd::Open(AppKind::Notes)),
                             _ => self.cmds.push(Cmd::OpenPath(parent)),
                         }
@@ -916,7 +1158,7 @@ impl Desktop {
         let pos = self.ws_pos.x;
         let sw = screen_r.w;
         let scr = &mut self.screen;
-        for w in self.windows.iter() {
+        for w in self.windows.iter_mut() {
             if w.closing || w.minimized || !w.layer_ok { continue; }
             let off = if w.ws == STICKY { 0.0 } else { (w.ws as f32 - pos) * sw };
             if off > sw || off < -sw { continue; }
@@ -926,14 +1168,22 @@ impl Desktop {
             if rx >= scr.w || rx + lw <= 0 { continue; }
             let wr = if max_edge { corner * (1.0 - w.zoom.x.clamp(0.0, 1.0)) } else { corner };
             let full = Rect::new(rx as f32, ry as f32, lw as f32, lh as f32);
-            scr.shadow_rrect(full.offset(0.0, 12.0), wr, 28.0, th.shadow(0.22), true);
+            let skey = ((lw as u64) << 40) | ((lh as u64) << 20) | ((round(wr * 10.0) as u64) << 4) | 3;
+            if w.shadow_key != skey || w.shadow_a.is_none() {
+                w.shadow_a = Some(crate::gfx::ShadowStamp::build(lw as f32, lh as f32, wr, 28.0));
+                w.shadow_b = None;
+                w.shadow_key = skey;
+            }
+            if let Some(st) = w.shadow_a.as_ref() {
+                st.apply(scr, rx, ry + 12, th.shadow(0.22), true);
+            }
             scr.blit_rounded(&w.layer, rx, ry, wr, 255);
             scr.stroke_rrect(full, wr, 1.0, th.pick(Color::rgba(0, 0, 0, 56), Color::rgba(0, 0, 0, 120)));
         }
     }
     /// "Workspace 2" pill with position dots, shown briefly after switching.
     fn draw_ws_osd(&mut self, screen_r: Rect, th: &Theme) {
-        if self.ws_osd <= 0.0 || !self.sys.wm.ws_osd { return; }
+        if self.ws_osd <= 0.0 || !self.sys.wm.ws_osd { self.ws_osd_box = IRect::new(0, 0, 0, 0); return; }
         let a = (self.ws_osd / 0.25).min(1.0).min(((1.5 - self.ws_osd) / 0.12).clamp(0.0, 1.0));
         if a <= 0.01 { return; }
         let total = self.ws_total();
@@ -942,10 +1192,29 @@ impl Desktop {
         let w = (lw + 56.0).max(total as f32 * 18.0 + 48.0); let h = 64.0;
         let top = if bar_h() > 0.0 { bar_h() + 14.0 } else { 18.0 };
         let r = Rect::new(screen_r.cx() - w * 0.5, top + (1.0 - a) * -8.0, w, h);
-        self.screen.shadow_rrect(r.offset(0.0, 8.0), 22.0, 22.0, th.shadow(0.26 * a), true);
-        let mut st = th.glass(GlassKind::Popover, 22.0);
-        st.tint.a = (st.tint.a as f32 * a) as u8;
-        self.screen.glass(r, &st, &mut self.scratch);
+        let ckey = (self.ws_cur, total, th.is_dark() as u8, round(w) as i32, self.screen.w);
+        let need_rebuild = match &self.ws_osd_cache {
+            Some((k0, k1, k2, k3, k4, _, _)) => (*k0, *k1, *k2, *k3, *k4) != ckey,
+            None => true,
+        };
+        if need_rebuild {
+            let pw = (round(w) as i32).max(1);
+            let ph = (round(h) as i32).max(1);
+            let mut glass_cv = Canvas::new(pw, ph);
+            let gx0 = round(screen_r.cx() - w * 0.5) as i32;
+            let gy0 = round(top) as i32;
+            self.screen.capture_region(&mut glass_cv, IRect::new(gx0, gy0, gx0 + pw, gy0 + ph));
+            let mut st = th.glass(GlassKind::Popover, 0.0);
+            st.bezel = 0.0;
+            glass_cv.glass(Rect::new(0.0, 0.0, pw as f32, ph as f32), &st, &mut self.scratch);
+            let stamp = crate::gfx::ShadowStamp::build(w, h, 22.0, 22.0);
+            self.ws_osd_cache = Some((ckey.0, ckey.1, ckey.2, ckey.3, ckey.4, glass_cv, stamp));
+        }
+        if let Some((_, _, _, _, _, pill_cv, stamp)) = &self.ws_osd_cache {
+            stamp.apply(&mut self.screen, round(r.x) as i32, round(r.y + 8.0) as i32, th.shadow(0.26 * a), true);
+            self.screen.blit_scaled_fast(pill_cv, r, 22.0, a);
+        }
+        self.ws_osd_box = IRect::new(round(r.x) as i32 - 34, round(r.y) as i32 - 34, round(r.right()) as i32 + 34, round(r.bottom()) as i32 + 44).intersect(&self.screen.bounds());
         self.fonts.draw_in(&mut self.screen, Rect::new(r.x, r.y + 8.0, r.w, 26.0), &label, 15.0, Weight::Semibold, th.label().fade(a), Align::Center);
         let dx0 = r.cx() - (total as f32 * 18.0 - 8.0) * 0.5;
         for i in 0..total {
@@ -988,13 +1257,17 @@ impl Desktop {
     fn close_idx(&mut self, i: usize) {
         let w = &mut self.windows[i];
         if w.closing { return; }
+        let badge = w.remote.badge;
         w.closing = true;
         w.open = Spring::new(w.open.x, 0.24, 1.0); w.open.set(0.0);
+        if badge > 0 {
+            self.lock.events.push(UiEvent::AppCloseRequested { badge });
+        }
     }
 
     fn menus(&self) -> Vec<(String, Vec<MenuItem>)> {
         let mut v: Vec<(String, Vec<MenuItem>)> = Vec::new();
-        let (name, extras) = match self.focused_idx() { Some(i) => (String::from(self.windows[i].kind.name()), self.windows[i].app.extra_menus()), None => (String::from("Desktop"), Vec::new()) };
+        let (name, extras) = match self.focused_idx() { Some(i) => (String::from(self.windows[i].kind.name()), Vec::new()), None => (String::from("Desktop"), Vec::new()) };
         v.push((name.clone(), alloc::vec![
             MenuItem::new(&format!("About {}", name), "", Action::Cmd(Cmd::Open(AppKind::About))), MenuItem::sep(),
             MenuItem::new("Settings…", "Ctrl ,", Action::Cmd(Cmd::Open(AppKind::Settings))), MenuItem::sep(),
@@ -1025,12 +1298,10 @@ impl Desktop {
     /// Lock the session now (what Ctrl+Shift+L and the Apple menu do).
     pub fn lock_now(&mut self) {
         if self.lock.is_locked() { return; }
-        let mut snap = Canvas::new(self.screen.w, self.screen.h);
-        snap.px.copy_from_slice(&self.screen.px);
-        self.lock_snap = Some(snap);
+        self.lock_snap = None;
         self.cc.open = false; self.bar.close(); self.spot.open = false; self.auth.close();
         if self.sys.access.lock_with_screen { self.sys.access.lock(); }
-        self.lock.lock_now(); self.scene_valid = false;
+        self.lock.lock_now(); self.scene_valid = false; self.lock_scene_valid = false; self.desktop_cursor_cached = false;
     }
     /// Drain events for the host OS (unlock, duress unlock, failed attempts, power requests).
     pub fn take_events(&mut self) -> Vec<UiEvent> { self.drain_user_events(); core::mem::take(&mut self.lock.events) }
@@ -1053,6 +1324,62 @@ impl Desktop {
         if !self.sys.access.pending { return; }
         let now = self.sys.unix_secs;
         if ok { self.sys.access.grant(now); } else { self.sys.access.deny(now); }
+    }
+    /// Require First-Run Admin Setup before allowing desktop entry (clears default demo list if `req`).
+    pub fn set_first_run_required(&mut self, req: bool) {
+        self.lock.first_run_pending = req;
+        if req {
+            self.sys.users = crate::users::Users::empty();
+            self.lock.phase = Phase::Locked;
+            self.lock.snap_settled();
+        }
+    }
+    pub fn first_run_blocked(&self) -> bool {
+        self.lock.is_first_run(&self.sys.users)
+    }
+    /// Verify lock screen passphrase with kernel/kashfs instead of local demo check.
+    pub fn set_lock_kernel_verify(&mut self, on: bool) { self.lock.kernel_verify = on; }
+    /// Type-level guarded transition from lock screen to desktop.
+    pub fn enter(&mut self, _p: crate::shell::lock::UnlockProof) {
+        if self.first_run_blocked() {
+            #[cfg(not(feature = "test-bypass"))]
+            return;
+        }
+        self.lock.phase = Phase::Run;
+        self.lock.show.set(0.0);
+    }
+    /// Kernel verdict for lock screen authentication.
+    pub fn lock_result(&mut self, res: crate::shell::lock::LockResult) {
+        self.lock.handle_result(res, &mut self.sys);
+        self.lock_scene_valid = false;
+        self.desktop_cursor_cached = false;
+    }
+    /// Give the shell a live system backend (supervisor/rootserver/kashfs IPC).
+    pub fn set_sys_backend(&mut self, mut b: alloc::boxed::Box<dyn crate::backend::SysBackend>) {
+        if self.sys.unix_secs <= 0 {
+            if let Some(t) = b.time() {
+                self.sync_boot_clock(t);
+            }
+        }
+        self.sys.backend.set(b);
+    }
+
+    /// Sync wall clock from hardware RTC and align boot notifications/events stamped at t=0.
+    pub fn sync_boot_clock(&mut self, t: i64) {
+        if t <= 0 { return; }
+        let was_zero = self.sys.unix_secs <= 0;
+        self.sys.unix_secs = t;
+        self.sys.clock.utc_secs = t;
+        if was_zero {
+            for n in self.sys.notifs.iter_mut() {
+                if n.t == 0 { n.t = t; }
+            }
+            for e in self.sys.sec.events.iter_mut() {
+                if e.t == 0 { e.t = t; }
+            }
+        }
+        self.windows_force_dirty = true;
+        self.scene_valid = false;
     }
     /// Verify with the kernel instead of the UI's demo check.
     pub fn set_all_files_kernel_verify(&mut self, on: bool) { self.sys.access.kernel_verify = on; }
@@ -1097,8 +1424,35 @@ impl Desktop {
 
     /// Opaque stages: firmware POST, logo, lock screen.
     fn lock_frame(&mut self, inp: &Input, dt: f32) {
+        let moved = inp.mouse.x != self.prev_mouse.x || inp.mouse.y != self.prev_mouse.y;
         let pressed = inp.left && !self.prev_left;
         let released = !inp.left && self.prev_left;
+        let minute = self.sys.unix_secs / 60;
+        let revs = (self.sys.reg.rev, self.sys.sec.rev, self.sys.users.rev);
+        let cs = self.cfg_sig();
+        if self.lock.phase == Phase::Locked
+            && self.lock.show.x >= 0.995
+            && self.lock_scene_valid
+            && !self.windows_force_dirty
+            && !self.cfg_dirty
+            && !moved
+            && !pressed
+            && !released
+            && inp.keys.is_empty()
+            && !self.lock.pending_auth
+            && !self.lock.animating()
+            && self.cur_scale.settled()
+            && !self.anims.animating()
+            && minute == self.last_clock_min
+            && revs == self.seen_rev
+            && cs == self.cfg_seen
+        {
+            self.prev_left = inp.left;
+            self.prev_right = inp.right;
+            self.stats_fast += 1;
+            self.frame_clean = true;
+            return;
+        }
         self.prev_left = inp.left; self.prev_right = inp.right; self.prev_mouse = inp.mouse;
         self.anims.step(dt);
         self.cur_scale.set(1.0 + self.sys.cursor_size * 1.1); self.cur_scale.update(dt);
@@ -1124,14 +1478,33 @@ impl Desktop {
                     if let Some(sn) = self.lock_snap.as_ref() { self.screen.px.copy_from_slice(&sn.px); }
                     let k = 1.0 + (1.0 - s) * 0.05;
                     let dest = Rect::new(w as f32 * 0.5 * (1.0 - k), h as f32 * 0.5 * (1.0 - k), w as f32 * k, h as f32 * k);
-                    self.screen.blit_scaled(&layer, dest, 0.0, s.clamp(0.0, 1.0));
+                    self.screen.blit_scaled_fast(&layer, dest, 0.0, s.clamp(0.0, 1.0));
                 }
                 self.lock.layer = Some(layer);
             }
         }
-        self.scene_valid = false; self.stats_full += 1;
+        self.scene_valid = false; self.desktop_cursor_cached = false; self.stats_full += 1;
         let show_cursor = match self.lock.phase { Phase::Bios => false, Phase::Logo => self.lock.t > LOGO_SECS - 0.5, _ => true };
         if show_cursor { draw_cursor(&mut self.screen, inp.mouse.x, inp.mouse.y, self.cursor_shape, self.cur_scale.x); }
+        if self.lock.phase == Phase::Locked
+            && self.lock.show.x >= 0.995
+            && !pressed
+            && !released
+            && inp.keys.is_empty()
+            && !self.lock.pending_auth
+            && !self.lock.animating()
+            && self.cur_scale.settled()
+            && !self.anims.animating()
+        {
+            self.lock_scene_valid = true;
+            self.last_clock_min = minute;
+            self.seen_rev = revs;
+            self.cfg_seen = cs;
+            self.windows_force_dirty = false;
+            self.cfg_dirty = false;
+        } else {
+            self.lock_scene_valid = false;
+        }
     }
 
     /// Unlock transition: the live desktop with the lock layer zooming/fading away on top.
@@ -1139,15 +1512,209 @@ impl Desktop {
         let s = self.lock.show.x.clamp(0.0, 1.0);
         if s <= 0.003 { return; }
         let (w, h) = (self.screen.w as f32, self.screen.h as f32);
-        let layer = self.draw_lock_layer(inp, dt, false, false, false);
+        let reuse = self.lock.layer.as_ref().map(|l| l.w == self.screen.w && l.h == self.screen.h).unwrap_or(false);
+        let layer = if reuse {
+            self.lock.layer.take().unwrap()
+        } else {
+            self.draw_lock_layer(inp, dt, false, false, false)
+        };
         let k = 1.0 + (1.0 - s) * 0.06;
         let dest = Rect::new(w * 0.5 * (1.0 - k), h * 0.5 * (1.0 - k), w * k, h * k);
-        self.screen.blit_scaled(&layer, dest, 0.0, s);
+        self.screen.blit_scaled_fast(&layer, dest, 0.0, s);
         self.lock.layer = Some(layer);
+    }
+
+    pub fn execute_tty_cmd(&mut self, cmd: &str) {
+        let trimmed = cmd.trim();
+        if trimmed == "desktop" || trimmed == "gui" {
+            self.display_mode = DisplayMode::Gui;
+            self.windows_force_dirty = true;
+            self.scene_valid = false;
+            return;
+        }
+        if trimmed == "clear" {
+            self.tty_lines.clear();
+            return;
+        }
+        if trimmed == "lock" {
+            self.lock_now();
+            self.display_mode = DisplayMode::Gui;
+            self.windows_force_dirty = true;
+            self.scene_valid = false;
+            return;
+        }
+
+        let out = self.tty_shell.exec(trimmed, &mut self.sys, &mut self.cmds);
+        for (line, _style) in out {
+            self.tty_lines.push(line);
+        }
+
+        let mut pending = core::mem::take(&mut self.cmds);
+        for c in pending.drain(..) {
+            match c {
+                Cmd::Shutdown => {
+                    self.power.set(1.0);
+                    self.lock.events.push(crate::shell::lock::UiEvent::ShutdownRequested);
+                    self.exit_requested = true;
+                }
+                Cmd::Restart => {
+                    self.restart_requested = true;
+                    self.power.set(1.0);
+                    self.lock.events.push(crate::shell::lock::UiEvent::RestartRequested);
+                }
+                Cmd::Lock => {
+                    self.lock_now();
+                    self.display_mode = DisplayMode::Gui;
+                }
+                other => self.cmds.push(other),
+            }
+        }
+    }
+
+    pub fn render_tty3(&mut self, inp: &Input) {
+        for k in inp.keys.iter() {
+            if k.ctrl && k.alt {
+                if k.key == Key::F1 || (k.key == Key::Char && k.ch == '1') {
+                    self.display_mode = DisplayMode::Gui;
+                    self.windows_force_dirty = true;
+                    self.scene_valid = false;
+                    return;
+                }
+            }
+            match k.key {
+                Key::Enter => {
+                    let cmd = core::mem::take(&mut self.tty_input);
+                    let prompt_prefix = self.tty_shell.prompt(&self.sys);
+                    let display_input = if self.tty_shell.is_masked_input() {
+                        let mask: alloc::string::String = core::iter::repeat('*').take(cmd.len()).collect();
+                        mask
+                    } else {
+                        cmd.clone()
+                    };
+                    self.tty_lines.push(alloc::format!("{}{}", prompt_prefix, display_input));
+                    let trimmed = cmd.trim();
+                    if !trimmed.is_empty() {
+                        self.execute_tty_cmd(trimmed);
+                    }
+                }
+                Key::Backspace => {
+                    self.tty_input.pop();
+                }
+                Key::Char => {
+                    if !k.ctrl && !k.alt && k.ch >= ' ' && k.ch <= '~' {
+                        self.tty_input.push(k.ch);
+                    } else if k.ctrl && k.ch == 'c' {
+                        let prev = core::mem::take(&mut self.tty_input);
+                        let prompt_prefix = self.tty_shell.prompt(&self.sys);
+                        self.tty_lines.push(alloc::format!("{}{}^C", prompt_prefix, prev));
+                    } else if k.ctrl && k.ch == 'l' {
+                        self.tty_lines.clear();
+                    }
+                }
+                Key::Space => {
+                    if !k.ctrl && !k.alt {
+                        self.tty_input.push(' ');
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if self.tty_lines.len() > 100 {
+            let overflow = self.tty_lines.len() - 100;
+            self.tty_lines.drain(0..overflow);
+        }
+
+        let w = self.screen.w as f32;
+        let h = self.screen.h as f32;
+        self.screen.fill_rect(Rect::new(0.0, 0.0, w, h), Color::rgb(8, 12, 18));
+        self.screen.fill_rect(Rect::new(0.0, 0.0, w, 28.0), Color::rgb(18, 28, 42));
+        self.fonts.draw_in(
+            &mut self.screen,
+            Rect::new(12.0, 4.0, w - 24.0, 20.0),
+            "KashOS 0.3.0 (x86_64 seL4-17.0.0) — /dev/tty3 [Hardware CLI Console] | Ctrl+Alt+F1: GUI",
+            12.0,
+            Weight::Semibold,
+            Color::rgb(80, 220, 140),
+            Align::Left,
+        );
+        self.screen.fill_rect(Rect::new(0.0, 28.0, w, 1.0), Color::rgb(35, 55, 80));
+
+        let line_height = 18.0;
+        let font_size = 13.0;
+        let max_visible_lines = ((h - 70.0) / line_height).max(5.0) as usize;
+        let start_idx = if self.tty_lines.len() > max_visible_lines {
+            self.tty_lines.len() - max_visible_lines
+        } else {
+            0
+        };
+
+        let mut y = 38.0;
+        for line in &self.tty_lines[start_idx..] {
+            let col = if line.starts_with("kash@kernel") || line.contains("@kernel") {
+                Color::rgb(100, 210, 255)
+            } else if line.starts_with("ERROR") || line.starts_with("FAIL") || line.contains("failed") || line.contains("error") {
+                Color::rgb(255, 90, 90)
+            } else if line.starts_with("SUCCESS") || line.starts_with("OK") || line.contains("active") || line.contains("granted") {
+                Color::rgb(90, 230, 120)
+            } else {
+                Color::rgb(215, 225, 235)
+            };
+            self.fonts.draw_in(
+                &mut self.screen,
+                Rect::new(14.0, y, w - 28.0, line_height),
+                line,
+                font_size,
+                Weight::Regular,
+                col,
+                Align::Left,
+            );
+            y += line_height;
+        }
+
+        let prompt_prefix = self.tty_shell.prompt(&self.sys);
+        let prompt_str = if self.tty_shell.is_masked_input() {
+            let mask: alloc::string::String = core::iter::repeat('*').take(self.tty_input.len()).collect();
+            alloc::format!("{}{}_", prompt_prefix, mask)
+        } else {
+            alloc::format!("{}{}_", prompt_prefix, self.tty_input)
+        };
+        self.fonts.draw_in(
+            &mut self.screen,
+            Rect::new(14.0, y + 2.0, w - 28.0, line_height),
+            &prompt_str,
+            font_size,
+            Weight::Medium,
+            Color::rgb(80, 240, 150),
+            Align::Left,
+        );
     }
 
     /// Run one frame. `inp.dt` in seconds.
     pub fn frame(&mut self, inp: &Input) {
+        self.frame_clean = false;
+        self.dirty_y_hint = None;
+        for k in inp.keys.iter() {
+            if k.ctrl && k.alt {
+                if k.key == Key::F3 || (k.key == Key::Char && k.ch == '3') {
+                    self.display_mode = DisplayMode::Tty3;
+                    self.windows_force_dirty = true;
+                    self.scene_valid = false;
+                } else if k.key == Key::F1 || (k.key == Key::Char && k.ch == '1') {
+                    self.display_mode = DisplayMode::Gui;
+                    self.windows_force_dirty = true;
+                    self.scene_valid = false;
+                }
+            }
+        }
+
+        if self.display_mode == DisplayMode::Tty3 {
+            self.lock_scene_valid = false;
+            self.desktop_cursor_cached = false;
+            self.render_tty3(inp);
+            return;
+        }
+
         let dt_real = inp.dt.clamp(0.0005, 0.05);
         let speed = if self.sys.reduce_motion { 3.0 } else { self.sys.wm.anim_speed.clamp(0.25, 3.0) };
         let dt = (dt_real * speed).min(0.05);
@@ -1160,7 +1727,7 @@ impl Desktop {
         if self.sys.ui_bytes == 0 { let b = self.mem_report().total(); self.sys.ui_bytes = b; }
         self.boot += dt_real;
         self.clock_acc += dt_real;
-        while self.clock_acc >= 1.0 { self.clock_acc -= 1.0; self.sys.unix_secs += 1; let b = self.mem_report().total(); self.sys.ui_bytes = b; }
+        while self.clock_acc >= 1.0 { self.clock_acc -= 1.0; self.sys.unix_secs += 1; self.sys.clock.utc_secs = self.sys.unix_secs; let b = self.mem_report().total(); self.sys.ui_bytes = b; }
         if self.sys.access.expired(self.sys.unix_secs) { self.sys.access.lock(); self.cmds.push(Cmd::Toast(String::from("All Files locked after inactivity"))); }
         self.sync_theme(dt, false);
         self.ensure_wallpaper();
@@ -1180,6 +1747,13 @@ impl Desktop {
             self.restart_requested = true; self.power.set(1.0);
         }
         if self.lock.opaque() { self.lock_frame(inp, dt); return; }
+        if !self.lock.visible() {
+            self.lock.layer = None;
+            self.lock_snap = None;
+            if self.mem != MemProfile::High {
+                let _ = self.lock.take_bg();
+            }
+        }
 
         let screen_r = Rect::new(0.0, 0.0, self.screen.w as f32, self.screen.h as f32);
         // ─── retained-scene fast path: nothing but the cursor changed ───
@@ -1202,9 +1776,21 @@ impl Desktop {
             let input = inp.left || self.prev_left || inp.right || self.prev_right || (inp.wheel.x != 0.0 || inp.wheel.y != 0.0) || !inp.keys.is_empty() || touches;
             // immediate-mode UI: a click/key changes state *during* the frame it lands in and shows up in the next one,
             // so every interactive frame owes two more full frames before we may go idle.
-            if input || clock_changed || state_changed { self.owed_frames = 2; }
+            let only_remote_keys = !inp.keys.is_empty()
+                && !inp.left && !self.prev_left && !inp.right && !self.prev_right
+                && inp.wheel.x == 0.0 && inp.wheel.y == 0.0 && !touches
+                && !self.lock.is_locked() && !self.overlays_up() && !self.bar.is_open() && !self.cc.open
+                && self.focused_idx().map_or(false, |i| self.windows[i].remote.slot_idx.is_some())
+                && inp.keys.iter().all(|k| !k.ctrl && !k.alt && !matches!(k.key, Key::F1 | Key::F2 | Key::F3 | Key::F4 | Key::F5 | Key::F6));
+            if (input && !only_remote_keys) || clock_changed || state_changed { self.owed_frames = 2; }
             if state_changed { self.seen_rev = revs; self.state_dirty = true; if cfg_changed { self.chain_ctr += 1; self.base_chain = self.chain_ctr; } }
             if self.scene_valid && !self.windows_force_dirty && !clock_changed && !state_changed && !input && self.owed_frames == 0 && self.dark.x == self.dark_seen && self.overlays_up() == self.blocked_seen && !self.scene_busy() {
+                if !moved && self.cur_scale.settled() && self.desktop_cursor_cached {
+                    self.prev_mouse = inp.mouse;
+                    self.stats_fast += 1;
+                    self.frame_clean = true;
+                    return;
+                }
                 let dxm = inp.mouse.x - self.prev_mouse.x;
                 if fabs(dxm) > 14.0 { let sg = if dxm > 0.0 { 1.0 } else { -1.0 }; if sg != self.shake_dir { self.shake += 1.0; self.shake_dir = sg; } }
                 self.shake = (self.shake - dt * 3.2).max(0.0);
@@ -1215,6 +1801,10 @@ impl Desktop {
                 self.screen.px.copy_from_slice(&self.scene.px);
                 if moved { self.cursor_shape = CursorShape::Arrow; } // off all windows/shell: plain arrow; otherwise keep the shape from the last full frame
                 draw_cursor(&mut self.screen, inp.mouse.x, inp.mouse.y, self.cursor_shape, self.cur_scale.x);
+                let cs_i = (44.0 * self.cur_scale.x) as i32;
+                let (cx_i, cy_i) = (round(inp.mouse.x) as i32, round(inp.mouse.y) as i32);
+                self.cursor_box = IRect::new(cx_i - 8, cy_i - 8, cx_i + cs_i, cy_i + cs_i).intersect(&self.screen.bounds());
+                self.desktop_cursor_cached = true;
                 self.stats_fast += 1;
                 return;
             }
@@ -1225,6 +1815,7 @@ impl Desktop {
         self.anims.step(dt);
         self.ws_pos.update(dt);
         self.ws_osd = (self.ws_osd - dt_real).max(0.0);
+        if self.ws_osd <= 0.0 { self.ws_osd_cache = None; self.ws_osd_box = IRect::new(0, 0, 0, 0); }
         // volume / brightness HUD: shows whenever either value moves (and the Control Center isn't already showing the slider)
         {
             let (v, b) = (self.sys.volume, self.sys.brightness);
@@ -1256,6 +1847,7 @@ impl Desktop {
         if fabs(dx) > 14.0 { let s = if dx > 0.0 { 1.0 } else { -1.0 }; if s != self.shake_dir { self.shake += 1.0; self.shake_dir = s; } }
         self.shake = (self.shake - dt * 3.2).max(0.0);
         if self.shake < 1.0 { self.shake_used = false; }
+        let prev_my = self.prev_mouse.y;
         let ptr_moved = mouse.x != self.prev_mouse.x || mouse.y != self.prev_mouse.y;
         self.prev_mouse = mouse;
         let size_base = 1.0 + self.sys.cursor_size * 1.1;
@@ -1283,6 +1875,21 @@ impl Desktop {
                     _ => None,
                 };
                 if let Some(c) = c { self.cmds.push(c); continue; }
+            }
+            if !k.ctrl && !k.alt && !self.spot.visible() && !self.lp.visible() {
+                let fn_open = match k.key {
+                    Key::F1 => Some(AppKind::Terminal),
+                    Key::F2 => Some(AppKind::Files),
+                    Key::F3 => Some(AppKind::Settings),
+                    Key::F4 => Some(AppKind::Browser),
+                    Key::F5 => Some(AppKind::Installer),
+                    Key::F6 => Some(AppKind::About),
+                    _ => None,
+                };
+                if let Some(app_k) = fn_open {
+                    self.cmds.push(Cmd::Open(app_k));
+                    continue;
+                }
             }
             if k.ctrl && k.shift && !k.alt {
                 let z = match k.key { Key::Left => Some(Zone::Left), Key::Right => Some(Zone::Right), Key::Up => Some(Zone::Max), Key::Down => Some(Zone::Center), _ => None };
@@ -1318,7 +1925,7 @@ impl Desktop {
             if in_corner && !self.mc.is_open() && !self.lp.visible() && !self.spot.visible() { self.hc_t += dt; if self.hc_t > 0.22 && self.hc_armed { self.hc_armed = false; self.hc_t = 0.0; self.mc.toggle(); } }
             else { if !in_corner { self.hc_armed = true; } self.hc_t = 0.0; }
         }
-        let spot_vis = self.spot.visible() || self.lp.visible() || self.pp.visible() || self.auth.visible();
+        let spot_vis = self.spot.visible() || self.lp.visible() || self.pp.visible() || self.auth.visible() || self.sys.sys_perm_modal.is_some() || self.sys.share_picker_modal.is_some();
         // Mission Control / Alt+Tab / desktop menu own the pointer and keyboard but don't invalidate window caches
         let wm_vis = self.mc.visible() || self.dm.visible() || self.sw.visible() || self.ctx.visible() || self.assist.visible() || self.widgets.visible();
         if wm_vis { keys.clear(); }
@@ -1435,7 +2042,7 @@ impl Desktop {
             Drag::Resize { id, edge: e, start, m0 } => {
                 if !inp.left { drag_clear = true; }
                 if let Some(w) = self.windows.iter_mut().find(|w| w.id == id) {
-                    let (mw, mh) = w.app.min_size();
+                    let (mw, mh) = (460.0f32, 320.0f32);
                     let (ddx, ddy) = (mouse.x - m0.x, mouse.y - m0.y);
                     let mut r = start;
                     if e & 2 != 0 { r.w = (start.w + ddx).max(mw); }
@@ -1477,18 +2084,342 @@ impl Desktop {
         }
 
         let t_a = self.now();
+        let th = self.th;
+        if !matches!(self.drag, Drag::Move { .. }) {
+            self.drag_bg = None;
+            self.drag_bg_id = 0;
+            self.drag_box = IRect::new(0, 0, 0, 0);
+        }
+        let base_static = self.mem != MemProfile::Low
+            && !self.windows_force_dirty
+            && !self.cfg_dirty
+            && !self.state_dirty
+            && !self.last_clock_min_dirty
+            && self.boot >= 1.8
+            && self.power.x <= 0.003
+            && self.sys.brightness >= 0.995
+            && !self.sys.night_shift
+            && self.wp_fade.settled()
+            && self.wp_prev.is_none()
+            && self.dark.settled()
+            && self.dark.x == self.dark_seen
+            && !self.cc.busy()
+            && self.cur_scale.settled()
+            && !self.anims.animating();
+
+        // ─── unlock overlay fast path: reuse pre-captured desktop scene behind zooming lock layer ───
+        if self.lock.visible() && !self.lock.opaque() && base_static && self.scene_valid && self.scene.w == self.screen.w && self.scene.h == self.screen.h && !pressed && !released && inp.keys.is_empty() {
+            self.screen.px.copy_from_slice(&self.scene.px);
+            let t_c_u = self.now();
+            self.draw_lock_overlay(inp, dt);
+            let t_d_u = self.now();
+            self.prof = [t_c_u - t_a, 0.0, t_d_u - t_c_u, 0.0, 0.0, 0.0, 0.0, 0.0];
+            self.stats_full += 1;
+            self.cursor_shape = next_cursor;
+            draw_cursor(&mut self.screen, mouse.x, mouse.y, self.cursor_shape, self.cur_scale.x);
+            let cs_i = (44.0 * self.cur_scale.x) as i32;
+            let (cx_i, cy_i) = (round(mouse.x) as i32, round(mouse.y) as i32);
+            self.cursor_box = IRect::new(cx_i - 8, cy_i - 8, cx_i + cs_i, cy_i + cs_i).intersect(&self.screen.bounds());
+            self.desktop_cursor_cached = false;
+            return;
+        }
+
+        // ─── ws_osd-only fast path: fade workspace badge over retained desktop scene ───
+        let any_slide_win = self.windows.iter().any(|w| !w.closing && !w.minimized && w.layer_ok);
+        let can_ws_osd_only = base_static
+            && self.scene_valid
+            && self.scene.w == self.screen.w
+            && self.scene.h == self.screen.h
+            && matches!(self.drag, Drag::None)
+            && !self.lock.visible()
+            && !pressed
+            && !released
+            && !rpressed
+            && inp.keys.is_empty()
+            && !blocked_vis
+            && !overlay_open
+            && !self.nc.visible()
+            && !in_fly
+            && (self.ws_pos.settled() || !any_slide_win)
+            && self.ws_osd > 0.0
+            && self.hud_t <= 0.0
+            && self.snap_a.x <= 0.004
+            && !self.toasts.busy()
+            && !self.dock.busy()
+            && !self.dock.popup_open()
+            && mouse.y > bar_h() + 6.0
+            && prev_my > bar_h() + 6.0
+            && !self.windows.iter().any(|w| {
+                if (w.minimized && w.min.x > 0.995) || (w.closing && w.open.x < 0.01) || !(w.ws == STICKY || w.ws as usize == self.ws_cur) {
+                    return false;
+                }
+                !w.snap_ok || !w.open.settled() || !w.min.settled() || !w.zoom.settled() || !w.glide.settled() || !w.focus.settled()
+                    || !w.light_hover.settled() || w.closing || w.minimized || w.remote_dirty || w.anims.animating()
+                    || w.was_hot || top_hit == Some(w.id) || (w.kind == AppKind::Settings && self.sys.settings_request_pending())
+            });
+        if can_ws_osd_only {
+            let old_cbox = self.cursor_box;
+            let old_obox = self.ws_osd_box;
+            self.screen.copy_region(&self.scene, old_cbox);
+            self.screen.copy_region(&self.scene, old_obox);
+            let t_c_w = self.now();
+            self.draw_ws_osd(screen_r, &th);
+            let t_d_w = self.now();
+            self.prof = [0.0, 0.0, t_d_w - t_c_w, 0.0, 0.0, 0.0, 0.0, 0.0];
+            self.stats_full += 1;
+            self.cursor_shape = CursorShape::Arrow;
+            draw_cursor(&mut self.screen, mouse.x, mouse.y, self.cursor_shape, self.cur_scale.x);
+            let cs_i = (44.0 * self.cur_scale.x) as i32;
+            let (cx_i, cy_i) = (round(mouse.x) as i32, round(mouse.y) as i32);
+            self.cursor_box = IRect::new(cx_i - 8, cy_i - 8, cx_i + cs_i, cy_i + cs_i).intersect(&self.screen.bounds());
+            let mut y0 = self.ws_osd_box.y0.min(self.cursor_box.y0);
+            let mut y1 = self.ws_osd_box.y1.max(self.cursor_box.y1);
+            if !old_cbox.is_empty() { y0 = y0.min(old_cbox.y0); y1 = y1.max(old_cbox.y1); }
+            if !old_obox.is_empty() { y0 = y0.min(old_obox.y0); y1 = y1.max(old_obox.y1); }
+            if y1 > y0 { self.dirty_y_hint = Some((y0, y1)); }
+            self.desktop_cursor_cached = false;
+            return;
+        }
+
+        // ─── Drag::Move fast path: restore ONLY previous window box from drag_bg and redraw dragged window ───
+        if let Drag::Move { id: drag_id, .. } = self.drag {
+            let can_drag_fast = base_static
+                && self.drag_bg_id == drag_id
+                && self.drag_bg.as_ref().map_or(false, |bg| bg.w == self.screen.w && bg.h == self.screen.h)
+                && !self.lock.visible()
+                && !pressed
+                && !released
+                && !rpressed
+                && inp.keys.is_empty()
+                && !blocked_vis
+                && !overlay_open
+                && !self.nc.visible()
+                && !in_fly
+                && self.ws_pos.settled()
+                && self.ws_osd <= 0.0
+                && self.hud_t <= 0.0
+                && !self.toasts.busy()
+                && self.snap_a.x <= 0.004
+                && self.snap_tgt.is_none()
+                && !self.dock.busy()
+                && !self.dock.popup_open();
+            if can_drag_fast {
+                if let Some(wi) = self.windows.iter().position(|w| w.id == drag_id) {
+                    let is_top = self.windows.iter().enumerate().skip(wi + 1).all(|(_, ow)| {
+                        ow.closing || ow.minimized || !(ow.ws == STICKY || ow.ws as usize == self.ws_cur)
+                    });
+                    let w = &self.windows[wi];
+                    let w_clean = is_top
+                        && w.layer_ok
+                        && w.open.settled()
+                        && w.min.settled()
+                        && w.zoom.settled()
+                        && w.glide.settled()
+                        && w.focus.settled()
+                        && w.light_hover.settled()
+                        && !w.closing
+                        && !w.minimized
+                        && !w.remote_dirty
+                        && !w.anims.animating()
+                        && w.shadow_a.is_some();
+                    if w_clean {
+                        let rect = w.rect(max_r);
+                        let (lw, lh) = (round(rect.w) as i32, round(rect.h) as i32);
+                        let (rx, ry) = (round(rect.x) as i32, round(rect.y) as i32);
+                        if w.layer.w == lw && w.layer.h == lh {
+                            let old_dbox = self.drag_box;
+                            let old_cbox = self.cursor_box;
+                            if let Some(bg) = self.drag_bg.as_ref() {
+                                self.screen.copy_region(bg, old_cbox);
+                                let ri_in = round(if self.sys.shell.max_edge { self.sys.shell.corner * (1.0 - w.zoom.x.clamp(0.0, 1.0)) } else { self.sys.shell.corner }) as i32 + 2;
+                                let in_x0 = rx + ri_in;
+                                let in_y0 = ry + ri_in;
+                                let in_x1 = (rx + lw - ri_in).max(in_x0);
+                                let in_y1 = (ry + lh - ri_in).max(in_y0);
+                                if old_dbox.x1 <= in_x0 || old_dbox.x0 >= in_x1 || old_dbox.y1 <= in_y0 || old_dbox.y0 >= in_y1 {
+                                    self.screen.copy_region(bg, old_dbox);
+                                } else {
+                                    if old_dbox.y0 < in_y0 {
+                                        self.screen.copy_region(bg, IRect::new(old_dbox.x0, old_dbox.y0, old_dbox.x1, in_y0));
+                                    }
+                                    if old_dbox.y1 > in_y1 {
+                                        self.screen.copy_region(bg, IRect::new(old_dbox.x0, in_y1, old_dbox.x1, old_dbox.y1));
+                                    }
+                                    let mid_y0 = old_dbox.y0.max(in_y0);
+                                    let mid_y1 = old_dbox.y1.min(in_y1);
+                                    if mid_y1 > mid_y0 {
+                                        if old_dbox.x0 < in_x0 {
+                                            self.screen.copy_region(bg, IRect::new(old_dbox.x0, mid_y0, in_x0, mid_y1));
+                                        }
+                                        if old_dbox.x1 > in_x1 {
+                                            self.screen.copy_region(bg, IRect::new(in_x1, mid_y0, old_dbox.x1, mid_y1));
+                                        }
+                                    }
+                                }
+                            }
+                            let t_b_dr = self.now();
+                            let wr = if self.sys.shell.max_edge { self.sys.shell.corner * (1.0 - w.zoom.x.clamp(0.0, 1.0)) } else { self.sys.shell.corner };
+                            let shadow_k = self.sys.wm.shadow / 0.6;
+                            let focus_t = w.focus.x.clamp(0.0, 1.0);
+                            if let Some(st) = w.shadow_a.as_ref() {
+                                st.apply(&mut self.screen, rx, ry + round(8.0 + 8.0 * focus_t) as i32, th.shadow((0.12 + 0.20 * focus_t) * shadow_k), true);
+                            }
+                            self.screen.blit_rounded_dim(&w.layer, rx, ry, wr, 255, 0);
+                            let bcol = th.pick(Color::rgba(0, 0, 0, 56), Color::rgba(0, 0, 0, 120));
+                            let ri = round(wr) as i32;
+                            if lw > 2 * ri {
+                                self.screen.fill_rect(Rect::new((rx + ri) as f32, ry as f32, (lw - 2 * ri) as f32, 1.0), Paint::Solid(bcol));
+                                self.screen.fill_rect(Rect::new((rx + ri) as f32, (ry + lh - 1) as f32, (lw - 2 * ri) as f32, 1.0), Paint::Solid(bcol));
+                            }
+                            let t_c_dr = self.now();
+                            let pad = 16;
+                            self.drag_box = IRect::new(rx - pad, ry - pad, rx + lw + pad, ry + lh + pad + 16).intersect(&self.screen.bounds());
+                            self.windows[wi].cache_rect = (rx, ry, lw, lh);
+                            self.prof = [t_b_dr - t_a, t_c_dr - t_b_dr, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+                            self.stats_full += 1;
+                            self.cursor_shape = CursorShape::Arrow;
+                            draw_cursor(&mut self.screen, mouse.x, mouse.y, self.cursor_shape, self.cur_scale.x);
+                            let cs_i = (44.0 * self.cur_scale.x) as i32;
+                            let (cx_i, cy_i) = (round(mouse.x) as i32, round(mouse.y) as i32);
+                            self.cursor_box = IRect::new(cx_i - 8, cy_i - 8, cx_i + cs_i, cy_i + cs_i).intersect(&self.screen.bounds());
+                            let mut y0 = self.drag_box.y0.min(self.cursor_box.y0);
+                            let mut y1 = self.drag_box.y1.max(self.cursor_box.y1);
+                            if !old_dbox.is_empty() { y0 = y0.min(old_dbox.y0); y1 = y1.max(old_dbox.y1); }
+                            if !old_cbox.is_empty() { y0 = y0.min(old_cbox.y0); y1 = y1.max(old_cbox.y1); }
+                            if y1 > y0 { self.dirty_y_hint = Some((y0, y1)); }
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+        // ─── dock-only band fast path: avoid full-screen wallpaper + window copies while only Dock magnifies ───
+        let dock_band_y = ((screen_r.h as i32) - 128).max(0);
+        let can_dock_only = self.mem != MemProfile::Low
+            && self.scene_valid
+            && self.scene.w == self.screen.w
+            && self.scene.h == self.screen.h
+            && matches!(self.drag, Drag::None)
+            && !self.windows_force_dirty
+            && !self.cfg_dirty
+            && !self.state_dirty
+            && !self.last_clock_min_dirty
+            && !pressed
+            && !released
+            && !rpressed
+            && inp.keys.is_empty()
+            && self.boot >= 1.8
+            && self.power.x <= 0.003
+            && !self.lock.visible()
+            && self.sys.brightness >= 0.995
+            && !self.sys.night_shift
+            && self.wp_fade.settled()
+            && self.wp_prev.is_none()
+            && self.dark.settled()
+            && self.dark.x == self.dark_seen
+            && !self.cc.busy()
+            && self.cur_scale.settled()
+            && !self.anims.animating()
+            && !blocked_vis
+            && !overlay_open
+            && !self.nc.visible()
+            && !in_fly
+            && self.ws_pos.settled()
+            && self.ws_osd <= 0.0
+            && self.hud_t <= 0.0
+            && self.snap_a.x <= 0.004
+            && !self.toasts.busy()
+            && mouse.y > bar_h() + 6.0
+            && prev_my > bar_h() + 6.0
+            && (self.dock.busy() || in_dock)
+            && !self.dock.popup_open()
+            && (self.sys.shell.widgets != WidgetStyle::Cards || self.dock.cards_box.y1 <= dock_band_y)
+            && !self.windows.iter().any(|w| {
+                if (w.minimized && w.min.x > 0.995) || (w.closing && w.open.x < 0.01) || !(w.ws == STICKY || w.ws as usize == self.ws_cur) {
+                    return false;
+                }
+                if !w.snap_ok || w.snap_box.1 + w.snap_box.3 > dock_band_y { return true; }
+                !w.open.settled() || !w.min.settled() || !w.zoom.settled() || !w.glide.settled() || !w.focus.settled()
+                    || !w.light_hover.settled() || w.closing || w.minimized || w.remote_dirty || w.anims.animating()
+                    || w.was_hot || top_hit == Some(w.id) || (w.kind == AppKind::Settings && self.sys.settings_request_pending())
+            });
+        if can_dock_only {
+            let old_cbox = self.cursor_box;
+            self.screen.copy_region(&self.scene, old_cbox);
+            let sw = self.screen.w;
+            let sh = self.screen.h;
+            let dock_off = (dock_band_y * sw) as usize;
+            if self.mem == MemProfile::Low || self.wp.px.len() != self.screen.px.len() {
+                self.screen.px[dock_off..].fill(0x001A_1C23);
+            } else {
+                self.screen.px[dock_off..].copy_from_slice(&self.wp.px[dock_off..]);
+            }
+            let t_b_d = self.now();
+            let mut running: Vec<AppKind> = Vec::new();
+            for w in self.windows.iter() { if !w.closing && !running.contains(&w.kind) { running.push(w.kind); } }
+            let mut recents: Vec<AppKind> = Vec::new();
+            if self.sys.dock_recents {
+                for k in running.iter() { if !self.dock.is_pinned(*k) && *k != AppKind::About { recents.push(*k); } }
+                let mut cand: Vec<(i64, AppKind)> = Vec::new();
+                for a in self.sys.reg.apps.iter() { if let Some(k) = a.kind { if a.last_used > 0 && !self.dock.is_pinned(k) && !recents.contains(&k) && k != AppKind::About { cand.push((a.last_used, k)); } } }
+                cand.sort_by(|a, b| b.0.cmp(&a.0));
+                for (_, k) in cand { if recents.len() >= 3 { break; } recents.push(k); }
+                recents.truncate(4);
+            }
+            let th_d = self.th;
+            let mut io_d = Io { dt, time: self.time, mouse, down: inp.left, wheel: wheel_g, hot: true, ..Io::default() };
+            let mut cur_d = CursorShape::Arrow;
+            let mut over_d = false;
+            let clock_fn_d = self.clock;
+            let td0 = clock_fn_d.map(|f| f()).unwrap_or(0.0);
+            {
+                let this = &mut *self;
+                let mut cx = Ctx { cv: &mut this.screen, fonts: &mut this.fonts, scratch: &mut this.scratch, th: &th_d, io: &io_d, anims: &mut this.anims, sys: &mut this.sys, cmds: &mut this.cmds,
+                    bounds: screen_r, cursor: &mut cur_d, over_widget: &mut over_d };
+                cx.cv.push_clip_i(IRect::new(0, dock_band_y, sw, sh));
+                if !this.dock.try_idle_blit(cx.cv, inp.mouse, false, true, &running, &recents, cx.sys, this.dark.x, screen_r) {
+                    this.dock.update_draw(&mut cx, &running, &recents, screen_r, true);
+                    this.dock.finish_idle_cache(cx.cv, inp.mouse, false, true, &running, &recents, cx.sys, this.dark.x, screen_r);
+                }
+                cx.cv.pop_clip();
+            }
+            let td1 = clock_fn_d.map(|f| f()).unwrap_or(0.0);
+            let _ = &mut io_d;
+            self.process_cmds();
+            let t_e_d = self.now();
+            self.prof = [t_b_d - t_a, 0.0, t_e_d - t_b_d, 0.0, td1 - td0, 0.0, 0.0, 0.0];
+            self.scene.px[dock_off..].copy_from_slice(&self.screen.px[dock_off..]);
+            self.scene_valid = true;
+            self.stats_full += 1;
+            self.cursor_shape = CursorShape::Arrow;
+            draw_cursor(&mut self.screen, mouse.x, mouse.y, self.cursor_shape, self.cur_scale.x);
+            let cs_i = (44.0 * self.cur_scale.x) as i32;
+            let (cx_i, cy_i) = (round(mouse.x) as i32, round(mouse.y) as i32);
+            self.cursor_box = IRect::new(cx_i - 8, cy_i - 8, cx_i + cs_i, cy_i + cs_i).intersect(&self.screen.bounds());
+            let mut y0 = dock_band_y.min(self.cursor_box.y0);
+            if !old_cbox.is_empty() { y0 = y0.min(old_cbox.y0); }
+            self.dirty_y_hint = Some((y0, sh));
+            self.desktop_cursor_cached = true;
+            return;
+        }
         // ─── draw: wallpaper ───
         {
             let scr = &mut self.screen;
-            scr.px.copy_from_slice(&self.wp.px);
-            if let Some(prev) = &self.wp_prev {
-                let f = self.wp_fade.x.clamp(0.0, 1.0);
-                if f < 0.999 {
-                    let a = ((1.0 - f) * 256.0) as u32;
-                    for (d, s) in scr.px.iter_mut().zip(prev.px.iter()) { *d = mix_pix(*d, *s, a); }
+            if self.mem == MemProfile::Low {
+                for px in scr.px.iter_mut() {
+                    *px = 0x001A_1C23;
                 }
+            } else {
+                scr.px.copy_from_slice(&self.wp.px);
+                if let Some(prev) = &self.wp_prev {
+                    let f = self.wp_fade.x.clamp(0.0, 1.0);
+                    if f < 0.999 {
+                        let a = ((1.0 - f) * 256.0) as u32;
+                        for (d, s) in scr.px.iter_mut().zip(prev.px.iter()) { *d = mix_pix(*d, *s, a); }
+                    }
+                }
+                if self.wp_fade.x > 0.999 { self.wp_prev = None; }
             }
-            if self.wp_fade.x > 0.999 { self.wp_prev = None; }
         }
 
         let t_b = self.now();
@@ -1505,7 +2436,59 @@ impl Desktop {
             let mut cur_ = CursorShape::Arrow; let mut over_ = false;
             let mut cx = Ctx { cv: &mut this.screen, fonts: &mut this.fonts, scratch: &mut this.scratch, th: &th_, io: &cio, anims: &mut this.anims, sys: &mut this.sys, cmds: &mut this.cmds,
                 bounds: screen_r, cursor: &mut cur_, over_widget: &mut over_ };
-            this.cards.update_draw(&mut cx, screen_r, hot);
+            {
+                let mx = round(inp.mouse.x) as i32;
+                let my = round(inp.mouse.y) as i32;
+                let cb = this.dock.cards_box;
+                let in_cards = !cb.is_empty() && mx >= cb.x0 && mx < cb.x1 && my >= cb.y0 && my < cb.y1;
+                let drag_busy = !matches!(this.drag, Drag::None);
+                let cards_hot = hot && !drag_busy && (cx.sys.wid.edit || (in_cards && (inp.left || inp.right)));
+                let minute = (cx.sys.unix_secs + (cx.sys.clock.tz_offset_min as i64) * 60).div_euclid(60);
+                let mut csig = (screen_r.w as u64) << 32 | (screen_r.h as u64);
+                csig ^= (this.wp_idx as u64) << 48 ^ ((th.dark_t.to_bits() as u64) << 1) ^ ((this.dark.x.to_bits() as u64) << 17);
+                csig = csig.wrapping_mul(0xBF58_476D_1CE4_E5B9) ^ (minute as u64);
+                csig = csig.wrapping_mul(131) ^ (cx.sys.wid.cards.len() as u64 + 1);
+                if !cards_hot && this.wp_fade.settled() && this.dock.cards_sig == csig {
+                    if this.dock.cards_cache.w > 1 && !cb.is_empty() {
+                        cx.cv.blit_opaque(&this.dock.cards_cache, cb.x0, cb.y0);
+                    }
+                } else {
+                    this.cards.update_draw(&mut cx, screen_r, hot);
+                    if !cards_hot && this.wp_fade.settled() {
+                        let (cw, ch) = (cx.cv.w, cx.cv.h);
+                        let wp_match = this.wp.px.len() == cx.cv.px.len();
+                        let (mut x0, mut y0, mut x1, mut y1) = (cw, ch, 0i32, 0i32);
+                        let mut y = 0i32;
+                        while y < ch {
+                            let row = (y * cw) as usize;
+                            let mut x = 0i32;
+                            while x < cw {
+                                let idx = row + x as usize;
+                                let bg_px = if wp_match { this.wp.px[idx] } else { 0x001A_1C23 };
+                                if cx.cv.px[idx] != bg_px {
+                                    if x < x0 { x0 = x; }
+                                    if x > x1 { x1 = x; }
+                                    if y < y0 { y0 = y; }
+                                    if y > y1 { y1 = y; }
+                                }
+                                x += 4;
+                            }
+                            y += 4;
+                        }
+                        if x1 >= x0 && y1 >= y0 {
+                            let bx = IRect::new((x0 - 12).max(0), (y0 - 12).max(0), (x1 + 16).min(cw), (y1 + 16).min(ch));
+                            cx.cv.capture_region(&mut this.dock.cards_cache, bx);
+                            this.dock.cards_box = bx;
+                        } else {
+                            this.dock.cards_cache.resize(1, 1);
+                            this.dock.cards_box = IRect::new(0, 0, 0, 0);
+                        }
+                        this.dock.cards_sig = csig;
+                    } else {
+                        this.dock.cards_sig = 0;
+                    }
+                }
+            }
         } else { self.cards = DeskCards::new(); }
         let n = self.windows.len();
         // invalidate the per-window composite caches when anything *under* all windows changed
@@ -1519,7 +2502,7 @@ impl Desktop {
             self.last_clock_min_dirty = false; self.state_dirty = false; self.dark_seen = self.dark.x;
         }
         let mut chain = self.base_chain;
-        let hot_active = ptr_moved || inp.left || inp.right || released || inp.wheel.x != 0.0 || inp.wheel.y != 0.0 || !keys.is_empty() || self.owed_frames > 0;
+        let hot_active = ptr_moved || inp.left || inp.right || released || inp.wheel.x != 0.0 || inp.wheel.y != 0.0 || self.owed_frames > 0;
         let blink_phase = (self.time * 10.0) as u64;
         self.wid_seen = self.sys.wid.live_sig();
         let mut want_cursor: Option<CursorShape> = None;
@@ -1529,6 +2512,36 @@ impl Desktop {
         let mut min_req: Option<usize> = None;
         let cur_ws = self.ws_cur;
         let ws_moving = !self.ws_pos.settled();
+        let drag_capture_id: Option<u32> = match self.drag {
+            Drag::Move { id, .. }
+                if base_static
+                    && self.drag_bg_id != id
+                    && !self.lock.visible()
+                    && !blocked_vis
+                    && !overlay_open
+                    && !self.nc.visible()
+                    && !in_fly
+                    && !ws_moving
+                    && self.ws_osd <= 0.0
+                    && self.hud_t <= 0.0
+                    && !self.toasts.busy()
+                    && self.snap_a.x <= 0.004
+                    && self.snap_tgt.is_none()
+                    && !self.dock.busy()
+                    && !self.dock.popup_open() =>
+            {
+                if let Some(wi) = self.windows.iter().position(|w| w.id == id) {
+                    let is_top = self.windows.iter().enumerate().skip(wi + 1).all(|(_, ow)| {
+                        ow.closing || ow.minimized || !(ow.ws == STICKY || ow.ws as usize == cur_ws)
+                    });
+                    let w = &self.windows[wi];
+                    if is_top && w.layer_ok && !w.closing && !w.minimized && w.open.settled() && w.min.settled() && w.zoom.settled() && w.focus.settled() {
+                        Some(id)
+                    } else { None }
+                } else { None }
+            }
+            _ => None,
+        };
         let caption_style = self.sys.shell.caption;
         let (corner, max_edge) = (self.sys.shell.corner, self.sys.shell.max_edge);
         let (shadow_k, dim_k) = (self.sys.wm.shadow / 0.6, self.sys.wm.dim_inactive / 0.4);
@@ -1548,20 +2561,47 @@ impl Desktop {
             w.layer.resize(lw.max(1), lh.max(1)); w.layer.shrink_slack();
             let (rx, ry) = (round(rect.x) as i32, round(rect.y) as i32);
             let hot = top_hit == Some(w.id) && !swallow && !matches!(this.drag, Drag::Resize { .. });
+            // ── forward keyboard to focused .kapp cell BEFORE snapshot reuse check ──
+            if let Some(slot_idx) = w.remote.slot_idx {
+                if is_focus && !spot_vis && this.sys.sys_perm_modal.is_none() && this.sys.share_picker_modal.is_none() && !keys.is_empty() {
+                    let bdg = w.remote.badge;
+                    for kev in keys.iter() {
+                        if kev.ctrl && kev.key == Key::Char && (kev.ch == 'v' || kev.ch == 'V') {
+                            this.lock.events.push(UiEvent::AppPasteRequested { badge: bdg, slot_idx });
+                        } else {
+                            let kc = match kev.key {
+                                Key::Backspace => 8,
+                                Key::Tab => 9,
+                                Key::Enter => 13,
+                                Key::Escape => 27,
+                                Key::Space => 32,
+                                Key::Up => 0x100,
+                                Key::Down => 0x101,
+                                Key::Left => 0x102,
+                                Key::Right => 0x103,
+                                _ => 0,
+                            };
+                            let uch = if kev.key == Key::Space { ' ' as u32 } else { kev.ch as u32 };
+                            this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 5, x: 0, y: 0, key_code: kc, ch: uch });
+                        }
+                    }
+                }
+            }
             // ── cache: reuse last frame's finished composite if nothing it depends on changed ──
             let mut fast_recomp = false;
             {
                 let snapless = this.mem == MemProfile::Low;
+                let key_invalidates = w.remote.slot_idx.is_none() && !keys.is_empty();
                 let other_dirty = w.in_chain != chain || w.cache_rect != (rx, ry, lw, lh) || (hot && hot_active) || w.was_hot != hot || w.light_down.is_some()
-                    || (is_focus && (!keys.is_empty() || (w.blinks && w.cache_blink != blink_phase))) || w.cache_spot != spot_vis
+                    || (is_focus && (key_invalidates || (w.blinks && w.cache_blink != blink_phase))) || w.cache_spot != spot_vis
                     || !w.open.settled() || !w.min.settled() || !w.zoom.settled() || !w.glide.settled() || !w.focus.settled() || !w.light_hover.settled() || w.closing || w.minimized
-                    || w.anims.animating() || w.app.animating() || this.windows_force_dirty || this.cfg_dirty || (w.kind == AppKind::Settings && this.sys.settings_request_pending());
+                    || w.anims.animating() || w.remote_dirty || this.windows_force_dirty || this.cfg_dirty || (w.kind == AppKind::Settings && this.sys.settings_request_pending());
                 let dirty = !w.snap_ok || other_dirty;
                 // Low profile keeps no composite snapshot: a window whose inputs are all unchanged is re-composited from its retained layer (no app redraw)
                 fast_recomp = snapless && !other_dirty && w.layer_ok && w.layer_dims == (lw, lh) && w.layer_draws >= 1;
                 if dirty {
                     let r = [!w.snap_ok, w.in_chain != chain, w.cache_rect != (rx, ry, lw, lh), hot, w.was_hot != hot, w.light_down.is_some(), is_focus && !keys.is_empty(), is_focus && w.cache_blink != blink_phase, w.cache_spot != spot_vis,
-                        !w.open.settled(), !w.min.settled(), !w.zoom.settled(), !w.focus.settled(), !w.light_hover.settled(), w.closing || w.minimized, w.anims.animating(), w.app.animating()];
+                        !w.open.settled(), !w.min.settled(), !w.zoom.settled(), !w.focus.settled(), !w.light_hover.settled(), w.closing || w.minimized, w.anims.animating(), w.remote_dirty];
                     for (k, v) in r.iter().enumerate() { if *v { this.dbg_reasons[k] += 1; } }
                 }
                 if !dirty {
@@ -1585,9 +2625,11 @@ impl Desktop {
             w.was_hot = hot;
             // while the window is animating in/out (or only its inactive veil is fading) its content is static: reuse the last drawn layer
             let animating_fx = ((w.open.x - 1.0).abs() > 0.002 || w.min.x > 0.002) && w.zoom.settled();
-            let content_clean = w.layer_ok && w.layer_dims == (lw, lh) && w.layer_draws >= 3 && p_rect == (rx, ry, lw, lh) && !hot && !p_hot && w.light_down.is_none()
-                && !(is_focus && (!keys.is_empty() || (w.blinks && p_blink != blink_phase))) && p_spot == spot_vis && !anims_busy && !w.app.animating();
-            let reuse = fast_recomp || (content_clean && (animating_fx || (p_in == chain && !w.focus.settled())));
+            let dragging_this = matches!(this.drag, Drag::Move { id, .. } if id == w.id);
+            let content_clean = w.layer_ok && w.layer_dims == (lw, lh) && w.layer_draws >= 3
+                && (dragging_this || (p_rect == (rx, ry, lw, lh) && !hot && !p_hot && w.light_down.is_none()))
+                && !(is_focus && (!keys.is_empty() || (w.blinks && p_blink != blink_phase))) && p_spot == spot_vis && !anims_busy && !w.remote_dirty;
+            let reuse = fast_recomp || (content_clean && (dragging_this || animating_fx || (p_in == chain && !w.focus.settled())));
             // the app is not redrawn this frame (Low profile re-composites from the retained layer): keep the cursor shape it chose last time
             if reuse && hot { want_cursor = Some(w.last_cursor); }
             if !reuse { w.in_chain = chain; w.cache_blink = blink_phase; w.cache_spot = spot_vis; w.cache_rect = (rx, ry, lw, lh); }
@@ -1614,10 +2656,24 @@ impl Desktop {
                 let mut cx = Ctx { cv: &mut w.layer, fonts: &mut this.fonts, scratch: &mut this.scratch, th: &th, io: &io, anims: &mut w.anims, sys: &mut this.sys, cmds: &mut this.cmds,
                     bounds: Rect::new(0.0, 0.0, lw as f32, lh as f32), cursor: &mut cursor, over_widget: &mut over_widget };
                 let area = Rect::new(0.0, 0.0, lw as f32, lh as f32);
-                w.app.draw(&mut cx, area);
+                draw_remote_window(&mut cx, &w.remote, area);
+                w.remote_dirty = false;
                 w.blinks = cx.sys.blink_req;
                 // ── window controls (style from Settings → Desktop Style) ──
                 if let Some(idx) = draw_caption(&mut cx, caption_style, lw as f32, w.zoomed, hot, &mut w.light_down) { match idx { 0 => close_req = Some(i), 1 => min_req = Some(i), _ => zoom_req = Some(w.id) } }
+            }
+            // Forward pointer clicks ONLY to this hot sandboxed `.kapp` slot (keys forwarded above).
+            if let Some(slot_idx) = w.remote.slot_idx {
+                let bdg = w.remote.badge;
+                if io.hot && io.mouse.y >= WIN_TITLE_H {
+                    let cx_px = io.mouse.x as i32;
+                    let cy_px = (io.mouse.y - WIN_TITLE_H) as i32;
+                    if io.pressed {
+                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                    } else if io.released {
+                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 3, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                    }
+                }
             }
             if hot { want_cursor = Some(cursor); w.last_cursor = cursor; }
             // titlebar drag / double-click zoom
@@ -1640,15 +2696,42 @@ impl Desktop {
             } else if (o - 1.0).abs() > 0.002 {
                 let s = 0.86 + 0.14 * o;
                 let dr = Rect::new(rect.cx() - rect.w * s * 0.5, rect.cy() - rect.h * s * 0.5 + (1.0 - o.min(1.0)) * 10.0, rect.w * s, rect.h * s);
-                scr.shadow_rrect(dr.offset(0.0, 14.0), wr, 34.0, th.shadow(0.30 * fa * shadow_k), true);
-                scr.blit_scaled(&w.layer, dr, wr * s, fa);
+                scr.fill_rrect(dr.offset(0.0, 6.0).inset(-4.0), wr + 4.0, th.shadow(0.14 * fa * shadow_k));
+                scr.blit_scaled_fast(&w.layer, dr, wr * s, fa);
                 scr.stroke_rrect(dr, wr * s, 1.0, th.pick(Color::rgba(0, 0, 0, 50), Color::rgba(255, 255, 255, 36)).fade(fa));
             } else {
                 let full = Rect::new(rx as f32, ry as f32, lw as f32, lh as f32);
-                scr.shadow_rrect(full.offset(0.0, 8.0 + 8.0 * focus_t), wr, 20.0 + 18.0 * focus_t, th.shadow((0.12 + 0.20 * focus_t) * shadow_k), true);
-                scr.shadow_rrect(full.offset(0.0, 1.5), wr, 3.0, th.shadow(0.12 * shadow_k.min(1.0)), true);
+                let fbucket = if focus_t >= 0.99 { 2u64 } else if focus_t <= 0.01 { 0u64 } else { 1u64 };
+                let skey = ((lw as u64) << 40) | ((lh as u64) << 20) | ((round(wr * 10.0) as u64) << 4) | ((dragging_this as u64) << 3) | fbucket;
+                let blur_a = if dragging_this { 8.0 } else if fbucket == 2 { 38.0 } else if fbucket == 1 { 29.0 } else { 20.0 };
+                if w.shadow_key != skey || w.shadow_a.is_none() || w.shadow_b.is_none() {
+                    w.shadow_a = Some(crate::gfx::ShadowStamp::build(lw as f32, lh as f32, wr, blur_a));
+                    w.shadow_b = Some(crate::gfx::ShadowStamp::build(lw as f32, lh as f32, wr, 3.0));
+                    w.shadow_key = skey;
+                }
+                if drag_capture_id == Some(w.id) {
+                    if fast_recomp { chain = w.out_chain; } else { chain = { this.chain_ctr += 1; this.chain_ctr }; w.out_chain = chain; }
+                    continue;
+                }
+                if let Some(st) = w.shadow_a.as_ref() {
+                    st.apply(scr, rx, ry + round(8.0 + 8.0 * focus_t) as i32, th.shadow((0.12 + 0.20 * focus_t) * shadow_k), true);
+                }
+                if !dragging_this {
+                    if let Some(st) = w.shadow_b.as_ref() {
+                        st.apply(scr, rx, ry + 2, th.shadow(0.12 * shadow_k.min(1.0)), true);
+                    }
+                }
                 scr.blit_rounded_dim(&w.layer, rx, ry, wr, 255, veil_dim);
-                scr.stroke_rrect(full, wr, 1.0, th.pick(Color::rgba(0, 0, 0, 56), Color::rgba(0, 0, 0, 120)));
+                if dragging_this {
+                    let bcol = th.pick(Color::rgba(0, 0, 0, 56), Color::rgba(0, 0, 0, 120));
+                    let ri = round(wr) as i32;
+                    if lw > 2 * ri {
+                        scr.fill_rect(Rect::new((rx + ri) as f32, ry as f32, (lw - 2 * ri) as f32, 1.0), Paint::Solid(bcol));
+                        scr.fill_rect(Rect::new((rx + ri) as f32, (ry + lh - 1) as f32, (lw - 2 * ri) as f32, 1.0), Paint::Solid(bcol));
+                    }
+                } else {
+                    scr.stroke_rrect(full, wr, 1.0, th.pick(Color::rgba(0, 0, 0, 56), Color::rgba(0, 0, 0, 120)));
+                }
                 // snapshot the finished composite (window + shadow over everything below) for reuse
                 if this.mem != MemProfile::Low && w.open.settled() && w.min.settled() && w.focus.settled() && !w.closing {
                     let m = 64;
@@ -1684,6 +2767,8 @@ impl Desktop {
         if let Some(c) = want_cursor { if edge == 0 && matches!(self.drag, Drag::None) { next_cursor = c; } }
 
         let t_c = self.now();
+        let clock_fn = self.clock;
+        let (mut prof_dock, mut prof_bar) = (0.0f32, 0.0f32);
         // ─── shell layers ───
         let menus = self.menus();
         let mut running: Vec<AppKind> = Vec::new();
@@ -1751,12 +2836,45 @@ impl Desktop {
             {
                 let mut cx = Ctx { cv: &mut this.screen, fonts: &mut this.fonts, scratch: &mut this.scratch, th: &th, io: &io, anims: &mut this.anims, sys: &mut this.sys, cmds: &mut this.cmds,
                     bounds: screen_r, cursor: &mut cursor, over_widget: &mut over };
-                this.dock.update_draw(&mut cx, &running, &recents, screen_r, dock_hot && !interacting);
+                let drag_busy = !matches!(this.drag, Drag::None);
+                let dock_press = !drag_busy && (pressed || inp.left || inp.right);
+                let td0 = clock_fn.map(|f| f()).unwrap_or(0.0);
+                if !this.dock.try_idle_blit(cx.cv, inp.mouse, dock_press, dock_hot && !interacting, &running, &recents, cx.sys, this.dark.x, screen_r) {
+                    this.dock.update_draw(&mut cx, &running, &recents, screen_r, dock_hot && !interacting);
+                    this.dock.finish_idle_cache(cx.cv, inp.mouse, dock_press, dock_hot && !interacting, &running, &recents, cx.sys, this.dark.x, screen_r);
+                }
+                prof_dock = clock_fn.map(|f| f()).unwrap_or(0.0) - td0;
             }
             {
                 let mut cx = Ctx { cv: &mut this.screen, fonts: &mut this.fonts, scratch: &mut this.scratch, th: &th, io: &io, anims: &mut this.anims, sys: &mut this.sys, cmds: &mut this.cmds,
                     bounds: screen_r, cursor: &mut cursor, over_widget: &mut over };
+                let tb0 = clock_fn.map(|f| f()).unwrap_or(0.0);
                 bar_event = this.bar.update_draw(&mut cx, screen_r, &menus, !blocked_vis && !interacting);
+                prof_bar = clock_fn.map(|f| f()).unwrap_or(0.0) - tb0;
+            }
+            if let Some(cid) = drag_capture_id {
+                let mut bg = Canvas::new(this.screen.w, this.screen.h);
+                bg.px.copy_from_slice(&this.screen.px);
+                this.drag_bg = Some(bg);
+                this.drag_bg_id = cid;
+                if let Some(w) = this.windows.iter_mut().find(|w| w.id == cid) {
+                    let rect = w.rect(max_r);
+                    let (lw, lh) = (round(rect.w) as i32, round(rect.h) as i32);
+                    let (rx, ry) = (round(rect.x) as i32, round(rect.y) as i32);
+                    let wr = if max_edge { corner * (1.0 - w.zoom.x.clamp(0.0, 1.0)) } else { corner };
+                    let focus_t = w.focus.x.clamp(0.0, 1.0);
+                    if let Some(st) = w.shadow_a.as_ref() {
+                        st.apply(&mut this.screen, rx, ry + round(8.0 + 8.0 * focus_t) as i32, th.shadow((0.12 + 0.20 * focus_t) * shadow_k), true);
+                    }
+                    this.screen.blit_rounded_dim(&w.layer, rx, ry, wr, 255, 0);
+                    let bcol = th.pick(Color::rgba(0, 0, 0, 56), Color::rgba(0, 0, 0, 120));
+                    let ri = round(wr) as i32;
+                    if lw > 2 * ri {
+                        this.screen.fill_rect(Rect::new((rx + ri) as f32, ry as f32, (lw - 2 * ri) as f32, 1.0), Paint::Solid(bcol));
+                        this.screen.fill_rect(Rect::new((rx + ri) as f32, (ry + lh - 1) as f32, (lw - 2 * ri) as f32, 1.0), Paint::Solid(bcol));
+                    }
+                    this.drag_box = IRect::new(rx - 16, ry - 16, rx + lw + 16, ry + lh + 32).intersect(&this.screen.bounds());
+                }
             }
             {
                 let mut cio = io.clone(); cio.hot = !blocked_vis;
@@ -1832,6 +2950,62 @@ impl Desktop {
                     bounds: screen_r, cursor: &mut cursor, over_widget: &mut over };
                 this.toasts.update_draw(&mut cx, screen_r);
             }
+            if this.sys.dev_mode {
+                let bw = 360.0;
+                let br = Rect::new(screen_r.cx() - bw * 0.5, bar_h() + 4.0, bw, 22.0);
+                this.screen.fill_rrect(br, 11.0, Color::hex(0xD97706).fade(0.92));
+                this.fonts.draw_in(&mut this.screen, br, "DEVELOPER MODE — UNSIGNED APPS PERMITTED", 11.0, Weight::Bold, Color::WHITE, Align::Center);
+            }
+            if let Some((p_badge, perm_id, app_label)) = this.sys.sys_perm_modal.clone() {
+                let mw = 380.0; let mh = 156.0;
+                let mr = Rect::new(screen_r.cx() - mw * 0.5, screen_r.cy() - mh * 0.5, mw, mh);
+                this.screen.fill_rect(screen_r, Color::rgba(0, 0, 0, 120));
+                this.screen.fill_rrect(mr, 16.0, Color::rgb(30, 41, 59));
+                this.screen.stroke_rrect(mr, 16.0, 1.5, Color::hex(0x38BDF8));
+                this.fonts.draw_in(&mut this.screen, Rect::new(mr.x + 20.0, mr.y + 18.0, mw - 40.0, 26.0), "Permission Request (seL4 RefMon)", 14.5, Weight::Bold, Color::WHITE, Align::Left);
+                let p_name = match perm_id { 1 => "KashFS Own Zone", 2 => "Network Host (gateway-pd)", 3 => "USB Mass Storage", 4 => "Camera", 5 => "Microphone", 6 => "Storage Picker", _ => "Device" };
+                let body = format!("\"{}\" requests \"{}\" access.", app_label, p_name);
+                this.fonts.draw_in(&mut this.screen, Rect::new(mr.x + 20.0, mr.y + 52.0, mw - 40.0, 36.0), &body, 12.5, Weight::Medium, Color::rgba(226, 232, 240, 230), Align::Left);
+                let deny_r = Rect::new(mr.x + 24.0, mr.bottom() - 48.0, 150.0, 32.0);
+                let allow_r = Rect::new(mr.right() - 174.0, mr.bottom() - 48.0, 150.0, 32.0);
+                this.screen.fill_rrect(deny_r, 8.0, Color::rgb(71, 85, 105));
+                this.fonts.draw_in(&mut this.screen, deny_r, "Deny", 13.0, Weight::Semibold, Color::WHITE, Align::Center);
+                this.screen.fill_rrect(allow_r, 8.0, Color::hex(0x2563EB));
+                this.fonts.draw_in(&mut this.screen, allow_r, "Allow", 13.0, Weight::Semibold, Color::WHITE, Align::Center);
+                if released {
+                    if allow_r.contains(mouse.x, mouse.y) {
+                        this.sys.sys_perm_modal = None;
+                        this.lock.events.push(UiEvent::AppPermDecision { badge: p_badge, perm_id, allow: true });
+                    } else if deny_r.contains(mouse.x, mouse.y) {
+                        this.sys.sys_perm_modal = None;
+                        this.lock.events.push(UiEvent::AppPermDecision { badge: p_badge, perm_id, allow: false });
+                    }
+                }
+            } else if let Some((s_badge, slot_id)) = this.sys.share_picker_modal {
+                let mw = 400.0; let mh = 178.0;
+                let mr = Rect::new(screen_r.cx() - mw * 0.5, screen_r.cy() - mh * 0.5, mw, mh);
+                this.screen.fill_rect(screen_r, Color::rgba(0, 0, 0, 120));
+                this.screen.fill_rrect(mr, 16.0, Color::rgb(30, 41, 59));
+                this.screen.stroke_rrect(mr, 16.0, 1.5, Color::hex(0x30D158));
+                this.fonts.draw_in(&mut this.screen, Rect::new(mr.x + 20.0, mr.y + 16.0, mw - 40.0, 26.0), "System Share Sheet (refmon cross-zone copy)", 14.0, Weight::Bold, Color::WHITE, Align::Left);
+                this.fonts.draw_in(&mut this.screen, Rect::new(mr.x + 20.0, mr.y + 46.0, mw - 40.0, 24.0), "Choose destination encrypted zone:", 12.5, Weight::Medium, Color::rgba(203, 213, 225, 220), Align::Left);
+                let targets = [(11usize, "Files (/personal)"), (15usize, "Notes (/notes)"), (17usize, "Photos (/photos)")];
+                for (idx, (db, lbl)) in targets.iter().enumerate() {
+                    let br = Rect::new(mr.x + 20.0 + idx as f32 * 122.0, mr.y + 82.0, 114.0, 34.0);
+                    this.screen.fill_rrect(br, 8.0, Color::hex(0x0A84FF));
+                    this.fonts.draw_in(&mut this.screen, br, lbl, 11.5, Weight::Semibold, Color::WHITE, Align::Center);
+                    if released && br.contains(mouse.x, mouse.y) {
+                        this.sys.share_picker_modal = None;
+                        this.lock.events.push(UiEvent::AppShareDecision { src_badge: s_badge, dst_badge: *db, slot: slot_id });
+                    }
+                }
+                let can_r = Rect::new(mr.cx() - 60.0, mr.bottom() - 42.0, 120.0, 28.0);
+                this.screen.fill_rrect(can_r, 8.0, Color::rgb(71, 85, 105));
+                this.fonts.draw_in(&mut this.screen, can_r, "Cancel", 12.0, Weight::Medium, Color::WHITE, Align::Center);
+                if released && can_r.contains(mouse.x, mouse.y) {
+                    this.sys.share_picker_modal = None;
+                }
+            }
         }
         if let Some(a) = mc_act {
             match a {
@@ -1854,6 +3028,12 @@ impl Desktop {
         }
         if let Some((id, rect)) = assist_pick { self.snap_window_rect(id, rect); }
         if let Some((id, tag)) = ctx_act { self.run_window_tag(id, tag); }
+        // Retain clean pre-OSD / pre-lock desktop scene for ws_osd_only & unlock_only fast paths
+        if self.mem != MemProfile::Low && matches!(self.drag, Drag::None) && self.boot >= 1.8 && self.power.x <= 0.003 && self.sys.brightness >= 0.995 && !self.sys.night_shift {
+            if self.scene.w != self.screen.w || self.scene.h != self.screen.h { self.scene.resize(self.screen.w, self.screen.h); }
+            self.scene.px.copy_from_slice(&self.screen.px);
+            self.scene_valid = true;
+        }
         self.draw_ws_osd(screen_r, &th);
         self.draw_hud(screen_r, &th);
         match bar_event {
@@ -1862,7 +3042,6 @@ impl Desktop {
                 Action::ToggleDark => { self.sys.appearance = if self.th.is_dark() { Appearance::Light } else { Appearance::Dark }; }
                 Action::AppCmd(name) => {
                     if name == "__new" { if let Some(i) = self.focused_idx() { let k = self.windows[i].kind; if k == AppKind::Files || k == AppKind::Browser { self.spawn(k, None); } } }
-                    else if let Some(i) = self.focused_idx() { self.windows[i].app.command(name); }
                 }
                 Action::None => {}
             },
@@ -1895,7 +3074,8 @@ impl Desktop {
             let c = screen_r.center();
             let pop = ease_out_cubic((self.boot / 0.6).min(1.0));
             let sz = 84.0 * (0.8 + 0.2 * pop);
-            { let dest = Rect::new(c.x - sz * 0.5, c.y - sz * 0.5 - 18.0, sz, sz); self.fonts.icons.draw(&mut self.screen, 900, dest, boot_alpha * pop, &|cv, rr| draw_kash_mark(cv, rr, Color::WHITE, Some(Color::hex(0x7BE3FF)))); }
+            let dest = Rect::new(c.x - sz * 0.5, c.y - sz * 0.5 - 18.0, sz, sz);
+            crate::icons::draw_kash_aperture_anim(&mut self.screen, dest, boot_alpha * pop, 0.0, 1.0, 1.0, 1.0, 1.0, None);
             let bw = 180.0; let prog = (self.boot / 1.0).min(1.0);
             self.screen.fill_rrect(Rect::new(c.x - bw * 0.5, c.y + 52.0, bw, 4.0), 2.0, Color::rgba(255, 255, 255, (50.0 * boot_alpha) as u8));
             self.screen.fill_rrect(Rect::new(c.x - bw * 0.5, c.y + 52.0, bw * prog, 4.0), 2.0, Color::rgba(255, 255, 255, (230.0 * boot_alpha) as u8));
@@ -1905,24 +3085,37 @@ impl Desktop {
             self.screen.fill_rect(screen_r, Color::rgba(0, 0, 0, a));
             let c = screen_r.center();
             let s = self.power.x.clamp(0.0, 1.0);
-            { let dest = Rect::new(c.x - 36.0, c.y - 36.0, 72.0, 72.0); self.fonts.icons.draw(&mut self.screen, 900, dest, s, &|cv, rr| draw_kash_mark(cv, rr, Color::WHITE, Some(Color::hex(0x7BE3FF)))); }
+            let dest = Rect::new(c.x - 36.0, c.y - 36.0, 72.0, 72.0);
+            crate::icons::draw_kash_aperture_anim(&mut self.screen, dest, s, 0.0, 1.0, 1.0, 1.0, 1.0, None);
             self.fonts.draw_in(&mut self.screen, Rect::new(c.x - 200.0, c.y + 50.0, 400.0, 24.0), "Shutting down…", 14.0, Weight::Medium, Color::rgba(255, 255, 255, (200.0 * s) as u8), Align::Center);
         }
         let t_e = self.now();
-        self.prof = [t_b - t_a, t_c - t_b, t_d - t_c, t_e - t_d, 0.0, 0.0, 0.0, 0.0];
+        self.prof = [t_b - t_a, t_c - t_b, t_d - t_c, t_e - t_d, prof_dock, prof_bar, 0.0, 0.0];
         // ─── retain the finished scene (everything except the cursor sprite) ───
-        if boot_alpha <= 0.0 && self.power.x <= 0.003 && !self.lock.visible() {
-            if self.scene.w != self.screen.w || self.scene.h != self.screen.h { self.scene.resize(self.screen.w, self.screen.h); }
-            self.scene.px.copy_from_slice(&self.screen.px);
-            self.scene_valid = true;
-        } else { self.scene_valid = false; }
+        if self.mem != MemProfile::Low && matches!(self.drag, Drag::None) && boot_alpha <= 0.0 && self.power.x <= 0.003 && !self.lock.visible() {
+            if self.ws_osd <= 0.0 && self.hud_t <= 0.0 && (self.sys.brightness < 0.995 || self.sys.night_shift) {
+                if self.scene.w != self.screen.w || self.scene.h != self.screen.h { self.scene.resize(self.screen.w, self.screen.h); }
+                self.scene.px.copy_from_slice(&self.screen.px);
+                self.scene_valid = true;
+            }
+        } else if !self.lock.visible() {
+            self.scene_valid = false;
+        }
         self.stats_full += 1;
         self.cfg_dirty = false;
+        self.windows_force_dirty = false;
         // ─── cursor (always last, exact position) ───
         self.cursor_shape = next_cursor;
         if boot_alpha < 0.98 {
             draw_cursor(&mut self.screen, mouse.x, mouse.y, self.cursor_shape, self.cur_scale.x);
+            let cs_i = (44.0 * self.cur_scale.x) as i32;
+            let (cx_i, cy_i) = (round(mouse.x) as i32, round(mouse.y) as i32);
+            self.cursor_box = IRect::new(cx_i - 8, cy_i - 8, cx_i + cs_i, cy_i + cs_i).intersect(&self.screen.bounds());
+        } else {
+            self.cursor_box = IRect::new(0, 0, 0, 0);
         }
+        self.lock_scene_valid = false;
+        self.desktop_cursor_cached = self.scene_valid && boot_alpha < 0.98;
         let _ = (&mut self.time, over, cursor);
     }
 }

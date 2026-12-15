@@ -131,7 +131,7 @@ def run_single_session(run_idx):
     # 4. Cold boot unlock time (ms)
     unlock_match = re.search(r'\[bench\] unlock_total_ms=([0-9.]+)', out)
     if not unlock_match:
-        unlock_match = re.search(r'unlock OK -> read /persisted.txt.*took ([0-9.]+) ms', out)
+        unlock_match = re.search(r'unlock OK -> fs\.verify\(\).*took ([0-9.]+) ms', out)
     if not unlock_match:
         print(f"FAILED (missing unlock_total_ms in log)")
         return None
@@ -195,8 +195,9 @@ def main():
     unlock_vals = [r["unlock_ms"] for r in runs]
     frame_vals = [r["frame_ms"] for r in runs]
 
+    all_passed = len(runs) >= RUN_COUNT and all(r["scrub_mb_s"] > 0 for r in runs)
     report = {
-        "status": "REAL-PROVEN",
+        "status": "REAL-PROVEN" if all_passed else "REAL-UNPROVEN",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "benchmark_runs": RUN_COUNT,
         "environment": "QEMU x86_64 TCG (Windows 11 Host, Haswell CPU, 512MB RAM)",

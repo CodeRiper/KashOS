@@ -19,15 +19,18 @@
 //!     `shred_chunk` = erase + sync;
 //!   * the Key Table cache is bounded (`Options::cache_blocks`), so RAM use stays small.
 
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::sync::Arc;
 use alloc::vec::Vec;
 use zeroize::Zeroize;
 
 use crate::blockdev::BlockDev;
 use crate::crypto::{self, KdfParams, Key32, Rng, NONCE, TAG};
-use crate::header;
+use crate::header::{self, DuressMode};
+use crate::merkle;
 use crate::parallel::{Job, Pool, Serial};
+use crate::parity::{self, ParityConfig};
+use crate::scrub::RamScrubber;
 use crate::{Error, Result, BLOCK};
 
 /// A Key Table block is 8 independent 512-byte units, each sealed on its own. A block write that is
@@ -62,7 +65,7 @@ const AAD_CHUNK: &[u8] = b"kashfs/v1/chunk";
 const AAD_KT: &[u8] = b"kashfs/v1/kt";
 const AAD_ROOT: &[u8] = b"kashfs/v1/root";
 
-/// Tuning knobs. None of these are stored on disk.
+/// Tuning knobs. Parity geometry is sealed in the header; runtime knobs are not on disk.
 #[derive(Clone)]
 pub struct Options {
     /// Double encryption: AES-256-CTR inside XChaCha20-Poly1305. Must be the same every time the
@@ -76,6 +79,23 @@ pub struct Options {
     /// disks. On flash (SD, eMMC) the controller remaps writes anyway, so it only costs time and
     /// wear: turn it off there. The key is destroyed either way, and that is what really erases.
     pub overwrite_on_erase: bool,
+    /// Reed-Solomon ciphertext parity configuration (H-1). Default: `Some(ParityConfig::MULTI_EIGHTH)` (1/8 overhead).
+    pub parity: Option<ParityConfig>,
+    /// Verify ciphertext Merkle root on mount and `verify()` (H-3). Default: `true`.
+    pub merkle: bool,
+    /// Random dummy chunks allocated/rewritten per commit to flatten disk usage patterns (H-5).
+    pub padding_chunks: usize,
+    /// Minimum monotonic rollback epoch required on mount (H-4).
+    pub min_rollback_epoch: u64,
+    /// Maximum stripes inspected per `scrub_step` call in RAM (H-2).
+    pub scrub_stripes_per_tick: usize,
+    /// Snapshot full-volume ciphertext leaf hashes on format/mount/commit for background scrubbing.
+    /// Defaults to `true`; real hardware/VM PDs on slow PIO media can disable eager full-disk reads
+    /// and populate lazily on `scrub_background()`.
+    pub eager_scrub_snapshot: bool,
+    /// Parity-encode all unallocated data stripes during `Store::format`. Defaults to `true`.
+    /// Every stripe written after format is always encoded on `sync()` regardless of this setting.
+    pub eager_format_parity: bool,
 }
 
 impl Options {
@@ -85,6 +105,13 @@ impl Options {
             cache_blocks: 1024,
             pool: Arc::new(Serial),
             overwrite_on_erase: true,
+            parity: Some(ParityConfig::MULTI_EIGHTH),
+            merkle: true,
+            padding_chunks: 2,
+            min_rollback_epoch: 0,
+            scrub_stripes_per_tick: 1,
+            eager_scrub_snapshot: true,
+            eager_format_parity: true,
         }
     }
 
@@ -107,6 +134,41 @@ impl Options {
         self.overwrite_on_erase = on;
         self
     }
+
+    pub fn parity(mut self, cfg: Option<ParityConfig>) -> Self {
+        self.parity = cfg;
+        self
+    }
+
+    pub fn merkle(mut self, on: bool) -> Self {
+        self.merkle = on;
+        self
+    }
+
+    pub fn padding_chunks(mut self, count: usize) -> Self {
+        self.padding_chunks = count;
+        self
+    }
+
+    pub fn min_rollback_epoch(mut self, epoch: u64) -> Self {
+        self.min_rollback_epoch = epoch;
+        self
+    }
+
+    pub fn scrub_stripes_per_tick(mut self, n: usize) -> Self {
+        self.scrub_stripes_per_tick = n;
+        self
+    }
+
+    pub fn eager_scrub_snapshot(mut self, on: bool) -> Self {
+        self.eager_scrub_snapshot = on;
+        self
+    }
+
+    pub fn eager_format_parity(mut self, on: bool) -> Self {
+        self.eager_format_parity = on;
+        self
+    }
 }
 
 impl Default for Options {
@@ -120,25 +182,111 @@ impl Default for Options {
 pub struct Layout {
     pub total: u64,
     pub kt_blocks: u64,
+    pub parity_blocks: u64,
     pub chunks: u64,
+    pub parity: Option<ParityConfig>,
 }
 
 impl Layout {
+    /// Legacy layout without parity stripes (`RESERVED + kt_blocks + chunks == total`).
     pub fn for_device(total: u64) -> Result<Self> {
+        Self::for_device_with_parity(total, None)
+    }
+
+    /// Layout with optional Reed-Solomon parity stripes (`RESERVED + kt_blocks + parity_blocks + chunks == total`).
+    pub fn for_device_with_parity(total: u64, requested: Option<ParityConfig>) -> Result<Self> {
         if total < RESERVED + 2 {
             return Err(Error::BadArg);
         }
         let rest = total - RESERVED;
         let kt_blocks = (rest + KT_SLOTS as u64) / (KT_SLOTS as u64 + 1);
-        Ok(Layout { total, kt_blocks, chunks: rest - kt_blocks })
+        let payload = rest - kt_blocks;
+
+        let parity = match requested {
+            Some(cfg) if payload >= (cfg.data_shards + cfg.parity_shards) as u64 => Some(cfg),
+            Some(_)
+                if payload
+                    >= (ParityConfig::EIGHTH.data_shards + ParityConfig::EIGHTH.parity_shards)
+                        as u64 =>
+            {
+                Some(ParityConfig::EIGHTH)
+            }
+            _ => None,
+        };
+
+        let (parity_blocks, chunks) = match parity {
+            None => (0, payload),
+            Some(cfg) => {
+                let k = cfg.data_shards as u64;
+                let p = cfg.parity_shards as u64;
+                let s = k + p;
+                let full = payload / s;
+                let rem = payload % s;
+                if rem == 0 {
+                    (full * p, full * k)
+                } else if rem == 1 {
+                    (full * p + 1, full * k)
+                } else if rem <= p {
+                    // Partial trailing stripe uses at most `rem - 1` data blocks + 1..p parity.
+                    (full * p + 1, full * k + (rem - 1))
+                } else {
+                    ((full + 1) * p, full * k + (rem - p))
+                }
+            }
+        };
+
+        Ok(Layout {
+            total,
+            kt_blocks,
+            parity_blocks,
+            chunks,
+            parity,
+        })
     }
 
-    fn kt_lba(&self, idx: u64) -> u64 {
+    pub fn kt_lba(&self, idx: u64) -> u64 {
         RESERVED + idx
     }
 
-    fn data_lba(&self, id: u64) -> u64 {
-        RESERVED + self.kt_blocks + id
+    pub fn parity_lba(&self, idx: u64) -> u64 {
+        RESERVED + self.kt_blocks + idx
+    }
+
+    pub fn data_lba(&self, id: u64) -> u64 {
+        RESERVED + self.kt_blocks + self.parity_blocks + id
+    }
+
+    /// Number of parity stripes covering `0..self.chunks`.
+    pub fn stripe_count(&self) -> u64 {
+        match self.parity {
+            None => 0,
+            Some(cfg) => {
+                let k = cfg.data_shards as u64;
+                (self.chunks + k - 1) / k
+            }
+        }
+    }
+
+    /// For `stripe`, returns `(effective_cfg_for_stripe, data_id_start, data_len, parity_lba_idx_start)`.
+    pub fn stripe_geom(&self, stripe: u64) -> Option<(ParityConfig, u64, usize, u64)> {
+        let cfg = self.parity?;
+        let k = cfg.data_shards as u64;
+        let p = cfg.parity_shards as u64;
+        let d_start = stripe.checked_mul(k)?;
+        if d_start >= self.chunks {
+            return None;
+        }
+        let d_len = (self.chunks - d_start).min(k) as usize;
+        let p_idx_start = stripe * p;
+        let p_avail = self.parity_blocks.saturating_sub(p_idx_start).min(p) as usize;
+        if p_avail == 0 {
+            return None;
+        }
+        let eff = ParityConfig {
+            data_shards: d_len,
+            parity_shards: p_avail,
+        };
+        Some((eff, d_start, d_len, p_idx_start))
     }
 }
 
@@ -189,6 +337,12 @@ fn open_chunk(
     Ok(())
 }
 
+/// Result of adaptive store unlock supporting deniable decoy volumes (H-7).
+pub enum OpenOutcome<D: BlockDev, R: Rng> {
+    Normal(Store<D, R>),
+    Decoy(Store<D, R>),
+}
+
 pub struct Store<D: BlockDev, R: Rng> {
     dev: D,
     rng: R,
@@ -202,11 +356,12 @@ pub struct Store<D: BlockDev, R: Rng> {
     key_counter: u64,
     cache: BTreeMap<u64, KtBlock>,
     opts: Options,
+    dirty_stripes: BTreeSet<u64>,
+    scrubber: RamScrubber,
 }
 
 impl<D: BlockDev, R: Rng> Store<D, R> {
-    /// Create a new volume. `fill_random = true` fills all chunk space with random bytes so used
-    /// and unused space look identical (slow on big disks, but needed for hiding).
+    /// Create a new volume using `Options::new()` defaults (1/8 RS parity + Merkle).
     pub fn format(
         dev: D,
         rng: R,
@@ -214,29 +369,50 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
         kdf: KdfParams,
         fill_random: bool,
     ) -> Result<Self> {
-        Self::format_with_duress(dev, rng, pass, None, kdf, fill_random)
+        Self::format_with_options(dev, rng, pass, None, kdf, fill_random, Options::new())
     }
 
-    /// Create a new volume and optionally enroll reserved duress Slot 7 using the same `vmk`
-    /// without re-unlocking the header.
+    /// Create a new volume and optionally enroll reserved duress Slot 7 using the same `vmk`.
     pub fn format_with_duress(
+        dev: D,
+        rng: R,
+        pass: &[u8],
+        duress: Option<&[u8]>,
+        kdf: KdfParams,
+        fill_random: bool,
+    ) -> Result<Self> {
+        Self::format_with_options(dev, rng, pass, duress, kdf, fill_random, Options::new())
+    }
+
+    /// Create a new volume with explicit `Options` (parity, KDF metadata sealing, padding).
+    pub fn format_with_options(
         mut dev: D,
         mut rng: R,
         pass: &[u8],
         duress: Option<&[u8]>,
         kdf: KdfParams,
         fill_random: bool,
+        opts: Options,
     ) -> Result<Self> {
-        let layout = Layout::for_device(dev.num_blocks())?;
+        let layout = Layout::for_device_with_parity(dev.num_blocks(), opts.parity)?;
         // Hedged volume key: random bytes mixed with the passphrase-derived key, so even a weak
         // random generator cannot reveal it to someone who does not know the passphrase.
         let mut hdr = header::random_block(&mut rng)?;
         let kek = header::kek_for(&hdr, pass, &kdf)?;
         let vmk = crypto::hedged_key(&mut rng, &kek, b"kashfs v1 volume key", &[])?;
         header::put_slot_kek(&mut hdr, &mut rng, &kek, 0, &vmk)?;
+        header::record_kdf_params(&mut hdr, &mut rng, &kdf)?;
+        header::record_parity_config(&mut hdr, &mut rng, layout.parity)?;
         if let Some(dpass) = duress {
             if !dpass.is_empty() && dpass != pass {
-                header::put_slot(&mut hdr, &mut rng, dpass, &kdf, header::DURESS_SLOT, &vmk)?;
+                header::put_duress_slot_mode(
+                    &mut hdr,
+                    &mut rng,
+                    dpass,
+                    &kdf,
+                    &vmk,
+                    DuressMode::CryptoErase,
+                )?;
             }
         }
         dev.write_block(0, &hdr)?;
@@ -262,7 +438,9 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
             name_key,
             key_counter: 0,
             cache: BTreeMap::new(),
-            opts: Options::new(),
+            opts,
+            dirty_stripes: BTreeSet::new(),
+            scrubber: RamScrubber::new(),
         };
 
         // Key Table: every slot starts as a fresh random key, so unused slots look like used ones.
@@ -277,34 +455,157 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
         }
 
         if fill_random {
+            let max_w = s.dev.max_writable_lba();
             for id in 0..layout.chunks {
+                let lba = layout.data_lba(id);
+                if lba >= max_w {
+                    break;
+                }
                 s.rng.fill(&mut junk)?;
-                s.dev.write_block(layout.data_lba(id), &junk)?;
+                s.dev.write_block(lba, &junk)?;
+            }
+        }
+        if layout.parity.is_some() && s.opts.eager_format_parity {
+            let max_w = s.dev.max_writable_lba();
+            if max_w >= layout.total {
+                s.encode_all_parity()?;
+            } else {
+                let count = layout.stripe_count();
+                for stripe in 0..count {
+                    if let Some((_, d_start, d_len, _)) = layout.stripe_geom(stripe) {
+                        if layout.data_lba(d_start + d_len as u64 - 1) < max_w {
+                            s.encode_stripe(stripe)?;
+                        }
+                    }
+                }
+                s.dirty_stripes.clear();
             }
         }
         s.dev.flush()?;
         Ok(s)
     }
 
+    /// Busy-wait until `min_ticks` elapsed since `t0` unless `no-duress-equalize` is active.
+    #[inline]
+    fn pad_until(clock: &dyn Fn() -> u64, t0: u64, min_ticks: u64) {
+        #[cfg(not(feature = "no-duress-equalize"))]
+        while clock().wrapping_sub(t0) < min_ticks {
+            core::hint::spin_loop();
+        }
+        #[cfg(feature = "no-duress-equalize")]
+        let _ = (clock, t0, min_ticks);
+    }
+
+    /// Perform constant-work auth failure cleanup and optional fixed-deadline padding so wrong
+    /// passphrase and duress wipe paths exhibit matching latency and disk flush behavior.
+    fn finish_auth_failure(
+        dev: &mut D,
+        rng: &mut R,
+        orig_hdr: &[u8; BLOCK],
+        is_duress: bool,
+    ) -> Error {
+        #[cfg(feature = "no-duress-equalize")]
+        {
+            let _ = orig_hdr;
+            if is_duress {
+                let mut junk = [0u8; BLOCK];
+                if rng.fill(&mut junk).is_err() {
+                    return Error::Rng;
+                }
+                if dev.write_block(0, &junk).is_err() {
+                    return Error::Io;
+                }
+                if dev.flush().is_err() {
+                    return Error::Io;
+                }
+            }
+            return Error::Auth;
+        }
+        #[cfg(not(feature = "no-duress-equalize"))]
+        {
+            let mut junk = [0u8; BLOCK];
+            let rng_res = rng.fill(&mut junk);
+            if is_duress {
+                if rng_res.is_err() {
+                    junk.zeroize();
+                    return Error::Rng;
+                }
+                if dev.write_block(0, &junk).is_err() {
+                    junk.zeroize();
+                    return Error::Io;
+                }
+                if dev.flush().is_err() {
+                    junk.zeroize();
+                    return Error::Io;
+                }
+            } else {
+                // Mirror the 4 KiB write + flush pattern using the unchanged header bytes.
+                // Read-only or unformatted media may fail writes; ignore so we still return Auth.
+                let _ = dev.write_block(0, orig_hdr);
+                let _ = dev.flush();
+            }
+            junk.zeroize();
+            Error::Auth
+        }
+    }
+
     /// Unlock an existing volume. Wrong passphrase and "not a volume" both give `Error::Auth`.
-    pub fn open(mut dev: D, mut rng: R, pass: &[u8], kdf: KdfParams) -> Result<Self> {
-        let layout = Layout::for_device(dev.num_blocks())?;
+    pub fn open(dev: D, rng: R, pass: &[u8], kdf: KdfParams) -> Result<Self> {
+        Self::open_with_deadline(dev, rng, pass, kdf, &|| 0, 0)
+    }
+
+    /// Unlock an existing volume while padding to `min_ticks` elapsed on `clock` for auth failures.
+    pub fn open_with_deadline(
+        dev: D,
+        rng: R,
+        pass: &[u8],
+        kdf: KdfParams,
+        clock: &dyn Fn() -> u64,
+        min_ticks: u64,
+    ) -> Result<Self> {
+        match Self::open_with_floor_and_outcome(dev, rng, pass, &kdf, &kdf, clock, min_ticks)? {
+            OpenOutcome::Normal(s) | OpenOutcome::Decoy(s) => Ok(s),
+        }
+    }
+
+    /// Adaptive unlock enforcing `floor_kdf` minimum Argon2id cost (H-9) and distinguishing normal
+    /// unlock from deniable decoy unlock (H-7).
+    pub fn open_with_floor_and_outcome(
+        mut dev: D,
+        mut rng: R,
+        pass: &[u8],
+        floor_kdf: &KdfParams,
+        default_kdf: &KdfParams,
+        clock: &dyn Fn() -> u64,
+        min_ticks: u64,
+    ) -> Result<OpenOutcome<D, R>> {
+        let t0 = clock();
+        let total = dev.num_blocks();
         let mut hdr = [0u8; BLOCK];
         dev.read_block(0, &mut hdr)?;
-        let (vmk, slot) = header::unlock(&hdr, pass, &kdf)?;
-        if slot == header::DURESS_SLOT {
-            // Duress passphrase: destroy the header, then look exactly like a wrong passphrase.
-            let mut junk = [0u8; BLOCK];
-            rng.fill(&mut junk)?;
-            dev.write_block(0, &junk)?;
-            dev.flush()?;
-            return Err(Error::Auth);
+        let (vmk, slot, dmode) = match header::unlock_adaptive(&hdr, pass, floor_kdf, default_kdf) {
+            Ok(v) => v,
+            Err(_) => {
+                let err = Self::finish_auth_failure(&mut dev, &mut rng, &hdr, false);
+                Self::pad_until(clock, t0, min_ticks);
+                return Err(err);
+            }
+        };
+        if slot == header::DURESS_SLOT && dmode == DuressMode::CryptoErase {
+            // Duress erase passphrase: destroy the header, then look and time-pad like a wrong passphrase.
+            let err = Self::finish_auth_failure(&mut dev, &mut rng, &hdr, true);
+            Self::pad_until(clock, t0, min_ticks);
+            return Err(err);
         }
+        let parity_cfg = header::read_parity_config(&hdr).unwrap_or(None);
+        let layout = Layout::for_device_with_parity(total, parity_cfg)?;
         let kt_key = crypto::subkey(&vmk, CTX_KT);
         let root_key = crypto::subkey(&vmk, CTX_ROOT);
         let hedge_key = crypto::subkey(&vmk, CTX_HEDGE);
         let name_key = crypto::subkey(&vmk, CTX_NAME);
-        Ok(Store {
+        let mut opts = Options::new();
+        opts.parity = layout.parity;
+        let s = Store {
             dev,
             rng,
             layout,
@@ -314,16 +615,227 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
             name_key,
             key_counter: 0,
             cache: BTreeMap::new(),
-            opts: Options::new(),
-        })
+            opts,
+            dirty_stripes: BTreeSet::new(),
+            scrubber: RamScrubber::new(),
+        };
+        if slot == header::DURESS_SLOT && dmode == DuressMode::OpenDecoy {
+            Ok(OpenOutcome::Decoy(s))
+        } else {
+            Ok(OpenOutcome::Normal(s))
+        }
     }
 
     pub fn set_options(&mut self, opts: Options) {
         self.opts = opts;
     }
 
+    pub fn options(&self) -> &Options {
+        &self.opts
+    }
+
     pub fn layout(&self) -> Layout {
         self.layout
+    }
+
+    /// Generate random bytes using the store's CSPRNG (used for CSPRNG free-block allocation / padding).
+    pub(crate) fn fill_random(&mut self, buf: &mut [u8]) -> Result<()> {
+        self.rng.fill(buf)
+    }
+
+    pub(crate) fn dev_max_writable_lba(&self) -> u64 {
+        self.dev.max_writable_lba()
+    }
+
+    fn mark_chunk_dirty(&mut self, id: u64) {
+        if let Some(cfg) = self.layout.parity {
+            self.dirty_stripes.insert(id / cfg.data_shards as u64);
+        }
+    }
+
+    fn encode_stripe(&mut self, stripe: u64) -> Result<()> {
+        let Some((eff, d_start, d_len, p_idx_start)) = self.layout.stripe_geom(stripe) else {
+            return Ok(());
+        };
+        let mut data: Vec<[u8; BLOCK]> = alloc::vec![[0u8; BLOCK]; d_len];
+        self.dev.read_blocks(self.layout.data_lba(d_start), &mut data)?;
+        let data_refs: Vec<&[u8; BLOCK]> = data.iter().collect();
+        let par = parity::encode_stripe(eff, &data_refs)?;
+        self.dev.write_blocks(self.layout.parity_lba(p_idx_start), &par)?;
+        Ok(())
+    }
+
+    fn encode_all_parity(&mut self) -> Result<()> {
+        let count = self.layout.stripe_count();
+        for s in 0..count {
+            self.encode_stripe(s)?;
+        }
+        self.dirty_stripes.clear();
+        Ok(())
+    }
+
+    /// Compute BLAKE3 Merkle root over raw blocks `[parity_start .. total]` (`0` keys needed, H-3).
+    pub fn compute_raw_merkle_root(&mut self) -> Result<[u8; 32]> {
+        let start = RESERVED + self.layout.kt_blocks;
+        merkle::root_from_dev(&mut self.dev, start, self.layout.total)
+    }
+
+    /// Snapshot RAM-only `(data_leaves, parity_leaves)` for background ciphertext scrubber (H-2).
+    pub fn snapshot_scrub_leaves(&mut self) -> Result<(Vec<[u8; 32]>, Vec<[u8; 32]>)> {
+        let mut d_leaves = Vec::with_capacity(self.layout.chunks as usize);
+        let mut p_leaves = Vec::with_capacity(self.layout.parity_blocks as usize);
+        let mut buf: Vec<[u8; BLOCK]> = alloc::vec![[0u8; BLOCK]; 32];
+        let mut id = 0u64;
+        while id < self.layout.chunks {
+            let n = (self.layout.chunks - id).min(32) as usize;
+            self.dev.read_blocks(self.layout.data_lba(id), &mut buf[..n])?;
+            for (k, blk) in buf[..n].iter().enumerate() {
+                d_leaves.push(merkle::leaf_hash(id + k as u64, blk));
+            }
+            id += n as u64;
+        }
+        let mut p_idx = 0u64;
+        while p_idx < self.layout.parity_blocks {
+            let n = (self.layout.parity_blocks - p_idx).min(32) as usize;
+            self.dev.read_blocks(self.layout.parity_lba(p_idx), &mut buf[..n])?;
+            for (k, blk) in buf[..n].iter().enumerate() {
+                p_leaves.push(merkle::leaf_hash(p_idx + k as u64, blk));
+            }
+            p_idx += n as u64;
+        }
+        Ok((d_leaves, p_leaves))
+    }
+
+    /// Scrub up to `max_stripes` ciphertext stripes in RAM using `expected_data` and `expected_parity`
+    /// leaf digests. Never accesses plaintext or chunk keys and writes zero scrub logs (H-2).
+    pub fn scrub_stripes_with_leaves(
+        &mut self,
+        expected_data: &[[u8; 32]],
+        expected_parity: &[[u8; 32]],
+        max_stripes: usize,
+    ) -> Result<usize> {
+        let count = self.layout.stripe_count();
+        if count == 0 || max_stripes == 0 {
+            return Ok(0);
+        }
+        let mut total_repaired = 0usize;
+        let data_base = self.layout.data_lba(0);
+        let parity_base = self.layout.parity_lba(0);
+        for _ in 0..max_stripes.min(count as usize) {
+            let s = self.scrubber.next_stripe % count;
+            if let Some((eff, d_start, d_len, p_idx_start)) = self.layout.stripe_geom(s) {
+                let d_end = d_start as usize + d_len;
+                let p_end = p_idx_start as usize + eff.parity_shards;
+                if d_end <= expected_data.len() && p_end <= expected_parity.len() {
+                    total_repaired += self.scrubber.scrub_stripe(
+                        &mut self.dev,
+                        eff,
+                        data_base,
+                        parity_base,
+                        s,
+                        &expected_data[d_start as usize..d_end],
+                        &expected_parity[p_idx_start as usize..p_end],
+                    )?;
+                }
+            }
+            self.scrubber.next_stripe = (s + 1) % count;
+        }
+        Ok(total_repaired)
+    }
+
+    /// Attempt Reed-Solomon ciphertext recovery for `r` (up to `parity_shards` damaged blocks in its
+    /// stripe) when `no-parity-repair` is disabled. Returns clean decrypted plaintext in `out` if
+    /// recovered and AEAD-verified, and writes repaired ciphertext back to disk (H-1).
+    fn repair_chunk_from_parity(
+        &mut self,
+        r: &ChunkRef,
+        key: &Key32,
+        out: &mut [u8; BLOCK],
+    ) -> Result<()> {
+        #[cfg(feature = "no-parity-repair")]
+        {
+            let _ = (r, key, out);
+            return Err(Error::Auth);
+        }
+        #[cfg(not(feature = "no-parity-repair"))]
+        {
+            let Some(cfg) = self.layout.parity else {
+                return Err(Error::Auth);
+            };
+            let stripe = r.id / cfg.data_shards as u64;
+            let Some((eff, d_start, d_len, p_idx_start)) = self.layout.stripe_geom(stripe) else {
+                return Err(Error::Auth);
+            };
+            let target_pos = (r.id - d_start) as usize;
+            let total_shards = d_len + eff.parity_shards;
+            let mut raw_shards: Vec<[u8; BLOCK]> = alloc::vec![[0u8; BLOCK]; total_shards];
+            for i in 0..d_len {
+                self.dev
+                    .read_block(self.layout.data_lba(d_start + i as u64), &mut raw_shards[i])?;
+            }
+            for j in 0..eff.parity_shards {
+                self.dev.read_block(
+                    self.layout.parity_lba(p_idx_start + j as u64),
+                    &mut raw_shards[d_len + j],
+                )?;
+            }
+
+            // Try 1-erasure first (`target_pos`), then 2-erasure `(target_pos, other)` when `p >= 2`.
+            let try_recover = |erased: &[usize], raw: &[[u8; BLOCK]], cascade: bool| -> Option<Vec<Option<[u8; BLOCK]>>> {
+                let mut shards: Vec<Option<[u8; BLOCK]>> =
+                    raw.iter().map(|b| Some(*b)).collect();
+                for &idx in erased {
+                    shards[idx] = None;
+                }
+                if parity::recover_stripe(eff, &mut shards).is_err() {
+                    return None;
+                }
+                let mut candidate = shards[target_pos]?;
+                if open_chunk(cascade, key, r.id, &mut candidate, &r.tag).is_ok() {
+                    Some(shards)
+                } else {
+                    None
+                }
+            };
+
+            let mut recovered_shards = try_recover(&[target_pos], &raw_shards, self.opts.cascade);
+            if recovered_shards.is_none() && eff.parity_shards >= 2 {
+                for other in 0..total_shards {
+                    if other == target_pos {
+                        continue;
+                    }
+                    if let Some(s) = try_recover(&[target_pos, other], &raw_shards, self.opts.cascade)
+                    {
+                        recovered_shards = Some(s);
+                        break;
+                    }
+                }
+            }
+
+            let Some(shards) = recovered_shards else {
+                return Err(Error::Auth);
+            };
+
+            // Write back repaired data/parity shards whose bytes differed, then decrypt cleanly.
+            for (idx, maybe_blk) in shards.iter().enumerate() {
+                if let Some(blk) = maybe_blk {
+                    if blk != &raw_shards[idx] {
+                        if idx < d_len {
+                            self.dev
+                                .write_block(self.layout.data_lba(d_start + idx as u64), blk)?;
+                        } else {
+                            self.dev.write_block(
+                                self.layout.parity_lba(p_idx_start + (idx - d_len) as u64),
+                                blk,
+                            )?;
+                        }
+                    }
+                }
+            }
+            let _ = self.dev.flush();
+            *out = shards[target_pos].ok_or(Error::Auth)?;
+            open_chunk(self.opts.cascade, key, r.id, out, &r.tag)
+        }
     }
 
     // ---- single chunks ---------------------------------------------------------------------
@@ -343,12 +855,12 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
         };
         self.dev.write_block(self.layout.data_lba(id), &buf)?;
         self.kt_set(id, key)?;
+        self.mark_chunk_dirty(id);
         Ok(ChunkRef { id, tag })
     }
 
-    /// Read, verify and decrypt a chunk. On any failure `out` is wiped and `Error::Auth` is
-    /// returned (wrong key, flipped bit, wrong tag, or chunk was erased: indistinguishable).
-    pub fn read_chunk(&mut self, r: &ChunkRef, out: &mut [u8; BLOCK]) -> Result<()> {
+    /// Read, verify and decrypt a chunk without parity repair (used by raw integrity checks).
+    pub fn read_chunk_raw(&mut self, r: &ChunkRef, out: &mut [u8; BLOCK]) -> Result<()> {
         self.check(r.id)?;
         let key = self.kt_get(r.id)?;
         self.dev.read_block(self.layout.data_lba(r.id), out)?;
@@ -359,6 +871,23 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
                 Err(e)
             }
         }
+    }
+
+    /// Read, verify and decrypt a chunk, transparently repairing up to `parity_shards` damaged
+    /// ciphertext blocks per stripe when parity is enabled (H-1).
+    pub fn read_chunk(&mut self, r: &ChunkRef, out: &mut [u8; BLOCK]) -> Result<()> {
+        self.check(r.id)?;
+        let key = self.kt_get(r.id)?;
+        let read_res = self.dev.read_block(self.layout.data_lba(r.id), out);
+        if read_res.is_ok() && open_chunk(self.opts.cascade, &key, r.id, out, &r.tag).is_ok() {
+            return Ok(());
+        }
+        out.zeroize();
+        if self.repair_chunk_from_parity(r, &key, out).is_ok() {
+            return Ok(());
+        }
+        out.zeroize();
+        Err(Error::Auth)
     }
 
     // ---- batches (parallel crypto) ---------------------------------------------------------
@@ -401,13 +930,14 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
         let mut refs: Vec<ChunkRef> = Vec::with_capacity(jobs.len());
         for j in jobs.iter() {
             self.kt_set(j.id, j.key.clone())?;
+            self.mark_chunk_dirty(j.id);
             refs.push(ChunkRef { id: j.id, tag: j.tag });
         }
         Ok(refs)
     }
 
-    /// Read many chunks: device reads in order, verify + decrypt on the pool. If any chunk fails
-    /// the whole call fails and nothing is returned.
+    /// Read many chunks: device reads in order, verify + decrypt on the pool, falling back to
+    /// RS parity repair on any failing chunk if parity is enabled (H-1).
     pub fn read_chunks(&mut self, refs: &[ChunkRef]) -> Result<Vec<[u8; BLOCK]>> {
         for r in refs.iter() {
             self.check(r.id)?;
@@ -436,12 +966,23 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
         self.opts.pool.run(&mut jobs, &work);
 
         let mut out: Vec<[u8; BLOCK]> = Vec::with_capacity(jobs.len());
-        for j in jobs.iter() {
-            if !j.ok {
-                out.zeroize();
-                return Err(Error::Auth);
+        for (idx, j) in jobs.iter().enumerate() {
+            if j.ok {
+                out.push(j.buf);
+            } else {
+                let mut repaired = [0u8; BLOCK];
+                if self
+                    .repair_chunk_from_parity(&refs[idx], &j.key, &mut repaired)
+                    .is_ok()
+                {
+                    out.push(repaired);
+                    repaired.zeroize();
+                } else {
+                    repaired.zeroize();
+                    out.zeroize();
+                    return Err(Error::Auth);
+                }
             }
-            out.push(j.buf);
         }
         Ok(out)
     }
@@ -458,6 +999,7 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
             let mut junk = [0u8; BLOCK];
             self.rng.fill(&mut junk)?;
             self.dev.write_block(self.layout.data_lba(id), &junk)?;
+            self.mark_chunk_dirty(id);
         }
         Ok(())
     }
@@ -470,8 +1012,14 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
 
     // ---- durability ------------------------------------------------------------------------
 
-    /// Write every changed Key Table block (fresh random nonce each time), then flush the device.
+    /// Write every changed Key Table block and dirty parity stripe, then flush the device.
     pub fn sync(&mut self) -> Result<()> {
+        let dirty_stripes: Vec<u64> = core::mem::take(&mut self.dirty_stripes)
+            .into_iter()
+            .collect();
+        for s in dirty_stripes {
+            self.encode_stripe(s)?;
+        }
         self.flush_dirty()?;
         self.dev.flush()
     }
@@ -487,22 +1035,36 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
     /// Write the root record for `generation` into slot `generation % 2` and flush.
     /// Two slots alternate, so a torn write leaves the previous record valid.
     pub fn commit_root(&mut self, generation: u64, head: &ChunkRef) -> Result<()> {
+        self.commit_root_with_merkle(generation, head, &[0u8; 32], self.layout.total)
+    }
+
+    /// Extended root commit carrying a 32-byte ciphertext Merkle root and expected total block
+    /// count inside the authenticated root record (H-3).
+    pub fn commit_root_with_merkle(
+        &mut self,
+        generation: u64,
+        head: &ChunkRef,
+        merkle_root: &[u8; 32],
+        total_blocks: u64,
+    ) -> Result<()> {
         let slot = generation % 2;
         let mut nonce = [0u8; NONCE];
         self.rng.fill(&mut nonce)?;
         let mut blk = [0u8; BLOCK];
         self.rng.fill(&mut blk)?; // random padding
 
-        let mut body = [0u8; 32];
+        let mut body = [0u8; 72];
         body[..8].copy_from_slice(&generation.to_le_bytes());
         body[8..16].copy_from_slice(&head.id.to_le_bytes());
-        body[16..].copy_from_slice(&head.tag);
+        body[16..32].copy_from_slice(&head.tag);
+        body[32..64].copy_from_slice(merkle_root);
+        body[64..72].copy_from_slice(&total_blocks.to_le_bytes());
         let a = crypto::aad(AAD_ROOT, slot);
         let tag = crypto::seal(&self.root_key, &nonce, a.as_slice(), &mut body)?;
 
         blk[..NONCE].copy_from_slice(&nonce);
-        blk[NONCE..NONCE + 32].copy_from_slice(&body);
-        blk[NONCE + 32..NONCE + 32 + TAG].copy_from_slice(&tag);
+        blk[NONCE..NONCE + 72].copy_from_slice(&body);
+        blk[NONCE + 72..NONCE + 72 + TAG].copy_from_slice(&tag);
         self.dev.write_block(1 + slot, &blk)?;
         self.dev.flush()
     }
@@ -510,16 +1072,22 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
     /// Return the newest valid root record (generation, head of the metadata chain).
     /// `Error::Auth` if neither slot is valid.
     pub fn load_root(&mut self) -> Result<(u64, ChunkRef)> {
-        let mut best: Option<(u64, ChunkRef)> = None;
+        let (g, r, _, _) = self.load_root_with_merkle()?;
+        Ok((g, r))
+    }
+
+    /// Return `(generation, head, merkle_root, expected_total_blocks)` for the newest valid root record.
+    pub fn load_root_with_merkle(&mut self) -> Result<(u64, ChunkRef, [u8; 32], u64)> {
+        let mut best: Option<(u64, ChunkRef, [u8; 32], u64)> = None;
         for slot in 0..2u64 {
             let mut blk = [0u8; BLOCK];
             self.dev.read_block(1 + slot, &mut blk)?;
             let mut nonce = [0u8; NONCE];
             nonce.copy_from_slice(&blk[..NONCE]);
-            let mut body = [0u8; 32];
-            body.copy_from_slice(&blk[NONCE..NONCE + 32]);
+            let mut body = [0u8; 72];
+            body.copy_from_slice(&blk[NONCE..NONCE + 72]);
             let mut tag = [0u8; TAG];
-            tag.copy_from_slice(&blk[NONCE + 32..NONCE + 32 + TAG]);
+            tag.copy_from_slice(&blk[NONCE + 72..NONCE + 72 + TAG]);
 
             let a = crypto::aad(AAD_ROOT, slot);
             if crypto::open(&self.root_key, &nonce, a.as_slice(), &mut body, &tag).is_err() {
@@ -530,14 +1098,63 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
             let mut i = [0u8; 8];
             i.copy_from_slice(&body[8..16]);
             let mut t = [0u8; TAG];
-            t.copy_from_slice(&body[16..]);
+            t.copy_from_slice(&body[16..32]);
+            let mut mr = [0u8; 32];
+            mr.copy_from_slice(&body[32..64]);
+            let mut tb = [0u8; 8];
+            tb.copy_from_slice(&body[64..72]);
             let generation = u64::from_le_bytes(g);
+            let total_blocks = u64::from_le_bytes(tb);
             let r = ChunkRef { id: u64::from_le_bytes(i), tag: t };
-            if best.map_or(true, |(bg, _)| generation > bg) {
-                best = Some((generation, r));
+            if best.as_ref().map_or(true, |(bg, _, _, _)| generation > *bg) {
+                best = Some((generation, r, mr, total_blocks));
             }
         }
         best.ok_or(Error::Auth)
+    }
+
+    /// Configure the duress credential (`DURESS_SLOT`) with an explicit `DuressMode` (`CryptoErase`
+    /// or `OpenDecoy` pointing at `decoy_pass_opt` decoy VMK) while verifying `current` (H-7).
+    pub fn set_duress_credential(
+        &mut self,
+        current: &[u8],
+        duress: &[u8],
+        decoy_vmk: Option<&Key32>,
+        mode: DuressMode,
+        kdf: KdfParams,
+    ) -> Result<()> {
+        let mut blk = [0u8; BLOCK];
+        self.dev.read_block(0, &mut blk)?;
+        let (vmk, used) = header::unlock(&blk, current, &kdf)?;
+        if used == header::DURESS_SLOT {
+            return Err(Error::Auth);
+        }
+        let target_key = match mode {
+            DuressMode::CryptoErase => &vmk,
+            DuressMode::OpenDecoy => decoy_vmk.ok_or(Error::BadArg)?,
+        };
+        header::put_duress_slot_mode(&mut blk, &mut self.rng, duress, &kdf, target_key, mode)?;
+        self.dev.write_block(0, &blk)?;
+        self.dev.flush()
+    }
+
+    /// Full cryptographic device erase + optional hardware TRIM / SANITIZE (H-11).
+    /// Wipes header block 0 and all Key Table blocks with CSPRNG bytes, flushes, then calls
+    /// `BlockDev::trim_range` and `BlockDev::sanitize` returning `(dev, hw_sanitize_executed)`.
+    pub fn crypto_erase_device(mut self) -> Result<(D, bool)> {
+        let mut junk = [0u8; BLOCK];
+        self.rng.fill(&mut junk)?;
+        self.dev.write_block(0, &junk)?;
+        for lba in 1..RESERVED + self.layout.kt_blocks {
+            self.rng.fill(&mut junk)?;
+            self.dev.write_block(lba, &junk)?;
+        }
+        junk.zeroize();
+        self.dev.flush()?;
+        let trimmed = self.dev.trim_range(0, self.layout.total)?;
+        let sanitized = self.dev.sanitize()?;
+        let _ = self.dev.flush();
+        Ok((self.dev, trimmed || sanitized))
     }
 
     // ---- passphrases and panic -------------------------------------------------------------
@@ -634,6 +1251,21 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
         self.dev
     }
 
+    pub(crate) fn read_raw_data_block(&mut self, id: u64, out: &mut [u8; BLOCK]) -> Result<()> {
+        self.check(id)?;
+        self.dev.read_block(self.layout.data_lba(id), out)
+    }
+
+    /// Write random CSPRNG noise into an unallocated chunk slot and mark its stripe parity dirty (H-5).
+    pub(crate) fn write_padding_block(&mut self, id: u64) -> Result<()> {
+        self.check(id)?;
+        let mut junk = [0u8; BLOCK];
+        self.rng.fill(&mut junk)?;
+        self.dev.write_block(self.layout.data_lba(id), &junk)?;
+        self.mark_chunk_dirty(id);
+        Ok(())
+    }
+
     #[cfg(test)]
     pub(crate) fn dev_mut(&mut self) -> &mut D {
         &mut self.dev
@@ -642,6 +1274,11 @@ impl<D: BlockDev, R: Rng> Store<D, R> {
     #[cfg(test)]
     pub(crate) fn data_lba_of(&self, id: u64) -> u64 {
         self.layout.data_lba(id)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn parity_lba_of(&self, idx: u64) -> u64 {
+        self.layout.parity_lba(idx)
     }
 
     /// A fresh single-use chunk key: random bytes mixed with a volume secret, the chunk id and a
@@ -977,12 +1614,19 @@ mod tests {
         let back = s.read_chunks(&refs).unwrap();
         assert_eq!(back, pages);
 
-        // One flipped bit anywhere in the batch fails the whole read.
-        let lba = s.layout.data_lba(refs[7].id);
-        let mut raw = [0u8; BLOCK];
-        s.dev.read_block(lba, &mut raw).unwrap();
-        raw[5] ^= 0x80;
-        s.dev.write_block(lba, &raw).unwrap();
+        // Corrupt beyond RS parity capacity in stripe (data + both parity blocks): whole batch fails.
+        let cfg = s.layout.parity.unwrap();
+        let stripe = refs[7].id / cfg.data_shards as u64;
+        for blk_lba in [
+            s.layout.data_lba(refs[7].id),
+            s.layout.parity_lba(stripe * cfg.parity_shards as u64),
+            s.layout.parity_lba(stripe * cfg.parity_shards as u64 + 1),
+        ] {
+            let mut raw = [0u8; BLOCK];
+            s.dev.read_block(blk_lba, &mut raw).unwrap();
+            raw[5] ^= 0x80;
+            s.dev.write_block(blk_lba, &raw).unwrap();
+        }
         assert_eq!(s.read_chunks(&refs).map(|v| v.len()), Err(Error::Auth));
     }
 
@@ -1164,5 +1808,93 @@ mod tests {
         s.set_options(Options::new().cascade(false));
         s.read_chunk(&r, &mut out).unwrap();
         assert_ne!(out, page(0x33));
+    }
+
+    #[test]
+    fn h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity() {
+        let mut s = fresh();
+        assert_eq!(s.layout().parity, Some(ParityConfig::MULTI_EIGHTH));
+        let r0 = s.write_chunk(0, &page(0xA1)).unwrap();
+        let r5 = s.write_chunk(5, &page(0xB2)).unwrap();
+        s.sync().unwrap();
+
+        // Corrupt 1 data chunk (chunk 0).
+        let lba0 = s.layout.data_lba(0);
+        let mut b = [0u8; BLOCK];
+        s.dev.read_block(lba0, &mut b).unwrap();
+        b[123] ^= 0xFF;
+        s.dev.write_block(lba0, &b).unwrap();
+
+        let mut out = [0u8; BLOCK];
+        let res1 = s.read_chunk(&r0, &mut out);
+        assert!(res1.is_ok());
+        assert_eq!(out, page(0xA1));
+
+        // Corrupt 2 blocks simultaneously in stripe 0 (chunk 0 and chunk 5).
+        for (lba, off) in [(s.layout.data_lba(0), 77), (s.layout.data_lba(5), 200)] {
+            s.dev.read_block(lba, &mut b).unwrap();
+            b[off] ^= 0x55;
+            s.dev.write_block(lba, &b).unwrap();
+        }
+        assert!(s.read_chunk(&r0, &mut out).is_ok());
+        assert_eq!(out, page(0xA1));
+        assert!(s.read_chunk(&r5, &mut out).is_ok());
+        assert_eq!(out, page(0xB2));
+
+        // Corrupt 3 blocks in stripe 0 (> parity capacity = 2) across distinct offsets/bytes:
+        // must fail cleanly with zero plaintext leakage.
+        for (lba, off, xor_delta) in [
+            (s.layout.data_lba(0), 99usize, 0x33u8),
+            (s.layout.data_lba(5), 211usize, 0x77u8),
+            (s.layout.parity_lba(0), 405usize, 0xAAu8),
+        ] {
+            s.dev.read_block(lba, &mut b).unwrap();
+            b[off] ^= xor_delta;
+            s.dev.write_block(lba, &b).unwrap();
+        }
+        assert_eq!(s.read_chunk(&r0, &mut out), Err(Error::Auth));
+        assert_eq!(out, [0u8; BLOCK]);
+    }
+
+    #[test]
+    fn h11_crypto_erase_wipes_keys_and_invokes_trim_sanitize() {
+        struct TrimTrackingDev {
+            inner: MemDev,
+            trimmed: std::rc::Rc<std::cell::Cell<bool>>,
+            sanitized: std::rc::Rc<std::cell::Cell<bool>>,
+        }
+        impl BlockDev for TrimTrackingDev {
+            fn num_blocks(&self) -> u64 { self.inner.num_blocks() }
+            fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK]) -> Result<()> {
+                self.inner.read_block(lba, buf)
+            }
+            fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK]) -> Result<()> {
+                self.inner.write_block(lba, buf)
+            }
+            fn flush(&mut self) -> Result<()> { self.inner.flush() }
+            fn trim_range(&mut self, _lba: u64, _len: u64) -> Result<bool> {
+                self.trimmed.set(true);
+                Ok(true)
+            }
+            fn sanitize(&mut self) -> Result<bool> {
+                self.sanitized.set(true);
+                Ok(true)
+            }
+        }
+        let trimmed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let sanitized = std::rc::Rc::new(std::cell::Cell::new(false));
+        let dev = TrimTrackingDev {
+            inner: MemDev::new(128),
+            trimmed: trimmed.clone(),
+            sanitized: sanitized.clone(),
+        };
+        let mut s = Store::format(dev, OsRng, PASS, KDF, false).unwrap();
+        s.write_chunk(1, &[0xDEu8; BLOCK]).unwrap();
+        s.sync().unwrap();
+        let (dev_back, hw_done) = s.crypto_erase_device().unwrap();
+        assert!(hw_done);
+        assert!(trimmed.get());
+        assert!(sanitized.get());
+        assert!(matches!(Store::open(dev_back.inner, OsRng, PASS, KDF), Err(Error::Auth)));
     }
 }

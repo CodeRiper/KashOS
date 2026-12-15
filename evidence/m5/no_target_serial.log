@@ -1,17 +1,5 @@
-[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0006 "EFI Internal Shell" from Fv(7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)
-BdsDxe: starting Boot0006 "EFI Internal Shell" from Fv(7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)
-[2J[01;01H[01;01HUEFI Interactive Shell v2.2
-EDK II
-UEFI v2.70 (EDK II, 0x00010000)
-[1m[33m[40mMapping table[0m[37m[40m
-[1m[33m[40m      FS0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40mHD0a1:;BLK1:
-          PciRoot(0x0)/Pci(0x1,0x1)/Ata(0x0)/HD(1,MBR,0x00000000,0x800,0x3F800)
-[1m[33m[40m     BLK0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
-          PciRoot(0x0)/Pci(0x1,0x1)/Ata(0x0)
-[1m[33m[40m     BLK2:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
-          PciRoot(0x0)/Pci(0x1,0x1)/Ata(0x0)
-[11;01HPress [1m[37m[40mESC[0m[37m[40m in 5 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[11;01HPress [1m[37m[40mESC[0m[37m[40m in 4 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[11;01HPress [1m[37m[40mESC[0m[37m[40m in 3 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[11;01HPress [1m[37m[40mESC[0m[37m[40m in 2 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[11;01HPress [1m[37m[40mESC[0m[37m[40m in 1 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.
-[1m[33m[40mShell> [0m[37m[40m\EFI\BOOT\BOOTX64.EFI
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1,0x1)/Ata(Primary,Master,0x0)
 [ INFO]:  src\main.rs@015: ==================================================
 [ INFO]:  src\main.rs@016:      KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  
 [ INFO]:  src\main.rs@017: ==================================================
@@ -21,35 +9,175 @@ UEFI v2.70 (EDK II, 0x00010000)
 ==================================================
 [ INFO]:  src\main.rs@026: Locating GOP Graphics protocol...
 [ INFO]:  src\main.rs@070: Display initialized: 1280x800 (stride: 1280, format: Bgr)
-[ INFO]:  src\main.rs@073: ==================================================
-[ INFO]:  src\main.rs@074:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
-[ INFO]:  src\main.rs@075: ==================================================
-[ INFO]: src\loader.rs@458: --------------------------------------------------
-[ INFO]: src\loader.rs@459:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
-[ INFO]: src\loader.rs@460: --------------------------------------------------
+[gop] Querying available display modes from UEFI GOP:
+[gop] mode #0: 1280x800 stride=1280 format=Bgr
+[gop] mode #1: 640x480 stride=640 format=Bgr
+[gop] mode #2: 800x480 stride=800 format=Bgr
+[gop] mode #3: 800x600 stride=800 format=Bgr
+[gop] mode #4: 832x624 stride=832 format=Bgr
+[gop] mode #5: 960x640 stride=960 format=Bgr
+[gop] mode #6: 1024x600 stride=1024 format=Bgr
+[gop] mode #7: 1024x768 stride=1024 format=Bgr
+[gop] mode #8: 1152x864 stride=1152 format=Bgr
+[gop] mode #9: 1152x870 stride=1152 format=Bgr
+[gop] mode #10: 1280x720 stride=1280 format=Bgr
+[gop] mode #11: 1280x760 stride=1280 format=Bgr
+[gop] mode #12: 1280x768 stride=1280 format=Bgr
+[gop] mode #13: 1280x960 stride=1280 format=Bgr
+[gop] mode #14: 1280x1024 stride=1280 format=Bgr
+[gop] mode #15: 1360x768 stride=1360 format=Bgr
+[gop] mode #16: 1366x768 stride=1366 format=Bgr
+[gop] mode #17: 1400x1050 stride=1400 format=Bgr
+[gop] mode #18: 1440x900 stride=1440 format=Bgr
+[gop] mode #19: 1600x900 stride=1600 format=Bgr
+[gop] mode #20: 1600x1200 stride=1600 format=Bgr
+[gop] mode #21: 1680x1050 stride=1680 format=Bgr
+[gop] mode #22: 1920x1080 stride=1920 format=Bgr
+[gop] mode #23: 1920x1200 stride=1920 format=Bgr
+[gop] mode #24: 1920x1440 stride=1920 format=Bgr
+[gop] mode #25: 2000x2000 stride=2000 format=Bgr
+[gop] mode #26: 2048x1536 stride=2048 format=Bgr
+[gop] mode #27: 2048x2048 stride=2048 format=Bgr
+[gop] mode #28: 2560x1440 stride=2560 format=Bgr
+[gop] mode #29: 2560x1600 stride=2560 format=Bgr
+[gop] native selected mode: 1280x800 stride=1280 format=Bgr
+[ INFO]:  src\main.rs@094: ==================================================
+[ INFO]:  src\main.rs@095:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
+[ INFO]:  src\main.rs@096: ==================================================
+[ INFO]: src\loader.rs@484: --------------------------------------------------
+[ INFO]: src\loader.rs@485:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
+[ INFO]: src\loader.rs@486: --------------------------------------------------
 [BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...
-[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 2857568 bytes from EFI volume
-[ INFO]: src\loader.rs@310: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
-[ INFO]: src\loader.rs@475: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
-[ INFO]: src\loader.rs@475: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
-[ INFO]: src\loader.rs@475: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
+[ INFO]: src\loader.rs@408: [BOOTLOADER] Read 2857568 bytes from EFI volume
+[ INFO]: src\loader.rs@336: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@501: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
+[ INFO]: src\loader.rs@501: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
+[ INFO]: src\loader.rs@501: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
 [BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
-[ INFO]: src\loader.rs@382: [BOOTLOADER] Read 5661184 bytes from EFI volume
-[ INFO]: src\loader.rs@310: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
-[ INFO]: src\loader.rs@451: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001E4CB000
-[ INFO]: src\loader.rs@736: [seL4] Multiboot 1 struct active at physical 0x000000001E4C9000
-[ INFO]: src\loader.rs@737: [seL4] Module 0 (rootserver.elf): 0x1C87C018..0x1CDE2218 (5528 KB)
-[ INFO]: src\loader.rs@739: [seL4] Total Usable RAM: 448 MiB in 30 descriptors
+[ INFO]: src\loader.rs@408: [BOOTLOADER] Read 5572176 bytes from EFI volume
+[ INFO]: src\loader.rs@336: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
+[ INFO]: src\loader.rs@477: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001E4CB000
+[mmap] --- REAL UEFI MEMORY MAP & RECLAMATION DECISIONS ---
+[mmap] 0x00000000..0x000A0000 (640 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x00100000..0x00800000 (7168 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x00800000..0x00808000 (32 KiB) ty=ACPI_NON_VOLATILE -> RESERVED (ACPI Non-Volatile Storage (NVS))
+[mmap] 0x00808000..0x0080B000 (12 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x0080B000..0x0080C000 (4 KiB) ty=ACPI_NON_VOLATILE -> RESERVED (ACPI Non-Volatile Storage (NVS))
+[mmap] 0x0080C000..0x00811000 (20 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x00811000..0x00900000 (956 KiB) ty=ACPI_NON_VOLATILE -> RESERVED (ACPI Non-Volatile Storage (NVS))
+[mmap] 0x00900000..0x01780000 (14848 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x01780000..0x1BB6C000 (430000 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1BB6C000..0x1BB8C000 (128 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1BB8C000..0x1CA2A000 (14968 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1CA2A000..0x1D22B000 (8196 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x1D22B000..0x1D62C000 (4100 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1D62C000..0x1DA2D000 (4100 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x1DA2D000..0x1DE23000 (4056 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1DE23000..0x1DE39000 (88 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
+[mmap] 0x1DE39000..0x1DE49000 (64 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1DE49000..0x1DF3C000 (972 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1DF3C000..0x1DF3D000 (4 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1DF3D000..0x1E403000 (4888 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E403000..0x1E4AB000 (672 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E4AB000..0x1E4C3000 (96 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E4C3000..0x1E4C7000 (16 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1E4C7000..0x1E4D2000 (44 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x1E4D2000..0x1E5B2000 (896 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E5B2000..0x1E617000 (404 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E617000..0x1E639000 (136 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E639000..0x1E63A000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E63A000..0x1E650000 (88 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E650000..0x1E652000 (8 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E652000..0x1E660000 (56 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E660000..0x1E667000 (28 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E667000..0x1E66D000 (24 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E66D000..0x1E692000 (148 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E692000..0x1E6AE000 (112 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E6AE000..0x1E6AF000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E6AF000..0x1E6B4000 (20 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E6B4000..0x1E6B9000 (20 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E6B9000..0x1E6E3000 (168 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E6E3000..0x1E6E6000 (12 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E6E6000..0x1E6F3000 (52 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E6F3000..0x1E6F5000 (8 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E6F5000..0x1E711000 (112 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E711000..0x1E716000 (20 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E716000..0x1E727000 (68 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E727000..0x1E728000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E728000..0x1E72D000 (20 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E72D000..0x1E72F000 (8 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E72F000..0x1E748000 (100 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E748000..0x1E74D000 (20 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E74D000..0x1E776000 (164 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E776000..0x1E777000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E777000..0x1E7A1000 (168 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E7A1000..0x1E7A3000 (8 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E7A3000..0x1E7A7000 (16 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E7A7000..0x1E7AB000 (16 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E7AB000..0x1E7B6000 (44 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E7B6000..0x1E7B9000 (12 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E7B9000..0x1E7BD000 (16 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E7BD000..0x1E7C1000 (16 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E7C1000..0x1E800000 (252 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1E800000..0x1EA01000 (2052 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EA01000..0x1EA0A000 (36 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EA0A000..0x1EA13000 (36 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EA13000..0x1EA1C000 (36 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EA1C000..0x1EA1F000 (12 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EA1F000..0x1EA37000 (96 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EA37000..0x1EA38000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EA38000..0x1EA3D000 (20 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EA3D000..0x1EA42000 (20 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EA42000..0x1EB03000 (772 KiB) ty=RUNTIME_SERVICES_DATA -> RESERVED (UEFI RuntimeServicesData)
+[mmap] 0x1EB03000..0x1EB0A000 (28 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EB0A000..0x1EB0D000 (12 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EB0D000..0x1EB2E000 (132 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EB2E000..0x1EB30000 (8 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EB30000..0x1EB43000 (76 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EB43000..0x1EB48000 (20 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EB48000..0x1EB51000 (36 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EB51000..0x1EB54000 (12 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EB54000..0x1EB74000 (128 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EB74000..0x1EB77000 (12 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EB77000..0x1EB7A000 (12 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EB7A000..0x1EB7D000 (12 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EB7D000..0x1EB7E000 (4 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EB7E000..0x1EF91000 (4172 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EF91000..0x1EFA2000 (68 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EFA2000..0x1EFA6000 (16 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1EFA6000..0x1EFBD000 (92 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1EFBD000..0x1F4ED000 (5312 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1F4ED000..0x1F5ED000 (1024 KiB) ty=RUNTIME_SERVICES_DATA -> RESERVED (UEFI RuntimeServicesData)
+[mmap] 0x1F5ED000..0x1F6ED000 (1024 KiB) ty=RUNTIME_SERVICES_CODE -> RESERVED (UEFI RuntimeServicesCode)
+[mmap] 0x1F6ED000..0x1F76D000 (512 KiB) ty=RESERVED -> RESERVED (Hardware/Firmware Reserved)
+[mmap] 0x1F76D000..0x1F77F000 (72 KiB) ty=ACPI_RECLAIM -> RECLAIM (ACPI Reclaimable Tables)
+[mmap] 0x1F77F000..0x1F7FF000 (512 KiB) ty=ACPI_NON_VOLATILE -> RESERVED (ACPI Non-Volatile Storage (NVS))
+[mmap] 0x1F7FF000..0x1FE00000 (6148 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1FE00000..0x1FE46000 (280 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1FE46000..0x1FE66000 (128 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1FE66000..0x1FEB0000 (296 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1FEB0000..0x1FEB4000 (16 KiB) ty=RESERVED -> RESERVED (Hardware/Firmware Reserved)
+[mmap] 0x1FEB4000..0x1FEB6000 (8 KiB) ty=ACPI_NON_VOLATILE -> RESERVED (ACPI Non-Volatile Storage (NVS))
+[mmap] 0x1FEB6000..0x1FEB7000 (4 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1FEB7000..0x1FEC8000 (68 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1FEC8000..0x1FEF4000 (176 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
+[mmap] 0x1FEF4000..0x1FF78000 (528 KiB) ty=RUNTIME_SERVICES_DATA -> RESERVED (UEFI RuntimeServicesData)
+[mmap] 0x1FF78000..0x20000000 (544 KiB) ty=ACPI_NON_VOLATILE -> RESERVED (ACPI Non-Volatile Storage (NVS))
+[mmap] 0xFD00000000..0x10000000000 (12582912 KiB) ty=RESERVED -> RESERVED (Hardware/Firmware Reserved)
+[mmap] --- END OF UEFI MEMORY MAP ---
+[ INFO]: src\loader.rs@808: [seL4] Multiboot 1 struct active at physical 0x000000001E4C9000
+[ INFO]: src\loader.rs@809: [seL4] Module 0 (rootserver.elf): 0x1CA2A018..0x1CF7A668 (5441 KB)
+[ INFO]: src\loader.rs@811: [seL4] Total Usable RAM: 493 MiB in 26 descriptors
 [BOOTLOADER] Multiboot 1 struct configured at physical pointer
 [BOOTLOADER] Staging complete. Ready for seL4 entry.
-[ INFO]:  src\main.rs@078: [BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!
-[ INFO]:  src\main.rs@089: ==================================================
-[ INFO]:  src\main.rs@115: [BOOTLOADER] Calling ExitBootServices...
+[ INFO]:  src\main.rs@099: [BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!
+[ INFO]:  src\main.rs@110: ==================================================
+[ INFO]:  src\main.rs@136: [BOOTLOADER] Calling ExitBootServices...
 [BOOTLOADER] Exiting UEFI Boot Services and jumping to seL4 in 32-bit protected mode (paging off)...
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 1 boot module(s):
-  module #0: start=0x1c87c018 end=0x1cde2218 size=0x566200 name='rootserver.elf'
+  module #0: start=0x1ca2a018 end=0x1cf7a668 size=0x550650 name='rootserver.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size a0000 type 1
 	Physical Memory Region from 100000 size 700000 type 1
@@ -60,39 +188,33 @@ Adding physical memory region 0x808000-0x80b000
 	Physical Memory Region from 80b000 size 1000 type 2
 	Physical Memory Region from 80c000 size 5000 type 1
 Adding physical memory region 0x80c000-0x811000
-	Physical Memory Region from 811000 size f6f000 type 2
-	Physical Memory Region from 1780000 size 1a3ec000 type 1
-Adding physical memory region 0x1780000-0x1bb6c000
-	Physical Memory Region from 1bb6c000 size 20000 type 2
-	Physical Memory Region from 1bb8c000 size cf0000 type 1
-Adding physical memory region 0x1bb8c000-0x1c87c000
-	Physical Memory Region from 1c87c000 size 801000 type 2
-	Physical Memory Region from 1d07d000 size 401000 type 1
-Adding physical memory region 0x1d07d000-0x1d47e000
-	Physical Memory Region from 1d47e000 size 401000 type 2
-	Physical Memory Region from 1d87f000 size 3c4000 type 1
-Adding physical memory region 0x1d87f000-0x1dc43000
-	Physical Memory Region from 1dc43000 size ea000 type 2
-	Physical Memory Region from 1dd2d000 size 40000 type 1
-Adding physical memory region 0x1dd2d000-0x1dd6d000
-	Physical Memory Region from 1dd6d000 size 13000 type 2
-	Physical Memory Region from 1dd80000 size e000 type 1
-Adding physical memory region 0x1dd80000-0x1dd8e000
-	Physical Memory Region from 1dd8e000 size 1f000 type 2
-	Physical Memory Region from 1ddad000 size 8000 type 1
-Adding physical memory region 0x1ddad000-0x1ddb5000
-	Physical Memory Region from 1ddb5000 size 4e000 type 2
-	Physical Memory Region from 1de03000 size 1000 type 1
-Adding physical memory region 0x1de03000-0x1de04000
-	Physical Memory Region from 1de04000 size 6bf000 type 2
-	Physical Memory Region from 1e4c3000 size 4000 type 1
-Adding physical memory region 0x1e4c3000-0x1e4c7000
-	Physical Memory Region from 1e4c7000 size 12a6000 type 2
+	Physical Memory Region from 811000 size ef000 type 2
+	Physical Memory Region from 900000 size 1c12a000 type 1
+Adding physical memory region 0x900000-0x1ca2a000
+	Physical Memory Region from 1ca2a000 size 801000 type 2
+	Physical Memory Region from 1d22b000 size 401000 type 1
+Adding physical memory region 0x1d22b000-0x1d62c000
+	Physical Memory Region from 1d62c000 size 401000 type 2
+	Physical Memory Region from 1da2d000 size 3f6000 type 1
+Adding physical memory region 0x1da2d000-0x1de23000
+	Physical Memory Region from 1de23000 size 16000 type 2
+	Physical Memory Region from 1de39000 size 68e000 type 1
+Adding physical memory region 0x1de39000-0x1e4c7000
+	Physical Memory Region from 1e4c7000 size b000 type 2
+	Physical Memory Region from 1e4d2000 size 570000 type 1
+Adding physical memory region 0x1e4d2000-0x1ea42000
+	Physical Memory Region from 1ea42000 size c1000 type 2
+	Physical Memory Region from 1eb03000 size 9ea000 type 1
+Adding physical memory region 0x1eb03000-0x1f4ed000
+	Physical Memory Region from 1f4ed000 size 280000 type 2
 	Physical Memory Region from 1f76d000 size 12000 type 3
-	Physical Memory Region from 1f77f000 size 681000 type 2
-	Physical Memory Region from 1fe00000 size 46000 type 1
-Adding physical memory region 0x1fe00000-0x1fe46000
-	Physical Memory Region from 1fe46000 size 1ba000 type 2
+	Physical Memory Region from 1f77f000 size 80000 type 2
+	Physical Memory Region from 1f7ff000 size 6b1000 type 1
+Adding physical memory region 0x1f7ff000-0x1feb0000
+	Physical Memory Region from 1feb0000 size 6000 type 2
+	Physical Memory Region from 1feb6000 size 3e000 type 1
+Adding physical memory region 0x1feb6000-0x1fef4000
+	Physical Memory Region from 1fef4000 size 10c000 type 2
 	Physical Memory Region from fd00000000 size 300000000 type 2
 Got VBE info in multiboot. Current video mode is 16664
 ACPI: Using RSDP passed in config_table: paddr=0x1f77e000
@@ -117,50 +239,60 @@ ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
 ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0x579000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1579000 p_start=0x1cde3000 p_end=0x1d35c000
-Moving loaded userland images to final location: from=0x1cde3000 to=0xc12000 size=0x579000
+size=0x563000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1563000 p_start=0x1cf7b000 p_end=0x1d4de000
+Moving loaded userland images to final location: from=0x1cf7b000 to=0xc12000 size=0x563000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 CPU_PROT: cr0=0x80010033 cr4=0x668 efer=0xd01 nx=1 smep=0 smap=0 umip=0 pcid=0 fsgsbase=0
-Available phys memory regions: 13
+Available phys memory regions: 11
   [100000..800000)
   [808000..80b000)
   [80c000..811000)
-  [1780000..1bb6c000)
-  [1bb8c000..1c87c000)
-  [1d07d000..1d47e000)
-  [1d87f000..1dc43000)
-  [1dd2d000..1dd6d000)
-  [1dd80000..1dd8e000)
-  [1ddad000..1ddb5000)
-  [1de03000..1de04000)
-  [1e4c3000..1e4c7000)
-  [1fe00000..1fe46000)
+  [900000..1ca2a000)
+  [1d22b000..1d62c000)
+  [1da2d000..1de23000)
+  [1de39000..1e4c7000)
+  [1e4d2000..1ea42000)
+  [1eb03000..1f4ed000)
+  [1f7ff000..1feb0000)
+  [1feb6000..1fef4000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff800118b000)
+  [ffffff8000100000..ffffff8001175000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x000000000157a000
+[ROOTSERVER] BootInfo frame virtual address: 0x0000000001564000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x0000000001579000
-[ROOTSERVER] Empty slot region: [1645..4096) (2451 available slots)
-[ROOTSERVER] Userland image frames: [22..1423) (1401 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x0000000001563000
+[ROOTSERVER] Empty slot region: [1609..4096) (2487 available slots)
+[ROOTSERVER] Userland image frames: [22..1401) (1379 frames)
 [ROOTSERVER] Userland paging structures: [16..21)
-[ROOTSERVER] Untyped memory slots: [1423..1645) (222 total regions)
-[ROOTSERVER] Usable Untyped RAM: 448 MiB across 71 regions
-[ROOTSERVER] Device Memory: 3638 MiB across 136 regions
+[ROOTSERVER] Untyped memory slots: [1401..1609) (208 total regions)
+[ROOTSERVER] Usable Untyped RAM: 484 MiB across 88 regions
+[ROOTSERVER] Device Memory: 3602 MiB across 105 regions
+[kash-meminfo] initialized untyped pool: 52 regions, 483 MiB usable RAM
+[kash-meminfo] ut[0]: cap=0x5fd sz=131072 KiB paddr=0x8000000
+[kash-meminfo] ut[1]: cap=0x5fe sz=131072 KiB paddr=0x10000000
+[kash-meminfo] ut[2]: cap=0x5fc sz=65536 KiB paddr=0x4000000
+[kash-meminfo] ut[3]: cap=0x5ff sz=65536 KiB paddr=0x18000000
+[kash-meminfo] ut[4]: cap=0x5fb sz=32768 KiB paddr=0x2000000
+[kash-meminfo] ut[5]: cap=0x5fa sz=8192 KiB paddr=0x1800000
+[kash-meminfo] ut[6]: cap=0x600 sz=8192 KiB paddr=0x1c000000
+[kash-meminfo] ut[7]: cap=0x5f3 sz=4096 KiB paddr=0x400000
+[kash-meminfo] active RAM profile: standard (96-512 MiB, double-buffer, 2 cells, Argon2id m=32MiB t=4)
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=0 KiB
+[mem] scratch untyped allocated: cap=0x64a (2048 KiB dedicated ephemeral buffer)
 [ROOTSERVER] Extra BootInfo size: 2140 bytes
 [ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1f77d000
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2497 MHz
-[tsc] calibrated 2497 MHz via PIT/HPET
+[ROOTSERVER] Calibrated TSC frequency: 2494 MHz
+[tsc] calibrated 2494 MHz via PIT/HPET
 [ROOTSERVER] seL4 Kernel Printing is ACTIVE (debug build).
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.
@@ -170,25 +302,27 @@ Booting all finished, dropped to user space
   KashOS Milestone M2: Hardware Capability Probe & Assurance Tier
 -----------------------------------------------------------------
 [hwprobe] cpu=AuthenticAMD fam=15 model=0x6b (K8 / Opteron) nx=1 smep=0 smap=0 rdrand=0 vtx=0 svm=1 ept=0
-[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=448MiB
+[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=484MiB
 [tier] DMA unprotected | No hardware root of trust | Software entropy | Native cells only
-[boot-guard] software root of trust: boot fingerprint="FALCON-SUMMIT-ORCHID" (sealed under boot secret)
+[boot-guard] software root of trust: boot fingerprint="inner-clean-three" (sealed under boot secret)
 [boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified
 [sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: single-core mode
 [sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake
-[hwprobe-json] {"cpu":{"vendor":"AuthenticAMD","family":15,"model":107,"model_name":"K8 / Opteron","nx":true,"smep":false,"smap":false,"rdrand":false,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":448,"tier":["DMA unprotected","No hardware root of trust","Software entropy","Native cells only"]}
+[hwprobe-json] {"cpu":{"vendor":"AuthenticAMD","family":15,"model":107,"model_name":"K8 / Opteron","nx":true,"smep":false,"smap":false,"rdrand":false,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":484,"tier":["DMA unprotected","No hardware root of trust","Software entropy","Native cells only"]}
 
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[spawn] child-a ok tcb=#1658 vspace=#1659 fault_ep=#1
-[spawn] child-b ok tcb=#1666 vspace=#1667 fault_ep=#2
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=2072 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=6144 KiB
+[spawn] child-a ok tcb=#1621 vspace=#1622 fault_ep=#1
+[spawn] child-b ok tcb=#1629 vspace=#1630 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#1674 vspace=#1675 fault_ep=#1
-<<seL4(CPU 0) [handleInvocation/323 T0xffffff8008a18400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
+[spawn] child-c ok tcb=#1637 vspace=#1638 fault_ep=#1
+<<seL4(CPU 0) [handleInvocation/323 T0xffffff8008018400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
 [MILESTONE M1] Protection domains isolation and fault handling: SUCCESS
@@ -196,28 +330,38 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M4: Multi-Domain Policy, RefMon & KashFS IPC
 -----------------------------------------------------------------
-[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1721 caps=2 elf_4k=38 2m=0
-[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1765 caps=6 elf_4k=93 2m=36
-[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1849 caps=4 elf_4k=38 2m=0
-[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1891 caps=3 elf_4k=95 2m=0
-[elf-spawn] work-cell ok entry=0x1000000 tcb=#1934 caps=3 elf_4k=95 2m=0
-[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#1977 caps=3 elf_4k=95 2m=0
-[elf-spawn] ui-control ok entry=0x1000000 tcb=#2020 caps=3 elf_4k=95 2m=0
+[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1660 caps=3 elf_4k=38 2m=0
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=9164 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=12288 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=14336 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=16384 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=18432 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=20480 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=22528 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=24576 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=26624 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=28672 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=30720 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=32768 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=34816 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=36864 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=38912 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=40960 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=43008 KiB
+[alloc_2m] ut[0]: cap=0x5fd sz=131072 KiB wm=45056 KiB
+[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1704 caps=7 elf_4k=94 2m=18
+[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1770 caps=5 elf_4k=38 2m=0
+[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1812 caps=4 elf_4k=96 2m=0
+[elf-spawn] work-cell ok entry=0x1000000 tcb=#1917 caps=4 elf_4k=96 2m=0
+[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#2022 caps=4 elf_4k=96 2m=0
+[elf-spawn] ui-control ok entry=0x1000000 tcb=#2127 caps=4 elf_4k=96 2m=0
 [cell-pd] online role=2
 [cell-pd] online role=6
 [cell-pd] online role=4
 [cell-pd] online role=3
-[kashfs-pd] online (heap=72MiB, tier m=65536KiB t=3 reduced=false)
-[kat] chacha20poly1305 PASS (RFC 8439 vector match)
-[kat] argon2id PASS (RFC 9106 vector match)
-[kat] aes256 PASS (FIPS 197 vector match)
-[kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, driver, personal, log) -> L2 cells (3, 4, 6) -> L3 apps -> L4 chunks
-[kashfs-pd] log-zone: append-only for active domains; read requires re-authentication (time-limited session)
-[kashfs-pd] hidden volume: secondary header slot verified at derived offset (plausible deniability active)
-[deadman] deadman switch: armed threshold=30 days, elapsed=0 days (status: ACTIVE)
-[phys-sec] triggers configured: unknown_usb=block ac_unplug=ignore lid_close=lock
-[kashfs-pd] TRESOR key-in-debug-registers: UNSUPPORTED (seL4 CPL=3 userland cannot access DR0-DR3 without #GP; volatile in-RAM zeroization + IOMMU active)
-[policy-pd] online (EP_POLICY slot=1)
+[kashfs-pd] online (heap=36MiB, tier m=32768KiB t=4 reduced=[policy-pfalse)
+[kashfs] argon2id profile=standard m=32 t=4 p=1
+d] online (EP_POLICY slot=1)
 [policy-pd] cells initialized in Engine: Personal, Work, Untrusted -> Running
 [refmon-pd] online (policy-pd boot ack label=0 mr0=0)
 [refmon-ipc] personal-cell (badge=3) ping -> ALLOWED
@@ -231,8 +375,49 @@ Booting all finished, dropped to user space
 [policy-pd] transfer 3->4 (64 B) -> DENIED (NoUserGesture)
 [refmon-ipc] personal->work transfer without UI gesture -> DENIED (code=3)
 [policy-pd] gesture registered 3->4 nonce=0x4242
-[policy-pd] transfer 3->4 (64 B) -> ALLOWED
-[refmon-pd] transfer staged -> work_mailbox (64 B), bounce scrubbed (nonzero=0)
+[kat] chacha20poly1305 PASS (RFC 8439 vector match)
+[kat] argon2id PASS ([policy-pd] transfer 3->4 (64 B) -> ALLOWED
+[refmon-pd] transfer staged -> work_mailbox (64 B), bounce scrubbed (nonzeroRFC 9106 vector match)
+[kat] aes256 PASS (FIPS 197 vector match)
+[kashfs-pd] layered keys: L0 volume_master -> L1 zones (syst=0)
 [refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
-[bench] argon2_ms=5871 mem_kib=65536 t=3 p=1
-[bench] unlock_total_ms=5883
+[entropy] source=TSC-jitter+PIT/HPET-drift (no-RDRAND fallback, 256-bit pool, SP 800-90B verified)
+em, app, driver, personal, log) -> L2 cells (3, 4, 6) -> L3 apps -> L4 chunks
+[kashfs-pd] log-zone: append-only for active domains; read requires re-authentication (time-limited session)
+[kashfs-pd] hidden volume: secondary header slot verified at derived offset (plausible deniability active)
+[deadman] deadman switch: armed threshold=30 days, elapsed=0 days (status: ACTIVE)
+[phys-sec] triggers configured: unknown_usb=block ac_unplug=ignore lid_close=lock
+[kashfs-pd] TRESOR key-in-debug-registers: UNSUPPORTED (seL4 CPL=3 userland cannot access DR0-DR3 without #GP; volatile in-RAM zeroization + IOMMU active)
+[entropy] source=TSC-jitter+PIT/HPET-drift (no-RDRAND fallback, 256-bit pool, SP 800-90B verified)
+[bench] argon2_ms=7676 mem_kib=32768 t=4 p=1
+[bench] unlock_total_ms=7688
+[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20+AES-CTR); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
+[kashfs-pd] encrypted write /personal/vault.bin (24 B) by cell=3
+[kashfs-pd] cell=4 attempt to read /personal: DENIED (badged capability check failed, key isolation enforced)
+[kashfs-pd] decrypted read /personal/vault.bin (24 B) for cell=3
+[kashfs-pd] raw backing blocks scan (512 KiB ciphertext): 0 plaintext hits
+[kashfs-ipc] setup=0 put=0 work_get_denied=(lbl=2,code=1) personal_read=(len=24,match=true) raw_plaintext_hits=0
+[audit-ipc] refmon-pd SHA-256 chain (events=14, head=0x569e855f69256613...)
+[MILESTONE M4] Services reference monitor and verified isolation: SUCCESS
+[manifest] parsed 13 PDs from system/kash.toml (max_pds=16, fault_threshold=5)
+[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 1815):
+[pci-probe] 00:00.0 8086:1237 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:01.0 8086:7000 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:01.1 8086:7010 class=01.01 (IDE / ATA PIO Controller) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:01.3 8086:7113 class=06.80 (Bridge Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:02.0 1234:1111 class=03.00 (VGA Display Controller) BAR0=0x80000008(sz=16777216 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:03.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x81040000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci] total devices enumerated=6
+[supervisor] discovered net BAR0 paddr=0x81040000
+[elf-spawn] storage-pd ok entry=0x202048 tcb=#1817 caps=6 elf_4k=40 2m=0
+[elf-spawn] installer-pd ok entry=0x202e1b tcb=#1861 caps=5 elf_4k=61 2m=0
+[storage-pd] started (ATA PIO 0x1F0..=0x1F7, shared=0x34000000)
+[installer-pd] online (0 ATA ports, using EP_BLOCK -> storage-pd)
+
+-----------------------------------------------------------------
+  KashOS Milestone M5: Unprivileged installer-pd -> storage-pd IPC
+-----------------------------------------------------------------
+[installer] ATA master (0xA0) detected: hda model='QEMU HARDDISK' sectors=327680 (167772160 B)
+[installer] target disk (ATA 0xB0) not detected -> NOT-RUN
+[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)
+[mem] free before=451195 KiB after=4511

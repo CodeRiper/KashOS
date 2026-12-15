@@ -6,14 +6,24 @@ use alloc::vec::Vec;
 use crate::anim::*;
 use crate::color::*;
 use crate::geom::*;
-use crate::gfx::{Canvas, Paint};
+use crate::gfx::{Canvas, Paint, ShadowStamp};
 use crate::icons::*;
 use crate::mathf::*;
 use crate::text::*;
 use crate::theme::*;
 use crate::ui::*;
 
-pub const DEFAULT_PINNED: [AppKind; 6] = [AppKind::Terminal, AppKind::Files, AppKind::Settings, AppKind::Installer, AppKind::Browser, AppKind::About];
+pub const DEFAULT_PINNED: [AppKind; 9] = [
+    AppKind::Terminal,
+    AppKind::Files,
+    AppKind::Settings,
+    AppKind::Browser,
+    AppKind::Notes,
+    AppKind::Calculator,
+    AppKind::Photos,
+    AppKind::ActivityMonitor,
+    AppKind::About,
+];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Item { Launchpad, App(AppKind), Downloads, Trash, Docs, Pics, AllFiles }
@@ -113,6 +123,22 @@ pub struct Dock {
     /// "poof" where a removed icon was dropped: x, y, progress 0..1
     poof: Option<(f32, f32, f32)>,
     scratch: Vec<u32>,
+    pill_stamps: alloc::collections::BTreeMap<(i32, i32, i32, i32), [ShadowStamp; 2]>,
+    icon_stamps: alloc::collections::BTreeMap<(i32, i32), ShadowStamp>,
+    pill_glass: alloc::collections::BTreeMap<(i32, i32, i32, i32, u64), Canvas>,
+    pill_strip_glass: Canvas,
+    pill_strip_rect: IRect,
+    pill_strip_sig: u64,
+    idle_cache: Canvas,
+    idle_box: IRect,
+    idle_bg_sig: u64,
+    pending_bg_sig: u64,
+    pending_bg_valid: bool,
+    idle_state_sig: u64,
+    idle_cool: u8,
+    pub cards_cache: Canvas,
+    pub cards_box: IRect,
+    pub cards_sig: u64,
 }
 
 fn fmt_size(b: u64) -> String {
@@ -124,7 +150,12 @@ impl Dock {
     pub fn new() -> Dock {
         Dock { slots: Vec::new(), inited: false, hide: Spring::new(0.0, 0.4, 0.9), rect: Rect::ZERO, icons: Vec::new(), tip_t: Spring::new(0.0, 0.16, 1.0), tip_id: 0, tip_xs: Spring::new(0.0, 0.13, 1.0), tip_ws: Spring::new(0.0, 0.13, 1.0),
             pressed: None, active: false, pinned: DEFAULT_PINNED.to_vec(), menu: None, stack: Spring::new(0.0, 0.34, 0.8), stack_of: None, stack_last: 101, stack_hover: None, popup: Rect::ZERO, pills: Vec::new(),
-            drag: None, drag_arm: None, drag_rm: false, drag_t: Spring::new(0.0, 0.2, 0.8), last_ids: Vec::new(), last_x: Vec::new(), poof: None, scratch: Vec::new() }
+            drag: None, drag_arm: None, drag_rm: false, drag_t: Spring::new(0.0, 0.2, 0.8), last_ids: Vec::new(), last_x: Vec::new(), poof: None, scratch: Vec::new(),
+            pill_stamps: alloc::collections::BTreeMap::new(), icon_stamps: alloc::collections::BTreeMap::new(),
+            pill_glass: alloc::collections::BTreeMap::new(),
+            pill_strip_glass: Canvas::new(1, 1), pill_strip_rect: IRect::new(0, 0, 0, 0), pill_strip_sig: 0,
+            idle_cache: Canvas::new(1, 1), idle_box: IRect::new(0, 0, 0, 0), idle_bg_sig: 0, pending_bg_sig: 0, pending_bg_valid: false, idle_state_sig: 0, idle_cool: 0,
+            cards_cache: Canvas::new(1, 1), cards_box: IRect::new(0, 0, 0, 0), cards_sig: 0 }
     }
 
     pub fn busy(&self) -> bool {
@@ -139,6 +170,159 @@ impl Dock {
         if self.hide.x.abs() > 0.0005 && !self.hide.settled() { o.push_str("hide "); }
         for (i, s) in self.slots.iter().enumerate() { for (n, sp) in [("scale", &s.scale), ("press", &s.press), ("grow", &s.grow)] { if !sp.settled() { o.push_str(&format!("s{}.{}={:.3}/{:.3} ", i, n, sp.x, sp.target)); } } }
         o
+    }
+
+    fn dock_sigs(
+        cv: &Canvas,
+        bx: IRect,
+        pinned: &[AppKind],
+        running: &[AppKind],
+        recents: &[AppKind],
+        sys: &SysState,
+        dark_t: f32,
+        screen: Rect,
+    ) -> (u64, u64) {
+        let mut bg = 0x517c_c1b7_2722_0a95u64;
+        if !bx.is_empty() {
+            let b = bx.intersect(&cv.bounds());
+            let sx = ((b.w()) / 12).max(1);
+            let sy = ((b.h()) / 6).max(1);
+            let mut y = b.y0;
+            while y < b.y1 {
+                let row = (y * cv.w) as usize;
+                let mut x = b.x0;
+                while x < b.x1 {
+                    bg = bg.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (cv.px[row + x as usize] as u64);
+                    x += sx;
+                }
+                y += sy;
+            }
+        }
+        let mut st = (screen.w as u64) << 32 | (screen.h as u64);
+        st ^= ((sys.access.unlocked as u64) << 40)
+            ^ ((sys.dock_autohide as u64) << 43)
+            ^ ((sys.dock_glass as u64) << 48);
+        let geo = sys.dock_geom();
+        st = st.wrapping_mul(0xBF58_476D_1CE4_E5B9) ^ (dark_t.to_bits() as u64);
+        st = st.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (sys.dock_size.to_bits() as u64);
+        st = st.wrapping_mul(0x94D0_49BB_1331_11EB) ^ (geo.base.to_bits() as u64);
+        st = st.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (sys.dock_shadow.to_bits() as u64);
+        for k in pinned.iter() { st = st.wrapping_mul(131) ^ (*k as u64 + 1); }
+        st ^= 0xA5A5_5A5A;
+        for k in running.iter() { st = st.wrapping_mul(257) ^ (*k as u64 + 17); }
+        st ^= 0x5A5A_A5A5;
+        for k in recents.iter() { st = st.wrapping_mul(521) ^ (*k as u64 + 33); }
+        (bg, st)
+    }
+
+    pub fn try_idle_blit(
+        &mut self,
+        cv: &mut Canvas,
+        m: Pt,
+        pressed: bool,
+        hot: bool,
+        running: &[AppKind],
+        recents: &[AppKind],
+        sys: &SysState,
+        dark_t: f32,
+        screen: Rect,
+    ) -> bool {
+        let near_dock = hot && (m.y >= screen.bottom() - 140.0 || self.rect.inset(-40.0).contains(m.x, m.y));
+        if !near_dock && !self.active && self.menu.is_none() && self.stack_of.is_none() && self.drag.is_none() && self.poof.is_none() {
+            if (self.hide.x - self.hide.target).abs() < 0.04 { self.hide.snap(self.hide.target); }
+            if (self.tip_t.x - self.tip_t.target).abs() < 0.04 { self.tip_t.snap(self.tip_t.target); self.tip_xs.snap(self.tip_xs.target); self.tip_ws.snap(self.tip_ws.target); }
+            if (self.stack.x - self.stack.target).abs() < 0.04 { self.stack.snap(self.stack.target); }
+            if (self.drag_t.x - self.drag_t.target).abs() < 0.04 { self.drag_t.snap(self.drag_t.target); }
+            for s in self.slots.iter_mut() {
+                if (s.scale.x - s.scale.target).abs() < 0.04 { s.scale.snap(s.scale.target); }
+                if (s.press.x - s.press.target).abs() < 0.04 { s.press.snap(s.press.target); }
+                if (s.grow.x - s.grow.target).abs() < 0.04 { s.grow.snap(s.grow.target); }
+                if (s.off.x - s.off.target).abs() < 0.5 { s.off.snap(s.off.target); }
+                if (s.ind.x - s.ind.target).abs() < 0.15 { s.ind.snap(s.ind.target); }
+            }
+        }
+        if near_dock || (near_dock && pressed) || self.busy() || self.active || !self.inited
+            || self.menu.is_some() || self.stack_of.is_some() || self.drag.is_some()
+            || self.drag_arm.is_some() || self.poof.is_some() || sys.dock_autohide
+        {
+            if near_dock || self.active || self.menu.is_some() || self.stack_of.is_some() || self.drag.is_some() || self.poof.is_some() {
+                self.idle_cool = 2;
+            }
+            self.pending_bg_valid = false;
+            return false;
+        }
+        if !self.idle_box.is_empty() {
+            let (bg, st) = Self::dock_sigs(cv, self.idle_box, &self.pinned, running, recents, sys, dark_t, screen);
+            if self.idle_cool == 0 && self.idle_cache.w > 1 && bg == self.idle_bg_sig && st == self.idle_state_sig {
+                cv.blit_opaque(&self.idle_cache, self.idle_box.x0, self.idle_box.y0);
+                return true;
+            }
+            self.pending_bg_sig = bg;
+            self.pending_bg_valid = true;
+        } else {
+            self.pending_bg_valid = false;
+        }
+        false
+    }
+
+    pub fn finish_idle_cache(
+        &mut self,
+        cv: &Canvas,
+        m: Pt,
+        pressed: bool,
+        hot: bool,
+        running: &[AppKind],
+        recents: &[AppKind],
+        sys: &SysState,
+        dark_t: f32,
+        screen: Rect,
+    ) {
+        let near_dock = hot && (m.y >= screen.bottom() - 140.0 || self.rect.inset(-40.0).contains(m.x, m.y));
+        if !near_dock && !self.active && self.menu.is_none() && self.stack_of.is_none() && self.drag.is_none() && self.poof.is_none() {
+            if (self.hide.x - self.hide.target).abs() < 0.04 { self.hide.snap(self.hide.target); }
+            if (self.tip_t.x - self.tip_t.target).abs() < 0.04 { self.tip_t.snap(self.tip_t.target); self.tip_xs.snap(self.tip_xs.target); self.tip_ws.snap(self.tip_ws.target); }
+            if (self.stack.x - self.stack.target).abs() < 0.04 { self.stack.snap(self.stack.target); }
+            if (self.drag_t.x - self.drag_t.target).abs() < 0.04 { self.drag_t.snap(self.drag_t.target); }
+            for s in self.slots.iter_mut() {
+                if (s.scale.x - s.scale.target).abs() < 0.04 { s.scale.snap(s.scale.target); }
+                if (s.press.x - s.press.target).abs() < 0.04 { s.press.snap(s.press.target); }
+                if (s.grow.x - s.grow.target).abs() < 0.04 { s.grow.snap(s.grow.target); }
+                if (s.off.x - s.off.target).abs() < 0.5 { s.off.snap(s.off.target); }
+                if (s.ind.x - s.ind.target).abs() < 0.15 { s.ind.snap(s.ind.target); }
+            }
+        }
+        if near_dock || (near_dock && pressed) || self.busy() || self.active || !self.inited
+            || self.menu.is_some() || self.stack_of.is_some() || self.drag.is_some()
+            || self.drag_arm.is_some() || self.poof.is_some() || sys.dock_autohide || self.pills.is_empty()
+        {
+            if near_dock || self.active || self.menu.is_some() || self.stack_of.is_some() || self.drag.is_some() || self.poof.is_some() {
+                self.idle_cool = 2;
+            }
+            return;
+        }
+        if self.idle_cool > 0 {
+            self.idle_cool -= 1;
+            return;
+        }
+        let mut r = self.pills[0];
+        for p in self.pills.iter().skip(1) {
+            if p.w > 1.0 && p.h > 1.0 { r = r.union(p); }
+        }
+        for (_, ir) in self.icons.iter() { r = r.union(ir); }
+        let bx = IRect::from_rect_outer(&r.inset(-42.0)).intersect(&cv.bounds());
+        if bx.is_empty() { return; }
+        let old_box = self.idle_box;
+        self.idle_box = bx;
+        if self.pending_bg_valid && bx == old_box {
+            cv.capture_region(&mut self.idle_cache, bx);
+            let (_, st) = Self::dock_sigs(cv, bx, &self.pinned, running, recents, sys, dark_t, screen);
+            self.idle_bg_sig = self.pending_bg_sig;
+            self.idle_state_sig = st;
+        } else {
+            self.idle_cache.resize(1, 1);
+            self.idle_bg_sig = 0;
+            self.idle_state_sig = 0;
+        }
     }
     /// remember what is under an icon before it is drawn (for the Tinted icon style)
     fn snap_begin(&mut self, cv: &Canvas, r: Rect) {
@@ -396,12 +580,54 @@ impl Dock {
         let rad = geo.radius;
         let sh = (cx.sys.dock_shadow * 2.0).clamp(0.0, 2.0);
         let gk = cx.sys.dock_glass;
+        let is_busy = self.busy();
+        let srect_pre = IRect::new(0, ((screen.h as i32) - 96).max(0), cx.cv.w, cx.cv.h);
+        if is_busy && !srect_pre.is_empty() {
+            // Sample wallpaper BEFORE any pill shadows darken cx.cv.px, so the strip signature
+            // remains constant across the entire hover/magnify sweep.
+            let mut sbg = ((dark as u64) << 60)
+                ^ ((th.reduce_transparency as u64) << 59)
+                ^ (((gk * 100.0) as u64) << 40);
+            let st_x = (srect_pre.w() / 24).max(1);
+            let mut xx = srect_pre.x0;
+            let ymid = (((srect_pre.y0 + srect_pre.y1) / 2) * cx.cv.w) as usize;
+            while xx < srect_pre.x1 {
+                sbg = sbg.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (cx.cv.px[ymid + xx as usize] as u64);
+                xx += st_x;
+            }
+            if self.pill_strip_sig != sbg || self.pill_strip_rect != srect_pre {
+                let mut st_strip = th.glass_raw(GlassKind::Clear, 0.0);
+                if !th.reduce_transparency {
+                    let (tf, bf) = Theme::transparency_factors(gk);
+                    st_strip.tint.a = ((st_strip.tint.a as f32) * tf).min(255.0) as u8;
+                    st_strip.blur = (st_strip.blur * bf).min(40.0);
+                }
+                st_strip.bezel = 0.0;
+                st_strip.spec = 0.0;
+                st_strip.refraction = 0.0;
+                let mut strip = Canvas::new(srect_pre.w(), srect_pre.h());
+                cx.cv.capture_region(&mut strip, srect_pre);
+                let s_r = Rect::new(0.0, 0.0, srect_pre.w() as f32, srect_pre.h() as f32);
+                strip.glass(s_r, &st_strip, cx.scratch);
+                self.pill_strip_glass = strip;
+                self.pill_strip_rect = srect_pre;
+                self.pill_strip_sig = sbg;
+            }
+        }
         for pr in pills.iter() {
             if pr.w < 4.0 { continue; }
             if sh > 0.01 {
-                cx.cv.shadow_rrect(pr.offset(0.0, 10.0), rad, 26.0, th.shadow(0.19 * sh), true);
-                cx.cv.shadow_rrect(pr.offset(0.0, 3.0), rad, 7.0, th.shadow(0.08 * sh), true);
-                cx.cv.shadow_rrect(pr.offset(0.0, 1.0), rad, 1.5, th.shadow(0.10 * sh), true);
+                let qh = ((round(pr.h) as i32) + 2) & !3;
+                let key = (0, qh, (rad * 4.0) as i32, if is_busy { 1 } else { 0 });
+                let stamps = self.pill_stamps.entry(key).or_insert_with(|| [
+                    ShadowStamp::build(256.0, qh as f32, rad, if is_busy { 4.0 } else { 24.0 }),
+                    ShadowStamp::build(256.0, qh as f32, rad, 7.0),
+                ]);
+                let tw = round(pr.w) as i32;
+                stamps[0].apply_stretched(cx.cv, round(pr.x) as i32, round(pr.y + 10.0) as i32, tw, th.shadow(0.19 * sh), true);
+                if !is_busy {
+                    stamps[1].apply_stretched(cx.cv, round(pr.x) as i32, round(pr.y + 3.0) as i32, tw, th.shadow(0.08 * sh), true);
+                }
             }
             let mut st = th.glass_raw(GlassKind::Clear, rad.min(pr.w * 0.5));
             if !th.reduce_transparency {
@@ -409,8 +635,59 @@ impl Dock {
                 st.tint.a = ((st.tint.a as f32) * tf).min(255.0) as u8;
                 st.blur = (st.blur * bf).min(40.0);
             }
-            cx.glass_style(*pr, &st);
-            pill_rim(cx.cv, *pr, rad, dark, if th.reduce_transparency { 0.6 } else { 1.0 });
+            let pbx = IRect::from_rect_outer(&pr.inset(-2.0)).intersect(&cx.cv.bounds());
+            if !pbx.is_empty() {
+                if is_busy && !srect_pre.is_empty() {
+                    let rx = round(pr.x) as i32;
+                    let ry = round(pr.y) as i32;
+                    let rw = round(pr.w) as i32;
+                    let rh = round(pr.h) as i32;
+                    let ox = rx.clamp(0, (self.pill_strip_glass.w - 1).max(0));
+                    let oy = (ry - srect_pre.y0).clamp(0, (self.pill_strip_glass.h - 1).max(0));
+                    let sub_w = rw.min(self.pill_strip_glass.w - ox).max(1);
+                    let sub_h = rh.min(self.pill_strip_glass.h - oy).max(1);
+                    cx.cv.blit_subrect_rounded(&self.pill_strip_glass, ox, oy, rx, ry, sub_w, sub_h, rad);
+                    let cr = rad.min(pr.w * 0.5).min(pr.h * 0.5);
+                    let rim_col = Color::rgba(255, 255, 255, if dark { 70 } else { 150 });
+                    if pr.w > 2.0 * cr {
+                        cx.cv.fill_rect(Rect::new(pr.x + cr, pr.y, pr.w - 2.0 * cr, 1.0), Paint::Solid(rim_col));
+                        cx.cv.fill_rect(Rect::new(pr.x + cr, pr.bottom() - 1.0, pr.w - 2.0 * cr, 1.0), Paint::Solid(rim_col));
+                    }
+                } else {
+                    let mut pbg = ((dark as u64) << 60)
+                        ^ ((th.reduce_transparency as u64) << 59)
+                        ^ (((gk * 100.0) as u64) << 40)
+                        ^ ((rad * 10.0) as u64);
+                    let step_x = (pbx.w() / 8).max(1);
+                    let step_y = (pbx.h() / 4).max(1);
+                    let mut yy = pbx.y0;
+                    while yy < pbx.y1 {
+                        let row = (yy * cx.cv.w) as usize;
+                        let mut xx = pbx.x0;
+                        while xx < pbx.x1 {
+                            pbg = pbg.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (cx.cv.px[row + xx as usize] as u64);
+                            xx += step_x;
+                        }
+                        yy += step_y;
+                    }
+                    let gkey = (pbx.x0, pbx.y0, pbx.w(), pbx.h(), pbg);
+                    if let Some(cached) = self.pill_glass.get(&gkey) {
+                        cx.cv.blit_opaque(cached, pbx.x0, pbx.y0);
+                    } else {
+                        cx.glass_style(*pr, &st);
+                        pill_rim(cx.cv, *pr, rad, dark, if th.reduce_transparency { 0.6 } else { 1.0 });
+                        if self.pill_glass.len() >= 24 {
+                            self.pill_glass.clear();
+                        }
+                        let mut cap = Canvas::new(pbx.w(), pbx.h());
+                        cx.cv.capture_region(&mut cap, pbx);
+                        self.pill_glass.insert(gkey, cap);
+                    }
+                }
+            } else {
+                cx.glass_style(*pr, &st);
+                pill_rim(cx.cv, *pr, rad, dark, if th.reduce_transparency { 0.6 } else { 1.0 });
+            }
         }
         // dividers inside a pill: one pixel wide, on a whole pixel column at rest (gap even + sep odd ⇒ the midpoint is a pixel centre), fading out at both ends
         let dh = 2.0 * floor(base * 0.39 + 0.5);
@@ -445,7 +722,7 @@ impl Dock {
         }
         if let Some((k, sx, sy)) = self.drag_arm {
             if !cx.io.down { self.drag_arm = None; }
-            else if self.drag.is_none() && self.menu.is_none() && (mx - sx) * (mx - sx) + (my - sy) * (my - sy) > 64.0 {
+            else if self.drag.is_none() && self.menu.is_none() && (mx - sx) * (mx - sx) + (my - sy) * (my - sy) > 256.0 {
                 self.drag = Some(k); self.pressed = None; self.stack_of = None;
             }
         }
@@ -500,28 +777,37 @@ impl Dock {
             if r.w < 2.0 { continue; }
             if let Item::App(k) = items[i] { if self.drag == Some(k) { continue; } }
             // two-layer shadow: a tight contact line and a soft ambient lift (both keep out of the opaque interior)
-            let sr = r.w * 0.2237;
-            cx.cv.shadow_rrect(r.offset(0.0, r.h * 0.03), sr, 1.6, Color::rgba(0, 0, 0, 58), true);
-            cx.cv.shadow_rrect(r.offset(0.0, r.h * 0.085), sr, r.w * 0.09 + 1.5, Color::rgba(0, 0, 0, 32), true);
+            let _sr = r.w * 0.2237;
+            if !is_busy {
+                let iw = ((round(r.w) as i32) + 4) & !7;
+                let ih = ((round(r.h) as i32) + 4) & !7;
+                if self.icon_stamps.len() >= 24 && !self.icon_stamps.contains_key(&(iw, ih)) {
+                    self.icon_stamps.clear();
+                }
+                let istamp = self.icon_stamps.entry((iw, ih)).or_insert_with(|| {
+                    ShadowStamp::build(iw as f32, ih as f32, iw as f32 * 0.2237, (iw as f32 * 0.09 + 1.5).max(3.5))
+                });
+                istamp.apply(cx.cv, round(r.x) as i32, round(r.y + r.h * 0.085) as i32, Color::rgba(0, 0, 0, 46), true);
+            }
             if style == 2 { self.snap_begin(cx.cv, *r); }
             match items[i] {
-                Item::App(k) => cx.app_icon_g(k, *r, glass),
-                Item::Launchpad => cx.tile_cached(if dark { 701 } else { 700 }, *r, glass, &|cv, rr| launchpad_icon(cv, rr, dark)),
+                Item::App(k) => cx.app_icon_gf(k, *r, glass, is_busy),
+                Item::Launchpad => cx.tile_cached_fast(if dark { 701 } else { 700 }, *r, glass, is_busy, &|cv, rr| launchpad_icon(cv, rr, dark)),
                 Item::Downloads => {
-                    cx.tile_cached(if dark { 703 } else { 702 }, *r, glass, &|cv, rr| downloads_icon(cv, rr, dark));
+                    cx.tile_cached_fast(if dark { 703 } else { 702 }, *r, glass, is_busy, &|cv, rr| downloads_icon(cv, rr, dark));
                     if let Some((_, _, _, p)) = cx.sys.reg.dl_active.as_ref() {
                         let b = Rect::new(r.x + r.w * 0.14, r.bottom() - r.h * 0.16, r.w * 0.72, 5.0);
                         cx.cv.fill_rrect(b, 2.5, Color::rgba(0, 0, 0, 90));
                         cx.cv.fill_rrect(Rect::new(b.x, b.y, b.w * p.clamp(0.0, 1.0), b.h), 2.5, Color::WHITE);
                     }
                 }
-                Item::Trash => cx.trash_icon_g(*r, glass),
-                Item::Docs => cx.tile_cached(if dark { 721 } else { 720 }, *r, glass, &|cv, rr| docs_tile(cv, rr, dark)),
-                Item::Pics => cx.tile_cached(if dark { 723 } else { 722 }, *r, glass, &|cv, rr| pics_tile(cv, rr, dark)),
+                Item::Trash => cx.trash_icon_gf(*r, glass, is_busy),
+                Item::Docs => cx.tile_cached_fast(if dark { 721 } else { 720 }, *r, glass, is_busy, &|cv, rr| docs_tile(cv, rr, dark)),
+                Item::Pics => cx.tile_cached_fast(if dark { 723 } else { 722 }, *r, glass, is_busy, &|cv, rr| pics_tile(cv, rr, dark)),
                 Item::AllFiles => {
                     // a lock tile that shares the baseline, size and magnification of every other icon
                     let open = cx.sys.access.unlocked;
-                    cx.tile_cached(724 + 2 * open as u16 + dark as u16, *r, glass, &|cv, rr| allfiles_tile(cv, rr, open, dark));
+                    cx.tile_cached_fast(724 + 2 * open as u16 + dark as u16, *r, glass, is_busy, &|cv, rr| allfiles_tile(cv, rr, open, dark));
                 }
             }
             if style == 2 { self.snap_tint(cx.cv, *r, accent, dark); glass_finish(cx.cv, *r, dark); }
@@ -595,10 +881,25 @@ impl Dock {
                 self.tip_xs.update(dt); self.tip_ws.update(dt);
                 let tww = self.tip_ws.x;
                 let tr = Rect::new(self.tip_xs.x - tww * 0.5, ir.y.min(pill_y) - 38.0 + (1.0 - t) * 6.0, tww, 28.0);
-                cx.cv.shadow_rrect(tr.offset(0.0, 4.0), 12.0, 10.0, th.shadow(0.20 * t), false);
                 let mut st = th.glass(GlassKind::Tooltip, 14.0);
                 st.tint.a = (st.tint.a as f32 * t) as u8;
-                cx.glass_style(tr, &st);
+                if is_busy || t < 0.99 {
+                    let solid = if dark {
+                        Color::rgba(36, 38, 46, (212.0 * t) as u8)
+                    } else {
+                        Color::rgba(244, 246, 250, (224.0 * t) as u8)
+                    };
+                    cx.cv.fill_rrect(tr, 14.0, Paint::Solid(solid));
+                    let rim = Color::rgba(255, 255, 255, (if dark { 55.0 } else { 140.0 } * t) as u8);
+                    if tr.w > 28.0 {
+                        cx.cv.fill_rect(Rect::new(tr.x + 14.0, tr.y, tr.w - 28.0, 1.0), Paint::Solid(rim));
+                    }
+                } else {
+                    let tw_q = ((round(tww) as i32) + 8) & !15;
+                    let tstamp = self.icon_stamps.entry((tw_q, 28)).or_insert_with(|| ShadowStamp::build(tw_q as f32, 28.0, 12.0, 10.0));
+                    tstamp.apply_stretched(cx.cv, round(tr.x) as i32, round(tr.y + 4.0) as i32, round(tr.w) as i32, th.shadow(0.20 * t), false);
+                    cx.glass_style(tr, &st);
+                }
                 cx.text_in(tr, name, 13.0, Weight::Medium, th.label().fade(t), Align::Center);
             }
         }

@@ -28,11 +28,13 @@ const PORT_TFD: usize = 0x20;
 const PORT_SSTS: usize = 0x28;
 const PORT_CI: usize = 0x38;
 
+// SAFETY: Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_read32`.
 #[inline(always)]
 unsafe fn mmio_read32(off: usize) -> u32 {
     core::ptr::read_volatile((MMIO_VADDR + off) as *const u32)
 }
 
+// SAFETY: Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_write32`.
 #[inline(always)]
 unsafe fn mmio_write32(off: usize, val: u32) {
     core::ptr::write_volatile((MMIO_VADDR + off) as *mut u32, val);
@@ -61,6 +63,7 @@ impl AhciDriver {
         }
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `init`.
     pub unsafe fn init(&mut self) -> Result<(), ()> {
         let vs = mmio_read32(AHCI_VS);
         let pi = mmio_read32(AHCI_PI);
@@ -132,6 +135,7 @@ impl AhciDriver {
         self.identify()
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `stop_port`.
     unsafe fn stop_port(&self) {
         let mut cmd = mmio_read32(self.port_base + PORT_CMD);
         cmd &= !1; // Clear ST
@@ -155,6 +159,7 @@ impl AhciDriver {
         }
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `start_port`.
     unsafe fn start_port(&self) {
         let mut cmd = mmio_read32(self.port_base + PORT_CMD);
         cmd |= 1 << 4; // FRE
@@ -172,6 +177,7 @@ impl AhciDriver {
         mmio_write32(self.port_base + PORT_CMD, cmd);
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `exec_cmd`.
     unsafe fn exec_cmd(
         &self,
         is_write: bool,
@@ -256,6 +262,7 @@ impl AhciDriver {
         Err(())
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `identify`.
     pub unsafe fn identify(&mut self) -> Result<(), ()> {
         let buf_ptr = (DMA_VADDR + 4096) as *mut u8;
         core::ptr::write_bytes(buf_ptr, 0, 512);
@@ -297,6 +304,7 @@ impl AhciDriver {
         Ok(())
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `read_sectors`.
     pub unsafe fn read_sectors(&self, lba: u64, count: usize, out: &mut [u8]) -> Result<(), ()> {
         if count == 0 || out.len() < count * 512 {
             return Err(());
@@ -307,6 +315,7 @@ impl AhciDriver {
         Ok(())
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `write_sectors`.
     pub unsafe fn write_sectors(&self, lba: u64, count: usize, data: &[u8]) -> Result<(), ()> {
         if count == 0 || data.len() < count * 512 {
             return Err(());

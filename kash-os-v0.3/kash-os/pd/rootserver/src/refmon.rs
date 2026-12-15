@@ -294,6 +294,7 @@ pub fn evaluate_request(badge: u64, label: u32, words: &[u64; 4]) -> KashAbiResp
     let who = match lookup_badge(badge) {
         Some(cell) => cell,
         None => {
+            // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
             unsafe { AUDIT_CHAIN.append(badge, label, 7) }; // Deny: WrongChannel
             return KashAbiResponse::Denied(DenyCode::WrongChannel);
         }
@@ -302,6 +303,7 @@ pub fn evaluate_request(badge: u64, label: u32, words: &[u64; 4]) -> KashAbiResp
     let req = match decode_request(label, words) {
         Ok(r) => r,
         Err(code) => {
+            // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
             unsafe { AUDIT_CHAIN.append(badge, label, code as u32) };
             return KashAbiResponse::Denied(code);
         }
@@ -332,12 +334,14 @@ pub fn evaluate_request(badge: u64, label: u32, words: &[u64; 4]) -> KashAbiResp
         KashAbiResponse::Ok => 0,
         KashAbiResponse::Denied(c) => c as u32,
     };
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
     unsafe { AUDIT_CHAIN.append(badge, label, verdict_code) };
 
     response
 }
 
 /// Physical memory wiping test
+// SAFETY: Caller must uphold hardware, capability, and pointer preconditions required by `scrub_memory_region`.
 pub unsafe fn scrub_memory_region(addr: *mut u8, len: usize) -> usize {
     core::ptr::write_bytes(addr, 0, len);
     compiler_fence(Ordering::SeqCst);
@@ -354,6 +358,7 @@ pub unsafe fn scrub_memory_region(addr: *mut u8, len: usize) -> usize {
 }
 
 /// Secure bounce-buffer cross-domain transfer test
+// SAFETY: Caller must uphold hardware, capability, and pointer preconditions required by `bounce_buffer_transfer`.
 pub unsafe fn bounce_buffer_transfer(
     src: *const u8,
     dst: *mut u8,
@@ -394,4 +399,101 @@ pub unsafe fn bounce_buffer_transfer(
     }
 
     (matched, bounce_non_zero)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lookup_badge_maps_only_known_cell_badges() {
+        assert_eq!(lookup_badge(BADGE_PERSONAL), Some(CellId::Personal));
+        assert_eq!(lookup_badge(BADGE_WORK), Some(CellId::Work));
+        assert_eq!(lookup_badge(BADGE_UNTRUSTED), Some(CellId::Untrusted));
+        assert_eq!(lookup_badge(0), None);
+        assert_eq!(lookup_badge(0xFFFF), None);
+    }
+
+    #[test]
+    fn decode_request_enforces_zero_unused_words() {
+        assert_eq!(decode_request(0x01, &[0, 0, 0, 0]), Ok(KashAbiRequest::Ping));
+        assert_eq!(decode_request(0x01, &[0, 0, 0, 1]), Err(DenyCode::Malformed));
+        assert_eq!(decode_request(0x02, &[0, 1, 0, 0]), Err(DenyCode::Malformed));
+        assert_eq!(
+            decode_request(0x10, &[2, 0, 0, 0]),
+            Ok(KashAbiRequest::LifecycleStop { target_cell: 2 })
+        );
+        assert_eq!(decode_request(0x10, &[2, 0, 1, 0]), Err(DenyCode::Malformed));
+        assert_eq!(
+            decode_request(0x20, &[128, 0, 0, 0]),
+            Ok(KashAbiRequest::Transfer { len: 128 })
+        );
+        assert_eq!(decode_request(0x99, &[0, 0, 0, 0]), Err(DenyCode::Malformed));
+    }
+
+    #[test]
+    fn evaluate_request_enforces_badge_based_access_control() {
+        assert_eq!(evaluate_request(BADGE_PERSONAL, 0x01, &[0; 4]), KashAbiResponse::Ok);
+        assert_eq!(evaluate_request(BADGE_WORK, 0x02, &[0; 4]), KashAbiResponse::Ok);
+        assert_eq!(
+            evaluate_request(BADGE_UNTRUSTED, 0x10, &[1, 0, 0, 0]),
+            KashAbiResponse::Denied(DenyCode::NotPermitted)
+        );
+        assert_eq!(
+            evaluate_request(BADGE_WORK, 0x10, &[1, 0, 0, 0]),
+            KashAbiResponse::Denied(DenyCode::WrongChannel)
+        );
+        assert_eq!(
+            evaluate_request(0xDEAD, 0x01, &[0; 4]),
+            KashAbiResponse::Denied(DenyCode::WrongChannel)
+        );
+    }
+
+    #[test]
+    fn audit_chain_is_deterministic_and_sequence_sensitive() {
+        let mut c1 = AuditChain::new();
+        let mut c2 = AuditChain::new();
+        c1.append(BADGE_PERSONAL, 0x01, 0);
+        c1.append(BADGE_UNTRUSTED, 0x10, DenyCode::NotPermitted as u32);
+        c2.append(BADGE_PERSONAL, 0x01, 0);
+        c2.append(BADGE_UNTRUSTED, 0x10, DenyCode::NotPermitted as u32);
+        assert_eq!(c1.head, c2.head);
+        assert_eq!(c1.sequence, 2);
+
+        let mut c_tampered = AuditChain::new();
+        c_tampered.append(BADGE_PERSONAL, 0x01, 1);
+        c_tampered.append(BADGE_UNTRUSTED, 0x10, DenyCode::NotPermitted as u32);
+        assert_ne!(c1.head, c_tampered.head);
+    }
+
+    #[test]
+    fn hmac_sha256_matches_rfc4231_tc1() {
+        let key = [0x0Bu8; 20];
+        let msg = b"Hi There";
+        let mac = hmac_sha256(&key, msg);
+        assert_eq!(
+            mac,
+            [
+                0xb0, 0x34, 0x4c, 0x61, 0xd8, 0xdb, 0x38, 0x53,
+                0x5c, 0xa8, 0xaf, 0xce, 0xaf, 0x0b, 0xf1, 0x2b,
+                0x88, 0x1d, 0xc2, 0x00, 0xc9, 0x83, 0x3d, 0xa7,
+                0x26, 0xe9, 0x37, 0x6c, 0x2e, 0x32, 0xcf, 0xf7,
+            ]
+        );
+    }
+
+    #[test]
+    fn scrub_and_bounce_transfer_clear_all_bytes() {
+        let mut buf = [0xA5u8; 64];
+        let mut dst = [0u8; 64];
+        // SAFETY: Low-level capability, MMIO, or raw pointer operation with caller-verified bounds.
+        let (matched, bounce_nz) = unsafe { bounce_buffer_transfer(buf.as_ptr(), dst.as_mut_ptr(), 64) };
+        assert!(matched);
+        assert_eq!(bounce_nz, 0);
+        assert_eq!(dst, [0xA5u8; 64]);
+        // SAFETY: Low-level capability, MMIO, or raw pointer operation with caller-verified bounds.
+        let rem = unsafe { scrub_memory_region(buf.as_mut_ptr(), 64) };
+        assert_eq!(rem, 0);
+        assert_eq!(buf, [0u8; 64]);
+    }
 }

@@ -339,6 +339,12 @@ mod tests {
     fn test_tpm2_pcr_extend_and_read() {
         let mut tpm = Tpm2Backend::new_tis(0xFED4_0000);
         assert_eq!(tpm.name(), "TPM 2.0 TIS (MMIO 0xFED40000)");
+        // Defaults to unverified until MMIO hardware probe succeeds.
+        assert!(!tpm.is_hardware());
+        assert_eq!(tpm.assurance_str(), "No hardware root of trust");
+
+        // Positive control: once hardware probe confirms silicon response.
+        tpm.set_hardware_active(true);
         assert!(tpm.is_hardware());
         assert_eq!(tpm.assurance_str(), "Hardware root of trust (TPM2)");
 

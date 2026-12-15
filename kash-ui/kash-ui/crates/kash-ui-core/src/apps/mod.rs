@@ -1,6 +1,7 @@
 pub mod files;
 pub mod settings;
 pub mod terminal;
+pub mod term_ext;
 pub mod misc;
 pub mod photos;
 pub mod player;

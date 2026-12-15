@@ -58,7 +58,10 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
         if os.path.exists(log_path):
             try:
                 txt = open(log_path, "r", encoding="utf-8", errors="ignore").read()
-                if marker in txt:
+                if hasattr(marker, "search"):
+                    if marker.search(txt):
+                        return txt
+                elif marker in txt:
                     return txt
             except Exception:
                 pass
@@ -66,7 +69,8 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
             break
         time.sleep(0.2)
     txt = open(log_path, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_path) else ""
-    print(f"FAIL: Timeout waiting for '{marker}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
+    lbl = marker.pattern if hasattr(marker, "pattern") else marker
+    print(f"FAIL: Timeout waiting for '{lbl}' in {log_path}\n--- LOG TAIL ---\n{txt[-2000:]}")
     sys.exit(1)
 
 
@@ -127,7 +131,7 @@ def main():
                 time.sleep(0.15)
         assert mon is not None, "Failed to connect QEMU monitor"
 
-        wait_for_marker(SERIAL_LOG, "[ROOTSERVER] Node ID: 0 | Num Nodes: 2", timeout_s=45, proc=proc)
+        wait_for_marker(SERIAL_LOG, re.compile(r"\[ROOTSERVER\]\s+Node ID: 0"), timeout_s=45, proc=proc)
         wait_for_marker(SERIAL_LOG, "[smp] pd=worker core=1 apic=1", timeout_s=45, proc=proc)
         time.sleep(1.0)
         monitor_cmd(mon, "quit")

@@ -6,7 +6,7 @@ Performs:
 1. Boot verification and capture of lock screen (evidence/pb/lock_screen.png).
 2. Desktop activation via PS/2 F8 and capture of initial desktop (evidence/pb/desktop.png).
 3. Dock navigation and click for Terminal, typing 'caps', verifying cell blit (evidence/pb/terminal_window.png).
-4. Dock navigation and click for Files, verifying /persisted.txt (evidence/pb/files_window.png).
+4. Dock navigation and click for Files, verifying KashFS zones (evidence/pb/files_window.png).
 5. Dock navigation and click for Settings, verifying security toggles (evidence/pb/settings_window.png).
 6. Dock navigation and click for Installer, verifying installer window (evidence/pb/installer_window.png).
 7. Dock navigation and click for Browser, verifying offline/start page (evidence/pb/browser_window.png).
@@ -264,7 +264,7 @@ def main():
         print("  PASS: terminal_window.png captured.")
 
         # 4. Files Window
-        print("[5/9] Opening Files window via PS/2 F2 (shows /persisted.txt from KashFS)...")
+        print("[5/9] Opening Files window via PS/2 F2 (shows real KashFS zones)...")
         send_key(sock, "f2", delay=0.4)
         wait_for("[ui-pd] window opened kind=Files", timeout_s=60.0)
         time.sleep(0.8)

@@ -78,36 +78,43 @@ impl VirtioBlkDriver {
         }
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `in8`.
     #[inline(always)]
     unsafe fn in8(&self, reg: u16) -> u8 {
         sel4_x86_ioport_in8(self.ioport_cap, self.io_base + reg).unwrap_or(0)
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `out8`.
     #[inline(always)]
     unsafe fn out8(&self, reg: u16, val: u8) {
         let _ = sel4_x86_ioport_out8(self.ioport_cap, self.io_base + reg, val);
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `in16`.
     #[inline(always)]
     unsafe fn in16(&self, reg: u16) -> u16 {
         sel4_x86_ioport_in16(self.ioport_cap, self.io_base + reg).unwrap_or(0)
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `out16`.
     #[inline(always)]
     unsafe fn out16(&self, reg: u16, val: u16) {
         let _ = sel4_x86_ioport_out16(self.ioport_cap, self.io_base + reg, val);
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `in32`.
     #[inline(always)]
     unsafe fn in32(&self, reg: u16) -> u32 {
         sel4_x86_ioport_in32(self.ioport_cap, self.io_base + reg).unwrap_or(0)
     }
 
+    // SAFETY: Caller must hold the corresponding IOPort capability or ring-0 IOPL privilege for `out32`.
     #[inline(always)]
     unsafe fn out32(&self, reg: u16, val: u32) {
         let _ = sel4_x86_ioport_out32(self.ioport_cap, self.io_base + reg, val);
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `init`.
     pub unsafe fn init(&mut self) -> Result<(), ()> {
         // Query DMA page physical addresses
         self.paddr_dma0 = sel4_x86_page_get_address(DMA_SLOT_BASE).map_err(|_| ())?;
@@ -165,6 +172,7 @@ impl VirtioBlkDriver {
         Ok(())
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `exec_request`.
     unsafe fn exec_request(&mut self, is_write: bool, lba: u64, count: usize, buf_paddr: usize) -> Result<(), ()> {
         if count == 0 {
             return Err(());
@@ -253,6 +261,7 @@ impl VirtioBlkDriver {
         Err(())
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `read_sectors`.
     pub unsafe fn read_sectors(&mut self, lba: u64, count: usize, out: &mut [u8]) -> Result<(), ()> {
         if count == 0 || out.len() < count * 512 {
             return Err(());
@@ -263,6 +272,7 @@ impl VirtioBlkDriver {
         Ok(())
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `write_sectors`.
     pub unsafe fn write_sectors(&mut self, lba: u64, count: usize, data: &[u8]) -> Result<(), ()> {
         if count == 0 || data.len() < count * 512 {
             return Err(());

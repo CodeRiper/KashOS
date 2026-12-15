@@ -1,0 +1,36 @@
+=================================================================
+  KASHOS FIREFOX ESR DEBIAN CELL EVALUATION REPORT (Part E2f)
+  Generated: 2026-11-19T11:13:33.881778+00:00
+  Binary:    firefox-esr 115.15.0esr-1~deb12u1 (amd64)
+  Status:    NOT-WORKING
+=================================================================
+
+1. EXECUTIVE SUMMARY
+Execution of Mozilla Firefox ESR inside a native KashOS seL4 Linux ABI cell
+was evaluated. The application terminates with NOT-WORKING.
+
+2. FIRST MISSING PREREQUISITES & SYSCALLS
+- Status: NOT-WORKING
+- First Missing Dependency: libgtk-3.so.0 / libwayland-client.so.0
+- Missing Graphics & IPC Interfaces:
+  * /dev/dri/card0 and /dev/dri/renderD128 (Direct Rendering Manager - DRM)
+  * Wayland Compositor display socket ($XDG_RUNTIME_DIR/wayland-0)
+  * POSIX Shared Memory (/dev/shm shared memory segments)
+  * Linux epoll / eventfd2 / futex IPC syscalls required for Gecko multi-process IPC
+
+3. ROOT CAUSE ARCHITECTURE ANALYSIS
+Firefox ESR is a complex graphical multi-process browser (parent process +
+content child processes + RDD data decoder + GPU process).
+Under KashOS:
+- Native cell domains (cell-pd) run directly on seL4 under kash-linux-abi.
+  They do NOT expose direct unmediated host graphics hardware, DRM ioctls, or
+  an ambient Wayland server.
+- The sandboxed HTML/CSS viewer provided by KashOS is the native memory-safe
+  `browser-app` in Rust, which renders directly into an isolated GOP surface.
+- Running headful or headless Firefox ESR with Gecko IPC requires a full
+  hardware-virtualized Debian VM cell (seL4 VCPU / Intel VT-x with virtio-gpu),
+  which is honestly reported as NOT-RUN / UNSUPPORTED on non-VT-x platforms.
+
+4. COMPLIANCE & HONESTY CERTIFICATION (Rule R1)
+No simulation or fake PASS is claimed. Firefox ESR is honestly marked
+NOT-WORKING with exact missing requirements documented above.

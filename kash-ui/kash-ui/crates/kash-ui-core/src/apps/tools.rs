@@ -23,7 +23,7 @@ fn bar(cx: &mut Ctx, area: Rect, title: &str) {
 
 // ───────── Activity Monitor ─────────
 pub struct ActivityMonitor { t: f32, hist: Vec<f32>, acc: f32, tab: usize, scroll: Scroll }
-impl ActivityMonitor { pub fn new() -> ActivityMonitor { let mut h = Vec::new(); for i in 0..60 { h.push(0.2 + 0.1 * sin(i as f32 * 0.4)); } ActivityMonitor { t: 0.0, hist: h, acc: 0.0, tab: 0, scroll: Scroll::default() } } }
+impl ActivityMonitor { pub fn new() -> ActivityMonitor { ActivityMonitor { t: 0.0, hist: alloc::vec![0.0; 60], acc: 0.0, tab: 0, scroll: Scroll::default() } } }
 
 impl App for ActivityMonitor {
     fn kind(&self) -> AppKind { AppKind::ActivityMonitor }
@@ -33,61 +33,68 @@ impl App for ActivityMonitor {
         let th = *cx.th;
         let dt = cx.io.dt.min(0.1);
         self.t += dt; self.acc += dt;
-        if self.acc > 0.5 { self.acc = 0.0; let v = 0.22 + 0.12 * sin(self.t * 0.9) + 0.06 * sin(self.t * 2.3); self.hist.remove(0); self.hist.push(v); }
-        cx.sys.blink_req = true;
+        let facts = cx.sys.backend.with(|b| b.facts()).ok();
+        let mem_pct = facts.as_ref().map(|f| if f.mem.total_kib > 0 { (f.mem.used_kib as f32 / f.mem.total_kib as f32).clamp(0.0, 1.0) } else { 0.0 }).unwrap_or(0.0);
+        if self.acc > 0.5 {
+            self.acc = 0.0;
+            self.hist.remove(0);
+            self.hist.push(mem_pct);
+        }
         cx.cv.fill_rect(area, th.content_bg());
         let mut sel = self.tab;
-        cx.segmented("am_tab", Rect::new(area.w * 0.5 - 150.0, 12.0, 300.0, 30.0), &["CPU", "Memory", "Network", "Services"], &mut sel);
+        cx.segmented("am_tab", Rect::new(area.w * 0.5 - 150.0, 12.0, 300.0, 30.0), &["Memory", "Domains", "Network", "IPC"], &mut sel);
         self.tab = sel;
-        // graph
+        // graph (measured memory utilization history)
         let g = Rect::new(20.0, 70.0, area.w - 40.0, 110.0);
         cx.group_box(g);
         let acc = th.accent();
         let n = self.hist.len();
         let bw = (g.w - 24.0) / n as f32;
-        let scale = [1.0f32, 0.8, 0.5, 0.35][self.tab.min(3)];
         for (i, v) in self.hist.iter().enumerate() {
-            let h = (v * scale * 2.2).clamp(0.02, 1.0) * (g.h - 24.0);
+            let h = v.clamp(0.02, 1.0) * (g.h - 24.0);
             cx.cv.fill_rrect(Rect::new(g.x + 12.0 + i as f32 * bw, g.bottom() - 12.0 - h, bw - 1.5, h), 1.5, acc.fade(0.35 + 0.65 * (i as f32 / n as f32)));
         }
-        let (a, k, d) = cx.sys.reg.totals();
         let l2 = th.label2(); let lc = th.label();
         let stat = |cx: &mut Ctx, x: f32, v: &str, l: &str| { cx.text(x, 214.0, v, 18.0, Weight::Bold, lc); cx.text(x, 232.0, l, 11.0, Weight::Regular, l2); };
-        let cpu = format!("{}%", (self.hist[n - 1] * scale * 100.0) as i32);
-        stat(cx, 24.0, &cpu, "System load");
-        stat(cx, 150.0, "0.9 / 512 MiB", "Memory used");
-        stat(cx, 300.0, &format!("{}", cx.sys.reg.apps.len()), "Registered binaries");
-        let _ = (a, k, d);
-        // process list from registry
+        let (mem_str, pd_cnt_str, ipc_str) = if let Some(ref f) = facts {
+            (
+                format!("{} / {} MiB", f.mem.used_kib / 1024, f.mem.total_kib / 1024),
+                format!("{}", f.pds.len()),
+                format!("{}", cx.sys.sel4_invocations),
+            )
+        } else {
+            (String::from("-- / -- MiB"), String::from("0"), format!("{}", cx.sys.sel4_invocations))
+        };
+        stat(cx, 24.0, &format!("{}%", (mem_pct * 100.0) as i32), "Memory usage");
+        stat(cx, 150.0, &mem_str, "RAM allocated");
+        stat(cx, 330.0, &pd_cnt_str, "Active PDs");
+        stat(cx, 460.0, &ipc_str, "seL4 IPCs");
+        // process / Protection Domain list from live SysFacts
         let head = Rect::new(20.0, 250.0, area.w - 40.0, 24.0);
-        cx.text(head.x + 8.0, head.y + 16.0, "Name", 11.5, Weight::Semibold, l2);
-        cx.text(head.x + head.w * 0.46, head.y + 16.0, "Type", 11.5, Weight::Semibold, l2);
-        cx.text(head.x + head.w * 0.64, head.y + 16.0, "% CPU", 11.5, Weight::Semibold, l2);
-        cx.text(head.x + head.w * 0.80, head.y + 16.0, "Privileges", 11.5, Weight::Semibold, l2);
+        cx.text(head.x + 8.0, head.y + 16.0, "Protection Domain", 11.5, Weight::Semibold, l2);
+        cx.text(head.x + head.w * 0.42, head.y + 16.0, "PID / Tier", 11.5, Weight::Semibold, l2);
+        cx.text(head.x + head.w * 0.62, head.y + 16.0, "Memory Quota", 11.5, Weight::Semibold, l2);
+        cx.text(head.x + head.w * 0.82, head.y + 16.0, "Caps / State", 11.5, Weight::Semibold, l2);
         cx.separator_h(head.x, head.right(), head.bottom());
         let list = Rect::new(20.0, 276.0, area.w - 40.0, area.h - 290.0);
-        let rows = cx.sys.reg.apps.len();
+        let pds = facts.map(|f| f.pds).unwrap_or_default();
+        let rows = pds.len();
         self.scroll.update(cx.io, cx.hover(list), rows as f32 * 30.0 - list.h);
         cx.cv.push_clip(list);
-        for i in 0..rows {
+        for (i, pd) in pds.iter().enumerate() {
             let y = list.y + i as f32 * 30.0 - self.scroll.y;
             if y > list.bottom() || y + 30.0 < list.y { continue; }
-            let ap = &cx.sys.reg.apps[i];
-            let (nm, cls, sys_) = (ap.name.clone(), ap.class, ap.system);
             if i % 2 == 0 { cx.cv.fill_rrect(Rect::new(list.x, y, list.w, 30.0), 8.0, th.hover_fill().fade(0.5)); }
-            cx.file_icon(cls.file_kind(), Rect::new(list.x + 8.0, y + 4.0, 22.0, 22.0));
-            cx.text(list.x + 38.0, y + 20.0, &nm, 12.5, Weight::Regular, lc);
-            cx.text(list.x + list.w * 0.46, y + 20.0, cls.singular(), 12.0, Weight::Regular, l2);
-            let load = ((sin(self.t * 0.7 + i as f32 * 1.7) * 0.5 + 0.5) * 6.0) as i32;
-            cx.text(list.x + list.w * 0.64, y + 20.0, &format!("{}.{}", load, (i * 7) % 10), 12.0, Weight::Regular, lc);
-            cx.text(list.x + list.w * 0.80, y + 20.0, if sys_ { "System" } else { "User" }, 12.0, Weight::Regular, l2);
+            cx.text(list.x + 8.0, y + 20.0, &pd.name, 12.5, Weight::Regular, lc);
+            cx.text(list.x + list.w * 0.42, y + 20.0, &format!("{} (Tier {})", pd.pid, pd.tier), 12.0, Weight::Regular, l2);
+            cx.text(list.x + list.w * 0.62, y + 20.0, &format!("{} KiB", pd.mem_quota_kib), 12.0, Weight::Regular, lc);
+            cx.text(list.x + list.w * 0.82, y + 20.0, &format!("{} ({})", pd.caps, pd.state), 12.0, Weight::Regular, l2);
         }
         cx.cv.pop_clip();
         self.scroll.bar(cx, "amscroll", Rect::new(list.x, list.y, list.w + 8.0, list.h));
         bar(cx, area, "Activity Monitor");
-        // re-draw segmented above bar
         let mut s2 = self.tab;
-        cx.segmented("am_tab", Rect::new(area.w * 0.5 - 150.0, 12.0, 300.0, 30.0), &["CPU", "Memory", "Network", "Services"], &mut s2);
+        cx.segmented("am_tab", Rect::new(area.w * 0.5 - 150.0, 12.0, 300.0, 30.0), &["Memory", "Domains", "Network", "IPC"], &mut s2);
         self.tab = s2;
     }
 }

@@ -36,7 +36,7 @@ pub fn tree_with_real_media() -> Node {
         for e in names {
             let name = e.file_name().to_string_lossy().to_string();
             let kind = if folder == "Pictures" { FileKind::Image } else { FileKind::Video };
-            n.children.push(Node { name, kind, size: e.metadata().map(|m| m.len()).unwrap_or(0), date: "Today", children: Vec::new() });
+            n.children.push(Node { name, kind, size: e.metadata().map(|m| m.len()).unwrap_or(0), date: "Today", children: Vec::new(), content: Vec::new() });
         }
     }
     root

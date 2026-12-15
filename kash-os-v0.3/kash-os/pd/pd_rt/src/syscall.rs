@@ -19,7 +19,7 @@ pub const INVOCATION_X86_PDPT_MAP: usize = 33;
 pub const INVOCATION_X86_PAGE_DIRECTORY_MAP: usize = 35;
 pub const INVOCATION_X86_PAGE_TABLE_MAP: usize = 37;
 
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 pub static TOTAL_INVOCATIONS: AtomicU64 = AtomicU64::new(0);
 pub static INVOCATIONS_CALL: AtomicU64 = AtomicU64::new(0);
@@ -52,17 +52,15 @@ pub fn get_invocation_stats() -> (u64, u64, u64, u64, u64, u64) {
     )
 }
 
-static mut IOMMU_ACTIVE: bool = false;
-static mut SMP_ACTIVE: bool = false;
+static IOMMU_ACTIVE: AtomicBool = AtomicBool::new(false);
+static SMP_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 pub fn set_smp_enabled(enabled: bool) {
-    unsafe {
-        SMP_ACTIVE = enabled;
-    }
+    SMP_ACTIVE.store(enabled, Ordering::Release);
 }
 
 pub fn is_smp_enabled() -> bool {
-    unsafe { SMP_ACTIVE }
+    SMP_ACTIVE.load(Ordering::Acquire)
 }
 
 #[inline(always)]
@@ -76,13 +74,11 @@ pub fn inv_cnode_mint() -> usize {
 }
 
 pub fn set_iommu_enabled(enabled: bool) {
-    unsafe {
-        IOMMU_ACTIVE = enabled;
-    }
+    IOMMU_ACTIVE.store(enabled, Ordering::Release);
 }
 
 pub fn is_iommu_enabled() -> bool {
-    unsafe { IOMMU_ACTIVE }
+    IOMMU_ACTIVE.load(Ordering::Acquire)
 }
 
 #[inline(always)]
@@ -208,7 +204,7 @@ pub const fn message_info_length(info: usize) -> usize {
 /// Emit a single byte via `seL4_SysDebugPutChar` (`-9`).
 #[inline(always)]
 pub fn sel4_debug_put_char(c: u8) {
-    // SAFETY: `seL4_SysDebugPutChar (-9)` takes char in `rdi` and uses kernel debug console; `rsp` preserved in `r12`.
+    // SAFETY: seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12.
     unsafe {
         core::arch::asm!(
             "mov r12, rsp",
@@ -355,7 +351,62 @@ pub unsafe fn sel4_recv(src: usize) -> (usize, usize, usize, usize, usize, usize
     (out_badge, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
 }
 
+/// Non-blocking receive on an endpoint (`seL4_SysNBRecv`, `-8`).
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_nbrecv`.
+pub unsafe fn sel4_nbrecv(src: usize) -> (usize, usize, usize, usize, usize, usize) {
+    record_invocation(0, 3);
+    let mut out_badge = src;
+    let mut out_info = 0usize;
+    let mut out_mr0 = 0usize;
+    let mut out_mr1 = 0usize;
+    let mut out_mr2 = 0usize;
+    let mut out_mr3 = 0usize;
+
+    // SAFETY: Follows x86_64 seL4 `SysNBRecv (-8)` ABI; `r12` preserves `rsp`.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            inout("rdx") -8isize => _,
+            inout("rdi") out_badge,
+            inout("rsi") out_info,
+            inout("r10") out_mr0,
+            inout("r8")  out_mr1,
+            inout("r9")  out_mr2,
+            inout("r15") out_mr3,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+    (out_badge, out_info, out_mr0, out_mr1, out_mr2, out_mr3)
+}
+
+/// Yield the current thread's remaining timeslice (`seL4_SysYield`, `-7`).
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_yield`.
+#[inline(always)]
+pub unsafe fn sel4_yield() {
+    // SAFETY: seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12.
+    unsafe {
+        core::arch::asm!(
+            "mov r12, rsp",
+            "syscall",
+            "mov rsp, r12",
+            inout("rdx") -7isize => _,
+            out("r12") _,
+            out("rcx") _,
+            out("r11") _,
+            out("rax") _,
+            options(nostack),
+        );
+    }
+}
+
 /// Wait on a notification object (`seL4_Wait` / `seL4_Recv`). Returns badge.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_wait`.
 #[inline(always)]
 pub unsafe fn sel4_wait(ntfn: usize) -> usize {
     let (badge, _, _, _, _, _) = sel4_recv(ntfn);
@@ -363,6 +414,7 @@ pub unsafe fn sel4_wait(ntfn: usize) -> usize {
 }
 
 /// Acknowledge an IRQ via `seL4_IRQHandler_Ack` invocation.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_ack`.
 #[inline(always)]
 pub unsafe fn sel4_irq_handler_ack(irq_handler: usize) -> Result<(), usize> {
     let info = message_info_new(27, 0, 0, 0); // INVOCATION_IRQ_ACK = 27
@@ -475,6 +527,7 @@ pub unsafe fn sel4_x86_ioport_in8(ioport_cap: usize, port: u16) -> Result<u8, us
     // Auto-detect IOMMU: if standard invocation failed on first try, probe alternate
     let alt_inv = if inv == 45 { 48 } else { 45 };
     let info_alt = message_info_new(alt_inv, 0, 0, 1);
+    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
     let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
     let err_alt = message_info_label(ret_info_alt);
     if err_alt == 0 {
@@ -493,6 +546,7 @@ pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Res
     let inv = inv_ioport_out8();
     let info = message_info_new(inv, 0, 0, 2);
     let (_dest, ret_info, _mr0, _, _, _) =
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
         return Ok(());
@@ -500,6 +554,7 @@ pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Res
     let alt_inv = if inv == 48 { 51 } else { 48 };
     let info_alt = message_info_new(alt_inv, 0, 0, 2);
     let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
     let err_alt = message_info_label(ret_info_alt);
     if err_alt == 0 {
@@ -523,6 +578,7 @@ pub unsafe fn sel4_x86_ioport_in16(ioport_cap: usize, port: u16) -> Result<u16, 
     }
     let alt_inv = if inv == 46 { 49 } else { 46 };
     let info_alt = message_info_new(alt_inv, 0, 0, 1);
+    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
     let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
     let err_alt = message_info_label(ret_info_alt);
     if err_alt == 0 {
@@ -541,6 +597,7 @@ pub unsafe fn sel4_x86_ioport_out16(ioport_cap: usize, port: u16, val: u16) -> R
     let inv = inv_ioport_out16();
     let info = message_info_new(inv, 0, 0, 2);
     let (_dest, ret_info, _mr0, _, _, _) =
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
         return Ok(());
@@ -548,6 +605,7 @@ pub unsafe fn sel4_x86_ioport_out16(ioport_cap: usize, port: u16, val: u16) -> R
     let alt_inv = if inv == 49 { 52 } else { 49 };
     let info_alt = message_info_new(alt_inv, 0, 0, 2);
     let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
     let err_alt = message_info_label(ret_info_alt);
     if err_alt == 0 {
@@ -571,6 +629,7 @@ pub unsafe fn sel4_x86_ioport_in32(ioport_cap: usize, port: u16) -> Result<u32, 
     }
     let alt_inv = if inv == 47 { 50 } else { 47 };
     let info_alt = message_info_new(alt_inv, 0, 0, 1);
+    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
     let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
     let err_alt = message_info_label(ret_info_alt);
     if err_alt == 0 {
@@ -589,6 +648,7 @@ pub unsafe fn sel4_x86_ioport_out32(ioport_cap: usize, port: u16, val: u32) -> R
     let inv = inv_ioport_out32();
     let info = message_info_new(inv, 0, 0, 2);
     let (_dest, ret_info, _mr0, _, _, _) =
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         unsafe { sel4_call(ioport_cap, info, port as usize, val as usize, 0, 0) };
     if message_info_label(ret_info) == 0 {
         return Ok(());
@@ -596,6 +656,7 @@ pub unsafe fn sel4_x86_ioport_out32(ioport_cap: usize, port: u16, val: u32) -> R
     let alt_inv = if inv == 50 { 53 } else { 50 };
     let info_alt = message_info_new(alt_inv, 0, 0, 2);
     let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
     let err_alt = message_info_label(ret_info_alt);
     if err_alt == 0 {
@@ -661,6 +722,7 @@ pub unsafe fn sel4_tcb_configure(
 }
 
 /// Perform `seL4_CNode_Mint` on a CNode capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_mint`.
 pub unsafe fn sel4_cnode_mint(
     dest_cnode: usize,
     dest_index: usize,
@@ -695,6 +757,7 @@ pub unsafe fn sel4_cnode_mint(
 }
 
 /// Perform `seL4_Untyped_Retype` on an untyped memory capability.
+// SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_untyped_retype`.
 pub unsafe fn sel4_untyped_retype(
     untyped_cap: usize,
     obj_type: usize,

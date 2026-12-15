@@ -29,6 +29,23 @@ pub trait BlockDev {
         }
         Ok(())
     }
+
+    /// Optional hardware discard / TRIM hint for `len_blocks` starting at `lba` (H-11).
+    /// Returns `Ok(true)` if executed by hardware, `Ok(false)` if unsupported.
+    fn trim_range(&mut self, _lba: u64, _len_blocks: u64) -> Result<bool> {
+        Ok(false)
+    }
+
+    /// Optional hardware cryptographic sanitize request (H-11).
+    fn sanitize(&mut self) -> Result<bool> {
+        Ok(false)
+    }
+
+    /// Upper exclusive writable LBA bound (used by `ProtectedOuterDev` so random allocation
+    /// stays below hidden volume LBAs while still seeing full disk size).
+    fn max_writable_lba(&self) -> u64 {
+        self.num_blocks()
+    }
 }
 
 /// RAM-backed device for tests and early bring-up.
@@ -40,6 +57,16 @@ pub struct MemDev {
 impl MemDev {
     pub fn new(blocks: u64) -> Self {
         MemDev { data: alloc::vec![0u8; blocks as usize * BLOCK] }
+    }
+
+    /// Construct from raw block-aligned bytes (for forensic / tamper / truncation tests).
+    pub fn from_raw(data: Vec<u8>) -> Self {
+        MemDev { data }
+    }
+
+    /// Mutable access to raw device bytes for corruption / tamper / size-injection tests.
+    pub fn raw_mut(&mut self) -> &mut Vec<u8> {
+        &mut self.data
     }
 
     /// Raw bytes of the whole "disk" (what a forensic examiner would see).

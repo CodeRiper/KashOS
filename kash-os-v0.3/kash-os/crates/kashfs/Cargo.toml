@@ -11,6 +11,15 @@ default = ["std", "cascade"]
 std = ["dep:getrandom", "blake3/std"]
 # Optional second encryption layer (AES-256-CTR inside XChaCha20-Poly1305).
 cascade = ["dep:aes", "dep:ctr"]
+# Deliberate broken-build controls for R13 positive-control verification only.
+no-duress-equalize = []
+no-parity-repair = []
+no-scrubber = []
+no-merkle-verify = []
+no-rollback-check = []
+allow-weak-kdf = []
+no-log-key-destroy = []
+no-user-zone-isolation = []
 
 [dependencies]
 # Audited RustCrypto / BLAKE3 crates only. No home-made crypto anywhere in this project.

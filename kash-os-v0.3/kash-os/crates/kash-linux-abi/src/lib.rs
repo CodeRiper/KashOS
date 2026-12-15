@@ -106,4 +106,33 @@ mod tests {
         let out = core::str::from_utf8(&vm.ctx.stdout_buf[..vm.ctx.stdout_len]).unwrap();
         assert!(out.contains("KashOS Linux TTY Window: 80x25 Terminal Surface"));
     }
+
+    #[test]
+    fn test_execute_busybox_l2_l3_applets() {
+        let bb_bytes = include_bytes!("../../../../../tests/fixtures/linux_bin/busybox.elf");
+        let mut mem = [0u8; 65536];
+
+        // 1. L2 syscall selftest + tmpfs VFS + wc output
+        let mut vm = LinuxVm::load_elf_with_args(bb_bytes, &mut mem, 1010, false, true, &[b"busybox", b"selftest"]).expect("load bb selftest");
+        assert_eq!(vm.run().unwrap(), 0);
+        let out = core::str::from_utf8(&vm.ctx.stdout_buf[..vm.ctx.stdout_len]).unwrap();
+        assert!(out.contains("busybox-l2-l3: PASS"), "got: {out}");
+        assert!(out.contains("wc=2 6 34"), "got: {out}");
+
+        // 2. Multicall applets: echo, uname, id, pwd, cat, true, false
+        let mut vm2 = LinuxVm::load_elf_with_args(bb_bytes, &mut mem, 1011, false, true, &[b"busybox", b"echo", b"hello", b"busybox"]).unwrap();
+        assert_eq!(vm2.run().unwrap(), 0);
+        assert_eq!(core::str::from_utf8(&vm2.ctx.stdout_buf[..vm2.ctx.stdout_len]).unwrap(), "hello busybox\n");
+
+        let mut vm3 = LinuxVm::load_elf_with_args(bb_bytes, &mut mem, 1012, false, true, &[b"/bin/id"]).unwrap();
+        assert_eq!(vm3.run().unwrap(), 0);
+        assert_eq!(core::str::from_utf8(&vm3.ctx.stdout_buf[..vm3.ctx.stdout_len]).unwrap(), "uid=1000 gid=1000\n");
+
+        let mut vm4 = LinuxVm::load_elf_with_args(bb_bytes, &mut mem, 1013, false, true, &[b"busybox", b"cat", b"/etc/hostname"]).unwrap();
+        assert_eq!(vm4.run().unwrap(), 0);
+        assert_eq!(core::str::from_utf8(&vm4.ctx.stdout_buf[..vm4.ctx.stdout_len]).unwrap(), "kash-cell\n");
+
+        let mut vm5 = LinuxVm::load_elf_with_args(bb_bytes, &mut mem, 1014, false, true, &[b"busybox", b"false"]).unwrap();
+        assert_eq!(vm5.run().unwrap(), 1);
+    }
 }

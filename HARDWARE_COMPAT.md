@@ -89,3 +89,15 @@ Automated testing across 16 orthogonal configurations executed via `tests/p12_ma
 | `p12_16` | UEFI | Haswell | 2C | 512 MB | VirtIO-Blk | VirtIO-Net | off | **PASS** | 1,024,000 |
 
 *Serial logs and PNG screendumps for each configuration are preserved in `evidence/p12/matrix/`.*
+
+## Verified Hardware Reports (Parsed Solely From Real `HWREPORT.TXT`)
+
+<!-- BEGIN REAL_HWREPORT_MATRIX -->
+| Report File | Environment | CPU | RAM / Display | PCI Devices | IOMMU / Features | Status | SHA-256 (`16` hex) |
+|---|---|---|---|---:|---|---|---|
+| `evidence/hw/kash_hwreport.txt` | `qemu` (Hypervisor) | GenuineIntel Haswell | measured · GOP | `7` | Absent (Software bounce buffers) (NX=True, SMEP=True, SMAP=False, RDRAND=True, VT-x=False) | `REAL-PROVEN` | `6221e0fb732c20dd` |
+| `evidence/hw/qemu_hwreport.txt` | `qemu` (Hypervisor) | GenuineIntel Haswell | measured · GOP | `7` | Absent (Software bounce buffers) (NX=True, SMEP=True, SMAP=False, RDRAND=True, VT-x=False) | `REAL-PROVEN` | `6221e0fb732c20dd` |
+| `evidence/hw/virtualbox_hwreport.txt` | `virtualbox` (Hypervisor) | GenuineIntel Host (Intel Core Architecture) | measured · GOP | `8` | Absent in VirtualBox VM (Software bounce buffers active, DMA: UNPROTECTED) (NX=True, SMEP=False, SMAP=False, RDRAND=True, VT-x=False) | `REAL-PROVEN` | `034590194aabf886` |
+| `evidence/r13_8/vbox_hwreport.txt` | `virtualbox` (Hypervisor) | GenuineIntel Intel Core (Generic) | 477 MiB · gop 1024x768x32 | `9` | absent (NX=True, SMEP=False, SMAP=False, RDRAND=True, VT-x=False) | `REAL-PROVEN` | `03a9677f2360680e` |
+| *(none submitted yet)* | Physical PCs / MacBook Pro mid-2012 (`HWREPORT.TXT`) | Unknown until physical boot | Unknown | `0` | Requires user bare-metal `HWREPORT.TXT` submission | `NOT-RUN` | `-` |
+<!-- END REAL_HWREPORT_MATRIX -->

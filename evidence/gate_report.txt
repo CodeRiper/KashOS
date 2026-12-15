@@ -1,5 +1,5 @@
 # KashOS Master Regression Gate Report
-Date: 2026-11-19T04:38:31Z
+Date: 2026-11-20T09:02:24Z
 Platform: seL4 17.0.0 (DebugBuild, unverified) + Rust #![no_std] userspace
 
 Summary: PROVEN=45, UNPROVEN=0, UNSUPPORTED=5, NOT-RUN=2
@@ -36,24 +36,24 @@ C1_LOCKED_STATE_L0_L4    | Layered Keys L0..L4 Cold-Boot Window Closure | REAL-P
 C2_PLAUSIBLE_DENIABILITY | VeraCrypt-Style Plausible Deniability (No Magic) | REAL-PROVEN    | evidence/c/locked_state_serial.log:208 ([kashfs-pd] hidden volume: secondary header slot verified at derived o)
 C3_LAYERED_KEY_DERIVATION | Tier-Calibrated Argon2id Key Derivation    | REAL-PROVEN    | evidence/c/locked_state_serial.log:200 ([kat] argon2id PASS (RFC 9106 vector match))
 D1_SMP_MULTICORE         | SMP Dual-Core Boot on seL4                 | REAL-PROVEN    | evidence/d/smp_report.txt:15 (PASS: D3: seL4 SMP initialized Node #0 with APIC ID 0)
-D2_TIERED_DRIVERS        | PCI/ACPI Hardware Tiered Degradation       | REAL-PROVEN    | evidence/d/memory_128m_serial.log:446 ([tier] Overall Platform Assurance: DMA unprotected | No hardware root )
+D2_TIERED_DRIVERS        | PCI/ACPI Hardware Tiered Degradation       | REAL-PROVEN    | evidence/d/memory_128m_serial.log:844 ([tier] Overall Platform Assurance: DMA unprotected | No hardware root )
 D3_HARDWARE_VTX          | Bare-Metal Intel VT-x Hardware Hypervisor  | UNSUPPORTED    | - (VT-x hardware virtualization absent in QEMU TCG environment; native cells used instead)
 D4_HARDWARE_IOMMU        | Bare-Metal Intel VT-d / AMD-Vi Hardware DMA Protection | UNSUPPORTED    | - (IOMMU ACPI DMAR absent under standard QEMU q35 machine model; software bounce buffers used instead)
 D5_128M_BUDGET           | 128 MB RAM Low-Memory Budget Enforcement   | REAL-PROVEN    | evidence/d/memory_budget.txt:14 (PASS: D5: 128 MiB physical RAM configured & detected)
 E1_USB_ALLOWLIST         | Strict Descriptor Validation & Interface Splitting | REAL-PROVEN    | evidence/e/usb_report.txt:11 (PASS: E2: Default-deny policy active (match: '[usb-pd] default policy:)
 E2_BADUSB_DEFENSE        | Rubber-Ducky Burst Typing Suppression      | REAL-PROVEN    | evidence/e/usb_report.txt:18 (PASS: E3: Anti-BadUSB rubber-ducky guard (match: '[anti-badusb] rapid )
 E3_PANIC_TOKEN           | Hardware USB Panic Token Trigger           | REAL-PROVEN    | evidence/e/usb_report.txt:22 (PASS: E5: Panic token enrolled (match: '[usb-token] panic token enroll)
-F1_LINUX_HELLO           | Static musl ELF execution via kash-linux-abi | REAL-PROVEN    | evidence/f/linux_abi.log:491 ([linux-abi] hello.elf (static musl): lbl=0 code=0 traces=2)
-F2_LINUX_COREUTILS       | Linux Coreutils (uname, pid, clock_gettime) | REAL-PROVEN    | evidence/f/linux_abi.log:522 ([linux-abi] coreutils.elf (static musl): lbl=0 code=0 traces=6)
-F3_LINUX_NET_SOCKET      | Linux Socket Networking over gateway-pd    | REAL-PROVEN    | evidence/f/linux_abi.log:551 ([linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0 trace)
-F4_LINUX_TTY_SURFACE     | Linux ANSI Terminal Surface (ioctl TIOCGWINSZ) | REAL-PROVEN    | evidence/f/linux_abi.log:572 ([linux-abi] gui_tty_app.elf (static musl tty surface): lbl=0 code=0 tr)
+F1_LINUX_HELLO           | Static musl ELF execution via kash-linux-abi | REAL-PROVEN    | evidence/f/linux_abi.log:707 ([linux-abi] hello.elf (static musl): lbl=0 code=0 traces=2)
+F2_LINUX_COREUTILS       | Linux Coreutils (uname, pid, clock_gettime) | REAL-PROVEN    | evidence/f/linux_abi.log:738 ([linux-abi] coreutils.elf (static musl): lbl=0 code=0 traces=6)
+F3_LINUX_NET_SOCKET      | Linux Socket Networking over gateway-pd    | REAL-PROVEN    | evidence/f/linux_abi.log:767 ([linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0 trace)
+F4_LINUX_TTY_SURFACE     | Linux ANSI Terminal Surface (ioctl TIOCGWINSZ) | REAL-PROVEN    | evidence/f/linux_abi.log:788 ([linux-abi] gui_tty_app.elf (static musl tty surface): lbl=0 code=0 tr)
 F5_LINUX_DYNAMIC_GLIBC   | Dynamically Linked glibc Runtimes (Python/Node) | UNSUPPORTED    | - (Dynamic ELF linking and POSIX pthreads not supported in native cell; requires VT-x VM cell)
 G1_SETTINGS_PANES        | 33-Pane Settings App Real Screendumps      | REAL-PROVEN    | evidence/g/settings_panes.log:815 ([ui-pd] switched to settings pane: capabilities (22))
 G2_HONESTY_NOTICE        | seL4 DebugBuild Honesty Notice in UI       | REAL-PROVEN    | kash-ui/kash-ui/crates/kash-ui-core/src/apps/lockpanes.rs:232 (cx.row_value(&mut g, "Kernel", "seL4 17.0.0 + local patches, not the f)
 R6_G1_APP_CAPSULE        | Signed .kapp App Capsules & Crypto-Erase   | REAL-PROVEN    | evidence/g/capsule_report.txt:15 ([PASS] G1: App capsule (.kapp) signed manifest, scoped storage, and cr)
-R6_G2_PERM_ENFORCEMENT   | Microkernel Reference Monitor Permission Enforcement | REAL-PROVEN    | evidence/g/perm_enforcement.log:3 ([refmon-pd] app=13 perm=0 -> DENIED (NotPermitted))
-R6_G6_CRASH_CONTAINMENT  | Multi-PD Fault Containment & Measured Latency | REAL-PROVEN    | evidence/g/crash_containment.log:29 ([PASS] G6: Fault injection across all 4 PD types verified with zero-lo)
-R6_H1_SETTINGS_HW_CONTROL | Settings Hardware Device Control & Isolation | REAL-PROVEN    | evidence/h/settings_hardware_control.log:10 ([hw] net-pd stopped by user)
+R6_G2_PERM_ENFORCEMENT   | Microkernel Reference Monitor Permission Enforcement | REAL-PROVEN    | evidence/vbox/vbox_full_walk_serial.log:402 ([refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED (label=)
+R6_G6_CRASH_CONTAINMENT  | Multi-PD Fault Containment & Measured Latency | REAL-PROVEN    | evidence/vbox/vbox_full_walk_serial.log:931 ([fault-containment] 10 cells + 3 system PDs kill verification: PASS)
+R6_H1_SETTINGS_HW_CONTROL | Settings Hardware Device Control & Isolation | REAL-PROVEN    | evidence/vbox/vbox_full_walk_serial.log:1050 ([settings-app badge=12] network kill switch asserted -> gateway cap re)
 R6_SECURITY_MAP          | GrapheneOS & Qubes-Class Security Architecture Map | REAL-PROVEN    | docs/SECURITY_MAP.md:13 (| **Storage Scopes** | Scoped virtual directory isolation via `kash-pe)
 I1_HOSTILE_PROBE         | Malware Containment & Zero Ambient Authority | REAL-PROVEN    | evidence/i/hostile_denials.log:511 ([hostile-app] Part I hostile probe execution: ok=true)
 I2_SUPERVISED_RESTART    | Unprivileged Driver Crash & Instant Restart | REAL-PROVEN    | evidence/i/hostile_denials.log:392 ([supervisor] storage-pd fault caught (label=3, ip=0x201bf7) -> restart)

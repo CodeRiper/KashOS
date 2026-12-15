@@ -1,0 +1,30 @@
+{
+  "gate": "R13-3-HOSTILE-AND-CAPGRAPH",
+  "status": "REAL-PROVEN",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the verified configuration",
+  "hostile_suite_line": "pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=0.4ms ui_p95=0.7ms wipe_nz=0",
+  "capgraph_clean": "PASS",
+  "capgraph_pos_ctrl_caught": true,
+  "fuzzers": {
+    "kash_app_abi": {
+      "target": "kash_app_abi",
+      "iterations": 250000,
+      "elapsed_secs": 0.398,
+      "execs_per_sec": 628718.4,
+      "panics": 0,
+      "errors_handled": 0,
+      "valid_inputs": 250000,
+      "positive_control_caught": true
+    },
+    "media_decoders": {
+      "target": "media_decoders",
+      "iterations": 250000,
+      "elapsed_secs": 0.039,
+      "execs_per_sec": 6355436.7,
+      "panics": 0,
+      "errors_handled": 0,
+      "valid_inputs": 250000,
+      "positive_control_caught": true
+    }
+  }
+}

@@ -2,6 +2,8 @@
 resolver = "2"
 members = [
     "crates/kash-abi",
+    "crates/kash-app-abi",
+    "crates/kash-kapp",
     "crates/kash-policy",
     "crates/kash-driver",
     "crates/kash-lock",

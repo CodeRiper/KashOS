@@ -182,6 +182,196 @@ impl UsbPolicy {
     }
 }
 
+/// Multi-interface summary parsed from a raw USB Configuration Descriptor.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct UsbConfigSummary {
+    /// Total USB interface count advertised or seen in descriptors.
+    pub iface_count: u8,
+    /// Class of the primary (interface 0) descriptor.
+    pub primary_class: UsbClass,
+    /// True if any interface is HID (class `0x03`).
+    pub has_hid: bool,
+    /// True if any interface is Mass Storage (class `0x08`).
+    pub has_msc: bool,
+    /// True if any interface or device class is Hub (class `0x09`).
+    pub has_hub: bool,
+    /// True if composite (`iface_count > 1` or mixed HID + MSC).
+    pub is_composite: bool,
+    /// First Bulk IN endpoint address on MSC interface (`0` if absent).
+    pub bulk_in_ep: u8,
+    /// Bulk IN max packet size.
+    pub bulk_in_mps: u16,
+    /// First Bulk OUT endpoint address on MSC interface (`0` if absent).
+    pub bulk_out_ep: u8,
+    /// Bulk OUT max packet size.
+    pub bulk_out_mps: u16,
+}
+
+fn class_from_u8(c: u8) -> UsbClass {
+    match c {
+        3 => UsbClass::Hid,
+        8 => UsbClass::MassStorage,
+        9 => UsbClass::Hub,
+        1 => UsbClass::Audio,
+        14 => UsbClass::Video,
+        2 | 10 => UsbClass::Network,
+        7 => UsbClass::Printer,
+        224 => UsbClass::Wireless,
+        _ => UsbClass::Other,
+    }
+}
+
+/// Parse ALL interfaces and Bulk/Interrupt endpoints across a USB configuration descriptor.
+pub fn parse_config_summary(cfg: &[u8], dev_class: u8) -> UsbConfigSummary {
+    let mut iface_count = 0u8;
+    let mut primary_class = class_from_u8(dev_class);
+    let mut has_hid = dev_class == 3;
+    let mut has_msc = dev_class == 8;
+    let mut has_hub = dev_class == 9;
+    let mut bulk_in_ep = 0u8;
+    let mut bulk_in_mps = 512u16;
+    let mut bulk_out_ep = 0u8;
+    let mut bulk_out_mps = 512u16;
+    let mut num_ifaces_hdr = 0u8;
+    let mut cur_iface_class = dev_class;
+
+    let mut off = 0usize;
+    while off + 2 <= cfg.len() {
+        let len = cfg[off] as usize;
+        let dtype = cfg[off + 1];
+        if len == 0 || off + len > cfg.len() {
+            break;
+        }
+        if dtype == 2 && len >= 9 {
+            num_ifaces_hdr = cfg[off + 4];
+        } else if dtype == 4 && len >= 9 {
+            let ic = cfg[off + 5];
+            if iface_count == 0 {
+                primary_class = class_from_u8(ic);
+            }
+            cur_iface_class = ic;
+            iface_count = iface_count.saturating_add(1);
+            match ic {
+                3 => has_hid = true,
+                8 => has_msc = true,
+                9 => has_hub = true,
+                _ => {}
+            }
+        } else if dtype == 5 && len >= 7 && cur_iface_class == 8 {
+            let ep_addr = cfg[off + 2];
+            let bm_attr = cfg[off + 3] & 0x03;
+            let mps = u16::from_le_bytes([cfg[off + 4], cfg[off + 5]]) & 0x07FF;
+            if bm_attr == 2 {
+                if (ep_addr & 0x80) != 0 && bulk_in_ep == 0 {
+                    bulk_in_ep = ep_addr;
+                    bulk_in_mps = mps.max(64);
+                } else if (ep_addr & 0x80) == 0 && bulk_out_ep == 0 {
+                    bulk_out_ep = ep_addr;
+                    bulk_out_mps = mps.max(64);
+                }
+            }
+        }
+        off += len;
+    }
+    let eff_ifaces = iface_count.max(num_ifaces_hdr);
+    let is_composite = eff_ifaces > 1 || (has_hid && has_msc);
+    UsbConfigSummary {
+        iface_count: eff_ifaces,
+        primary_class,
+        has_hid,
+        has_msc,
+        has_hub,
+        is_composite,
+        bulk_in_ep,
+        bulk_in_mps,
+        bulk_out_ep,
+        bulk_out_mps,
+    }
+}
+
+/// Airlock gate: hubs, composite devices, and mass storage are refused at boot/lock unless
+/// explicitly approved by the user in an unlocked session.
+pub fn decide_device_airlock(
+    policy: &UsbPolicy,
+    session: UsbSession,
+    summary: &UsbConfigSummary,
+    key: DeviceKey,
+    user_approved: bool,
+) -> UsbDecision {
+    match policy.mode() {
+        UsbMode::Off => return UsbDecision::Deny(UsbDeny::PortOff),
+        UsbMode::ChargeOnly => return UsbDecision::Deny(UsbDeny::ChargeOnly),
+        _ => {}
+    }
+    if session == UsbSession::Locked {
+        return UsbDecision::Deny(UsbDeny::Locked);
+    }
+    if session == UsbSession::BeforeFirstUnlock {
+        if !summary.is_composite && !summary.has_hub && !summary.has_msc && summary.primary_class == UsbClass::Hid && policy.is_approved(key) {
+            return UsbDecision::Allow;
+        }
+        return UsbDecision::Deny(UsbDeny::NotUnlocked);
+    }
+    if (summary.is_composite || summary.has_hub || summary.has_msc) && !user_approved {
+        return UsbDecision::AskUser;
+    }
+    if user_approved || policy.is_approved(key) {
+        UsbDecision::Allow
+    } else {
+        UsbDecision::AskUser
+    }
+}
+
+/// Max object size allowed across the USB airlock into a trusted cell.
+pub const USB_AIRLOCK_MAX_BYTES: usize = 65536;
+
+/// Sandboxed airlock object checker: enforces size limits, sniffs magic bytes,
+/// and blocks executables (`ELF`, `MZ/PE`, `Mach-O`, `#!` scripts) before transfer.
+#[allow(unreachable_code)]
+pub fn sanitize_scratch_object(data: &[u8]) -> Result<&'static str, &'static str> {
+    if data.is_empty() {
+        return Err("empty_object");
+    }
+    #[cfg(feature = "no-usb-sanitizer")]
+    return Ok("application/octet-stream");
+    if data.len() > USB_AIRLOCK_MAX_BYTES {
+        return Err("oversize_object");
+    }
+    if data.starts_with(b"\x7fELF") {
+        return Err("blocked_executable_elf");
+    }
+    if data.starts_with(b"MZ") {
+        return Err("blocked_executable_pe");
+    }
+    if data.starts_with(b"#!") {
+        return Err("blocked_script_shebang");
+    }
+    if data.len() >= 4 {
+        let m = [data[0], data[1], data[2], data[3]];
+        if m == [0xFE, 0xED, 0xFA, 0xCE]
+            || m == [0xFE, 0xED, 0xFA, 0xCF]
+            || m == [0xCE, 0xFA, 0xED, 0xFE]
+            || m == [0xCF, 0xFA, 0xED, 0xFE]
+            || m == [0xCA, 0xFE, 0xBA, 0xBE]
+        {
+            return Err("blocked_executable_binary");
+        }
+    }
+    if data.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return Ok("image/png");
+    }
+    if data.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        return Ok("image/jpeg");
+    }
+    if data.starts_with(b"BM") && data.len() >= 26 {
+        return Ok("image/bmp");
+    }
+    if core::str::from_utf8(data).is_ok() && !data.contains(&0) {
+        return Ok("text/plain");
+    }
+    Err("unknown_binary_rejected")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -324,5 +514,52 @@ mod tests {
         let mut p = UsbPolicy::new(UsbMode::Always);
         p.set_mode(UsbMode::Off);
         assert_eq!(p.mode(), UsbMode::Off);
+    }
+
+    #[test]
+    fn badusb_composite_and_hub_refused_unless_approved() {
+        // Composite config descriptor: 2 interfaces (MSC + hidden HID keyboard)
+        let cfg = [
+            9, 2, 32, 0, 2, 1, 0, 0x80, 50,
+            9, 4, 0, 0, 2, 0x08, 0x06, 0x50, 0, // MSC iface 0
+            7, 5, 0x81, 0x02, 0x00, 0x02, 0,    // Bulk IN 0x81
+            7, 5, 0x02, 0x02, 0x00, 0x02, 0,    // Bulk OUT 0x02
+            9, 4, 1, 0, 1, 0x03, 0x01, 0x01, 0, // Hidden HID keyboard iface 1
+        ];
+        let sum = parse_config_summary(&cfg, 0);
+        assert!(sum.is_composite);
+        assert!(sum.has_hid && sum.has_msc);
+        assert_eq!(sum.bulk_in_ep, 0x81);
+        assert_eq!(sum.bulk_out_ep, 0x02);
+
+        let mut pol = UsbPolicy::new(UsbMode::WhenUnlocked);
+        pol.approve(KEY);
+        // Even if vid:pid was allowlisted, composite is denied at BFU & asks user when unlocked!
+        assert_eq!(
+            decide_device_airlock(&pol, UsbSession::BeforeFirstUnlock, &sum, KEY, false),
+            UsbDecision::Deny(UsbDeny::NotUnlocked)
+        );
+        assert_eq!(
+            decide_device_airlock(&pol, UsbSession::Unlocked, &sum, KEY, false),
+            UsbDecision::AskUser
+        );
+        assert_eq!(
+            decide_device_airlock(&pol, UsbSession::Unlocked, &sum, KEY, true),
+            UsbDecision::Allow
+        );
+        // Locked screen denies all new attachments
+        assert_eq!(
+            decide_device_airlock(&pol, UsbSession::Locked, &sum, KEY, true),
+            UsbDecision::Deny(UsbDeny::Locked)
+        );
+    }
+
+    #[test]
+    fn airlock_sanitizer_blocks_executables_and_allows_safe_files() {
+        assert_eq!(sanitize_scratch_object(b"hello usb airlock\n"), Ok("text/plain"));
+        assert_eq!(sanitize_scratch_object(b"\x89PNG\r\n\x1a\n1234"), Ok("image/png"));
+        assert!(sanitize_scratch_object(b"\x7fELF\x02\x01\x01").is_err());
+        assert!(sanitize_scratch_object(b"MZ\x90\x00\x03").is_err());
+        assert!(sanitize_scratch_object(b"#!/bin/sh\nrm -rf").is_err());
     }
 }

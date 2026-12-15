@@ -1,0 +1,66 @@
+{
+  "gate": "H-13",
+  "status": "REAL-PROVEN",
+  "timestamp": "2026-12-04T05:17:14.793042+00:00",
+  "duration_target_secs": 610,
+  "wall_secs": 615.04,
+  "positive_control": {
+    "command": "fuzz_kashfs_merkle --inject-bug --seconds 5",
+    "returncode": 101,
+    "passed": true
+  },
+  "targets": {
+    "fuzz_kashfs_header": {
+      "returncode": 0,
+      "summary": {
+        "target": "kashfs_header",
+        "iterations": 4350000,
+        "elapsed_secs": 614.372,
+        "execs_per_sec": 7080.4,
+        "panics": 0,
+        "errors_handled": 283547,
+        "valid_inputs": 4066453
+      },
+      "clean": true
+    },
+    "fuzz_kashfs_chunk": {
+      "returncode": 0,
+      "summary": {
+        "target": "kashfs_chunk",
+        "iterations": 1900000,
+        "elapsed_secs": 612.376,
+        "execs_per_sec": 3102.7,
+        "panics": 0,
+        "errors_handled": 1900000,
+        "valid_inputs": 0
+      },
+      "clean": true
+    },
+    "fuzz_kashfs_merkle": {
+      "returncode": 0,
+      "summary": {
+        "target": "kashfs_merkle",
+        "iterations": 34350000,
+        "elapsed_secs": 610.23,
+        "execs_per_sec": 56290.3,
+        "panics": 0,
+        "errors_handled": 0,
+        "valid_inputs": 34350000
+      },
+      "clean": true
+    },
+    "fuzz_kashfs_parity": {
+      "returncode": 0,
+      "summary": {
+        "target": "kashfs_parity",
+        "iterations": 14400000,
+        "elapsed_secs": 610.907,
+        "execs_per_sec": 23571.5,
+        "panics": 0,
+        "errors_handled": 1942960,
+        "valid_inputs": 12457040
+      },
+      "clean": true
+    }
+  }
+}

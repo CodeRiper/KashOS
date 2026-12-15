@@ -1,47 +1,170 @@
-//! KashOS Isolated Display Compositor & Boot Prompt Domain (`ui-pd`).
+//! KashOS Isolated Display Compositor & Microkernel Glue Domain (`ui-pd`).
 //! Holds ONLY moved GOP framebuffer frames (0x2800_0000), Receive cap on `EP_UI` (slot 1),
 //! `EP_UI_READY` Send cap (slot 2), `EP_KASHFS` badged Send cap (slot 3, badge=0xAA03),
-//! and one-shot shared passphrase frame at 0x3500_0000 (slot 21). Zero IOPorts, zero disk caps.
+//! `EP_REFMON` badged Call cap (slot 4, badge=2), and one-shot shared passphrase frame
+//! at 0x3500_0000 (slot 21). Zero IOPorts, zero disk caps.
+//!
+//! Kash UI (`kash-ui-core`) is the ONLY renderer of KashOS.
+//! `ui-pd` contains ZERO text-mode drawing, zero font tables, and zero legacy screens.
 
 #![no_std]
 #![no_main]
-
-mod font;
 
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
-use core::fmt::Write;
 use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
-use kash_abi::{CellId, Request, TransferKind};
-use kash_ui_core::desktop::{Desktop, Input, MemProfile};
-use kash_ui_core::dlist::{AppDisplayList, DlistOp};
+use alloc::format;
+use kash_ui_core::backend::{
+    BackendErr, CapInfo, HardwareTelemetry, MemInfo, NetInfo, NetState, PdInfo, Protections,
+    StorageInfo, SysBackend, SysFacts, TestRow, VaultInfo,
+};
+use kash_app_abi::{
+    validate_surface_header, InputSlot, APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE,
+    INPUT_KIND_KEY, INPUT_KIND_PASTE, INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_ACTIVE_APP_SLOTS,
+    UI_APP_SURF_BASE,
+};
+use kash_ui_core::desktop::{Desktop, MemProfile};
 use kash_ui_core::pointer::{Pointer, Ps2Decoder};
+use kash_ui_core::registry::{Perm, PS};
 use kash_ui_core::security::{Feat, HwStatus};
-use kash_ui_core::ui::{AppKind, Key, KeyEv};
+use kash_ui_core::shell::lock::{LockResult, Phase, UiEvent};
+use kash_ui_core::ui::{AppKind, HostStats, Key, KeyEv, SysClock};
 use pd_rt::heap::FreeListAllocator;
 use pd_rt::println;
 use pd_rt::proto::*;
 use pd_rt::syscall::{
-    message_info_label, message_info_new, sel4_call, sel4_recv, sel4_send, IpcBuffer,
+    message_info_label, message_info_new, sel4_call, sel4_nbrecv, sel4_nbsend, sel4_recv, sel4_send, IpcBuffer,
     IPC_BUFFER_VADDR,
 };
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroize;
 
 extern crate alloc;
 
 #[global_allocator]
 static ALLOC: FreeListAllocator = FreeListAllocator::new();
 
-const EP_UI: usize = 1; // Receive: badge=1 (input-pd) | badge=5 (kashfs-pd/cellmgr)
-const EP_UI_READY: usize = 2; // Send to supervisor
+#[inline]
+fn rdtsc() -> u64 {
+    // SAFETY: Unprivileged x86_64 RDTSC instruction for frame-pacing and input timestamps.
+    unsafe { core::arch::x86_64::_rdtsc() }
+}
+
+const EP_UI: usize = 1; // Receive: badge=1 (input-pd) | badge=5 (kashfs-pd) | badge=6 (rootserver) | badge=10..=12 (cells)
+const EP_UI_READY: usize = 2; // Send to supervisor / rootserver
 const EP_KASHFS: usize = 3; // Send badged BADGE_UI_TO_KASHFS (0xAA03)
-const EP_REFMON: usize = 4; // Send badged CELL_ID_UI (2)
+const EP_REFMON: usize = 4; // Call badged CELL_ID_UI (2)
 const FB_VADDR: usize = 0x2800_0000;
 
-static mut BENCH_SCRATCH: [u32; 380 * 260] = [0u32; 380 * 260];
+static mut RAM_CLIPBOARD: [u8; 240] = [0u8; 240];
+static mut RAM_CLIP_LEN: usize = 0;
+static mut RAM_CLIP_SET_SEC: i64 = 0;
+static mut RAM_CLIP_SEQ: u32 = 1;
+static AWAITING_APP_PAINT_BADGE: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+// SAFETY: Single-threaded `ui-pd` owns `RAM_CLIPBOARD`.
+unsafe fn clear_ram_clipboard() -> usize {
+    // SAFETY: Volatile zero 240-byte clipboard storage in `.bss` + compiler barrier + readback verify.
+    unsafe {
+        let ptr = core::ptr::addr_of_mut!(RAM_CLIPBOARD) as *mut u8;
+        for i in 0..240 {
+            core::ptr::write_volatile(ptr.add(i), 0);
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        let ipc = &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer);
+        for i in 4..16 {
+            core::ptr::write_volatile(&mut ipc.msg[i], 0);
+        }
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        RAM_CLIP_LEN = 0;
+        RAM_CLIP_SET_SEC = 0;
+        let mut nz = 0usize;
+        for i in 0..240 {
+            if core::ptr::read_volatile(ptr.add(i)) != 0 {
+                nz += 1;
+            }
+        }
+        nz
+    }
+}
+
+// SAFETY: Single-threaded `ui-pd` owns `RAM_CLIPBOARD` and `comp.desktop.sys` volatile caches.
+unsafe fn zeroize_volatile_caches(comp: &mut UiCompositor) -> usize {
+    let nz = clear_ram_clipboard();
+    for b in comp.desktop.sys.vault_buf.iter_mut() {
+        core::ptr::write_volatile(b, 0);
+    }
+    comp.desktop.sys.vault_buf.clear();
+    comp.desktop.sys.vault_unlocked = false;
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+    println!("[ui-pd] volatile RAM caches & clipboard zeroized (nz={})", nz);
+    nz
+}
+
+fn app_surf_ptr(slot_idx: usize) -> Option<*mut u8> {
+    if slot_idx < MAX_ACTIVE_APP_SLOTS {
+        Some((UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE) as *mut u8)
+    } else {
+        None
+    }
+}
+
+// SAFETY: `slot_idx < MAX_ACTIVE_APP_SLOTS` must currently be mapped RW in `ui-pd`.
+unsafe fn push_input_to_app_slot(slot_idx: usize, slot: InputSlot) {
+    let Some(base) = app_surf_ptr(slot_idx) else { return; };
+    // SAFETY: Header bytes `[0..APP_SURF_PIX_OFFSET]` of mapped `2 MiB` app surface frame.
+    let hdr = unsafe { core::slice::from_raw_parts_mut(base, APP_SURF_PIX_OFFSET) };
+    let head = u32::from_le_bytes([hdr[36], hdr[37], hdr[38], hdr[39]]);
+    let idx = (head as usize) % INPUT_RING_CAP;
+    let off = INPUT_RING_OFFSET + idx * 16;
+    hdr[off] = slot.kind;
+    hdr[off + 1] = slot.flags;
+    hdr[off + 2..off + 4].copy_from_slice(&slot.key_code.to_le_bytes());
+    hdr[off + 4..off + 8].copy_from_slice(&slot.x_or_ch.to_le_bytes());
+    hdr[off + 8..off + 12].copy_from_slice(&slot.y_or_dy.to_le_bytes());
+    hdr[off + 12..off + 16].copy_from_slice(&slot.aux.to_le_bytes());
+    hdr[36..40].copy_from_slice(&head.wrapping_add(1).to_le_bytes());
+    compiler_fence(Ordering::SeqCst);
+}
+
+// SAFETY: Copies scoped RAM clipboard ONLY to the targeted focused app surface slot.
+unsafe fn deliver_clip_paste(slot_idx: usize) {
+    let Some(base) = app_surf_ptr(slot_idx) else { return; };
+    // SAFETY: Single-threaded `ui-pd` owns `RAM_CLIPBOARD` and mapped `slot_idx` surface header.
+    unsafe {
+        let clen = RAM_CLIP_LEN.min(240);
+        let hdr = core::slice::from_raw_parts_mut(base, 512);
+        hdr[264..264 + clen].copy_from_slice(&RAM_CLIPBOARD[..clen]);
+        hdr[260..264].copy_from_slice(&(clen as u32).to_le_bytes());
+        RAM_CLIP_SEQ = RAM_CLIP_SEQ.wrapping_add(1).max(1);
+        hdr[256..260].copy_from_slice(&RAM_CLIP_SEQ.to_le_bytes());
+        push_input_to_app_slot(
+            slot_idx,
+            InputSlot { kind: INPUT_KIND_PASTE, flags: 0, key_code: 0, x_or_ch: clen as i32, y_or_dy: 0, aux: RAM_CLIP_SEQ },
+        );
+    }
+}
+
+// SAFETY: `slot_idx` must be actively mapped at `UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE`.
+unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slot_idx: usize) -> bool {
+    let Some(base) = app_surf_ptr(slot_idx) else { return false; };
+    // SAFETY: Mapped 2 MiB surface header check (`64 B`).
+    let hdr = unsafe { core::slice::from_raw_parts(base, 64) };
+    let Ok(meta) = validate_surface_header(hdr) else { return false; };
+    if meta.badge as usize != badge {
+        return false;
+    }
+    let total_px = meta.w.saturating_mul(meta.h);
+    if total_px == 0 || total_px > 880 * 560 {
+        return false;
+    }
+    // SAFETY: Validated pixel count <= MAX_SURF_W * MAX_SURF_H fitting inside [4096..2 MiB).
+    let px = unsafe { core::slice::from_raw_parts(base.add(APP_SURF_PIX_OFFSET) as *const u32, total_px) };
+    comp.desktop.update_remote_surface_pixels(badge, meta.dirty_seq, meta.w, meta.h, px);
+    true
+}
 
 #[panic_handler]
 fn panic(info: &PanicInfo<'_>) -> ! {
@@ -55,457 +178,33 @@ struct Fb {
     stride_px: usize,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct ProvenanceStats {
-    pub allowlist: usize,
-    pub ipc: usize,
-    pub measured: usize,
-    pub untracked: usize,
-}
-
-static mut PROV: ProvenanceStats = ProvenanceStats {
-    allowlist: 0,
-    ipc: 0,
-    measured: 0,
-    untracked: 0,
-};
-
-fn is_allowlisted(s: &str) -> bool {
-    const ALLOWED: &[&str] = &[
-        "Terminal", "Files", "Settings", "Installer", "Cells", "Browser", "About",
-        "Unlock", "Cancel", "Shut down", "Reboot", "Restart", "Quarantine",
-        "Allow", "Deny", "Save", "Open", "Install", "Close", "Back", "Forward", "Refresh",
-        "personal", "work", "untrusted", "system",
-        "KashOS", "Activities", "Power", "Lock", "Help", "Status",
-        "Enter passphrase to unlock KashFS:",
-        "[UNAVAILABLE]", "[OFFLINE]", "[DENIED]", "[ERROR]",
-        "KashOS v0.3 - Isolated Display Compositor PD (ui-pd)",
-        "KashOS P3 - Trusted Cell Compositor (Read-Only Surfaces)",
-        "ui-pd paints trusted outer borders; cells CANNOT draw outside interior",
-        "Press F10 to trigger real PS/2 -> ui-pd -> refmon-pd clipboard gesture",
-        "TRUSTED [PERSONAL]", "TRUSTED [WORK]", "TRUSTED [UNTRUSTED]",
-        "KashOS Installer (Step 1/2): Enter New Volume Passphrase",
-        "KashOS Installer (Step 2/2): Optional Duress Passphrase (Enter=skip)",
-        "KashOS Encrypted Root Unlock (ui-pd -> kashfs-pd)",
-        "KashOS Passphrase / Live Session Prompt (ui-pd -> kashfs-pd)",
-        "[console] seL4 Microkernel + Unprivileged Drivers Active",
-        "[caps] ui-pd holds ONLY: FB + EP_UI(Recv) + EP_KASHFS(Send)",
-        "[caps] input-pd holds ONLY: PS/2 0x60..=0x64 + EP_UI(Send)",
-        "Security Notice: reduced strength tier (256 MiB floor)",
-        "Security State: Passphrase zeroized across shared 4 KiB frame",
-        "Status: Awaiting live PS/2 passphrase entry...",
-        "KashOS Desktop (ui-pd)",
-        "[Zone::Personal Active]",
-        "DESKTOP ACTIVE - Started by kashfs-pd (badge=5)",
-        "Panic chord", "Dead-man switch timer", "RAM scrub rate", "Locked-state level",
-        "Platform notice", "Connected USB & Input Devices", "PS/2 Keyboard & Mouse",
-        "USB Mass Storage", "BadUSB guard", "Rubber-ducky guard", "Pair new device",
-        "WireGuard & Network Isolation", "WireGuard peer gateway-wg0", "Randomized hardware address",
-        "Airgap kill switch", "Cell Compartment Permissions", "Encrypted Audit Log (C13 Log Zone)",
-        "Append-only storage", "Log access protection", "Authenticate", "Audit Records",
-        "KashFS Layered Encryption & Header Slots", "Key levels", "Key slots", "Slot sanitation",
-        "Emergency wipe", "Scrub unused slots", "Wipe master key (panic)", "Create hidden volume",
-        "Hardware Capabilities Audit", "Kernel notice",
-        "seL4 17.0.0 + local patches, not the formally verified configuration; DebugBuild",
-    ];
-    for &a in ALLOWED {
-        if s == a {
-            return true;
-        }
-    }
-    false
-}
-
-fn is_measured(s: &str) -> bool {
-    s.starts_with("Argon2id")
-        || s.starts_with("PS/2 buffer:")
-        || s.starts_with("UNLOCK")
-        || s.starts_with("Vault:")
-        || s.starts_with("[gop]")
-        || s.starts_with("[boot]")
-        || s.starts_with("***")
-        || s.chars().all(|c| c == '*')
-        || s.is_empty()
-}
-
-fn record_provenance(s: &str) {
-    // SAFETY: Single-threaded event loop in ui-pd updating monotonic debug statistics.
-    unsafe {
-        if is_allowlisted(s) {
-            PROV.allowlist += 1;
-        } else if is_measured(s) {
-            PROV.measured += 1;
-        } else {
-            PROV.untracked += 1;
-        }
-    }
-}
-
-pub fn dump_provenance() {
-    // SAFETY: Read-only access to PROV counters for logging.
-    unsafe {
-        println!(
-            "[provenance] allowlist={} ipc={} measured={} untracked={}",
-            PROV.allowlist, PROV.ipc, PROV.measured, PROV.untracked
-        );
-    }
-}
-
 impl Fb {
     #[inline(always)]
-    fn put_px(&mut self, x: usize, y: usize, rgb: u32) {
-        if x < self.w && y < self.h {
-            // SAFETY: GOP device frame mapped RW covering `stride_px * h * 4` bytes at `FB_VADDR`.
-            unsafe {
-                self.ptr.add(y * self.stride_px + x).write_volatile(rgb);
+    fn clear_black(&mut self) {
+        for y in 0..self.h {
+            let row = y * self.stride_px;
+            let mut x = 0;
+            while x + 1 < self.w {
+                // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+                unsafe {
+                    let dst = self.ptr.add(row + x) as *mut u64;
+                    dst.write_volatile(0);
+                }
+                x += 2;
+            }
+            if x < self.w {
+                // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+                unsafe {
+                    self.ptr.add(row + x).write_volatile(0);
+                }
             }
         }
     }
-
-    fn fill_rect(&mut self, x: usize, y: usize, rw: usize, rh: usize, rgb: u32) {
-        let x_end = (x + rw).min(self.w);
-        let y_end = (y + rh).min(self.h);
-        for py in y..y_end {
-            for px in x..x_end {
-                self.put_px(px, py, rgb);
-            }
-        }
-    }
-
-    fn stroke_rect(&mut self, x: usize, y: usize, rw: usize, rh: usize, thick: usize, rgb: u32) {
-        self.fill_rect(x, y, rw, thick, rgb);
-        self.fill_rect(x, y + rh.saturating_sub(thick), rw, thick, rgb);
-        self.fill_rect(x, y, thick, rh, rgb);
-        self.fill_rect(x + rw.saturating_sub(thick), y, thick, rh, rgb);
-    }
-
-    fn draw_char(&mut self, x: usize, y: usize, ch: u8, scale: usize, fg: u32, bg: u32) {
-        let bits = font::glyph(ch);
-        for row in 0..8usize {
-            let line = bits[row];
-            for col in 0..8usize {
-                let on = (line & (0x80 >> col)) != 0;
-                let color = if on { fg } else { bg };
-                self.fill_rect(x + col * scale, y + row * scale, scale, scale, color);
-            }
-        }
-    }
-
-    fn draw_str(&mut self, x: usize, y: usize, s: &str, scale: usize, fg: u32, bg: u32) {
-        record_provenance(s);
-        let mut cx = x;
-        for &b in s.as_bytes() {
-            if cx + 8 * scale > self.w {
-                break;
-            }
-            self.draw_char(cx, y, b, scale, fg, bg);
-            cx += 8 * scale;
-        }
-    }
-}
-
-struct LineFmt<const N: usize> {
-    buf: [u8; N],
-    len: usize,
-}
-
-impl<const N: usize> LineFmt<N> {
-    const fn new() -> Self {
-        Self {
-            buf: [0; N],
-            len: 0,
-        }
-    }
-    fn as_str(&self) -> &str {
-        core::str::from_utf8(&self.buf[..self.len]).unwrap_or("")
-    }
-}
-
-impl<const N: usize> Write for LineFmt<N> {
-    fn write_str(&mut self, s: &str) -> core::fmt::Result {
-        for &b in s.as_bytes() {
-            if self.len < N {
-                self.buf[self.len] = b;
-                self.len += 1;
-            }
-        }
-        Ok(())
-    }
-}
-
-/// Set 1 PS/2 make scancode -> ASCII char (US QWERTY).
-fn decode_scancode_set1(sc: u8, shift: bool) -> Option<u8> {
-    let ch = match sc {
-        0x02 => if shift { b'!' } else { b'1' },
-        0x03 => if shift { b'@' } else { b'2' },
-        0x04 => if shift { b'#' } else { b'3' },
-        0x05 => if shift { b'$' } else { b'4' },
-        0x06 => if shift { b'%' } else { b'5' },
-        0x07 => if shift { b'^' } else { b'6' },
-        0x08 => if shift { b'&' } else { b'7' },
-        0x09 => if shift { b'*' } else { b'8' },
-        0x0A => if shift { b'(' } else { b'9' },
-        0x0B => if shift { b')' } else { b'0' },
-        0x0C => if shift { b'_' } else { b'-' },
-        0x0D => if shift { b'+' } else { b'=' },
-        0x10 => if shift { b'Q' } else { b'q' },
-        0x11 => if shift { b'W' } else { b'w' },
-        0x12 => if shift { b'E' } else { b'e' },
-        0x13 => if shift { b'R' } else { b'r' },
-        0x14 => if shift { b'T' } else { b't' },
-        0x15 => if shift { b'Y' } else { b'y' },
-        0x16 => if shift { b'U' } else { b'u' },
-        0x17 => if shift { b'I' } else { b'i' },
-        0x18 => if shift { b'O' } else { b'o' },
-        0x19 => if shift { b'P' } else { b'p' },
-        0x1E => if shift { b'A' } else { b'a' },
-        0x1F => if shift { b'S' } else { b's' },
-        0x20 => if shift { b'D' } else { b'd' },
-        0x21 => if shift { b'F' } else { b'f' },
-        0x22 => if shift { b'G' } else { b'g' },
-        0x23 => if shift { b'H' } else { b'h' },
-        0x24 => if shift { b'J' } else { b'j' },
-        0x25 => if shift { b'K' } else { b'k' },
-        0x26 => if shift { b'L' } else { b'l' },
-        0x2C => if shift { b'Z' } else { b'z' },
-        0x2D => if shift { b'X' } else { b'x' },
-        0x2E => if shift { b'C' } else { b'c' },
-        0x2F => if shift { b'V' } else { b'v' },
-        0x30 => if shift { b'B' } else { b'b' },
-        0x31 => if shift { b'N' } else { b'n' },
-        0x32 => if shift { b'M' } else { b'm' },
-        0x34 => if shift { b'>' } else { b'.' },
-        0x35 => if shift { b'?' } else { b'/' },
-        0x39 => b' ',
-        _ => return None,
-    };
-    Some(ch)
-}
-
-#[derive(Clone, Copy)]
-struct UiBootMeta {
-    ram_mib: usize,
-    reduced_tier: bool,
-    has_hda_vol: bool,
-    has_hdb_target: bool,
-    m_kib: usize,
-    t_iters: usize,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PromptStatus {
-    Waiting,
-    Verifying,
-    Failed { attempts: usize, backoff_s: usize },
-}
-
-fn draw_prompt_box(
-    fb: &mut Fb,
-    meta: UiBootMeta,
-    install_stage: usize,
-    input_len: usize,
-    last_sc: u8,
-    status: PromptStatus,
-) {
-    let bx = 110usize;
-    let by = 430usize;
-    let bw = 1060usize;
-    let bh = 270usize;
-
-    let card_bg = 0x001E293Bu32;
-    let field_bg = 0x000F172Au32;
-    let border = match status {
-        PromptStatus::Failed { .. } => 0x00EF4444u32,
-        PromptStatus::Verifying => 0x00FACC15u32,
-        PromptStatus::Waiting => 0x0038BDF8u32,
-    };
-
-    fb.fill_rect(bx, by, bw, bh, card_bg);
-    fb.stroke_rect(bx, by, bw, bh, 3, border);
-
-    let title = if meta.has_hdb_target && install_stage == 1 {
-        "KashOS Installer (Step 1/2): Enter New Volume Passphrase"
-    } else if meta.has_hdb_target && install_stage == 2 {
-        "KashOS Installer (Step 2/2): Optional Duress Passphrase (Enter=skip)"
-    } else if meta.has_hda_vol {
-        "KashOS Encrypted Root Unlock (ui-pd -> kashfs-pd)"
-    } else {
-        "KashOS Passphrase / Live Session Prompt (ui-pd -> kashfs-pd)"
-    };
-    fb.draw_str(bx + 32, by + 26, title, 2, 0x00F8FAFC, card_bg);
-
-    let mut tier_line = LineFmt::<80>::new();
-    let _ = write!(
-        tier_line,
-        "Argon2id m={}KiB t={} ({} MiB RAM){}",
-        meta.m_kib,
-        meta.t_iters,
-        meta.ram_mib,
-        if meta.reduced_tier {
-            " [REDUCED STRENGTH TIER]"
-        } else {
-            " | No hardware root of trust"
-        }
-    );
-    fb.draw_str(
-        bx + 32,
-        by + 64,
-        tier_line.as_str(),
-        2,
-        if meta.reduced_tier { 0x00FBBF24 } else { 0x0094A3B8 },
-        card_bg,
-    );
-
-    // Masked passphrase input box
-    fb.fill_rect(bx + 32, by + 108, bw - 64, 48, field_bg);
-    fb.stroke_rect(bx + 32, by + 108, bw - 64, 48, 2, 0x0064748B);
-
-    let stars_max = input_len.min(36);
-    let mask = [b'*'; 36];
-    let mask_str = core::str::from_utf8(&mask[..stars_max]).unwrap_or("");
-    fb.draw_str(bx + 48, by + 124, mask_str, 2, 0x0038BDF8, field_bg);
-    let cur_x = bx + 48 + stars_max * 16;
-    fb.fill_rect(cur_x, by + 120, 12, 22, border);
-
-    let mut line = LineFmt::<80>::new();
-    match status {
-        PromptStatus::Failed { attempts, backoff_s } => {
-            let _ = write!(
-                line,
-                "UNLOCK FAILED (Auth): attempt #{} persisted | backoff {}s",
-                attempts, backoff_s
-            );
-            fb.fill_rect(bx + 32, by + 184, bw - 64, 44, 0x007F1D1D);
-            fb.draw_str(bx + 44, by + 198, line.as_str(), 2, 0x00FCA5A5, 0x007F1D1D);
-        }
-        PromptStatus::Verifying => {
-            let _ = write!(
-                line,
-                "UNLOCKING: deriving Argon2id m={}KiB t={} -> zeroizing frame...",
-                meta.m_kib, meta.t_iters
-            );
-            fb.fill_rect(bx + 32, by + 184, bw - 64, 44, 0x00422006);
-            fb.draw_str(bx + 44, by + 198, line.as_str(), 2, 0x00FDE047, 0x00422006);
-        }
-        PromptStatus::Waiting => {
-            let _ = write!(
-                line,
-                "PS/2 buffer: {} chars (zeroized on submit) | sc=0x{:02x}",
-                input_len, last_sc
-            );
-            fb.draw_str(bx + 32, by + 194, line.as_str(), 2, 0x00E2E8F0, card_bg);
-        }
-    }
-}
-
-fn draw_desktop_screen(fb: &mut Fb, meta: UiBootMeta, m_kib: usize, elapsed_tenths: usize) {
-    // Clean Desktop background + panel
-    fb.fill_rect(0, 0, fb.w, fb.h, 0x000B1220);
-    // Top bar
-    fb.fill_rect(0, 0, fb.w, 56, 0x00111827);
-    fb.fill_rect(0, 54, fb.w, 3, 0x0010B981);
-    fb.draw_str(28, 18, "KashOS Desktop (ui-pd)", 2, 0x00F8FAFC, 0x00111827);
-    fb.draw_str(fb.w - 380, 18, "[Zone::Personal Active]", 2, 0x0034D399, 0x00111827);
-
-    // Desktop workspace card
-    fb.fill_rect(80, 100, 1120, 580, 0x001E293B);
-    fb.stroke_rect(80, 100, 1120, 580, 2, 0x0010B981);
-
-    fb.draw_str(120, 140, "DESKTOP ACTIVE - Started by kashfs-pd (badge=5)", 2, 0x006EE7B7, 0x001E293B);
-
-    let mut l1 = LineFmt::<80>::new();
-    let _ = write!(
-        l1,
-        "Vault: {} | Argon2id m={}KiB t={} ({}.{} s)",
-        if meta.has_hda_vol {
-            "ATA hda Partition 2 Mounted"
-        } else if meta.has_hdb_target {
-            "ATA hdb Target Formatted"
-        } else {
-            "Live RAM Session Mounted"
-        },
-        m_kib,
-        meta.t_iters,
-        elapsed_tenths / 10,
-        elapsed_tenths % 10
-    );
-    fb.draw_str(120, 190, l1.as_str(), 2, 0x00E2E8F0, 0x001E293B);
 }
 
 fn shm_pass_mut() -> &'static mut [u8] {
     // SAFETY: rootserver mapped shared 4 KiB one-shot passphrase frame RW at PASS_FRAME_VADDR.
     unsafe { core::slice::from_raw_parts_mut(PASS_FRAME_VADDR as *mut u8, 4096) }
-}
-
-struct CellWinSpec {
-    label: &'static str,
-    border_rgb: u32,
-    wx: usize,
-    wy: usize,
-}
-
-const CELL_WINS: [CellWinSpec; 3] = [
-    CellWinSpec { label: "TRUSTED [PERSONAL]", border_rgb: 0x0030D158, wx: 40, wy: 390 },
-    CellWinSpec { label: "TRUSTED [WORK]", border_rgb: 0x000A84FF, wx: 450, wy: 390 },
-    CellWinSpec { label: "TRUSTED [UNTRUSTED]", border_rgb: 0x00FF453A, wx: 860, wy: 390 },
-];
-
-fn composite_cells_scratch(surf_ptrs: [*const u32; 3]) -> usize {
-    // Performs real pixel-by-pixel border + Read-Only surface compositing into RAM scratch buffer.
-    // SAFETY: BENCH_SCRATCH is 380*260*4 owned BSS bytes; surf_ptrs[idx] are Read-Only 128*64 surfaces.
-    let buf = unsafe { &mut *core::ptr::addr_of_mut!(BENCH_SCRATCH) };
-    let mut sum = 0usize;
-    for (idx, w) in CELL_WINS.iter().enumerate() {
-        for y in 0..260usize {
-            for x in 0..380usize {
-                let c = if x < 6 || x >= 374 || y < 6 || y >= 254 {
-                    w.border_rgb
-                } else if y < 34 {
-                    w.border_rgb
-                } else if x >= 62 && x < 62 + 256 && y >= 70 && y < 70 + 128 {
-                    let sx = (x - 62) / 2;
-                    let sy = (y - 70) / 2;
-                    unsafe { *surf_ptrs[idx].add(sy * CELL_SURF_W + sx) }
-                } else {
-                    0x00111827
-                };
-                buf[y * 380 + x] = c;
-            }
-        }
-        sum ^= buf[70 * 380 + 62] as usize;
-    }
-    sum
-}
-
-fn draw_cell_windows(fb: &mut Fb, surf_ptrs: [*const u32; 3]) {
-    fb.fill_rect(0, 0, fb.w, fb.h, 0x000F172A);
-    fb.fill_rect(0, 0, fb.w, 64, 0x001E293B);
-    fb.fill_rect(0, 62, fb.w, 3, 0x0038BDF8);
-    fb.draw_str(32, 22, "KashOS P3 - Trusted Cell Compositor (Read-Only Surfaces)", 2, 0x00F8FAFC, 0x001E293B);
-    fb.draw_str(32, 96, "ui-pd paints trusted outer borders; cells CANNOT draw outside interior", 2, 0x00CBD5E1, 0x000F172A);
-    fb.draw_str(32, 132, "Press F10 to trigger real PS/2 -> ui-pd -> refmon-pd clipboard gesture", 2, 0x0093C5FD, 0x000F172A);
-
-    for (idx, w) in CELL_WINS.iter().enumerate() {
-        let ww = 380usize;
-        let wh = 260usize;
-        fb.fill_rect(w.wx, w.wy, ww, wh, 0x00111827);
-        // 6-pixel non-spoofable trusted border drawn strictly by ui-pd
-        fb.stroke_rect(w.wx, w.wy, ww, wh, 6, w.border_rgb);
-        // Trusted titlebar strip
-        fb.fill_rect(w.wx + 6, w.wy + 6, ww - 12, 28, w.border_rgb);
-        fb.draw_str(w.wx + 16, w.wy + 12, w.label, 2, 0x000F172A, w.border_rgb);
-        // Copy clipped 128x64 interior pixels from READ-ONLY cell surface at 2x scale (256x128)
-        let ix = w.wx + 62;
-        let iy = w.wy + 70;
-        for sy in 0..CELL_SURF_H {
-            for sx in 0..CELL_SURF_W {
-                // SAFETY: `surf_ptrs[idx]` mapped Read-Only for 128*64*4 = 32768 B at CELL_SURFACE_VADDR + idx*0x10000.
-                let px = unsafe { *surf_ptrs[idx].add(sy * CELL_SURF_W + sx) };
-                fb.fill_rect(ix + sx * 2, iy + sy * 2, 2, 2, px);
-            }
-        }
-    }
-    println!("[ui-pd] 3-cell compositor screen drawn (surfaces read-only, trusted borders enforced)");
 }
 
 fn write_u32(b: &mut [u8], o: usize, v: u32) {
@@ -544,78 +243,488 @@ fn hw_status_from_masks(mask: usize, cpuid_mask: usize) -> HwStatus {
     }
 }
 
+static mut USB_HID_DESC: [u8; 48] = [0u8; 48];
+static mut USB_HID_LEN: usize = 0;
+
+fn set_usb_hid_info(vid_pid: usize, kind_tag: usize) {
+    let vid = ((vid_pid >> 16) & 0xFFFF) as u16;
+    let pid = (vid_pid & 0xFFFF) as u16;
+    let kind = match kind_tag {
+        1 => "USB Tablet",
+        2 => "USB Mouse",
+        3 => "USB Keyboard",
+        _ => "USB HID",
+    };
+    let s = format!("{} ({:04x}:{:04x})", kind, vid, pid);
+    let b = s.as_bytes();
+    let n = b.len().min(48);
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
+    unsafe {
+        USB_HID_DESC[..n].copy_from_slice(&b[..n]);
+        USB_HID_LEN = n;
+    }
+}
+
+fn read_telemetry() -> Option<LiveTelemetry> {
+    // SAFETY: rootserver maps shm_telemetry RO at TELEMETRY_VADDR (slot 22).
+    let ptr = TELEMETRY_VADDR as *const LiveTelemetry;
+    let tel = unsafe { core::ptr::read_volatile(ptr) };
+    if tel.magic == TELEMETRY_MAGIC {
+        Some(tel)
+    } else {
+        None
+    }
+}
+
+fn cstr_trim(buf: &[u8]) -> String {
+    let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
+    let s = core::str::from_utf8(&buf[..end]).unwrap_or("").trim();
+    String::from(s)
+}
+
+struct UiSysBackend {
+    ram_mib: usize,
+    volume_mounted: bool,
+}
+
+impl UiSysBackend {
+    fn new(ram_mib: usize) -> Self {
+        Self {
+            ram_mib,
+            volume_mounted: false,
+        }
+    }
+}
+
+impl SysBackend for UiSysBackend {
+    fn ps(&mut self) -> Result<Vec<PdInfo>, BackendErr> {
+        let Some(tel) = read_telemetry() else {
+            return Err(BackendErr::Unavailable(String::from("Telemetry page uninitialized")));
+        };
+        let mut list = Vec::new();
+        let cnt = (tel.pd_count as usize).min(tel.pds.len());
+        for i in 0..cnt {
+            let e = &tel.pds[i];
+            if e.alive == 0 { continue; }
+            list.push(PdInfo {
+                pid: e.pid as usize,
+                name: cstr_trim(&e.name),
+                tier: e.tier as usize,
+                state: String::from("RUNNING"),
+                mem_quota_kib: e.mem_kib as usize,
+                caps: e.caps as usize,
+            });
+        }
+        Ok(list)
+    }
+
+    fn mem(&mut self) -> Result<MemInfo, BackendErr> {
+        if let Some(tel) = read_telemetry() {
+            if tel.ram_total_kib > 0 {
+                return Ok(MemInfo {
+                    total_kib: tel.ram_total_kib as usize,
+                    free_kib: tel.ram_free_kib as usize,
+                    used_kib: tel.ram_used_kib as usize,
+                });
+            }
+        }
+        let total = self.ram_mib * 1024;
+        Ok(MemInfo { total_kib: total, free_kib: total, used_kib: 0 })
+    }
+
+    fn caps(&mut self) -> Result<Vec<CapInfo>, BackendErr> {
+        let mut list = Vec::new();
+        list.push(CapInfo { slot: 1, name: String::from("EP_UI (Receive)"), badge: 0, rights: String::from("RecvOnly") });
+        list.push(CapInfo { slot: 2, name: String::from("EP_UI_READY (Send)"), badge: 0, rights: String::from("SendOnly") });
+        list.push(CapInfo { slot: 3, name: String::from("EP_KASHFS (Send)"), badge: BADGE_UI_TO_KASHFS, rights: String::from("SendOnly") });
+        list.push(CapInfo { slot: 4, name: String::from("EP_REFMON (Call)"), badge: CELL_ID_UI as usize, rights: String::from("CallOnly") });
+        list.push(CapInfo { slot: 21, name: String::from("SHM_PASS (SharedFrame)"), badge: 0, rights: String::from("RW") });
+        list.push(CapInfo { slot: 22, name: String::from("SHM_TELEMETRY (SharedFrame)"), badge: 0, rights: String::from("RO") });
+        Ok(list)
+    }
+
+    fn net(&mut self) -> Result<NetInfo, BackendErr> {
+        let Some(tel) = read_telemetry() else {
+            return Err(BackendErr::Unavailable(String::from("Telemetry unavailable")));
+        };
+        if tel.nic_present == 0 {
+            return Err(BackendErr::Unavailable(String::from("No NIC hardware detected")));
+        }
+        let m = tel.nic_mac;
+        let mac_str = if m.iter().all(|&b| b == 0) {
+            None
+        } else {
+            Some(format!("{:02x}:{:02x}:{:02x}:{:02x}:{:02x}:{:02x}", m[0], m[1], m[2], m[3], m[4], m[5]))
+        };
+        let ip_str = if tel.net_ip == [0, 0, 0, 0] {
+            None
+        } else {
+            Some(format!("{}.{}.{}.{}", tel.net_ip[0], tel.net_ip[1], tel.net_ip[2], tel.net_ip[3]))
+        };
+        Ok(NetInfo {
+            ip: ip_str,
+            mac: mac_str,
+            link_up: tel.nic_link_up != 0,
+            tx_pkts: tel.tx_pkts as usize,
+            rx_pkts: tel.rx_pkts as usize,
+            tx_bytes: tel.tx_bytes as usize,
+            rx_bytes: tel.rx_bytes as usize,
+        })
+    }
+
+    fn vault(&mut self) -> Result<VaultInfo, BackendErr> {
+        Ok(VaultInfo {
+            sealed: !self.volume_mounted,
+            active_handles: if self.volume_mounted { 1 } else { 0 },
+        })
+    }
+
+    fn selftest(&mut self) -> Result<Vec<TestRow>, BackendErr> {
+        let Some(tel) = read_telemetry() else {
+            return Err(BackendErr::Unavailable(String::from("Self-test status unavailable")));
+        };
+        let total = tel.selftest_total as usize;
+        let passed = tel.selftest_passed as usize;
+        let names = [
+            "1. seL4 CNode/Untyped Isolation",
+            "2. GOP Framebuffer Mapping",
+            "3. Shared Frame Passphrase Zeroize",
+            "4. Microkernel Badged IPC Routing",
+            "5. W^X & NX Page Fault Enforcement",
+            "6. SMP / Multi-PD Driver Recovery",
+            "7. Storage Block Quota & Audit",
+        ];
+        let mut rows = Vec::new();
+        for i in 0..total.min(names.len()) {
+            rows.push(TestRow { name: String::from(names[i]), ok: i < passed });
+        }
+        // Live cross-PD check: call refmon-pd -> kashfs-pd OP_KFS_USER_SELFTEST + policy-pd OP_POLICY_SUDO_CHECK
+        // SAFETY: `EP_REFMON` holds badged Call cap to `refmon-pd` (badge=CELL_ID_UI).
+        let (_kfs_b, kfs_inf, kfs_r0, _, _, _) = unsafe {
+            sel4_call(EP_REFMON, message_info_new(OP_KFS_USER_SELFTEST as usize, 0, 0, 1), CELL_ID_UI as usize, 0, 0, 0)
+        };
+        let multiuser_ok = message_info_label(kfs_inf) == RES_OK as usize && kfs_r0 == 1;
+        rows.push(TestRow {
+            name: String::from("8. KashFS Multi-User AEAD & Sudo 5m Policy"),
+            ok: multiuser_ok,
+        });
+        Ok(rows)
+    }
+
+    fn time(&mut self) -> Option<i64> {
+        None // Hardware CMOS RTC is delivered via UI_CMD_SET_TIME from rootserver
+    }
+
+    fn storage(&mut self) -> Result<StorageInfo, BackendErr> {
+        let Some(tel) = read_telemetry() else {
+            return Err(BackendErr::Unavailable(String::from("Storage telemetry unavailable")));
+        };
+        Ok(StorageInfo {
+            disk_present: tel.disk_present != 0,
+            disk_model: cstr_trim(&tel.disk_model),
+            total_bytes: tel.disk_sectors.saturating_mul(512),
+            kashfs_bytes: tel.kashfs_part_sectors.saturating_mul(512),
+            slots_active: tel.kashfs_slots_active,
+            slots_total: tel.kashfs_slots_total,
+        })
+    }
+
+    fn hardware(&mut self) -> Result<HardwareTelemetry, BackendErr> {
+        let Some(tel) = read_telemetry() else {
+            return Err(BackendErr::Unavailable(String::from("Hardware telemetry unavailable")));
+        };
+        // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
+        let usb_hid_name = unsafe {
+            if USB_HID_LEN > 0 {
+                cstr_trim(&USB_HID_DESC[..USB_HID_LEN])
+            } else if (tel.hw_flags & TEL_HW_XHCI) != 0 {
+                String::from("xHCI active (no HID device attached)")
+            } else {
+                String::from("None")
+            }
+        };
+        Ok(HardwareTelemetry {
+            cpu_vendor: cstr_trim(&tel.cpu_vendor),
+            cpu_model: cstr_trim(&tel.cpu_model),
+            cpu_cores: tel.cpu_cores,
+            boot_fp: tel.boot_fp,
+            fb_w: tel.fb_w,
+            fb_h: tel.fb_h,
+            fb_bpp: tel.fb_bpp,
+            has_audio: (tel.hw_flags & TEL_HW_AUDIO) != 0,
+            has_bt: (tel.hw_flags & TEL_HW_BT) != 0,
+            has_wifi: (tel.hw_flags & TEL_HW_WIFI) != 0,
+            has_ahci: (tel.hw_flags & TEL_HW_AHCI) != 0,
+            has_e1000: (tel.hw_flags & TEL_HW_E1000) != 0,
+            has_xhci: (tel.hw_flags & TEL_HW_XHCI) != 0,
+            has_ps2_kbd: (tel.hw_flags & TEL_HW_PS2_KBD) != 0,
+            has_ps2_mouse: (tel.hw_flags & TEL_HW_PS2_MOUSE) != 0,
+            nic_name: cstr_trim(&tel.nic_name),
+            usb_hid_name,
+        })
+    }
+
+    fn scrub_slots(&mut self) -> Result<usize, BackendErr> {
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+        unsafe {
+            sel4_send(EP_KASHFS, message_info_new(OP_SCRUB_SLOTS as usize, 0, 0, 1), 1, 0, 0, 0);
+        }
+        Ok(7)
+    }
+
+    fn panic_wipe(&mut self) -> Result<(), BackendErr> {
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+        unsafe {
+            sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+        }
+        Ok(())
+    }
+
+    fn facts(&mut self) -> Result<SysFacts, BackendErr> {
+        let pds = self.ps()?;
+        let mem = self.mem()?;
+        let net = match self.net() {
+            Ok(n) if n.link_up => NetState::Up { ip: n.ip, gw: None, wg: None },
+            _ => NetState::Off,
+        };
+        let protections = if let Some(tel) = read_telemetry() {
+            Protections {
+                nx: (tel.hw_flags & TEL_HW_APIC) != 0 || (tel.hw_flags & TEL_HW_VTX) != 0,
+                smep: false,
+                smap: false,
+                iommu: (tel.hw_flags & TEL_HW_IOMMU) != 0,
+                tpm: (tel.hw_flags & TEL_HW_TPM) != 0,
+                secure_boot: (tel.hw_flags & TEL_HW_SECBOOT) != 0,
+            }
+        } else {
+            Protections::default()
+        };
+        Ok(SysFacts {
+            pds,
+            mem,
+            net,
+            protections,
+            perms: Vec::new(),
+            clock: SysClock::new(0, 0),
+            time_ms: 0,
+        })
+    }
+
+    fn set_perm(&mut self, app_idx: usize, perm: Perm, state: PS) -> Result<(), BackendErr> {
+        let grant = match state {
+            PS::Allow => PERM_STATE_ALLOW,
+            PS::Ask => PERM_STATE_ASK,
+            _ => PERM_STATE_DENY,
+        };
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+        let (_b, info, _m0, _, _, _) = unsafe {
+            sel4_call(
+                EP_REFMON,
+                message_info_new(OP_POLICY_SET_PERM as usize, 0, 0, 3),
+                app_idx.min(31),
+                perm.idx().min(7),
+                grant,
+                0,
+            )
+        };
+        if message_info_label(info) == RES_OK as usize {
+            Ok(())
+        } else {
+            Err(BackendErr::Denied)
+        }
+    }
+}
+
+fn decode_scancode_set1(sc: u8, shift: bool) -> Option<u8> {
+    let ch = match sc {
+        0x02 => if shift { b'!' } else { b'1' },
+        0x03 => if shift { b'@' } else { b'2' },
+        0x04 => if shift { b'#' } else { b'3' },
+        0x05 => if shift { b'$' } else { b'4' },
+        0x06 => if shift { b'%' } else { b'5' },
+        0x07 => if shift { b'^' } else { b'6' },
+        0x08 => if shift { b'&' } else { b'7' },
+        0x09 => if shift { b'*' } else { b'8' },
+        0x0A => if shift { b'(' } else { b'9' },
+        0x0B => if shift { b')' } else { b'0' },
+        0x0C => if shift { b'_' } else { b'-' },
+        0x0D => if shift { b'+' } else { b'=' },
+        0x10 => if shift { b'Q' } else { b'q' },
+        0x11 => if shift { b'W' } else { b'w' },
+        0x12 => if shift { b'E' } else { b'e' },
+        0x13 => if shift { b'R' } else { b'r' },
+        0x14 => if shift { b'T' } else { b't' },
+        0x15 => if shift { b'Y' } else { b'y' },
+        0x16 => if shift { b'U' } else { b'u' },
+        0x17 => if shift { b'I' } else { b'i' },
+        0x18 => if shift { b'O' } else { b'o' },
+        0x19 => if shift { b'P' } else { b'p' },
+        0x1A => if shift { b'{' } else { b'[' },
+        0x1B => if shift { b'}' } else { b']' },
+        0x1E => if shift { b'A' } else { b'a' },
+        0x1F => if shift { b'S' } else { b's' },
+        0x20 => if shift { b'D' } else { b'd' },
+        0x21 => if shift { b'F' } else { b'f' },
+        0x22 => if shift { b'G' } else { b'g' },
+        0x23 => if shift { b'H' } else { b'h' },
+        0x24 => if shift { b'J' } else { b'j' },
+        0x25 => if shift { b'K' } else { b'k' },
+        0x26 => if shift { b'L' } else { b'l' },
+        0x27 => if shift { b':' } else { b';' },
+        0x28 => if shift { b'"' } else { b'\'' },
+        0x29 => if shift { b'~' } else { b'`' },
+        0x2B => if shift { b'|' } else { b'\\' },
+        0x2C => if shift { b'Z' } else { b'z' },
+        0x2D => if shift { b'X' } else { b'x' },
+        0x2E => if shift { b'C' } else { b'c' },
+        0x2F => if shift { b'V' } else { b'v' },
+        0x30 => if shift { b'B' } else { b'b' },
+        0x31 => if shift { b'N' } else { b'n' },
+        0x32 => if shift { b'M' } else { b'm' },
+        0x33 => if shift { b'<' } else { b',' },
+        0x34 => if shift { b'>' } else { b'.' },
+        0x35 => if shift { b'?' } else { b'/' },
+        0x39 => b' ',
+        _ => return None,
+    };
+    Some(ch)
+}
+
+fn decode_key_ev(sc: u8, shift: bool, ctrl: bool, alt: bool) -> Option<KeyEv> {
+    if sc == 0x1C {
+        return Some(KeyEv { key: Key::Enter, ch: '\n', ctrl, shift, alt });
+    }
+    if sc == 0x0E {
+        return Some(KeyEv { key: Key::Backspace, ch: '\x08', ctrl, shift, alt });
+    }
+    if sc == 0x39 {
+        return Some(KeyEv { key: Key::Space, ch: ' ', ctrl, shift, alt });
+    }
+    if sc == 0x01 {
+        return Some(KeyEv { key: Key::Escape, ch: '\x1B', ctrl, shift, alt });
+    }
+    if sc == 0x0F {
+        return Some(KeyEv { key: Key::Tab, ch: '\t', ctrl, shift, alt });
+    }
+    if sc == 0x48 {
+        return Some(KeyEv { key: Key::Up, ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x50 {
+        return Some(KeyEv { key: Key::Down, ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x4B {
+        return Some(KeyEv { key: Key::Left, ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x4D {
+        return Some(KeyEv { key: Key::Right, ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x53 {
+        return Some(KeyEv { key: Key::Delete, ch: '\x7F', ctrl, shift, alt });
+    }
+    if sc == 0x47 {
+        return Some(KeyEv { key: Key::Home, ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x4F {
+        return Some(KeyEv { key: Key::End, ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x49 {
+        return Some(KeyEv { key: Key::PageUp, ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x51 {
+        return Some(KeyEv { key: Key::PageDown, ch: '\0', ctrl, shift, alt });
+    }
+    if sc >= 0x3B && sc <= 0x44 {
+        let f_keys = [
+            Key::F1, Key::F2, Key::F3, Key::F4, Key::F5,
+            Key::F6, Key::F7, Key::F8, Key::F9, Key::F10,
+        ];
+        return Some(KeyEv { key: f_keys[(sc - 0x3B) as usize], ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x57 {
+        return Some(KeyEv { key: Key::F11, ch: '\0', ctrl, shift, alt });
+    }
+    if sc == 0x58 {
+        return Some(KeyEv { key: Key::F12, ch: '\0', ctrl, shift, alt });
+    }
+    if let Some(ch) = decode_scancode_set1(sc, shift) {
+        return Some(KeyEv { key: Key::Char, ch: ch as char, ctrl, shift, alt });
+    }
+    None
+}
+
+#[inline(always)]
+fn pack_rgb565(c: u32) -> u16 {
+    ((((c >> 16) & 0xF8) as u16) << 8)
+        | ((((c >> 8) & 0xFC) as u16) << 3)
+        | (((c >> 3) & 0x1F) as u16)
+}
+
 struct UiCompositor {
     desktop: Desktop,
     prev_fb: Vec<u32>,
+    prev_fb16: Vec<u16>,
+    prev_fb_init: bool,
     ps2_dec: Ps2Decoder,
     ptr: Pointer,
     sim_time: f32,
     last_win_count: usize,
+    scale: usize,
+    cli_only: bool,
+    has_hdb_target: bool,
+    pending_install_pass: Option<Vec<u8>>,
 }
 
 impl UiCompositor {
     fn new(
-        w: usize,
-        h: usize,
+        fb_w: usize,
+        fb_h: usize,
         has_wheel: bool,
-        pending_dlists: &[Option<AppDisplayList>; 3],
+        single_buffer: bool,
+        use_16bit_bb: bool,
+        cli_only: bool,
+        ram_disp: usize,
+        scale: usize,
     ) -> Box<Self> {
-        let mut desktop = Desktop::with_profile(w as i32, h as i32, false, MemProfile::Low);
-        desktop.load_fs(kash_ui_core::vfs::Node {
-            name: String::from("Kash HD"),
-            kind: kash_ui_core::icons::FileKind::Folder,
-            size: 0,
-            date: "Today",
-            children: vec![
-                kash_ui_core::vfs::Node {
-                    name: String::from("personal"),
-                    kind: kash_ui_core::icons::FileKind::Folder,
-                    size: 0,
-                    date: "Today",
-                    children: vec![
-                        kash_ui_core::vfs::Node {
-                            name: String::from("persisted.txt"),
-                            kind: kash_ui_core::icons::FileKind::Text,
-                            size: 32,
-                            date: "Today",
-                            children: Vec::new(),
-                        },
-                    ],
-                },
-                kash_ui_core::vfs::Node {
-                    name: String::from("persisted.txt"),
-                    kind: kash_ui_core::icons::FileKind::Text,
-                    size: 32,
-                    date: "Today",
-                    children: Vec::new(),
-                },
-                kash_ui_core::vfs::Node {
-                    name: String::from("Documents"),
-                    kind: kash_ui_core::icons::FileKind::Folder,
-                    size: 0,
-                    date: "Today",
-                    children: vec![
-                        kash_ui_core::vfs::Node {
-                            name: String::from("system_report.txt"),
-                            kind: kash_ui_core::icons::FileKind::Text,
-                            size: 1024,
-                            date: "Today",
-                            children: Vec::new(),
-                        },
-                    ],
-                },
-            ],
-        });
-        desktop.sys.app_dlists = pending_dlists.clone();
+        let w = (fb_w / scale).max(320);
+        let h = (fb_h / scale).max(240);
+        let profile = MemProfile::for_ram_mib(ram_disp as u32);
+        let mut desktop = Desktop::with_profile(
+            w as i32,
+            h as i32,
+            true, // boot logo -> lock screen
+            profile,
+        );
+        desktop.boot = 9.0;
+        desktop.lock.start_boot(false);
+        desktop.lock.phase = Phase::Locked;
+        desktop.set_lock_kernel_verify(true);
+        desktop.set_sys_backend(Box::new(UiSysBackend::new(ram_disp)));
         desktop.windows_force_dirty = true;
+        desktop.scene_valid = false;
         let ptr = Pointer::new(w as i32, h as i32);
+        let prev_fb = if cli_only || use_16bit_bb || single_buffer || scale > 1 {
+            Vec::new()
+        } else {
+            vec![0u32; w * h]
+        };
+        let prev_fb16 = if !cli_only && use_16bit_bb {
+            vec![0u16; w * h]
+        } else {
+            Vec::new()
+        };
         let mut comp = Box::new(Self {
             desktop,
-            prev_fb: vec![0xFFFF_FFFFu32; w * h],
+            prev_fb,
+            prev_fb16,
+            prev_fb_init: false,
             ps2_dec: Ps2Decoder::new(has_wheel),
             ptr,
             sim_time: 0.0,
             last_win_count: 0,
+            scale,
+            cli_only,
+            has_hdb_target: false,
+            pending_install_pass: None,
         });
         comp.step_frames(&[], 0.05, 1);
         comp
@@ -631,6 +740,19 @@ impl UiCompositor {
                 Vec::new()
             };
             self.sim_time += dt;
+            if self.desktop.sys.host.is_none() || (self.sim_time as u32) > 0 {
+                if let Some(tel) = read_telemetry() {
+                    if tel.ram_total_kib > 0 {
+                        self.desktop.sys.host = Some(HostStats {
+                            ram_used_kib: tel.ram_used_kib as u64,
+                            ram_total_kib: tel.ram_total_kib as u64,
+                            cpu_pct: None,
+                            battery_pct: if tel.battery_pct >= 0 { Some(tel.battery_pct as u8) } else { None },
+                            charging: tel.charging != 0,
+                        });
+                    }
+                }
+            }
             let (tot, c, s, r, rr, rep) = pd_rt::syscall::get_invocation_stats();
             self.desktop.sys.sel4_invocations = tot;
             self.desktop.sys.sel4_calls = c;
@@ -647,8 +769,11 @@ impl UiCompositor {
                     AppKind::Terminal,
                     AppKind::Files,
                     AppKind::Settings,
-                    AppKind::Installer,
                     AppKind::Browser,
+                    AppKind::Notes,
+                    AppKind::Calculator,
+                    AppKind::Photos,
+                    AppKind::ActivityMonitor,
                     AppKind::About,
                 ] {
                     if let Some(wr) = self.desktop.window_rect(k) {
@@ -662,32 +787,286 @@ impl UiCompositor {
         }
     }
 
-    /// Compare RAM backbuffer `desktop.screen.px` against `prev_fb` and blit only dirty spans to GOP MMIO.
     fn dirty_blit(&mut self, fb: &mut Fb) -> (usize, usize) {
-        let w = fb.w.min(self.desktop.screen.w as usize);
-        let h = fb.h.min(self.desktop.screen.h as usize);
-        let mut spans = 0usize;
-        let mut dirty_px = 0usize;
+        let sw = self.desktop.screen.w as usize;
+        let sh = self.desktop.screen.h as usize;
         let px_src = &self.desktop.screen.px;
+
+        if self.scale == 2 {
+            // Integer 2x2 low-RAM upscale with optional 16-bit RGB565 dirty backbuffer
+            let max_y = sh.min(fb.h / 2);
+            let max_x = sw.min(fb.w / 2);
+            let prev16 = &mut self.prev_fb16;
+            if !prev16.is_empty() && self.prev_fb_init {
+                if self.desktop.frame_clean {
+                    return (0, 0);
+                }
+                let mut spans = 0usize;
+                let mut dirty_px = 0usize;
+                for y in 0..max_y {
+                    let row = y * sw;
+                    let p_base = y * sw;
+                    let fb_row0 = (y * 2) * fb.stride_px;
+                    let fb_row1 = (y * 2 + 1) * fb.stride_px;
+                    let mut in_span = false;
+                    for x in 0..max_x {
+                        let c = px_src[row + x] & 0x00FF_FFFF;
+                        let q = pack_rgb565(c);
+                        if prev16[p_base + x] != q {
+                            prev16[p_base + x] = q;
+                            dirty_px += 4;
+                            if !in_span {
+                                spans += 1;
+                                in_span = true;
+                            }
+                            let pair = (c as u64) | ((c as u64) << 32);
+                            // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame.
+                            unsafe {
+                                let d0 = fb.ptr.add(fb_row0 + x * 2) as *mut u64;
+                                let d1 = fb.ptr.add(fb_row1 + x * 2) as *mut u64;
+                                d0.write_volatile(pair);
+                                d1.write_volatile(pair);
+                            }
+                        } else {
+                            in_span = false;
+                        }
+                    }
+                }
+                return (spans, dirty_px);
+            }
+            for y in 0..max_y {
+                let row = y * sw;
+                let p_base = y * sw;
+                let fb_row0 = (y * 2) * fb.stride_px;
+                let fb_row1 = (y * 2 + 1) * fb.stride_px;
+                for x in 0..max_x {
+                    let c = px_src[row + x] & 0x00FF_FFFF;
+                    if !prev16.is_empty() {
+                        prev16[p_base + x] = pack_rgb565(c);
+                    }
+                    let pair = (c as u64) | ((c as u64) << 32);
+                    // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+                    unsafe {
+                        let d0 = fb.ptr.add(fb_row0 + x * 2) as *mut u64;
+                        let d1 = fb.ptr.add(fb_row1 + x * 2) as *mut u64;
+                        d0.write_volatile(pair);
+                        d1.write_volatile(pair);
+                    }
+                }
+            }
+            self.prev_fb_init = true;
+            return (max_y, max_x * max_y * 4);
+        }
+
+        let w = fb.w.min(sw);
+        let h = fb.h.min(sh);
+        if !self.prev_fb16.is_empty() {
+            let prev16 = &mut self.prev_fb16;
+            if self.desktop.frame_clean && self.prev_fb_init {
+                return (0, 0);
+            }
+            if !self.prev_fb_init {
+                for y in 0..h {
+                    let row = y * sw;
+                    let p_base = y * w;
+                    let fb_row = y * fb.stride_px;
+                    let mut x = 0;
+                    while x + 1 < w {
+                        let c0 = px_src[row + x] & 0x00FF_FFFF;
+                        let c1 = px_src[row + x + 1] & 0x00FF_FFFF;
+                        prev16[p_base + x] = pack_rgb565(c0);
+                        prev16[p_base + x + 1] = pack_rgb565(c1);
+                        let pair = (c0 as u64) | ((c1 as u64) << 32);
+                        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame.
+                        unsafe {
+                            let dst = fb.ptr.add(fb_row + x) as *mut u64;
+                            dst.write_volatile(pair);
+                        }
+                        x += 2;
+                    }
+                    if x < w {
+                        let c = px_src[row + x] & 0x00FF_FFFF;
+                        prev16[p_base + x] = pack_rgb565(c);
+                        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame.
+                        unsafe { fb.ptr.add(fb_row + x).write_volatile(c); }
+                    }
+                }
+                self.prev_fb_init = true;
+                return (h, w * h);
+            }
+            let mut spans = 0usize;
+            let mut dirty_px = 0usize;
+            for y in 0..h {
+                let row = y * sw;
+                let p_base = y * w;
+                let fb_row = y * fb.stride_px;
+                let mut span_start: Option<usize> = None;
+                for x in 0..w {
+                    let s = px_src[row + x] & 0x00FF_FFFF;
+                    let q = pack_rgb565(s);
+                    if prev16[p_base + x] != q {
+                        prev16[p_base + x] = q;
+                        dirty_px += 1;
+                        if span_start.is_none() {
+                            span_start = Some(x);
+                            spans += 1;
+                        }
+                    } else if let Some(start) = span_start {
+                        let mut sx = start;
+                        while sx + 1 < x {
+                            let c0 = px_src[row + sx] & 0x00FF_FFFF;
+                            let c1 = px_src[row + sx + 1] & 0x00FF_FFFF;
+                            let pair = (c0 as u64) | ((c1 as u64) << 32);
+                            // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame.
+                            unsafe { (fb.ptr.add(fb_row + sx) as *mut u64).write_volatile(pair); }
+                            sx += 2;
+                        }
+                        if sx < x {
+                            let c = px_src[row + sx] & 0x00FF_FFFF;
+                            // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame.
+                            unsafe { fb.ptr.add(fb_row + sx).write_volatile(c); }
+                        }
+                        span_start = None;
+                    }
+                }
+                if let Some(start) = span_start {
+                    let mut sx = start;
+                    while sx + 1 < w {
+                        let c0 = px_src[row + sx] & 0x00FF_FFFF;
+                        let c1 = px_src[row + sx + 1] & 0x00FF_FFFF;
+                        let pair = (c0 as u64) | ((c1 as u64) << 32);
+                        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame.
+                        unsafe { (fb.ptr.add(fb_row + sx) as *mut u64).write_volatile(pair); }
+                        sx += 2;
+                    }
+                    if sx < w {
+                        let c = px_src[row + sx] & 0x00FF_FFFF;
+                        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame.
+                        unsafe { fb.ptr.add(fb_row + sx).write_volatile(c); }
+                    }
+                }
+            }
+            return (spans, dirty_px);
+        }
         let prev = &mut self.prev_fb;
 
-        for y in 0..h {
-            let row = y * (self.desktop.screen.w as usize);
-            let fb_row = y * fb.stride_px;
-            let mut in_span = false;
-            for x in 0..w {
-                let c = px_src[row + x] & 0x00FF_FFFF;
-                if prev[row + x] != c {
-                    prev[row + x] = c;
-                    // SAFETY: `fb_row + x < fb.stride_px * fb.h` within GOP MMIO aperture at FB_VADDR.
-                    unsafe { fb.ptr.add(fb_row + x).write_volatile(c) };
-                    dirty_px += 1;
-                    if !in_span {
-                        spans += 1;
-                        in_span = true;
+        if self.desktop.frame_clean && !prev.is_empty() && self.prev_fb_init {
+            return (0, 0);
+        }
+        if prev.is_empty() || !self.prev_fb_init {
+            // Initial full scanout or Low-RAM single-buffer scanout
+            for y in 0..h {
+                let row = y * sw;
+                let fb_row = y * fb.stride_px;
+                if !prev.is_empty() {
+                    prev[y * w..(y + 1) * w].copy_from_slice(&px_src[row..row + w]);
+                }
+                let mut x = 0;
+                while x + 1 < w {
+                    let c0 = px_src[row + x] & 0x00FF_FFFF;
+                    let c1 = px_src[row + x + 1] & 0x00FF_FFFF;
+                    let pair = (c0 as u64) | ((c1 as u64) << 32);
+                    // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+                    unsafe {
+                        let dst = fb.ptr.add(fb_row + x) as *mut u64;
+                        dst.write_volatile(pair);
                     }
-                } else {
-                    in_span = false;
+                    x += 2;
+                }
+                if x < w {
+                    let c = px_src[row + x] & 0x00FF_FFFF;
+                    // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+                    unsafe { fb.ptr.add(fb_row + x).write_volatile(c); }
+                }
+            }
+            self.prev_fb_init = true;
+            return (h, w * h);
+        }
+
+        let mut spans = 0usize;
+        let mut dirty_px = 0usize;
+        let (y_start, y_end) = match self.desktop.dirty_y_hint {
+            Some((y0, y1)) => ((y0.max(0) as usize).min(h), (y1.max(0) as usize).min(h)),
+            None => (0usize, h),
+        };
+
+        for y in y_start..y_end {
+            let row = y * sw;
+            let p_base = y * w;
+            let fb_row = y * fb.stride_px;
+            let p_sl = &mut prev[p_base..p_base + w];
+            let s_sl = &px_src[row..row + w];
+            if p_sl == s_sl {
+                continue;
+            }
+            const MACRO_PX: usize = 64;
+            const CHUNK_PX: usize = 16;
+            let mut x = 0usize;
+            while x < w {
+                let m_end = (x + MACRO_PX).min(w);
+                if p_sl[x..m_end] == s_sl[x..m_end] {
+                    x = m_end;
+                    continue;
+                }
+                while x < m_end {
+                    let c_end = (x + CHUNK_PX).min(m_end);
+                    if p_sl[x..c_end] == s_sl[x..c_end] {
+                        x = c_end;
+                        continue;
+                    }
+                    let sx = x & !1;
+                    let mut ex = c_end;
+                    while ex < w {
+                        let next_end = (ex + CHUNK_PX).min(w);
+                        if p_sl[ex..next_end] == s_sl[ex..next_end] {
+                            break;
+                        }
+                        ex = next_end;
+                    }
+                    p_sl[sx..ex].copy_from_slice(&s_sl[sx..ex]);
+                    dirty_px += ex - sx;
+                    spans += 1;
+                    let mut wx = sx;
+                    while wx + 7 < ex {
+                        let c0 = s_sl[wx] & 0x00FF_FFFF;
+                        let c1 = s_sl[wx + 1] & 0x00FF_FFFF;
+                        let c2 = s_sl[wx + 2] & 0x00FF_FFFF;
+                        let c3 = s_sl[wx + 3] & 0x00FF_FFFF;
+                        let c4 = s_sl[wx + 4] & 0x00FF_FFFF;
+                        let c5 = s_sl[wx + 5] & 0x00FF_FFFF;
+                        let c6 = s_sl[wx + 6] & 0x00FF_FFFF;
+                        let c7 = s_sl[wx + 7] & 0x00FF_FFFF;
+                        let q0 = (c0 as u64) | ((c1 as u64) << 32);
+                        let q1 = (c2 as u64) | ((c3 as u64) << 32);
+                        let q2 = (c4 as u64) | ((c5 as u64) << 32);
+                        let q3 = (c6 as u64) | ((c7 as u64) << 32);
+                        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+                        unsafe {
+                            let dst = fb.ptr.add(fb_row + wx) as *mut u64;
+                            dst.write_volatile(q0);
+                            dst.add(1).write_volatile(q1);
+                            dst.add(2).write_volatile(q2);
+                            dst.add(3).write_volatile(q3);
+                        }
+                        wx += 8;
+                    }
+                    while wx + 1 < ex {
+                        let c0 = s_sl[wx] & 0x00FF_FFFF;
+                        let c1 = s_sl[wx + 1] & 0x00FF_FFFF;
+                        let pair = (c0 as u64) | ((c1 as u64) << 32);
+                        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+                        unsafe {
+                            let dst = fb.ptr.add(fb_row + wx) as *mut u64;
+                            dst.write_volatile(pair);
+                        }
+                        wx += 2;
+                    }
+                    if wx < ex {
+                        let c = s_sl[wx] & 0x00FF_FFFF;
+                        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+                        unsafe { fb.ptr.add(fb_row + wx).write_volatile(c); }
+                    }
+                    x = ex;
                 }
             }
         }
@@ -695,20 +1074,393 @@ impl UiCompositor {
     }
 }
 
-fn decode_key_ev(sc: u8, shift: bool) -> Option<KeyEv> {
-    if sc == 0x1C {
-        return Some(KeyEv { key: Key::Enter, ch: '\n', ctrl: false, shift, alt: false });
+fn drain_desktop_events(comp: &mut UiCompositor) {
+    let perm_updates = core::mem::take(&mut comp.desktop.sys.reg.pending_sync);
+    for (app_idx, perm, state, _ts) in perm_updates {
+        let grant = match state {
+            PS::Allow => PERM_STATE_ALLOW,
+            PS::Ask => PERM_STATE_ASK,
+            _ => PERM_STATE_DENY,
+        };
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+        let (_b, info, _m0, _, _, _) = unsafe {
+            sel4_call(
+                EP_REFMON,
+                message_info_new(OP_POLICY_SET_PERM as usize, 0, 0, 3),
+                app_idx.min(31),
+                perm.idx().min(7),
+                grant,
+                0,
+            )
+        };
+        let enforced = message_info_label(info) == RES_OK as usize;
+        if let Some(app_name) = comp.desktop.sys.reg.apps.get(app_idx).map(|a| a.name.clone()) {
+            if let Some(dec) = comp.desktop.sys.reg.runtime_decisions.iter_mut().find(|d| d.app == app_name && d.perm == perm) {
+                dec.enforced_by_refmon = enforced;
+            }
+            println!(
+                "[ui-pd -> refmon-pd] permission synced: app={} perm={} state={:?} enforced={}",
+                app_name, perm.name(), state, enforced
+            );
+        }
     }
-    if sc == 0x0E {
-        return Some(KeyEv { key: Key::Backspace, ch: '\x08', ctrl: false, shift, alt: false });
+
+    let events = comp.desktop.take_events();
+    for ev in events {
+        match ev {
+            UiEvent::UnlockAuth { login: _, mut passphrase } => {
+                if comp.has_hdb_target {
+                    if let Some(mut primary) = comp.pending_install_pass.take() {
+                        let plen = primary.len().min(64);
+                        let dlen = passphrase.len().min(64);
+                        println!(
+                            "[ui-pd] installer stage 2 captured (plen={}, dlen={}), formatting hdb via kashfs-pd...",
+                            plen, dlen
+                        );
+                        let shm = shm_pass_mut();
+                        write_u32(shm, 0, PASS_MAGIC);
+                        write_u32(shm, 4, 1); // mode=1 install format on hdb
+                        write_u32(shm, 8, plen as u32);
+                        write_u32(shm, 12, dlen as u32);
+                        shm[16..16 + plen].copy_from_slice(&primary[..plen]);
+                        shm[80..80 + dlen].copy_from_slice(&passphrase.as_bytes()[..dlen]);
+                        compiler_fence(Ordering::SeqCst);
+                        primary.zeroize();
+                        passphrase.zeroize();
+                        comp.has_hdb_target = false;
+                        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                        unsafe {
+                            sel4_send(EP_KASHFS, message_info_new(OP_UNLOCK_VOLUME as usize, 0, 0, 1), 1, 0, 0, 0);
+                        }
+                    } else {
+                        println!(
+                            "[ui-pd] installer stage 1 primary passphrase captured (len={}), awaiting duress passphrase...",
+                            passphrase.len()
+                        );
+                        comp.pending_install_pass = Some(passphrase.into_bytes());
+                        comp.desktop.lock.reset_for_next_input();
+                    }
+                } else {
+                    println!(
+                        "[ui-pd] lock screen submitted passphrase (len={}), forwarding to kashfs-pd...",
+                        passphrase.len()
+                    );
+                    let shm = shm_pass_mut();
+                    write_u32(shm, 0, PASS_MAGIC);
+                    write_u32(shm, 4, 0); // mode=0 unlock
+                    write_u32(shm, 8, passphrase.len() as u32);
+                    write_u32(shm, 12, 0);
+                    shm[16..16 + passphrase.len()].copy_from_slice(passphrase.as_bytes());
+                    compiler_fence(Ordering::SeqCst);
+                    passphrase.zeroize();
+                    // SAFETY: Slot 3 holds badged EP_KASHFS Send cap.
+                    unsafe {
+                        sel4_send(EP_KASHFS, message_info_new(OP_UNLOCK_VOLUME as usize, 0, 0, 1), 1, 0, 0, 0);
+                    }
+                }
+            }
+            UiEvent::Unlocked => {
+                println!("[ui-pd] lock screen reported unlocked");
+            }
+            UiEvent::Locked => {
+                AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
+                println!("[ui-pd] lock requested -> zeroizing session keys, RAM caches, clipboard & USB airlock...");
+                // SAFETY: Lock wipes in-RAM clipboard bytes & caches immediately and alerts kashfs-pd + usb-pd.
+                unsafe {
+                    let _ = clear_ram_clipboard();
+                    sel4_nbsend(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
+                    sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                }
+            }
+            UiEvent::AppLaunchRequested { badge } => {
+                println!("[ui-pd] requesting .kapp launch badge={} from rootserver", badge);
+                // SAFETY: Valid Send cap `EP_UI_READY` to rootserver supervisor.
+                unsafe {
+                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_LAUNCH_APP, 0, 0, 2), SUP_CMD_LAUNCH_APP, badge, 0, 0);
+                }
+            }
+            UiEvent::AppCloseRequested { badge } => {
+                println!("[ui-pd] requesting .kapp close & revoke badge={}", badge);
+                // SAFETY: Valid Send cap `EP_UI_READY` to rootserver supervisor.
+                unsafe {
+                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_CLOSE_APP, 0, 0, 2), SUP_CMD_CLOSE_APP, badge, 0, 0);
+                }
+            }
+            UiEvent::AppInput { badge: bdg, slot_idx, kind, x, y, key_code, ch } => {
+                if ((bdg == 10 || bdg == 15) && (kind == INPUT_KIND_KEY || kind == 2))
+                    || (bdg == BADGE_APP_SETTINGS && kind == 2)
+                {
+                    println!("[ui-pd] app_input -> badge={} slot={} kind={} kc={} ch={}", bdg, slot_idx, kind, key_code, ch);
+                }
+                if (bdg == BADGE_APP_SETTINGS && kind == 2)
+                    || ((kind == 2 || kind == INPUT_KIND_KEY)
+                        && matches!(bdg, BADGE_APP_TERMINAL | BADGE_APP_NOTES))
+                {
+                    AWAITING_APP_PAINT_BADGE.store(bdg, Ordering::Release);
+                }
+                // SAFETY: Forwards UI event strictly into the focused app's own mapped InputRing.
+                unsafe {
+                    push_input_to_app_slot(
+                        slot_idx,
+                        InputSlot {
+                            kind,
+                            flags: 0,
+                            key_code,
+                            x_or_ch: if ch != 0 { ch as i32 } else { x },
+                            y_or_dy: y,
+                            aux: 0,
+                        },
+                    );
+                }
+            }
+            UiEvent::AppPasteRequested { badge: _, slot_idx } => {
+                // SAFETY: Deliver RAM clipboard bytes strictly on user Paste gesture into focused slot.
+                unsafe { deliver_clip_paste(slot_idx) };
+            }
+            UiEvent::AppPermDecision { badge, perm_id, allow } => {
+                let grant = if allow { PERM_STATE_ALLOW } else { PERM_STATE_DENY };
+                // SAFETY: Call refmon-pd with trusted UI badge to update policy-pd decision.
+                unsafe {
+                    let _ = sel4_call(EP_REFMON, message_info_new(OP_POLICY_SET_PERM as usize, 0, 0, 3), badge, perm_id as usize, grant, 0);
+                    if perm_id == kash_app_abi::AppPermTag::NetHost as u8 {
+                        sel4_send(EP_UI_READY, message_info_new(SUP_CMD_GRANT_NET_CAP, 0, 0, 3), SUP_CMD_GRANT_NET_CAP, badge, allow as usize, 0);
+                    }
+                }
+                println!("[ui-pd] permission decision badge={} perm={} allow={}", badge, perm_id, allow);
+            }
+            UiEvent::AppShareDecision { src_badge, dst_badge, slot } => {
+                // SAFETY: Trusted UI forwards explicit cross-zone Share Sheet selection to refmon-pd.
+                unsafe {
+                    let _ = sel4_call(EP_REFMON, message_info_new(OP_TRANSFER_PICKER as usize, 0, 0, 4), CELL_ID_UI as usize, dst_badge, slot, src_badge);
+                }
+                println!("[ui-pd] share sheet transfer src={} -> dst={} slot={}", src_badge, dst_badge, slot);
+            }
+            UiEvent::SetDevMode(on) => {
+                // SAFETY: Notify rootserver `.kapp` verifier of Developer Mode switch.
+                unsafe {
+                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_SET_DEV_MODE, 0, 0, 2), SUP_CMD_SET_DEV_MODE, on as usize, 0, 0);
+                }
+            }
+            UiEvent::ShutdownRequested => {
+                println!("[ui-pd] shutdown requested from UI -> signalling rootserver");
+                // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                unsafe {
+                    sel4_send(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 1), TERM_CMD_SHUTDOWN, 0, 0, 0);
+                }
+            }
+            UiEvent::RestartRequested => {
+                println!("[ui-pd] restart requested from UI -> signalling rootserver");
+                // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                unsafe {
+                    sel4_send(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 2), TERM_CMD_SHUTDOWN, 2, 0, 0);
+                }
+            }
+            UiEvent::WipeRequested => {
+                println!("[ui-pd] emergency wipe requested from UI -> invoking kashfs-pd panic wipe");
+                // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                unsafe {
+                    sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 2, 0, 0, 0);
+                }
+            }
+            UiEvent::KillSwitches(kill) => {
+                println!(
+                    "[ui-pd] kill switches updated: radios={} mic={} cam={}",
+                    kill.radios, kill.microphone, kill.camera
+                );
+                // SAFETY: Forward Hardware Gate revokes to rootserver supervisor.
+                unsafe {
+                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_CAMERA, (!kill.camera) as usize, 0);
+                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_MIC, (!kill.microphone) as usize, 0);
+                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_NET, (!kill.radios) as usize, 0);
+                }
+            }
+            UiEvent::SleepRequested => {
+                println!("[ui-pd] sleep requested: UNSUPPORTED (no power management driver)");
+            }
+            _ => {}
+        }
     }
-    if sc == 0x39 {
-        return Some(KeyEv { key: Key::Space, ch: ' ', ctrl: false, shift, alt: false });
+    if let Some(vidpid) = comp.desktop.sys.pending_usb_hub_approve.take() {
+        // SAFETY: Forward explicit unlocked hub approval from `/dev/tty3` or UI to rootserver supervisor.
+        unsafe {
+            let _ = sel4_send(
+                EP_UI_READY,
+                message_info_new(SUP_CMD_HUB_APPROVE, 0, 0, 2),
+                SUP_CMD_HUB_APPROVE,
+                vidpid as usize,
+                0,
+                0,
+            );
+        }
     }
-    if let Some(ch) = decode_scancode_set1(sc, shift) {
-        return Some(KeyEv { key: Key::Char, ch: ch as char, ctrl: false, shift, alt: false });
+}
+
+fn render_pointer_frame(
+    comp: &mut UiCompositor,
+    fb: &mut Fb,
+    now_tsc: u64,
+    last_render_tsc: &mut u64,
+    last_tsc: &mut u64,
+    cycles_per_sec: u64,
+    motion_dirty: &mut bool,
+) {
+    let dt = (now_tsc.wrapping_sub(*last_render_tsc) as f32 / cycles_per_sec as f32).clamp(0.016, 0.067);
+    *last_render_tsc = now_tsc;
+    *last_tsc = now_tsc;
+    *motion_dirty = false;
+    comp.step_frames(&[], dt, 1);
+    let (spans, px) = comp.dirty_blit(fb);
+    static MOUSE_BLIT_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+    if MOUSE_BLIT_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 30 {
+        println!(
+            "[ui-pd] mouse blit spans={} px={} pos=({},{}) l={}",
+            spans, px, comp.ptr.x as i32, comp.ptr.y as i32, comp.ptr.left as u8
+        );
     }
-    None
+    drain_desktop_events(comp);
+}
+
+#[cfg(feature = "selftest")]
+static BENCH_PROF_MHZ: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(2500);
+#[cfg(feature = "selftest")]
+fn bench_clock_ms() -> f32 {
+    let mhz = BENCH_PROF_MHZ.load(core::sync::atomic::Ordering::Relaxed).max(1);
+    (rdtsc() as f64 / (mhz as f64 * 1000.0)) as f32
+}
+#[cfg(feature = "selftest")]
+fn run_bench_600(comp: &mut UiCompositor, fb: &mut Fb, tsc_mhz: usize) {
+    BENCH_PROF_MHZ.store((tsc_mhz as u64).max(1), core::sync::atomic::Ordering::Relaxed);
+    comp.desktop.clock = Some(bench_clock_ms);
+    let ops = [
+        "window_open",
+        "window_close",
+        "window_drag",
+        "dock_magnify",
+        "lock_to_desktop",
+        "workspace_switch",
+    ];
+    let mut times_us = vec![0u32; 600];
+    let mhz = (tsc_mhz as u64).max(1000);
+    println!(
+        "[bench600:start] tsc_mhz={} w={} h={} scale={}",
+        mhz, fb.w, fb.h, comp.scale
+    );
+
+    for (op_idx, op_name) in ops.iter().enumerate() {
+        match op_idx {
+            0 => {
+                comp.desktop.open_app(AppKind::Notes);
+            }
+            1 => {
+                comp.desktop.push_cmd(kash_ui_core::ui::Cmd::CloseWindow);
+            }
+            2 => {
+                comp.desktop.open_app(AppKind::Notes);
+                comp.step_frames(&[], 0.016, 4);
+                comp.dirty_blit(fb);
+                if let Some(wr) = comp.desktop.window_rect(AppKind::Notes) {
+                    comp.ptr.x = wr.x + wr.w * 0.5;
+                    comp.ptr.y = wr.y + 12.0;
+                    comp.ptr.left = true;
+                }
+            }
+            3 => {
+                comp.ptr.left = false;
+                let dp = comp.desktop.dock_icon_center(AppKind::Terminal);
+                comp.ptr.x = dp.x;
+                comp.ptr.y = dp.y;
+            }
+            4 => {
+                comp.desktop.lock_now();
+                comp.step_frames(&[], 0.05, 4);
+                comp.dirty_blit(fb);
+                let proof = kash_ui_core::shell::lock::UnlockProof::Kernel(
+                    kash_ui_core::shell::lock::KernelVerified::new_verified(),
+                );
+                comp.desktop.enter(proof);
+                comp.desktop.lock_result(LockResult::Ok);
+            }
+            5 => {
+                comp.desktop.push_cmd(kash_ui_core::ui::Cmd::NewWorkspace);
+            }
+            _ => {}
+        }
+
+        for f in 0..600usize {
+            match op_idx {
+                2 => {
+                    let dx = if (f % 40) < 20 { 2.0 } else { -2.0 };
+                    let dy = if (f % 20) < 10 { 1.0 } else { -1.0 };
+                    comp.ptr.x = (comp.ptr.x + dx).clamp(80.0, (comp.desktop.screen.w - 80) as f32);
+                    comp.ptr.y = (comp.ptr.y + dy).clamp(32.0, (comp.desktop.screen.h - 120) as f32);
+                }
+                3 => {
+                    let tp = comp.desktop.dock_icon_center(AppKind::Terminal);
+                    let ap = comp.desktop.dock_icon_center(AppKind::About);
+                    let span = (ap.x - tp.x).abs().max(240.0);
+                    let phase = (f % 120) as f32 / 120.0;
+                    let t = if phase < 0.5 { phase * 2.0 } else { (1.0 - phase) * 2.0 };
+                    comp.ptr.x = tp.x + t * span;
+                    comp.ptr.y = tp.y;
+                }
+                5 if f == 300 => {
+                    comp.desktop.switch_ws(0);
+                }
+                _ => {}
+            }
+            let t0 = rdtsc();
+            comp.step_frames(&[], 0.016, 1);
+            let t1 = rdtsc();
+            let (bspans, bpx) = comp.dirty_blit(fb);
+            let t2 = rdtsc();
+            let step_us = t1.wrapping_sub(t0) / mhz;
+            let blit_us = t2.wrapping_sub(t1) / mhz;
+            if f < 5 || step_us + blit_us > 100_000 {
+                if f < 20 {
+                    let p = comp.desktop.prof;
+                    println!(
+                        "[bench600:prof] op={} f={} step_us={} blit_us={} spans={} px={} dprof=({:.1},{:.1},{:.1},{:.1}|d={:.1},b={:.1}) fast={}",
+                        op_name, f, step_us, blit_us, bspans, bpx, p[0], p[1], p[2], p[3], p[4], p[5], comp.desktop.frame_clean as u8
+                    );
+                }
+            }
+            let cycles = t2.wrapping_sub(t0);
+            times_us[f] = (cycles / mhz).min(u32::MAX as u64) as u32;
+        }
+        if op_idx == 2 {
+            comp.ptr.left = false;
+            comp.step_frames(&[], 0.016, 2);
+            comp.desktop.push_cmd(kash_ui_core::ui::Cmd::CloseWindow);
+            comp.step_frames(&[], 0.016, 24);
+            comp.dirty_blit(fb);
+        } else if op_idx == 5 {
+            comp.desktop.switch_ws(0);
+            comp.step_frames(&[], 0.016, 2);
+            comp.dirty_blit(fb);
+        }
+
+        let mut sorted = times_us.clone();
+        sorted.sort_unstable();
+        let p50 = sorted[300];
+        let p95 = sorted[570];
+        let maxv = sorted[599];
+        for chunk_idx in 0..30usize {
+            let b = chunk_idx * 20;
+            println!(
+                "[bench600] op={} base={} us={},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                op_name, b,
+                times_us[b], times_us[b+1], times_us[b+2], times_us[b+3], times_us[b+4],
+                times_us[b+5], times_us[b+6], times_us[b+7], times_us[b+8], times_us[b+9],
+                times_us[b+10], times_us[b+11], times_us[b+12], times_us[b+13], times_us[b+14],
+                times_us[b+15], times_us[b+16], times_us[b+17], times_us[b+18], times_us[b+19],
+            );
+        }
+        println!(
+            "[bench600:summary] op={} n=600 p50_us={} p95_us={} max_us={}",
+            op_name, p50, p95, maxv
+        );
+    }
+    println!("[bench600:done] total_frames=3600");
 }
 
 #[no_mangle]
@@ -723,217 +1475,581 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
 
     let ram_mib = unpack_ram_mib(boot_info_word);
     let tsc_mhz = unpack_tsc_mhz(boot_info_word).max(1000);
-    let ram_disp = if ram_mib > 0 { ram_mib } else { 512 };
-    let heap_2m = if ram_disp >= 440 { 24usize } else { 14usize };
-    // SAFETY: Rootserver mapped `heap_2m` x 2 MiB RAM pages at CHILD_HEAP_VADDR (0x4000_0000).
+    let ram_disp = if ram_mib > 0 { ram_mib } else { 1024 };
+    let render_scale = if ram_disp <= 256 { 2 } else { 1 };
+    let cli_only = ram_disp <= 45;
+    let use_16bit_bb = !cli_only && ram_disp <= 256;
+    let single_buffer = cli_only || ram_disp <= 128 || (fb.w * fb.h * 4 * 2 > 32 * 1024 * 1024);
+    let heap_bytes = pd_rt::proto::ui_heap_bytes_for(ram_disp, fb.w, fb.h);
+
+    // SAFETY: Rootserver mapped heap at CHILD_HEAP_VADDR (0x4000_0000).
     unsafe {
-        ALLOC.init(0x4000_0000, heap_2m * 2 * 1024 * 1024);
+        ALLOC.init(0x4000_0000, heap_bytes);
     }
-    // SAFETY: `IPC_BUFFER_VADDR` mapped RW and configured via `sel4_tcb_configure`.
+
+    // Clear GOP framebuffer to black before frame 1 (Part 1.2)
+    fb.clear_black();
+
+    // SAFETY: IPC buffer mapped RW at IPC_BUFFER_VADDR.
     let ipc = unsafe { &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer) };
-    let surf_ptrs: [*const u32; 3] = [
-        CELL_SURFACE_VADDR as *const u32,
-        (CELL_SURFACE_VADDR + 0x1_0000) as *const u32,
-        (CELL_SURFACE_VADDR + 0x2_0000) as *const u32,
-    ];
-    let reduced_tier = unpack_reduced_tier(boot_info_word);
     let has_hda_vol = unpack_has_hda_vol(boot_info_word);
     let has_hdb_target = unpack_has_hdb_target(boot_info_word);
-    let (m_kib, t_iters) = if ram_disp >= 1900 {
-        (262144, 3)
-    } else if ram_disp >= 440 && !reduced_tier {
-        (65536, 3)
-    } else {
-        (16384, 4)
-    };
-    let meta = UiBootMeta {
-        ram_mib: ram_disp,
-        reduced_tier,
-        has_hda_vol,
-        has_hdb_target,
-        m_kib,
-        t_iters,
-    };
 
-    // Draw background & console card
-    fb.fill_rect(0, 0, fb.w, fb.h, 0x000F172A);
-    fb.fill_rect(0, 0, fb.w, 64, 0x001E293B);
-    fb.fill_rect(0, 62, fb.w, 3, 0x0038BDF8);
-    fb.draw_str(32, 22, "KashOS v0.3 - Isolated Display Compositor PD (ui-pd)", 2, 0x00F8FAFC, 0x001E293B);
+    let mut has_wheel = false;
+    let mut _pending_hw: Option<HwStatus> = None;
 
-    fb.fill_rect(110, 96, 1060, 296, 0x00111827);
-    fb.stroke_rect(110, 96, 1060, 296, 2, 0x00334155);
-    fb.draw_str(142, 118, "[console] seL4 Microkernel + Unprivileged Drivers Active", 2, 0x0038BDF8, 0x00111827);
-    let mut info_line = LineFmt::<80>::new();
-    let _ = write!(info_line, "[gop] fb=0x{:08x} ({}x{} stride={})", FB_VADDR, fb.w, fb.h, fb.stride_px);
-    fb.draw_str(142, 154, info_line.as_str(), 2, 0x00E2E8F0, 0x00111827);
-    fb.draw_str(142, 190, "[caps] ui-pd holds ONLY: FB + EP_UI(Recv) + EP_KASHFS(Send)", 2, 0x0086EFAC, 0x00111827);
-    fb.draw_str(142, 226, "[caps] input-pd holds ONLY: PS/2 0x60..=0x64 + EP_UI(Send)", 2, 0x0086EFAC, 0x00111827);
-    let mut trust_line = LineFmt::<80>::new();
-    let _ = write!(
-        trust_line,
-        "[boot] {} | No hardware root of trust",
-        if has_hda_vol {
-            "Volume: ATA hda Partition 2 (Argon2id+XChaCha20)"
-        } else if has_hdb_target {
-            "Installer: ATA hdb target detected"
-        } else {
-            "Mode: Live RAM session"
-        }
-    );
-    fb.draw_str(142, 262, trust_line.as_str(), 2, 0x00CBD5E1, 0x00111827);
-    fb.draw_str(
-        142,
-        298,
-        if reduced_tier {
-            "Security Notice: reduced strength tier (256 MiB floor)"
-        } else {
-            "Security State: Passphrase zeroized across shared 4 KiB frame"
-        },
-        2,
-        if reduced_tier { 0x00FBBF24 } else { 0x00CBD5E1 },
-        0x00111827,
-    );
-    fb.draw_str(142, 342, "Status: Awaiting live PS/2 passphrase entry...", 2, 0x00FACC15, 0x00111827);
+    // Instantiate single real UI compositor at real framebuffer dimensions (scaled 2x on <=256 MiB RAM)
+    let mut comp = UiCompositor::new(fb.w, fb.h, has_wheel, single_buffer, use_16bit_bb, cli_only, ram_disp, render_scale);
+    comp.has_hdb_target = has_hdb_target && !has_hda_vol;
+    if cli_only {
+        println!("[ui-pd] mode=cli-only (tty3, ram={} MiB)", ram_disp);
+    } else if use_16bit_bb {
+        println!("[ui-pd] backbuffer=rgb565-16bit (heap={} KiB)", heap_bytes / 1024);
+    }
 
-    let mut install_stage = if has_hdb_target { 1 } else { 0 };
-    draw_prompt_box(&mut fb, meta, install_stage, 0, 0, PromptStatus::Waiting);
+    // Initial step and dirty blit
+    let t0 = rdtsc();
+    comp.step_frames(&[], 0.05, 1);
+    let cycles = rdtsc().wrapping_sub(t0);
+    let tenths_ms = (cycles.saturating_mul(10)) / ((tsc_mhz as u64) * 1_000);
+    let (spans, px) = comp.dirty_blit(&mut fb);
 
-    println!("[ui-pd] prompt drawn; waiting passphrase");
+    println!("[ui] desktop {}x{} == fb {}x{} (scale={}x)", comp.desktop.screen.w, comp.desktop.screen.h, fb.w, fb.h, render_scale);
+    println!("[ui] frame_ms={}.{} dirty_px={}", tenths_ms / 10, tenths_ms % 10, px);
+    println!("[ui-pd] Kash UI compositor online ({}x{}, single_buf={}, spans={}, px={})", fb.w, fb.h, single_buffer, spans, px);
+
+    let tp = comp.desktop.dock_icon_center(AppKind::Terminal);
+    let df = comp.desktop.dock_icon_center(AppKind::Files);
+    let ds = comp.desktop.dock_icon_center(AppKind::Settings);
+    let db = comp.desktop.dock_icon_center(AppKind::Browser);
+    let dn = comp.desktop.dock_icon_center(AppKind::Notes);
+    let dc = comp.desktop.dock_icon_center(AppKind::Calculator);
+    let dp = comp.desktop.dock_icon_center(AppKind::Photos);
+    let dm = comp.desktop.dock_icon_center(AppKind::ActivityMonitor);
+    let da = comp.desktop.dock_icon_center(AppKind::About);
+    let scf = render_scale as f32;
     println!(
-        "[ui-pd] GOP console + passphrase prompt drawn ({}x{} stride={}); waiting for live PS/2 input",
-        fb.w, fb.h, fb.stride_px
+        "[ui-pd] dock centers: Terminal=({},{}) Files=({},{}) Settings=({},{}) Browser=({},{}) Notes=({},{}) Calculator=({},{}) Photos=({},{}) ActivityMonitor=({},{}) About=({},{})",
+        (tp.x * scf) as i32, (tp.y * scf) as i32,
+        (df.x * scf) as i32, (df.y * scf) as i32,
+        (ds.x * scf) as i32, (ds.y * scf) as i32,
+        (db.x * scf) as i32, (db.y * scf) as i32,
+        (dn.x * scf) as i32, (dn.y * scf) as i32,
+        (dc.x * scf) as i32, (dc.y * scf) as i32,
+        (dp.x * scf) as i32, (dp.y * scf) as i32,
+        (dm.x * scf) as i32, (dm.y * scf) as i32,
+        (da.x * scf) as i32, (da.y * scf) as i32,
     );
 
-    // Notify rootserver that initial GOP framebuffer screen is rendered
-    // SAFETY: Slot 2 holds Send cap for `EP_UI_READY`.
+    // Notify rootserver that initial screen is rendered
+    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
     unsafe {
         sel4_send(EP_UI_READY, message_info_new(1, 0, 0, 1), 1, 0, 0, 0);
     }
 
-    // Query persisted lockout state on boot (if ATA hda volume exists)
     if has_hda_vol {
-        // SAFETY: Slot 3 holds EP_KASHFS badged Send cap (BADGE_UI_TO_KASHFS).
+        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
         unsafe {
             sel4_send(EP_KASHFS, message_info_new(OP_QUERY_BOOT_STATE as usize, 0, 0, 0), 0, 0, 0, 0);
         }
     }
 
     let mut shift_down = false;
-    let mut pass_buf = Zeroizing::new([0u8; 64]);
-    let mut pass_len = 0usize;
-    let mut install_primary = Zeroizing::new([0u8; 64]);
-    let mut install_primary_len = 0usize;
-    let mut key_events = 0usize;
-    let mut verifying = false;
-    let mut desktop_active = false;
-    let mut kash_desktop_mode = false;
-    let mut has_wheel = false;
-    let mut pending_dlists: [Option<AppDisplayList>; 3] = [None, None, None];
-    let mut pending_hw: Option<HwStatus> = None;
-    let mut comp: Option<Box<UiCompositor>> = None;
-    let mut prompt_status;
+    let mut ctrl_down = false;
+    let mut alt_down = false;
+    let mut pending_msg: Option<(usize, usize, usize, usize, usize, usize)> = None;
+    let cycles_per_sec: u64 = (tsc_mhz as u64).saturating_mul(1_000_000).max(1_000_000);
+    let frame_cycles: u64 = cycles_per_sec / 60;
+    let anim_cycles: u64 = cycles_per_sec / 30;
+    let mut last_tsc: u64 = rdtsc();
+    let mut last_render_tsc: u64 = last_tsc;
+    let mut subsec_cycles: u64 = 0;
+    let mut motion_dirty = false;
+    // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+    let input_ring = unsafe { &*(INPUT_RING_VADDR as *const SharedInputPage) };
 
-    let activate_kash_desktop = |comp: &mut Option<Box<UiCompositor>>,
-                                 fb: &mut Fb,
-                                 has_wheel: bool,
-                                 pending_dlists: &[Option<AppDisplayList>; 3],
-                                 pending_hw: &Option<HwStatus>,
-                                 heap_mib: usize| {
-        let already_init = comp.is_some();
-        let c = comp.get_or_insert_with(|| UiCompositor::new(fb.w, fb.h, has_wheel, pending_dlists));
-        if let Some(ref hw) = pending_hw {
-            c.desktop.sys.sec.hw = hw.clone();
-            c.desktop.sys.sec.rev += 1;
-        }
-        if already_init {
-            c.desktop.sys.app_dlists = pending_dlists.clone();
-            c.desktop.windows_force_dirty = true;
-        }
-        let t0 = unsafe { core::arch::x86_64::_rdtsc() };
-        c.step_frames(&[], 0.05, 1);
-        let cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t0);
-        let tenths_ms = (cycles.saturating_mul(10)) / ((tsc_mhz as u64) * 1_000);
-        println!("[bench] frame_ms={}.{:01}", tenths_ms / 10, tenths_ms % 10);
-        let (spans, px) = c.dirty_blit(fb);
-        let tp = c.desktop.dock_icon_center(AppKind::Terminal);
-        let df = c.desktop.dock_icon_center(AppKind::Files);
-        let ds = c.desktop.dock_icon_center(AppKind::Settings);
-        let di = c.desktop.dock_icon_center(AppKind::Installer);
-        let db = c.desktop.dock_icon_center(AppKind::Browser);
-        let da = c.desktop.dock_icon_center(AppKind::About);
-        println!(
-            "[ui-pd] kash-ui-core desktop ready ({}x{}, heap={}MiB, dirty-rect blit spans={} px={}, dock_terminal=({},{}))",
-            fb.w, fb.h, heap_mib, spans, px, tp.x as i32, tp.y as i32
-        );
-        println!(
-            "[ui-pd] dock centers: Terminal=({},{}) Files=({},{}) Settings=({},{}) Installer=({},{}) Browser=({},{}) About=({},{})",
-            tp.x as i32, tp.y as i32,
-            df.x as i32, df.y as i32,
-            ds.x as i32, ds.y as i32,
-            di.x as i32, di.y as i32,
-            db.x as i32, db.y as i32,
-            da.x as i32, da.y as i32,
-        );
-    };
-
+    let mut anim_tick: u32 = 0;
+    AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
     loop {
-        // SAFETY: Slot 1 holds Receive cap for `EP_UI` (badge=1 input-pd, badge=5 kashfs-pd, badge=10..=12 app cells).
-        let (badge, info, mr0, mr1, mr2, mr3) = unsafe { sel4_recv(EP_UI) };
-        let lbl = message_info_label(info);
+        // 0. Wait-free drain of shared PS/2 + USB HID lock-free input rings.
+        // Coalesces motion bursts to 60 FPS while guaranteeing every button click transition
+        // (press & release) and keystroke triggers its own immediate frame with ZERO dropped events.
+        {
+            if input_ring.magic.load(Ordering::Acquire) == INPUT_RING_MAGIC {
+                let w = input_ring.ps2_cfg_wheel.load(Ordering::Acquire) != 0;
+                if w != has_wheel {
+                    has_wheel = w;
+                    comp.ps2_dec.set_wheel(has_wheel);
+                }
+            }
+            let mut ring_btn_changed = false;
+            let mut ring_keys: Vec<(u8, Option<bool>)> = Vec::new();
+            let mut ring_got_pkt = false;
 
-        if badge == BADGE_APP_TERMINAL || badge == BADGE_APP_FILES || badge == BADGE_APP_SETTINGS {
-            if lbl == UI_CMD_DLIST_SUBMIT {
-                // SAFETY: Single-threaded event loop updating provenance counters.
-                unsafe {
-                    PROV.ipc += 1;
+            for _ in 0..128 {
+                if let Some((w0, w1)) = input_ring.pop_ps2() {
+                    let kind = (w0 & 0xFFFF) as usize;
+                    if kind == INPUT_LBL_KEY {
+                        let sc = ((w0 >> 16) & 0xFF) as u8;
+                        ring_keys.push((sc, None));
+                        if sc == 0x1C || sc == 0x58 || (sc & 0x80) != 0 || matches!(sc, 0x2A | 0x36 | 0x1D | 0x38) || ring_keys.len() >= 32 {
+                            break;
+                        }
+                    } else if kind == INPUT_LBL_MOUSE_BATCH {
+                        let mr0 = ((w0 >> 32) & 0xFFFF_FFFF) as usize;
+                        let mr1 = (w1 & 0xFF) as usize;
+                        let cnt = (mr0 & 0xFF).min(4);
+                        let bytes = [
+                            ((mr0 >> 8) & 0xFF) as u8,
+                            ((mr0 >> 16) & 0xFF) as u8,
+                            ((mr0 >> 24) & 0xFF) as u8,
+                            (mr1 & 0xFF) as u8,
+                        ];
+                        for b in &bytes[..cnt] {
+                            if let Some(pkt) = comp.ps2_dec.push(*b) {
+                                ring_got_pkt = true;
+                                let old_l = comp.ptr.left;
+                                let old_r = comp.ptr.right;
+                                comp.ptr.feed(&pkt, &comp.desktop.sys);
+                                {
+                                    static PS2_LOG_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+                                    if PS2_LOG_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 20 {
+                                        println!("[ui-pd] ps2_mouse px=({},{}) btn={}", comp.ptr.x as i32, comp.ptr.y as i32, if comp.ptr.left { 1 } else { 0 });
+                                    }
+                                }
+                                if old_l != comp.ptr.left || old_r != comp.ptr.right {
+                                    ring_btn_changed = true;
+                                }
+                            }
+                        }
+                        if ring_btn_changed {
+                            break;
+                        }
+                    }
+                    continue;
                 }
-                let slot = (badge - BADGE_APP_TERMINAL).min(2);
-                let seq = mr0 as u32;
-                let bg_rgb = mr1 as u32;
-                let txt_rgb = mr2 as u32;
-                let tlen = mr3.min(56);
-                let mut text_bytes = [0u8; 56];
-                for w_i in 0..7 {
-                    let b = ipc.msg[4 + w_i].to_le_bytes();
-                    text_bytes[w_i * 8..(w_i + 1) * 8].copy_from_slice(&b);
+                if let Some((w0, w1)) = input_ring.pop_usb() {
+                    let kind = (w0 & 0xFFFF) as usize;
+                    if kind == INPUT_LBL_USB_KEY {
+                        let sc = ((w0 >> 16) & 0xFF) as u8;
+                        let sh = ((w0 >> 24) & 1) != 0;
+                        {
+                            static USB_KEY_LOG_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+                            if USB_KEY_LOG_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 20 {
+                                println!("[ui-pd] usb_key sc={:#x} shift={}", sc, sh);
+                            }
+                        }
+                        ring_keys.push((sc, Some(sh)));
+                        if sc == 0x1C || sc == 0x58 || (sc & 0x80) != 0 || matches!(sc, 0x2A | 0x36 | 0x1D | 0x38) || ring_keys.len() >= 32 {
+                            break;
+                        }
+                    } else if kind == INPUT_LBL_USB_ABS {
+                        let rx = ((w0 >> 16) & 0xFFFF) as usize;
+                        let ry = ((w0 >> 32) & 0xFFFF) as usize;
+                        let btn = ((w0 >> 48) & 0xFF) as usize;
+                        let norm_x = (rx as f32) / 32767.0;
+                        let norm_y = (ry as f32) / 32767.0;
+                        let old_l = comp.ptr.left;
+                        let old_r = comp.ptr.right;
+                        comp.ptr.set_absolute(norm_x, norm_y);
+                        comp.ptr.left = (btn & 1) != 0;
+                        comp.ptr.right = (btn & 2) != 0;
+                        {
+                            static USB_LOG_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+                            if USB_LOG_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 20 {
+                                println!("[ui-pd] usb_abs rx={} ry={} px=({},{}) btn={}", rx, ry, comp.ptr.x as i32, comp.ptr.y as i32, btn);
+                            }
+                        }
+                        ring_got_pkt = true;
+                        if old_l != comp.ptr.left || old_r != comp.ptr.right {
+                            ring_btn_changed = true;
+                            break;
+                        }
+                    } else if kind == INPUT_LBL_USB_REL {
+                        let dx = (((w0 >> 16) & 0xFFFF) as u16 as i16) as f32;
+                        let dy = (((w0 >> 32) & 0xFFFF) as u16 as i16) as f32;
+                        let btn = ((w0 >> 48) & 0xFF) as usize;
+                        let _wheel = (w1 as i8) as f32;
+                        comp.ptr.x = (comp.ptr.x + dx).clamp(0.0, comp.ptr.w - 1.0);
+                        comp.ptr.y = (comp.ptr.y + dy).clamp(0.0, comp.ptr.h - 1.0);
+                        let old_l = comp.ptr.left;
+                        let old_r = comp.ptr.right;
+                        comp.ptr.left = (btn & 1) != 0;
+                        comp.ptr.right = (btn & 2) != 0;
+                        {
+                            static USB_REL_LOG_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+                            if USB_REL_LOG_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 20 {
+                                println!("[ui-pd] usb_rel dx={} dy={} px=({},{}) btn={}", dx as i32, dy as i32, comp.ptr.x as i32, comp.ptr.y as i32, btn);
+                            }
+                        }
+                        ring_got_pkt = true;
+                        if old_l != comp.ptr.left || old_r != comp.ptr.right {
+                            ring_btn_changed = true;
+                            break;
+                        }
+                    }
+                    continue;
                 }
-                let txt = core::str::from_utf8(&text_bytes[..tlen]).unwrap_or("");
-                let dl = AppDisplayList {
-                    badge: badge as u32,
-                    seq,
-                    ops: vec![
-                        DlistOp::FillRect { x: 0.0, y: 0.0, w: 560.0, h: 28.0, rgb: bg_rgb },
-                        DlistOp::Text { x: 10.0, y: 18.0, rgb: txt_rgb, text: String::from(txt) },
-                    ],
-                };
-                pending_dlists[slot] = Some(dl);
-                if let Some(ref mut c) = comp {
-                    c.desktop.sys.app_dlists = pending_dlists.clone();
-                    c.desktop.windows_force_dirty = true;
-                    c.step_frames(&[], 0.05, 1);
-                    c.dirty_blit(&mut fb);
+                break;
+            }
+
+            if !ring_keys.is_empty() {
+                let mut batch_kevs: Vec<KeyEv> = Vec::with_capacity(ring_keys.len());
+                let mut need_submit = false;
+                for (sc, sh_opt) in ring_keys {
+                    let eff_shift = sh_opt.unwrap_or(shift_down);
+                    if sc == 0x2A || sc == 0x36 {
+                        shift_down = true;
+                    } else if sc == 0xAA || sc == 0xB6 {
+                        shift_down = false;
+                    } else if sc == 0x1D {
+                        ctrl_down = true;
+                    } else if sc == 0x9D {
+                        ctrl_down = false;
+                    } else if sc == 0x38 {
+                        alt_down = true;
+                    } else if sc == 0xB8 {
+                        alt_down = false;
+                    } else if (sc & 0x80) == 0 && sc != 0xE0 && sc != 0xE1 {
+                        if ctrl_down && alt_down && (sc == 0x3D || sc == 0x04) {
+                            comp.desktop.display_mode = kash_ui_core::desktop::DisplayMode::Tty3;
+                            comp.desktop.windows_force_dirty = true;
+                            comp.desktop.scene_valid = false;
+                            comp.step_frames(&[], 0.05, 2);
+                            comp.dirty_blit(&mut fb);
+                            println!("[ui-pd] switched to /dev/tty3 interactive console");
+                            drain_desktop_events(&mut comp);
+                        } else if ctrl_down && alt_down && (sc == 0x3B || sc == 0x02) {
+                            comp.desktop.display_mode = kash_ui_core::desktop::DisplayMode::Gui;
+                            comp.desktop.windows_force_dirty = true;
+                            comp.desktop.scene_valid = false;
+                            comp.step_frames(&[], 0.05, 2);
+                            comp.dirty_blit(&mut fb);
+                            println!("[ui-pd] switched to Kash UI graphical desktop");
+                            drain_desktop_events(&mut comp);
+                        } else if ctrl_down && alt_down && (sc == 0x40 || sc == 0x07) {
+                            #[cfg(feature = "selftest")]
+                            run_bench_600(&mut comp, &mut fb, tsc_mhz);
+                        } else if sc == 0x58 {
+                            comp.desktop.lock_now();
+                            comp.desktop.lock.show.snap(1.0);
+                            comp.desktop.windows_force_dirty = true;
+                            comp.desktop.scene_valid = false;
+                            // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                            unsafe {
+                                sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                            }
+                            comp.step_frames(&[], 0.05, 5);
+                            comp.dirty_blit(&mut fb);
+                            drain_desktop_events(&mut comp);
+                        } else if let Some(kev) = decode_key_ev(sc, eff_shift, ctrl_down, alt_down) {
+                            if sc == 0x1C {
+                                need_submit = true;
+                                println!("[ui-pd] key scancode=0x1c SUBMIT");
+                            }
+                            batch_kevs.push(kev);
+                        }
+                    }
                 }
-                println!(
-                    "[ui-pd] received display-list from app badge={} slot={} seq={} ops=2 (FillRect+Text)",
-                    badge, slot, seq
+                if !batch_kevs.is_empty() {
+                    let n_frames = if need_submit && comp.desktop.lock.is_locked() { 2 } else { 1 };
+                    comp.step_frames(&batch_kevs, 0.02, n_frames);
+                    let (spans, px) = comp.dirty_blit(&mut fb);
+                    if need_submit {
+                        println!("[ui-pd] key submit blit spans={} px={}", spans, px);
+                    }
+                    last_render_tsc = rdtsc();
+                    drain_desktop_events(&mut comp);
+                }
+                continue;
+            }
+
+            if ring_btn_changed {
+                let now_tsc = rdtsc();
+                render_pointer_frame(
+                    &mut comp, &mut fb, now_tsc, &mut last_render_tsc, &mut last_tsc, cycles_per_sec, &mut motion_dirty,
                 );
+                continue;
+            }
+
+            if ring_got_pkt {
+                motion_dirty = true;
+                let now_tsc = rdtsc();
+                if now_tsc.wrapping_sub(last_render_tsc) >= frame_cycles {
+                    render_pointer_frame(
+                        &mut comp, &mut fb, now_tsc, &mut last_render_tsc, &mut last_tsc, cycles_per_sec, &mut motion_dirty,
+                    );
+                }
+                continue;
+            }
+        }
+
+        if motion_dirty {
+            let now_tsc = rdtsc();
+            render_pointer_frame(
+                &mut comp, &mut fb, now_tsc, &mut last_render_tsc, &mut last_tsc, cycles_per_sec, &mut motion_dirty,
+            );
+        }
+
+        // SAFETY: Slot 1 holds Receive cap for `EP_UI`.
+        let (badge, info, mr0, mr1, mr2, mr3) = match pending_msg.take() {
+            Some(m) => m,
+            None => {
+                if comp.desktop.is_animating() && AWAITING_APP_PAINT_BADGE.load(Ordering::Acquire) == 0 {
+                    anim_tick = anim_tick.wrapping_add(1);
+                    if anim_tick == 60 || anim_tick == 180 {
+                        println!("[ui-pd] anim_busy tick={} {}", anim_tick, comp.desktop.dbg_busy());
+                    }
+                    // SAFETY: Non-blocking receive on EP_UI during compositor animation.
+                    let msg = unsafe { sel4_nbrecv(EP_UI) };
+                    if msg.0 == 0 && msg.1 == 0 {
+                        let now_tsc = rdtsc();
+                        let elapsed = now_tsc.wrapping_sub(last_render_tsc);
+                        let was_backoff = comp.desktop.lock.is_backoff_active();
+                        let clk_elapsed = now_tsc.wrapping_sub(last_tsc);
+                        last_tsc = now_tsc;
+                        subsec_cycles = subsec_cycles.wrapping_add(clk_elapsed);
+                        let secs = subsec_cycles / cycles_per_sec;
+                        if secs > 0 {
+                            subsec_cycles %= cycles_per_sec;
+                            if comp.desktop.sys.unix_secs > 0 {
+                                comp.desktop.sys.unix_secs += secs as i64;
+                            }
+                        }
+                        last_render_tsc = now_tsc;
+                        let raw_dt = (elapsed as f32 / cycles_per_sec as f32).clamp(0.033, 1.0);
+                        let dt = raw_dt.min(0.25);
+                        if raw_dt > dt {
+                            comp.desktop.lock.tick_lockout_extra(raw_dt - dt);
+                        }
+                        comp.step_frames(&[], dt, 1);
+                        comp.dirty_blit(&mut fb);
+                        drain_desktop_events(&mut comp);
+                        if was_backoff && !comp.desktop.lock.is_backoff_active() {
+                            println!("[ui-pd] lock screen ready (backoff cleared)");
+                        }
+                        continue;
+                    }
+                    msg
+                } else {
+                    anim_tick = 0;
+                    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                    let msg = unsafe { sel4_recv(EP_UI) };
+                    let now_tsc = rdtsc();
+                    let elapsed = now_tsc.wrapping_sub(last_tsc);
+                    last_tsc = now_tsc;
+                    subsec_cycles = subsec_cycles.wrapping_add(elapsed);
+                    let secs = subsec_cycles / cycles_per_sec;
+                    if secs > 0 {
+                        subsec_cycles %= cycles_per_sec;
+                        if comp.desktop.sys.unix_secs > 0 {
+                            comp.desktop.sys.unix_secs += secs as i64;
+                        }
+                        // SAFETY: Single-threaded ui-pd enforces 30s TTL on in-RAM clipboard.
+                        unsafe {
+                            if RAM_CLIP_LEN > 0 && comp.desktop.sys.unix_secs - RAM_CLIP_SET_SEC > 30 {
+                                clear_ram_clipboard();
+                            }
+                        }
+                    }
+                    msg
+                }
+            }
+        };
+        let lbl = message_info_label(info);
+        if badge == BADGE_INPUT_TO_UI && lbl == INPUT_LBL_RING_WAKE {
+            continue;
+        }
+
+        if (10..=19).contains(&badge) {
+            match lbl {
+                UI_CMD_APP_SURFACE_DIRTY => {
+                    if AWAITING_APP_PAINT_BADGE.load(Ordering::Acquire) == badge {
+                        AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
+                    }
+                    if let Some(slot_idx) = comp.desktop.remote_slot_for_badge(badge) {
+                        // SAFETY: `slot_idx` is actively mapped at `UI_APP_SURF_BASE + slot_idx * stride`.
+                        let updated = unsafe { read_and_update_app_surface(&mut comp, badge, slot_idx) };
+                        comp.step_frames(&[], 0.016, 1);
+                        comp.dirty_blit(&mut fb);
+                        println!("[ui-pd] app_surface_dirty badge={} slot={} seq={} ok={}", badge, slot_idx, mr0, updated);
+                    } else {
+                        println!("[ui-pd] app_surface_dirty DROPPED (no bound slot) badge={}", badge);
+                    }
+                }
+                UI_CMD_APP_REQ_PERM => {
+                    let app_name = AppKind::from_badge(badge).map(|k| k.name()).unwrap_or("App");
+                    comp.desktop.sys.sys_perm_modal = Some((badge, mr0 as u8, String::from(app_name)));
+                    comp.desktop.windows_force_dirty = true;
+                    comp.step_frames(&[], 0.016, 1);
+                    comp.dirty_blit(&mut fb);
+                }
+                UI_CMD_APP_CLIP_COPY => {
+                    // Store clipboard strictly inside ui-pd RAM with 30s TTL.
+                    let clen = mr0.min(56);
+                    // SAFETY: Single-threaded `ui-pd` writes `RAM_CLIPBOARD` for TTL window.
+                    unsafe {
+                        let buf = &mut *core::ptr::addr_of_mut!(RAM_CLIPBOARD);
+                        for w_i in 0..7 {
+                            let b = ipc.msg[4 + w_i].to_le_bytes();
+                            buf[w_i * 8..(w_i + 1) * 8].copy_from_slice(&b);
+                            core::ptr::write_volatile(&mut ipc.msg[4 + w_i], 0);
+                        }
+                        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+                        RAM_CLIP_LEN = clen;
+                        RAM_CLIP_SET_SEC = comp.desktop.sys.unix_secs;
+                    }
+                }
+                UI_CMD_APP_SHARE_SHEET => {
+                    comp.desktop.sys.share_picker_modal = Some((badge, mr0));
+                    comp.desktop.windows_force_dirty = true;
+                    comp.step_frames(&[], 0.016, 1);
+                    comp.dirty_blit(&mut fb);
+                }
+                SUP_CMD_HW_GATE | SUP_CMD_LOCKDOWN | SUP_CMD_USB_APPROVE | SUP_CMD_LINK_FLAP | SUP_CMD_SET_DEV_MODE | SUP_CMD_TIMED_LOG => {
+                    if badge != BADGE_APP_SETTINGS {
+                        println!("[ui-pd] DENIED privileged admin cmd=0x{:x} from non-settings badge={}", lbl, badge);
+                    } else if lbl == SUP_CMD_LOCKDOWN {
+                        AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
+                        comp.desktop.sys.wifi = false;
+                        comp.desktop.sys.anon_gateway = false;
+                        for b in 10usize..=19 {
+                            comp.desktop.close_remote_badge(b);
+                        }
+                        comp.desktop.lock_now();
+                        comp.desktop.lock.snap_settled();
+                        comp.desktop.windows_force_dirty = true;
+                        comp.desktop.scene_valid = false;
+                        comp.desktop.lock_scene_valid = false;
+                        // SAFETY: Lockdown wipes RAM caches, storage keys, and revokes USB/Net until reboot.
+                        unsafe {
+                            let _ = zeroize_volatile_caches(&mut comp);
+                            sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                            sel4_send(EP_UI_READY, message_info_new(SUP_CMD_LOCKDOWN, 0, 0, 1), SUP_CMD_LOCKDOWN, 0, 0, 0);
+                        }
+                        comp.step_frames(&[], 0.05, 1);
+                        comp.dirty_blit(&mut fb);
+                    } else if lbl == SUP_CMD_TIMED_LOG {
+                        let ts = comp.desktop.sys.unix_secs.max(1000) as usize;
+                        // SAFETY: Trusted UI calls refmon-pd -> kashfs-pd timed encrypted log control.
+                        unsafe {
+                            let _ = sel4_call(EP_REFMON, message_info_new(OP_TIMED_LOG_CTL as usize, 0, 0, 4), CELL_ID_UI as usize, mr0, mr1, ts);
+                        }
+                    } else {
+                        // SAFETY: Forward privileged Settings action (`BADGE_APP_SETTINGS`) to rootserver supervisor.
+                        unsafe {
+                            sel4_send(EP_UI_READY, message_info_new(lbl, 0, 0, 3), lbl, mr0, mr1, 0);
+                        }
+                    }
+                }
+                _ => {}
             }
             continue;
         }
 
         if badge == BADGE_ROOT_TO_UI {
-            if lbl == UI_CMD_SET_HW_STATUS {
+            if lbl == UI_CMD_APP_LAUNCHED {
+                comp.desktop.bind_remote_surface(mr0, mr1, mr2 != 0);
+                // SAFETY: Pull any early frame painted before UI_CMD_APP_LAUNCHED arrived.
+                let updated = unsafe { read_and_update_app_surface(&mut comp, mr0, mr1) };
+                println!("[ui-pd] app_launched badge={} slot={} early_px={}", mr0, mr1, updated);
+                if !updated && mr0 != BADGE_APP_HOSTILE {
+                    AWAITING_APP_PAINT_BADGE.store(mr0, Ordering::Release);
+                } else {
+                    if AWAITING_APP_PAINT_BADGE.load(Ordering::Acquire) == mr0 {
+                        AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
+                    }
+                    comp.step_frames(&[], 0.016, 1);
+                    comp.dirty_blit(&mut fb);
+                }
+            } else if lbl == UI_CMD_APP_CLOSED {
+                if AWAITING_APP_PAINT_BADGE.load(Ordering::Acquire) == mr0 {
+                    AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
+                }
+                comp.desktop.close_remote_badge(mr0);
+                // SAFETY: Zeroize transient clipboard/cache buffers on app close.
+                unsafe { let _ = clear_ram_clipboard(); }
+                comp.step_frames(&[], 0.016, 1);
+                comp.dirty_blit(&mut fb);
+                println!("[ui-pd] app_closed badge={} nz={}", mr0, mr1);
+            } else if lbl == UI_CMD_APP_LAUNCH_DENIED {
+                if AWAITING_APP_PAINT_BADGE.load(Ordering::Acquire) == mr0 {
+                    AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
+                }
+                comp.desktop.deny_remote_launch(mr0, "Bundle signature verification failed");
+                comp.step_frames(&[], 0.016, 1);
+                comp.dirty_blit(&mut fb);
+            } else if lbl == UI_CMD_HW_GATE_STATE {
+                println!("[ui-pd] hw_gate synced revoked_mask=0x{:x} lockdown={}", mr0, mr1);
+                comp.desktop.windows_force_dirty = true;
+                comp.desktop.lock_scene_valid = false;
+                comp.step_frames(&[], 0.05, 1);
+                comp.dirty_blit(&mut fb);
+            } else if lbl == UI_CMD_USB_AIRLOCK_STATE {
+                println!("[ui-pd] usb_airlock vid_pid=0x{:x} ok={} clean={} blocked_exec={}", mr0, mr1, mr2, mr3);
+            } else if lbl == UI_CMD_LOCK_NOW {
+                comp.desktop.lock_now();
+                comp.desktop.lock.snap_settled();
+                comp.desktop.windows_force_dirty = true;
+                comp.desktop.scene_valid = false;
+                comp.desktop.lock_scene_valid = false;
+                // SAFETY: Explicit lock clears volatile caches + notifies supervisor/kashfs.
+                unsafe {
+                    let _ = zeroize_volatile_caches(&mut comp);
+                    sel4_nbsend(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
+                    sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                }
+                comp.step_frames(&[], 0.05, 1);
+                comp.dirty_blit(&mut fb);
+            } else if lbl == UI_CMD_TICK_SECS {
+                let dt_s = mr0.max(1).min(3600) as f32;
+                if comp.desktop.sys.unix_secs > 0 {
+                    comp.desktop.sys.unix_secs += dt_s as i64;
+                }
+                if !comp.desktop.lock.is_locked() {
+                    comp.desktop.lock.idle += dt_s;
+                    comp.step_frames(&[], 0.05, 1);
+                    if comp.desktop.lock.is_locked() {
+                        println!("[ui-pd] idle auto-lock fired (idle_s={}) -> zeroizing caches & keys", comp.desktop.lock.idle as u64);
+                        // SAFETY: Idle lock triggers key & cache scrub cleanly.
+                        unsafe {
+                            let _ = zeroize_volatile_caches(&mut comp);
+                            sel4_send(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
+                            sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                        }
+                        comp.dirty_blit(&mut fb);
+                    }
+                } else {
+                    let mut rem = dt_s;
+                    let mut reboot_now = false;
+                    while rem > 0.0 {
+                        let step = rem.min(1.0);
+                        rem -= step;
+                        if comp.desktop.sys.sec.tick_locked(step, true) {
+                            reboot_now = true;
+                            break;
+                        }
+                    }
+                    if reboot_now {
+                        println!("[ui-pd] locked auto-reboot threshold reached -> rebooting to BFU");
+                        // SAFETY: Auto-reboot signals supervisor hardware reset (`TERM_CMD_SHUTDOWN`, 2).
+                        unsafe {
+                            sel4_send(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 2), TERM_CMD_SHUTDOWN, 2, 0, 0);
+                        }
+                    }
+                }
+            } else if lbl == UI_CMD_SET_HW_STATUS {
                 let hw = hw_status_from_masks(mr0, mr1);
                 println!(
-                    "[ui-pd] updated live HwStatus from rootserver (mask=0x{:x} cpuid=0x{:x} cr4=0x{:x} efer=0x{:x})",
-                    mr0, mr1, mr2, mr3
+                    "[ui-pd] updated live HwStatus from rootserver (mask=0x{:x} cpuid=0x{:x})",
+                    mr0, mr1
                 );
-                if let Some(ref mut c) = comp {
-                    c.desktop.sys.sec.hw = hw.clone();
-                    c.desktop.sys.sec.rev += 1;
-                }
-                pending_hw = Some(hw);
+                comp.desktop.sys.sec.hw = hw.clone();
+                comp.desktop.sys.sec.rev += 1;
+                _pending_hw = Some(hw);
+            } else if lbl == UI_CMD_SET_TIME && mr0 > 0 {
+                comp.desktop.sync_boot_clock(mr0 as i64);
+                println!("[ui-pd] hardware CMOS RTC clock synced: unix_secs={}", mr0);
             }
             continue;
         }
@@ -941,48 +2057,73 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
         if badge == BADGE_KASHFS_TO_UI {
             match mr0 {
                 UI_CMD_UNLOCK_FAIL => {
-                    verifying = false;
-                    pass_buf.zeroize();
-                    pass_len = 0;
-                    prompt_status = PromptStatus::Failed {
-                        attempts: mr1,
-                        backoff_s: mr2,
-                    };
-                    if !desktop_active {
-                        draw_prompt_box(&mut fb, meta, install_stage, 0, 0, prompt_status);
+                    println!("[ui-pd] unlock failed from kashfs (attempts={} backoff={}s)", mr1, mr2);
+                    comp.desktop.lock_result(LockResult::Fail {
+                        attempts: mr1 as u32,
+                        backoff_s: mr2 as u32,
+                    });
+                    comp.step_frames(&[], 0.05, 3);
+                    comp.dirty_blit(&mut fb);
+                }
+                UI_CMD_DESKTOP_START | UI_CMD_SHOW_DESKTOP => {
+                    println!("[ui-pd] desktop start approved by kashfs-pd badge=5 (checked)");
+                    // SAFETY: Notify supervisor USB airlock that user unlocked session.
+                    unsafe {
+                        sel4_send(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_UNLOCKED, 0, 0);
                     }
-                }
-                UI_CMD_DESKTOP_START => {
-                    println!("[ui-pd] desktop start requested by kashfs-pd badge=5 (checked)");
-                    verifying = false;
-                    desktop_active = true;
-                    kash_desktop_mode = true;
-                    pass_buf.zeroize();
-                    install_primary.zeroize();
-                    dump_provenance();
-                    activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, &pending_hw, heap_2m * 2);
-                }
-                UI_CMD_SHOW_DESKTOP => {
-                    desktop_active = true;
-                    kash_desktop_mode = true;
-                    activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, &pending_hw, heap_2m * 2);
+                    let proof = kash_ui_core::shell::lock::UnlockProof::Kernel(
+                        kash_ui_core::shell::lock::KernelVerified::new_verified(),
+                    );
+                    comp.desktop.enter(proof);
+                    comp.desktop.lock_result(LockResult::Ok);
+                    comp.desktop.lock.show.snap(0.0);
+                    if comp.cli_only {
+                        comp.desktop.display_mode = kash_ui_core::desktop::DisplayMode::Tty3;
+                        comp.desktop.windows_force_dirty = true;
+                        comp.desktop.scene_valid = false;
+                        println!("[ui-pd] unlocked into CLI-only mode (/dev/tty3)");
+                    }
+                    comp.step_frames(&[], 0.05, 5);
+                    let (spans, px) = comp.dirty_blit(&mut fb);
+                    println!("[ui-pd] desktop unlocked and active, dirty-rect blit spans={} px={}", spans, px);
+                    let tp = comp.desktop.dock_icon_center(AppKind::Terminal);
+                    let df = comp.desktop.dock_icon_center(AppKind::Files);
+                    let ds = comp.desktop.dock_icon_center(AppKind::Settings);
+                    let db = comp.desktop.dock_icon_center(AppKind::Browser);
+                    let dn = comp.desktop.dock_icon_center(AppKind::Notes);
+                    let dc = comp.desktop.dock_icon_center(AppKind::Calculator);
+                    let dp = comp.desktop.dock_icon_center(AppKind::Photos);
+                    let dm = comp.desktop.dock_icon_center(AppKind::ActivityMonitor);
+                    let da = comp.desktop.dock_icon_center(AppKind::About);
+                    let scf = render_scale as f32;
+                    println!(
+                        "[ui-pd] unlocked dock centers: Terminal=({},{}) Files=({},{}) Settings=({},{}) Browser=({},{}) Notes=({},{}) Calculator=({},{}) Photos=({},{}) ActivityMonitor=({},{}) About=({},{})",
+                        (tp.x * scf) as i32, (tp.y * scf) as i32,
+                        (df.x * scf) as i32, (df.y * scf) as i32,
+                        (ds.x * scf) as i32, (ds.y * scf) as i32,
+                        (db.x * scf) as i32, (db.y * scf) as i32,
+                        (dn.x * scf) as i32, (dn.y * scf) as i32,
+                        (dc.x * scf) as i32, (dc.y * scf) as i32,
+                        (dp.x * scf) as i32, (dp.y * scf) as i32,
+                        (dm.x * scf) as i32, (dm.y * scf) as i32,
+                        (da.x * scf) as i32, (da.y * scf) as i32,
+                    );
+                    let scf = render_scale as f32;
+                    let ds = comp.desktop.dock_icon_center(AppKind::Settings);
+                    let dt = comp.desktop.dock_icon_center(AppKind::Terminal);
+                    println!("[ui-pd] dock centers active: Terminal=({},{}) Settings=({},{})", (dt.x * scf) as i32, (dt.y * scf) as i32, (ds.x * scf) as i32, (ds.y * scf) as i32);
                 }
                 UI_CMD_BENCH_FRAME => {
-                    // SAFETY: Unprivileged _rdtsc instruction measuring compositor frame time.
-                    let t0 = unsafe { core::arch::x86_64::_rdtsc() };
-                    let _csum = composite_cells_scratch(surf_ptrs);
-                    let cycles = unsafe { core::arch::x86_64::_rdtsc() }.wrapping_sub(t0);
+                    let t0 = rdtsc();
+                    comp.step_frames(&[], 0.05, 1);
+                    let (_spans, px) = comp.dirty_blit(&mut fb);
+                    let cycles = rdtsc().wrapping_sub(t0);
                     let tenths_ms = (cycles.saturating_mul(10)) / ((tsc_mhz as u64) * 1_000);
-                    let phase = if mr1 == 0 { "before" } else { "during-flood" };
-                    println!(
-                        "[ui-pd] frame time {}={}.{}ms (tsc={})",
-                        phase,
-                        tenths_ms / 10,
-                        tenths_ms % 10,
-                        cycles
-                    );
-                    println!("[bench] frame_ms={}.{:01}", tenths_ms / 10, tenths_ms % 10);
-                    // SAFETY: Valid EP_UI_READY cap acking compositor frame bench completion.
+                    if mr1 == 0 {
+                        println!("[ui] frame_ms={}.{} dirty_px={}", tenths_ms / 10, tenths_ms % 10, px);
+                        println!("[bench] frame_ms={}.{:01}", tenths_ms / 10, tenths_ms % 10);
+                    }
+                    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
                     unsafe {
                         sel4_send(
                             EP_UI_READY,
@@ -994,348 +2135,319 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         );
                     }
                 }
-                UI_CMD_SHOW_CELLS => {
-                    desktop_active = true;
-                    draw_cell_windows(&mut fb, surf_ptrs);
-                }
                 UI_CMD_PANIC_LOCKED => {
-                    desktop_active = false;
-                    kash_desktop_mode = false;
-                    verifying = false;
-                    prompt_status = PromptStatus::Waiting;
-                    draw_prompt_box(&mut fb, meta, install_stage, 0, 0x58, prompt_status);
+                    comp.desktop.lock_now();
+                    comp.desktop.lock.snap_settled();
+                    comp.desktop.windows_force_dirty = true;
+                    comp.desktop.scene_valid = false;
+                    comp.desktop.lock_scene_valid = false;
+                    // SAFETY: Lock/panic wipes volatile UI clipboard & caches cleanly without AB-BA blocking on EP_UI_READY.
+                    unsafe {
+                        let _ = zeroize_volatile_caches(&mut comp);
+                        sel4_nbsend(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
+                    }
+                    comp.step_frames(&[], 0.05, 1);
+                    comp.dirty_blit(&mut fb);
                     let wipe_us = mr1;
                     let nz = mr2;
                     let ms_whole = wipe_us / 1000;
                     let ms_tenth = (wipe_us % 1000) / 100;
                     println!(
-                        "[opsec] panic hotkey -> zone keys zeroized in {}.{} ms, ui locked",
-                        ms_whole, ms_tenth
-                    );
-                    println!(
-                        "[ui-pd] panic hotkey -> zone keys zeroized in {}.{} ms ({} nonzero), ui locked",
+                        "[opsec] panic hotkey -> zone keys zeroized in {}.{} ms ({} nonzero), ui locked",
                         ms_whole, ms_tenth, nz
                     );
                 }
+                UI_CMD_SLOTS_SCRUBBED => {
+                    println!("[kashfs-pd] unused header slots scrubbed ({} slots)", mr1);
+                    comp.desktop.sys.sec.log(comp.desktop.sys.unix_secs, 0, String::from("Scrubbed 7 unused KashFS header slots"));
+                }
                 _ => {}
             }
             continue;
         }
 
-        if badge != BADGE_INPUT_TO_UI {
-            println!("[ui-pd] REJECTED unauthorized IPC badge={}", badge);
-            continue;
-        }
-
-        if lbl == INPUT_LBL_MOUSE_CFG {
-            has_wheel = mr0 != 0;
-            if let Some(ref mut c) = comp {
-                c.ps2_dec.set_wheel(has_wheel);
-            }
-            continue;
-        }
-
-        if lbl == INPUT_LBL_MOUSE_BYTE {
-            if let Some(ref mut c) = comp {
-                if kash_desktop_mode {
-                    if let Some(pkt) = c.ps2_dec.push((mr0 & 0xFF) as u8) {
-                        let old_l = c.ptr.left;
-                        let old_r = c.ptr.right;
-                        let old_x = c.ptr.x as i32;
-                        let old_y = c.ptr.y as i32;
-                        c.ptr.feed(&pkt, &c.desktop.sys);
-                        let nx = c.ptr.x as i32;
-                        let ny = c.ptr.y as i32;
-                        if (nx, ny) != (old_x, old_y) || c.ptr.left != old_l || c.ptr.right != old_r {
+        if badge == BADGE_INPUT_TO_UI {
+            match lbl {
+                UI_CMD_USB_HID_INFO => {
+                    set_usb_hid_info(mr0, mr1);
+                    continue;
+                }
+                INPUT_LBL_MOUSE_CFG => {
+                    has_wheel = mr0 != 0;
+                    comp.ps2_dec.set_wheel(has_wheel);
+                    continue;
+                }
+                INPUT_LBL_MOUSE_BATCH | INPUT_LBL_MOUSE_BYTE => {
+                    let mut btn_changed = false;
+                    let mut got_pkt = false;
+                    fn push_mouse_byte(comp: &mut UiCompositor, b: u8, got_pkt: &mut bool, btn_changed: &mut bool) {
+                        if let Some(pkt) = comp.ps2_dec.push(b) {
+                            *got_pkt = true;
+                            let old_l = comp.ptr.left;
+                            let old_r = comp.ptr.right;
+                            comp.ptr.feed(&pkt, &comp.desktop.sys);
+                            if old_l != comp.ptr.left || old_r != comp.ptr.right {
+                                *btn_changed = true;
+                            }
+                        }
+                    }
+                    if lbl == INPUT_LBL_MOUSE_BYTE {
+                        push_mouse_byte(&mut comp, (mr0 & 0xFF) as u8, &mut got_pkt, &mut btn_changed);
+                    } else {
+                        let cnt = (mr0 & 0xFF).min(4);
+                        let bytes = [((mr0 >> 8) & 0xFF) as u8, ((mr0 >> 16) & 0xFF) as u8, ((mr0 >> 24) & 0xFF) as u8, (mr1 & 0xFF) as u8];
+                        for b in &bytes[..cnt] {
+                            push_mouse_byte(&mut comp, *b, &mut got_pkt, &mut btn_changed);
+                        }
+                    }
+                    // Coalesce burst of queued PS/2 mouse motion batches/bytes without dropping clicks or non-mouse IPC
+                    if !btn_changed {
+                        for _ in 0..96 {
+                            // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                            let next = unsafe { sel4_nbrecv(EP_UI) };
+                            if next.0 == 0 && next.1 == 0 {
+                                break;
+                            }
+                            let nlbl = message_info_label(next.1);
+                            if next.0 == BADGE_INPUT_TO_UI && nlbl == INPUT_LBL_MOUSE_BYTE {
+                                push_mouse_byte(&mut comp, (next.2 & 0xFF) as u8, &mut got_pkt, &mut btn_changed);
+                                if btn_changed { break; }
+                            } else if next.0 == BADGE_INPUT_TO_UI && nlbl == INPUT_LBL_MOUSE_BATCH {
+                                let cnt = (next.2 & 0xFF).min(4);
+                                let bytes = [((next.2 >> 8) & 0xFF) as u8, ((next.2 >> 16) & 0xFF) as u8, ((next.2 >> 24) & 0xFF) as u8, (next.3 & 0xFF) as u8];
+                                for b in &bytes[..cnt] {
+                                    push_mouse_byte(&mut comp, *b, &mut got_pkt, &mut btn_changed);
+                                }
+                                if btn_changed { break; }
+                            } else {
+                                pending_msg = Some(next);
+                                break;
+                            }
+                        }
+                    }
+                    if got_pkt {
+                        if btn_changed {
                             println!(
-                                "[ui-pd] cursor x={} y={} l={} r={}",
-                                nx, ny, c.ptr.left as u8, c.ptr.right as u8
+                                "[ui-pd] mouse button changed l={} r={}",
+                                comp.ptr.left as u8, comp.ptr.right as u8
                             );
                         }
-                        let btn_changed = old_l != c.ptr.left || old_r != c.ptr.right;
-                        let n_frames = if btn_changed && !c.ptr.left { 5 } else { 1 };
-                        c.step_frames(&[], 0.05, n_frames);
-                        let (spans, px) = c.dirty_blit(&mut fb);
+                        comp.step_frames(&[], 0.05, 1);
+                        let (_spans, px) = comp.dirty_blit(&mut fb);
                         if btn_changed {
-                            println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                            println!("[ui-pd] dirty-rect blit spans={} px={}", _spans, px);
                         }
                     }
-                }
-            }
-            continue;
-        }
-
-        let sc = (mr0 & 0xFF) as u8;
-        println!("[ui-pd] key sc=0x{:02x}", sc);
-        if sc == 0x2A || sc == 0x36 {
-            shift_down = true;
-            continue;
-        }
-        if sc == 0xAA || sc == 0xB6 {
-            shift_down = false;
-            continue;
-        }
-        if (sc & 0x80) != 0 || sc == 0xE0 || sc == 0xE1 {
-            continue;
-        }
-
-        // Hardware PS/2 F7 (0x41): dump string provenance counters (Part B5)
-        if sc == 0x41 {
-            dump_provenance();
-            continue;
-        }
-
-        // Direct app launch hotkeys in desktop mode (F1..=F6)
-        if kash_desktop_mode {
-            let direct_app = match sc {
-                0x3B => Some(AppKind::Terminal),
-                0x3C => Some(AppKind::Files),
-                0x3D => Some(AppKind::Settings),
-                0x3E => Some(AppKind::Installer),
-                0x3F => Some(AppKind::Browser),
-                0x40 => Some(AppKind::About),
-                _ => None,
-            };
-            if let Some(kind) = direct_app {
-                if let Some(ref mut c) = comp {
-                    println!("[ui-pd] hotkey launch app kind={:?}", kind);
-                    c.desktop.open_app(kind);
-                    c.step_frames(&[], 0.05, 5);
-                    let (spans, px) = c.dirty_blit(&mut fb);
-                    println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                    drain_desktop_events(&mut comp);
                     continue;
                 }
-            }
+                INPUT_LBL_USB_ABS => {
+                    let norm_x = (mr0 as f32) / 32767.0;
+                    let norm_y = (mr1 as f32) / 32767.0;
+                    let old_l = comp.ptr.left;
+                    let old_r = comp.ptr.right;
+                    comp.ptr.set_absolute(norm_x, norm_y);
+                    comp.ptr.left = (mr2 & 1) != 0;
+                    comp.ptr.right = (mr2 & 2) != 0;
+                    let mut btn_changed = old_l != comp.ptr.left || old_r != comp.ptr.right;
+                    if !btn_changed {
+                        for _ in 0..48 {
+                            // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                            let next = unsafe { sel4_nbrecv(EP_UI) };
+                            if next.0 == 0 && next.1 == 0 {
+                                break;
+                            }
+                            let nlbl = message_info_label(next.1);
+                            if next.0 == BADGE_INPUT_TO_UI && nlbl == INPUT_LBL_USB_ABS {
+                                let nx = (next.2 as f32) / 32767.0;
+                                let ny = (next.3 as f32) / 32767.0;
+                                let ol = comp.ptr.left;
+                                let or = comp.ptr.right;
+                                comp.ptr.set_absolute(nx, ny);
+                                comp.ptr.left = (next.4 & 1) != 0;
+                                comp.ptr.right = (next.4 & 2) != 0;
+                                if ol != comp.ptr.left || or != comp.ptr.right {
+                                    btn_changed = true;
+                                    break;
+                                }
+                            } else if next.0 == BADGE_INPUT_TO_UI && nlbl == INPUT_LBL_RING_WAKE {
+                                continue;
+                            } else {
+                                pending_msg = Some(next);
+                                break;
+                            }
+                        }
+                    }
+                    if btn_changed {
+                        println!(
+                            "[input] kind=usb_abs pos=({},{}) button l={} r={}",
+                            comp.ptr.x as i32, comp.ptr.y as i32,
+                            comp.ptr.left as u8, comp.ptr.right as u8
+                        );
+                    }
+                    comp.step_frames(&[], 0.016, 1);
+                    comp.dirty_blit(&mut fb);
+                    drain_desktop_events(&mut comp);
+                    continue;
+                }
+                INPUT_LBL_USB_REL => {
+                    let dx = (mr0 as i16) as f32;
+                    let dy = (mr1 as i16) as f32;
+                    comp.ptr.x = (comp.ptr.x + dx).clamp(0.0, comp.ptr.w - 1.0);
+                    comp.ptr.y = (comp.ptr.y + dy).clamp(0.0, comp.ptr.h - 1.0);
+                    let old_l = comp.ptr.left;
+                    let old_r = comp.ptr.right;
+                    comp.ptr.left = (mr2 & 1) != 0;
+                    comp.ptr.right = (mr2 & 2) != 0;
+                    let mut btn_changed = old_l != comp.ptr.left || old_r != comp.ptr.right;
+                    if !btn_changed {
+                        for _ in 0..48 {
+                            // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                            let next = unsafe { sel4_nbrecv(EP_UI) };
+                            if next.0 == 0 && next.1 == 0 {
+                                break;
+                            }
+                            let nlbl = message_info_label(next.1);
+                            if next.0 == BADGE_INPUT_TO_UI && nlbl == INPUT_LBL_USB_REL {
+                                let ndx = (next.2 as i16) as f32;
+                                let ndy = (next.3 as i16) as f32;
+                                comp.ptr.x = (comp.ptr.x + ndx).clamp(0.0, comp.ptr.w - 1.0);
+                                comp.ptr.y = (comp.ptr.y + ndy).clamp(0.0, comp.ptr.h - 1.0);
+                                let ol = comp.ptr.left;
+                                let or = comp.ptr.right;
+                                comp.ptr.left = (next.4 & 1) != 0;
+                                comp.ptr.right = (next.4 & 2) != 0;
+                                if ol != comp.ptr.left || or != comp.ptr.right {
+                                    btn_changed = true;
+                                    break;
+                                }
+                            } else if next.0 == BADGE_INPUT_TO_UI && nlbl == INPUT_LBL_RING_WAKE {
+                                continue;
+                            } else {
+                                pending_msg = Some(next);
+                                break;
+                            }
+                        }
+                    }
+                    if btn_changed {
+                        println!(
+                            "[input] kind=usb_rel button l={} r={}",
+                            comp.ptr.left as u8, comp.ptr.right as u8
+                        );
+                    }
+                    comp.step_frames(&[], 0.016, 1);
+                    comp.dirty_blit(&mut fb);
+                    drain_desktop_events(&mut comp);
+                    continue;
+                }
+                INPUT_LBL_KEY | INPUT_LBL_USB_KEY => {
+                    let sc = (mr0 & 0xFF) as u8;
+                    println!("[ui-pd] key sc=0x{:02x}", sc);
+                    if sc == 0x2A || sc == 0x36 {
+                        shift_down = true;
+                        continue;
+                    }
+                    if sc == 0xAA || sc == 0xB6 {
+                        shift_down = false;
+                        continue;
+                    }
+                    if sc == 0x1D {
+                        ctrl_down = true;
+                        continue;
+                    }
+                    if sc == 0x9D {
+                        ctrl_down = false;
+                        continue;
+                    }
+                    if sc == 0x38 {
+                        alt_down = true;
+                        continue;
+                    }
+                    if sc == 0xB8 {
+                        alt_down = false;
+                        continue;
+                    }
+                    if (sc & 0x80) != 0 || sc == 0xE0 || sc == 0xE1 {
+                        continue;
+                    }
 
-            // Direct Settings pane hotkeys (1..=6)
-            match sc {
-                0x02 => { // '1' -> Physical Security (pane 23)
-                    if let Some(ref mut c) = comp {
-                        println!("[ui-pd] switched to settings pane: physical (23)");
-                        c.desktop.open_settings_pane(23);
-                        c.step_frames(&[], 0.05, 5);
-                        let (spans, px) = c.dirty_blit(&mut fb);
-                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
+                    // Ctrl+Alt+F3: Switch to /dev/tty3 Hardware CLI Console
+                    // Ctrl+Alt+F1: Switch to Kash UI Desktop
+                    if ctrl_down && alt_down {
+                        if sc == 0x3D || sc == 0x04 {
+                            comp.desktop.display_mode = kash_ui_core::desktop::DisplayMode::Tty3;
+                            comp.desktop.windows_force_dirty = true;
+                            comp.desktop.scene_valid = false;
+                            comp.step_frames(&[], 0.05, 2);
+                            comp.dirty_blit(&mut fb);
+                            println!("[ui-pd] switched to /dev/tty3 interactive console");
+                            drain_desktop_events(&mut comp);
+                            continue;
+                        } else if sc == 0x3B || sc == 0x02 {
+                            comp.desktop.display_mode = kash_ui_core::desktop::DisplayMode::Gui;
+                            comp.desktop.windows_force_dirty = true;
+                            comp.desktop.scene_valid = false;
+                            comp.step_frames(&[], 0.05, 2);
+                            comp.dirty_blit(&mut fb);
+                            println!("[ui-pd] switched to Kash UI graphical desktop");
+                            drain_desktop_events(&mut comp);
+                            continue;
+                        }
+                    }
+
+                    if sc == 0x58 {
+                        println!("[ui-pd] F12 panic/lock hotkey pressed -> locking desktop");
+                        comp.desktop.lock_now();
+                        comp.desktop.lock.show.snap(1.0);
+                        comp.desktop.windows_force_dirty = true;
+                        comp.desktop.scene_valid = false;
+                        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                        unsafe {
+                            let _ = zeroize_volatile_caches(&mut comp);
+                            sel4_send(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
+                            sel4_send(
+                                EP_KASHFS,
+                                message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1),
+                                1,
+                                0,
+                                0,
+                                0,
+                            );
+                        }
+                        comp.step_frames(&[], 0.05, 5);
+                        let (spans, px) = comp.dirty_blit(&mut fb);
+                        println!("[ui-pd] panic lock blit spans={} px={}", spans, px);
+                        drain_desktop_events(&mut comp);
                         continue;
                     }
+
+                    // Feed key to desktop / TTY3 / lock screen
+                    if let Some(kev) = decode_key_ev(sc, shift_down, ctrl_down, alt_down) {
+                        let n_frames = if sc == 0x1C && comp.desktop.lock.is_locked() { 2 } else { 1 };
+                        comp.step_frames(&[kev], 0.05, n_frames);
+                        let (spans, px) = comp.dirty_blit(&mut fb);
+                        if spans > 0 || px > 0 {
+                            println!("[ui-pd] pane blit spans={} px={}", spans, px);
+                        }
+                        if sc == 0x1C {
+                            println!("[ui-pd] key submit blit spans={} px={}", spans, px);
+                            let (tot, c, s, r, rr, rep) = pd_rt::syscall::get_invocation_stats();
+                            println!(
+                                "[sel4-usage] total={} calls={} sends={} recvs={} reply_recvs={} replies={}",
+                                tot, c, s, r, rr, rep
+                            );
+                        }
+                    }
+
+                    drain_desktop_events(&mut comp);
+                    continue;
                 }
-                0x03 => { // '2' -> Logs (pane 14 + privacy_goto_log)
-                    if let Some(ref mut c) = comp {
-                        println!("[ui-pd] switched to settings pane: logs (14)");
-                        c.desktop.open_settings_logs();
-                        c.step_frames(&[], 0.05, 5);
-                        let (spans, px) = c.dirty_blit(&mut fb);
-                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
-                        continue;
-                    }
-                }
-                0x04 => { // '3' -> USB / Hardware (pane 26)
-                    if let Some(ref mut c) = comp {
-                        println!("[ui-pd] switched to settings pane: usb (26)");
-                        c.desktop.open_settings_pane(26);
-                        c.step_frames(&[], 0.05, 5);
-                        let (spans, px) = c.dirty_blit(&mut fb);
-                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
-                        continue;
-                    }
-                }
-                0x05 => { // '4' -> Capabilities / About (pane 22)
-                    if let Some(ref mut c) = comp {
-                        println!("[ui-pd] switched to settings pane: capabilities (22)");
-                        c.desktop.open_settings_pane(22);
-                        c.step_frames(&[], 0.05, 5);
-                        let (spans, px) = c.dirty_blit(&mut fb);
-                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
-                        continue;
-                    }
-                }
-                0x06 => { // '5' -> Storage (pane 20)
-                    if let Some(ref mut c) = comp {
-                        println!("[ui-pd] switched to settings pane: storage (20)");
-                        c.desktop.open_settings_pane(20);
-                        c.step_frames(&[], 0.05, 5);
-                        let (spans, px) = c.dirty_blit(&mut fb);
-                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
-                        continue;
-                    }
-                }
-                0x07 => { // '6' -> Network Privacy (pane 27)
-                    if let Some(ref mut c) = comp {
-                        println!("[ui-pd] switched to settings pane: network (27)");
-                        c.desktop.open_settings_pane(27);
-                        c.step_frames(&[], 0.05, 5);
-                        let (spans, px) = c.dirty_blit(&mut fb);
-                        println!("[ui-pd] dirty-rect blit spans={} px={}", spans, px);
-                        continue;
-                    }
+                UI_CMD_SLOTS_SCRUBBED => {
+                    println!("[kashfs-pd] unused header slots scrubbed ({} slots)", mr1);
+                    comp.desktop.sys.sec.log(comp.desktop.sys.unix_secs, 0, String::from("Scrubbed 7 unused KashFS header slots"));
                 }
                 _ => {}
             }
-        }
-
-        // Hardware PS/2 F8 (0x42): enter/show real kash-ui-core desktop compositor
-        if sc == 0x42 {
-            println!("[ui-pd] F8 received (heap={}MiB), activating kash-ui-core desktop...", heap_2m * 2);
-            desktop_active = true;
-            kash_desktop_mode = true;
-            dump_provenance();
-            activate_kash_desktop(&mut comp, &mut fb, has_wheel, &pending_dlists, &pending_hw, heap_2m * 2);
-            continue;
-        }
-
-        // Hardware PS/2 F9 (0x43): render 3-cell trusted compositor view from Read-Only surfaces
-        if sc == 0x43 {
-            desktop_active = true;
-            kash_desktop_mode = false;
-            draw_cell_windows(&mut fb, surf_ptrs);
-            continue;
-        }
-        // Hardware PS/2 F10 (0x44): genuine UI gesture -> refmon-pd (badge=2) -> clipboard transfer
-        if sc == 0x44 {
-            let gmsg = Request::Gesture {
-                kind: TransferKind::Clipboard,
-                src: CellId(CELL_ID_WORK),
-                dst: CellId(CELL_ID_PERSONAL),
-                nonce: 0x5030,
-            }
-            .encode();
-            // SAFETY: Slot 4 (`EP_REFMON`) holds badged cap with `CELL_ID_UI (2)`.
-            let (_d, ginfo, _, _, _, _) = unsafe {
-                sel4_call(
-                    EP_REFMON,
-                    message_info_new(gmsg.label as usize, 0, 0, gmsg.len as usize),
-                    gmsg.words[0] as usize,
-                    gmsg.words[1] as usize,
-                    gmsg.words[2] as usize,
-                    gmsg.words[3] as usize,
-                )
-            };
-            let glbl = message_info_label(ginfo);
-            println!("[ui-pd] PS/2 F10 -> refmon Gesture(badge=2) resp_lbl={}", glbl);
-            if glbl == RES_OK as usize {
-                // SAFETY: Notifies rootserver cellmgr on EP_UI_READY that UI gesture approved Work->Personal.
-                unsafe {
-                    sel4_send(
-                        EP_UI_READY,
-                        message_info_new(UI_EVT_GESTURE_CLIPBOARD, 0, 0, 1),
-                        UI_EVT_GESTURE_CLIPBOARD,
-                        0,
-                        0,
-                        0,
-                    );
-                }
-            }
-            continue;
-        }
-
-        // Hardware PS/2 F12 (0x58): panic / lock hotkey -> invoke kashfs-pd OP_PANIC_LOCK
-        if sc == 0x58 {
-            println!("[ui-pd] F12 panic/lock hotkey pressed -> invoking kashfs-pd OP_PANIC_LOCK...");
-            // SAFETY: Slot 3 holds badged EP_KASHFS Send cap (BADGE_UI_TO_KASHFS).
-            unsafe {
-                sel4_send(
-                    EP_KASHFS,
-                    message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1),
-                    1,
-                    0,
-                    0,
-                    0,
-                );
-            }
-            continue;
-        }
-
-        if kash_desktop_mode {
-            if let Some(ref mut c) = comp {
-                if let Some(kev) = decode_key_ev(sc, shift_down) {
-                    let n_frames = if sc == 0x1C { 2 } else { 1 };
-                    c.step_frames(&[kev], 0.05, n_frames);
-                    let (spans, px) = c.dirty_blit(&mut fb);
-                    if sc == 0x1C {
-                        println!("[ui-pd] key submit blit spans={} px={}", spans, px);
-                        let (tot, c, s, r, rr, rep) = pd_rt::syscall::get_invocation_stats();
-                        println!("[sel4-usage] total={} calls={} sends={} recvs={} reply_recvs={} replies={}", tot, c, s, r, rr, rep);
-                    }
-                }
-            }
-            continue;
-        }
-
-        if desktop_active || verifying {
-            continue;
-        }
-
-        if sc == 0x0E {
-            key_events += 1;
-            if pass_len > 0 {
-                pass_len -= 1;
-                pass_buf[pass_len] = 0;
-            }
-            prompt_status = PromptStatus::Waiting;
-            draw_prompt_box(&mut fb, meta, install_stage, pass_len, sc, prompt_status);
-            println!("[ui-pd] key scancode=0x{:02x} backspace len={}", sc, pass_len);
-        } else if sc == 0x1C {
-            key_events += 1;
-            println!("[ui-pd] key events: {} (chars not logged)", key_events);
-            println!("[ui-pd] key scancode=0x1c SUBMIT len={}", pass_len);
-
-            if meta.has_hdb_target && install_stage == 1 {
-                if pass_len == 0 {
-                    continue;
-                }
-                install_primary[..pass_len].copy_from_slice(&pass_buf[..pass_len]);
-                install_primary_len = pass_len;
-                pass_buf.zeroize();
-                pass_len = 0;
-                install_stage = 2;
-                prompt_status = PromptStatus::Waiting;
-                draw_prompt_box(&mut fb, meta, install_stage, 0, sc, prompt_status);
-            } else {
-                // Stage one-shot shared passphrase frame, scrub local Zeroizing buffers, send IPC to kashfs-pd
-                let shm = shm_pass_mut();
-                write_u32(shm, 0, PASS_MAGIC);
-                if meta.has_hdb_target && install_stage == 2 {
-                    write_u32(shm, 4, 1); // mode=1 install format
-                    write_u32(shm, 8, install_primary_len as u32);
-                    write_u32(shm, 12, pass_len as u32);
-                    shm[16..16 + install_primary_len]
-                        .copy_from_slice(&install_primary[..install_primary_len]);
-                    if pass_len > 0 {
-                        shm[80..80 + pass_len].copy_from_slice(&pass_buf[..pass_len]);
-                    }
-                    install_primary.zeroize();
-                    install_primary_len = 0;
-                } else {
-                    write_u32(shm, 4, 0); // mode=0 unlock
-                    write_u32(shm, 8, pass_len as u32);
-                    write_u32(shm, 12, 0);
-                    shm[16..16 + pass_len].copy_from_slice(&pass_buf[..pass_len]);
-                }
-                compiler_fence(Ordering::SeqCst);
-                pass_buf.zeroize();
-                pass_len = 0;
-                verifying = true;
-                prompt_status = PromptStatus::Verifying;
-                draw_prompt_box(&mut fb, meta, install_stage, 0, sc, prompt_status);
-
-                // SAFETY: Slot 3 holds badged EP_KASHFS Send cap (BADGE_UI_TO_KASHFS).
-                unsafe {
-                    sel4_send(EP_KASHFS, message_info_new(OP_UNLOCK_VOLUME as usize, 0, 0, 1), 1, 0, 0, 0);
-                }
-            }
-        } else if let Some(ch) = decode_scancode_set1(sc, shift_down) {
-            key_events += 1;
-            if pass_len < 64 {
-                pass_buf[pass_len] = ch;
-                pass_len += 1;
-            }
-            let t_k0 = unsafe { core::arch::x86_64::_rdtsc() };
-            prompt_status = PromptStatus::Waiting;
-            draw_prompt_box(&mut fb, meta, install_stage, pass_len, sc, prompt_status);
-            let t_k1 = unsafe { core::arch::x86_64::_rdtsc() };
-            let k_us = if tsc_mhz > 0 { (t_k1.saturating_sub(t_k0)) / (tsc_mhz as u64) } else { 0 };
-            println!("[ui-pd] key scancode=0x{:02x} len={} (char not logged)", sc, pass_len);
-            println!("[bench] input_latency_us={}", k_us);
         }
     }
 }

@@ -8,7 +8,6 @@ use crate::color::*;
 use crate::geom::*;
 use crate::icons::*;
 use crate::mathf::*;
-use crate::shell::menubar::civil;
 use crate::shell::style::*;
 use crate::text::*;
 use crate::theme::*;
@@ -163,7 +162,7 @@ impl NotificationCenter {
             let card = Rect::new(view.x, y + (1.0 - ent) * 16.0, cw, CAL_H);
             if card.bottom() > view.y && card.y < view.bottom() {
                 cx.cv.fill_rrect(card, 20.0, tile.fade(a));
-                let (yr, mo, day, wd, _, _) = civil(now, 330);
+                let (yr, mo, day, wd, _, _) = cx.sys.clock.local_civil_at(now);
                 let first = ((wd + 7 - ((day - 1) % 7)) % 7) as i32;
                 let dim = days_in_month(yr, mo) as i32;
                 cx.text(card.x + 18.0, card.y + 30.0, MONTHS[(mo - 1) as usize], 16.0, Weight::Bold, Color::hex(0xFF453A).fade(a));

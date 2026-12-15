@@ -1,0 +1,19 @@
+[fuzz_kashfs_header] Loaded 2 seeds. Timed run 610s...
+[kashfs_header] Iterations:   500000 | Elapsed:   95.1s / 610s | Execs/sec:    5255.1 | Panics: 0
+[kashfs_header] Iterations:  1000000 | Elapsed:  164.4s / 610s | Execs/sec:    6083.2 | Panics: 0
+[kashfs_header] Iterations:  1500000 | Elapsed:  234.4s / 610s | Execs/sec:    6400.5 | Panics: 0
+[kashfs_header] Iterations:  2000000 | Elapsed:  308.4s / 610s | Execs/sec:    6486.1 | Panics: 0
+[kashfs_header] Iterations:  2500000 | Elapsed:  380.9s / 610s | Execs/sec:    6564.2 | Panics: 0
+[kashfs_header] Iterations:  3000000 | Elapsed:  440.0s / 610s | Execs/sec:    6817.9 | Panics: 0
+[kashfs_header] Iterations:  3500000 | Elapsed:  502.8s / 610s | Execs/sec:    6961.2 | Panics: 0
+[kashfs_header] Iterations:  4000000 | Elapsed:  573.2s / 610s | Execs/sec:    6978.5 | Panics: 0
+[fuzz_kashfs_header] Summary:
+{
+  "target": "kashfs_header",
+  "iterations": 4350000,
+  "elapsed_secs": 614.372,
+  "execs_per_sec": 7080.4,
+  "panics": 0,
+  "errors_handled": 283547,
+  "valid_inputs": 4066453
+}

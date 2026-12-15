@@ -3,9 +3,13 @@ name = "kash-os-uefi"
 version = "0.3.0"
 edition = "2021"
 
+[features]
+default = []
+selftest = ["uefi/logger"]
+
 [dependencies]
 log = "0.4"
-uefi = { version = "0.41", features = ["alloc", "global_allocator", "panic_handler", "logger"] }
+uefi = { version = "0.41", features = ["alloc", "global_allocator", "panic_handler"] }
 kash-policy = { path = "../kash-os-v0.3/kash-os/crates/kash-policy" }
 kash-lock = { path = "../kash-os-v0.3/kash-os/crates/kash-lock" }
 kash-abi = { path = "../kash-os-v0.3/kash-os/crates/kash-abi" }

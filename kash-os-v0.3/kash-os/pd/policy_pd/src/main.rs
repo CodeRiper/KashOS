@@ -15,8 +15,15 @@ use pd_rt::syscall::{
 };
 
 const EP_POLICY: usize = 1;
+const SUDO_MAX_AGE_MS: u64 = 300_000;
 
-static mut RUNTIME_PERMISSIONS: [[u8; 8]; 32] = [[PERM_STATE_DENY as u8; 8]; 32];
+static mut RUNTIME_PERMISSIONS: [[u8; 8]; 128] = [[PERM_STATE_DENY as u8; 8]; 128];
+static mut SUDO_IS_ADMIN: [bool; 64] = [false; 64];
+static mut SUDO_AUTH_OK: [bool; 64] = [false; 64];
+static mut SUDO_AUTH_TS_MS: [u64; 64] = [0; 64];
+
+#[global_allocator]
+static ALLOC: pd_rt::heap::FreeListAllocator = pd_rt::heap::FreeListAllocator::new();
 
 #[panic_handler]
 fn panic(info: &PanicInfo<'_>) -> ! {
@@ -88,9 +95,10 @@ pub extern "C" fn _start() -> ! {
                 let total = engine.audit().total() as usize;
                 (message_info_new(RES_OK as usize, 0, 0, 1), total, 0, 0, 0)
             } else if label == OP_POLICY_SET_PERM {
-                let app_idx = (mr0).min(31);
+                let app_idx = (mr0).min(127);
                 let perm_idx = (mr1).min(7);
                 let grant = (mr2 as u8).min(2);
+                // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
                 unsafe {
                     RUNTIME_PERMISSIONS[app_idx][perm_idx] = grant;
                 }
@@ -102,8 +110,9 @@ pub extern "C" fn _start() -> ! {
                 println!("[policy-pd] permission set: app={} perm={} grant={}", app_idx, perm_idx, grant_str);
                 (message_info_new(RES_OK as usize, 0, 0, 1), 0, 0, 0, 0)
             } else if label == OP_POLICY_CHECK_PERM {
-                let app_idx = (mr0).min(31);
+                let app_idx = (mr0).min(127);
                 let perm_idx = (mr1).min(7);
+                // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
                 let grant = unsafe { RUNTIME_PERMISSIONS[app_idx][perm_idx] } as usize;
                 let state_str = match grant {
                     PERM_STATE_ALLOW => "ALLOW",
@@ -112,6 +121,40 @@ pub extern "C" fn _start() -> ! {
                 };
                 println!("[policy-pd] permission check: app={} perm={} -> {}", app_idx, perm_idx, state_str);
                 (message_info_new(RES_OK as usize, 0, 0, 1), grant, 0, 0, 0)
+            } else if label == OP_POLICY_SUDO_AUTH {
+                let uid = mr0.min(63);
+                let is_admin = mr1 != 0;
+                let auth_ok = mr2 != 0;
+                // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
+                unsafe {
+                    SUDO_IS_ADMIN[uid] = is_admin;
+                    if is_admin && auth_ok {
+                        SUDO_AUTH_OK[uid] = true;
+                        SUDO_AUTH_TS_MS[uid] = now_ms;
+                    } else {
+                        SUDO_AUTH_OK[uid] = false;
+                    }
+                }
+                if is_admin && auth_ok {
+                    println!("[policy-pd] sudo auth granted uid={} ttl_ms={}", uid, SUDO_MAX_AGE_MS);
+                    encode_response(Response::Ok)
+                } else {
+                    println!("[policy-pd] sudo auth DENIED uid={} admin={} ok={}", uid, is_admin, auth_ok);
+                    encode_response(Response::Denied(DenyCode::NotPermitted))
+                }
+            } else if label == OP_POLICY_SUDO_CHECK {
+                let uid = mr0.min(63);
+                // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
+                let (is_admin, auth_ok, last_ms) = unsafe {
+                    (SUDO_IS_ADMIN[uid], SUDO_AUTH_OK[uid], SUDO_AUTH_TS_MS[uid])
+                };
+                let age_ms = now_ms.saturating_sub(last_ms);
+                let valid = is_admin && auth_ok && age_ms <= SUDO_MAX_AGE_MS;
+                if valid {
+                    (message_info_new(RES_OK as usize, 0, 0, 2), 1, age_ms as usize, 0, 0)
+                } else {
+                    encode_response(Response::Denied(DenyCode::NotPermitted))
+                }
             } else {
                 let requester = if actor_word == ACTOR_TRUSTED_UI {
                     Some(Requester::TrustedUi)

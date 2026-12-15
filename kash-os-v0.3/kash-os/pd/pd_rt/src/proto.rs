@@ -25,9 +25,12 @@ pub const OP_RECV_TRANSFER: u32 = 0x0104;
 pub const OP_KFS_SCAN_RAW: u32 = 0x0105;
 pub const OP_LOG_READ: u32 = 0x0106;
 pub const OP_BLOCK_READ: u32 = 0x0107;
+pub const OP_KFS_USER_SELFTEST: u32 = 0x0108;
 pub const OP_POLICY_BOOT_CELLS: u32 = 0x0200;
 pub const OP_POLICY_SET_PERM: u32 = 0x0210;
 pub const OP_POLICY_CHECK_PERM: u32 = 0x0211;
+pub const OP_POLICY_SUDO_AUTH: u32 = 0x0212;
+pub const OP_POLICY_SUDO_CHECK: u32 = 0x0213;
 
 pub const PERM_ID_NETWORK: usize = 0;
 pub const PERM_ID_CAMERA: usize = 1;
@@ -80,6 +83,9 @@ pub const BLK_OP_INFO: u32 = 5;
 pub const BLK_OP_PING: u32 = 6;
 pub const BLK_OP_TEST_FAULT: u32 = 7;
 pub const BLK_OP_STATS: u32 = 8;
+pub const BLK_OP_TEST_JOURNAL: u32 = 9;
+pub const BLK_OP_TRIM: u32 = 10;
+pub const BLK_OP_SANITIZE: u32 = 11;
 
 pub const BLK_STATUS_OK: u32 = 0;
 pub const BLK_STATUS_ERR_IO: u32 = 1;
@@ -111,6 +117,7 @@ pub const NET_STATUS_NO_RX: u32 = 1;
 pub const NET_STATUS_DENIED: u32 = 2;
 pub const NET_STATUS_NO_NIC: u32 = 3;
 pub const NET_STATUS_ERR_IO: u32 = 4;
+pub const NET_STATUS_UNCONFIGURED: u32 = 5;
 
 // ---------------------------------------------------------------------------
 // P2 Unified Connected Boot Protocol (input-pd -> ui-pd -> kashfs-pd / installer-pd)
@@ -138,12 +145,58 @@ pub const UI_CMD_INSTALL_DONE: usize = 4; // mr1 = ok (1/0)
 pub const OP_UNLOCK_VOLUME: u32 = 0x0110;
 pub const OP_QUERY_BOOT_STATE: u32 = 0x0111;
 pub const OP_PANIC_LOCK: u32 = 0x0112;
+pub const OP_SCRUB_SLOTS: u32 = 0x0113;
+pub const UI_CMD_SLOTS_SCRUBBED: usize = 14;
 
 /// Persistent unlock throttle sector inside GPT unused alignment gap (LBA 34..2047).
 pub const THROTTLE_LBA: u64 = 2040;
 pub const KASHFS_PART_START_LBA: u64 = 262144;
 
 /// Pack boot telemetry word into `ui-pd` / `kashfs-pd` startup registers (`arg_rcx` / `arg_rsi`).
+pub const fn ui_heap_pages(ram_mib: usize) -> (usize, usize) {
+    if ram_mib <= 128 {
+        (0, 768) // 3.0 MiB 4K pages (2x scale + 16-bit backbuffer + window layers)
+    } else if ram_mib <= 256 {
+        (6, 0) // 12 MiB 2M pages
+    } else if ram_mib <= 512 {
+        (20, 0) // 40 MiB 2M pages
+    } else {
+        (28, 0) // 56 MiB 2M pages (supports up to 2560x1600 scaling)
+    }
+}
+
+pub const fn ui_heap_bytes_for_mib(ram_mib: usize) -> usize {
+    let (p2m, p4k) = ui_heap_pages(ram_mib);
+    p2m * 2 * 1024 * 1024 + p4k * 4096
+}
+
+pub const fn ui_heap_pages_for(ram_mib: usize, fb_w: usize, fb_h: usize) -> (usize, usize) {
+    let (base_2m, base_4k) = ui_heap_pages(ram_mib);
+    let ram_eff = if ram_mib > 0 { ram_mib } else { 1024 };
+    if ram_eff >= 384 {
+        let px = fb_w.saturating_mul(fb_h);
+        if px >= 3_000_000 {
+            return (if base_2m > 72 { base_2m } else { 72 }, 0);
+        } else if px >= 1_800_000 {
+            return (if base_2m > 44 { base_2m } else { 44 }, 0);
+        }
+    }
+    (base_2m, base_4k)
+}
+
+pub const fn ui_heap_bytes_for(ram_mib: usize, fb_w: usize, fb_h: usize) -> usize {
+    let (p2m, p4k) = ui_heap_pages_for(ram_mib, fb_w, fb_h);
+    p2m * 2 * 1024 * 1024 + p4k * 4096
+}
+
+pub const fn kashfs_heap_pages(ram_mib: usize) -> (usize, usize) {
+    if ram_mib <= 96 {
+        (0, 384) // 1.5 MiB 4K pages
+    } else {
+        (1, 0) // 2.0 MiB 2M page
+    }
+}
+
 pub const fn pack_boot_info_word(
     ram_mib: usize,
     tsc_mhz: usize,
@@ -194,6 +247,9 @@ pub const GW_OP_CELL_HTTP_GET: usize = 5;
 pub const GW_OP_NET_MAC_TEST: usize = 6;
 pub const GW_OP_KS_PREPARE: usize = 7;
 pub const GW_OP_TRY_TX_AFTER_KS: usize = 8;
+pub const GW_OP_SET_PEER_CFG: usize = 9;
+pub const GW_OP_GET_PEER_STATUS: usize = 10;
+pub const GW_PEER_CFG_MAGIC: u32 = 0x5047_574B; // "KWGP" LE
 
 pub const CMD_CELL_DNS: usize = 20;
 pub const CMD_CELL_HTTP_GET: usize = 21;
@@ -232,6 +288,247 @@ pub const OP_KFS_DISP_WIPE: u32 = 0x0047;
 pub const INPUT_LBL_KEY: usize = 1;
 pub const INPUT_LBL_MOUSE_BYTE: usize = 2;
 pub const INPUT_LBL_MOUSE_CFG: usize = 3;
+pub const INPUT_LBL_USB_KEY: usize = 4;
+pub const INPUT_LBL_USB_REL: usize = 5;
+pub const INPUT_LBL_USB_ABS: usize = 6;
+pub const INPUT_LBL_MOUSE_BATCH: usize = 7;
+pub const INPUT_LBL_RING_WAKE: usize = 14;
+
+pub const INPUT_RING_VADDR: usize = 0x3502_0000;
+pub const INPUT_RING_MAGIC: u32 = 0x494E_5052; // "INPR"
+pub const PS2_RING_CAP: usize = 128;
+pub const USB_RING_CAP: usize = 120;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct InputRingSlot {
+    pub w0: u64,
+    pub w1: u64,
+}
+
+#[repr(C)]
+pub struct SharedInputPage {
+    pub magic: core::sync::atomic::AtomicU32,
+    pub ps2_head: core::sync::atomic::AtomicU32,
+    pub ps2_tail: core::sync::atomic::AtomicU32,
+    pub ps2_cfg_wheel: core::sync::atomic::AtomicU32,
+    pub usb_head: core::sync::atomic::AtomicU32,
+    pub usb_tail: core::sync::atomic::AtomicU32,
+    pub _pad: [u32; 6],
+    pub ps2_slots: [InputRingSlot; PS2_RING_CAP],
+    pub usb_slots: [InputRingSlot; USB_RING_CAP],
+}
+
+impl SharedInputPage {
+    /// Push a PS/2 event from `input-pd` into the lock-free ring.
+    pub fn push_ps2(&self, w0: u64, w1: u64) -> bool {
+        use core::sync::atomic::Ordering;
+        let tail = self.ps2_tail.load(Ordering::Relaxed);
+        let head = self.ps2_head.load(Ordering::Acquire);
+        if tail.wrapping_sub(head) >= PS2_RING_CAP as u32 {
+            return false;
+        }
+        let idx = (tail as usize) % PS2_RING_CAP;
+        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+        unsafe {
+            let ptr = self.ps2_slots.as_ptr().add(idx) as *mut InputRingSlot;
+            ptr.write_volatile(InputRingSlot { w0, w1 });
+        }
+        self.ps2_tail.store(tail.wrapping_add(1), Ordering::Release);
+        true
+    }
+
+    /// Pop a PS/2 event in `ui-pd`.
+    pub fn pop_ps2(&self) -> Option<(u64, u64)> {
+        use core::sync::atomic::Ordering;
+        let head = self.ps2_head.load(Ordering::Relaxed);
+        let tail = self.ps2_tail.load(Ordering::Acquire);
+        if head == tail {
+            return None;
+        }
+        let idx = (head as usize) % PS2_RING_CAP;
+        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+        let slot = unsafe {
+            let ptr = self.ps2_slots.as_ptr().add(idx);
+            ptr.read_volatile()
+        };
+        self.ps2_head.store(head.wrapping_add(1), Ordering::Release);
+        Some((slot.w0, slot.w1))
+    }
+
+    /// Push a USB HID event from `usb-pd` into the lock-free ring.
+    pub fn push_usb(&self, w0: u64, w1: u64) -> bool {
+        use core::sync::atomic::Ordering;
+        let tail = self.usb_tail.load(Ordering::Relaxed);
+        let head = self.usb_head.load(Ordering::Acquire);
+        if tail.wrapping_sub(head) >= USB_RING_CAP as u32 {
+            return false;
+        }
+        let idx = (tail as usize) % USB_RING_CAP;
+        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+        unsafe {
+            let ptr = self.usb_slots.as_ptr().add(idx) as *mut InputRingSlot;
+            ptr.write_volatile(InputRingSlot { w0, w1 });
+        }
+        self.usb_tail.store(tail.wrapping_add(1), Ordering::Release);
+        true
+    }
+
+    /// Pop a USB HID event in `ui-pd`.
+    pub fn pop_usb(&self) -> Option<(u64, u64)> {
+        use core::sync::atomic::Ordering;
+        let head = self.usb_head.load(Ordering::Relaxed);
+        let tail = self.usb_tail.load(Ordering::Acquire);
+        if head == tail {
+            return None;
+        }
+        let idx = (head as usize) % USB_RING_CAP;
+        // SAFETY: Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation.
+        let slot = unsafe {
+            let ptr = self.usb_slots.as_ptr().add(idx);
+            ptr.read_volatile()
+        };
+        self.usb_head.store(head.wrapping_add(1), Ordering::Release);
+        Some((slot.w0, slot.w1))
+    }
+}
+
+pub const UI_CMD_USB_HID_INFO: usize = 13;
+pub const TELEMETRY_VADDR: usize = 0x3501_0000;
+pub const TELEMETRY_MAGIC: u32 = 0x4B54_454C; // "KTEL"
+
+pub const TEL_HW_IOMMU: u32 = 1 << 0;
+pub const TEL_HW_TPM: u32 = 1 << 1;
+pub const TEL_HW_VTX: u32 = 1 << 2;
+pub const TEL_HW_SVM: u32 = 1 << 3;
+pub const TEL_HW_AESNI: u32 = 1 << 4;
+pub const TEL_HW_RDRAND: u32 = 1 << 5;
+pub const TEL_HW_APIC: u32 = 1 << 6;
+pub const TEL_HW_SECBOOT: u32 = 1 << 7;
+pub const TEL_HW_AUDIO: u32 = 1 << 8;
+pub const TEL_HW_BT: u32 = 1 << 9;
+pub const TEL_HW_WIFI: u32 = 1 << 10;
+pub const TEL_HW_AHCI: u32 = 1 << 11;
+pub const TEL_HW_E1000: u32 = 1 << 12;
+pub const TEL_HW_XHCI: u32 = 1 << 13;
+pub const TEL_HW_PS2_KBD: u32 = 1 << 14;
+pub const TEL_HW_PS2_MOUSE: u32 = 1 << 15;
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LivePdEntry {
+    pub pid: u16,
+    pub tier: u8,
+    pub alive: u8,
+    pub caps: u16,
+    pub _pad: u16,
+    pub mem_kib: u32,
+    pub name: [u8; 20],
+}
+
+impl LivePdEntry {
+    pub const fn empty() -> Self {
+        Self {
+            pid: 0,
+            tier: 0,
+            alive: 0,
+            caps: 0,
+            _pad: 0,
+            mem_kib: 0,
+            name: [0; 20],
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub struct LiveTelemetry {
+    pub magic: u32,
+    pub seq: u32,
+    pub ram_total_kib: u32,
+    pub ram_used_kib: u32,
+    pub ram_free_kib: u32,
+    pub fb_w: u16,
+    pub fb_h: u16,
+    pub fb_bpp: u8,
+    pub cpu_cores: u8,
+    pub selftest_passed: u8,
+    pub selftest_total: u8,
+    pub hw_flags: u32,
+    pub battery_pct: i16,
+    pub charging: u8,
+    pub disk_present: u8,
+    pub nic_present: u8,
+    pub nic_link_up: u8,
+    pub gw_connected: u8,
+    pub gw_hops: u8,
+    pub disk_sectors: u64,
+    pub kashfs_part_sectors: u64,
+    pub kashfs_used_bytes: u64,
+    pub nic_mac: [u8; 6],
+    pub net_ip: [u8; 4],
+    pub kashfs_slots_active: u8,
+    pub kashfs_slots_total: u8,
+    pub tx_pkts: u64,
+    pub rx_pkts: u64,
+    pub tx_bytes: u64,
+    pub rx_bytes: u64,
+    pub boot_fp: [u64; 3],
+    pub cpu_vendor: [u8; 16],
+    pub cpu_model: [u8; 48],
+    pub disk_model: [u8; 40],
+    pub nic_name: [u8; 32],
+    pub usb_hid_name: [u8; 48],
+    pub pd_count: u8,
+    pub _pad_pd: [u8; 7],
+    pub pds: [LivePdEntry; 24],
+}
+
+impl LiveTelemetry {
+    pub const fn empty() -> Self {
+        Self {
+            magic: 0,
+            seq: 0,
+            ram_total_kib: 0,
+            ram_used_kib: 0,
+            ram_free_kib: 0,
+            fb_w: 0,
+            fb_h: 0,
+            fb_bpp: 0,
+            cpu_cores: 1,
+            selftest_passed: 0,
+            selftest_total: 0,
+            hw_flags: 0,
+            battery_pct: -1,
+            charging: 0,
+            disk_present: 0,
+            nic_present: 0,
+            nic_link_up: 0,
+            gw_connected: 0,
+            gw_hops: 0,
+            disk_sectors: 0,
+            kashfs_part_sectors: 0,
+            kashfs_used_bytes: 0,
+            nic_mac: [0; 6],
+            net_ip: [0; 4],
+            kashfs_slots_active: 1,
+            kashfs_slots_total: 8,
+            tx_pkts: 0,
+            rx_pkts: 0,
+            tx_bytes: 0,
+            rx_bytes: 0,
+            boot_fp: [0; 3],
+            cpu_vendor: [0; 16],
+            cpu_model: [0; 48],
+            disk_model: [0; 40],
+            nic_name: [0; 32],
+            usb_hid_name: [0; 48],
+            pd_count: 0,
+            _pad_pd: [0; 7],
+            pds: [LivePdEntry::empty(); 24],
+        }
+    }
+}
 
 pub const UI_CMD_SHOW_DESKTOP: usize = 8;
 pub const UI_CMD_DLIST_SUBMIT: usize = 9;
@@ -252,6 +549,7 @@ pub const DLIST_OP_TEXT: u32 = 3;
 
 pub const BADGE_ROOT_TO_UI: usize = 6;
 pub const UI_CMD_SET_HW_STATUS: usize = 10;
+pub const UI_CMD_SET_TIME: usize = 12;
 
 pub const CMD_PROBE_NX: usize = 40;
 pub const CMD_PROBE_GUARD: usize = 41;
@@ -313,7 +611,89 @@ pub const LINUX_APP_HELLO: usize = 1;
 pub const LINUX_APP_COREUTILS: usize = 2;
 pub const LINUX_APP_NET: usize = 3;
 pub const LINUX_APP_GUI: usize = 4;
+pub const LINUX_APP_BUSYBOX: usize = 5;
+pub const CMD_ALLOC_HARDEN_TEST: usize = 60;
 
 pub const OP_KFS_LIST: u32 = 0x38;
 pub const OP_KFS_DELETE: u32 = 0x39;
+
+// ---------------------------------------------------------------------------
+// R13-3 Strict iOS-Style App Cell Sandbox (.kapp, Surface Frames, Live CNode)
+// ---------------------------------------------------------------------------
+
+pub const BADGE_APP_NOTES: usize = 15;
+pub const BADGE_APP_CALCULATOR: usize = 16;
+pub const BADGE_APP_PHOTOS: usize = 17;
+pub const BADGE_APP_MONITOR: usize = 18;
+pub const BADGE_APP_ABOUT: usize = 19;
+pub const BADGE_APP_HOSTILE: usize = 99;
+
+pub const OP_TRANSFER_PICKER: u32 = 0x3A;
+
+pub const SLOT_APP_SURF: usize = 6;
+pub const SLOT_APP_REFMON: usize = 1;
+
+pub const SUP_CMD_LAUNCH_APP: usize = 100;
+pub const SUP_CMD_CLOSE_APP: usize = 101;
+pub const SUP_CMD_GRANT_NET_CAP: usize = 102;
+pub const SUP_CMD_SET_DEV_MODE: usize = 103;
+pub const SUP_CMD_RUN_CAPGRAPH: usize = 104;
+
+pub const UI_CMD_APP_SURFACE_DIRTY: usize = 20;
+pub const UI_CMD_APP_REQ_PERM: usize = 21;
+pub const UI_CMD_APP_CLIP_COPY: usize = 22;
+pub const UI_CMD_APP_CLIP_PASTE_REQ: usize = 23;
+pub const UI_CMD_APP_SHARE_SHEET: usize = 24;
+pub const UI_CMD_APP_LAUNCHED: usize = 25;
+pub const UI_CMD_APP_CLOSED: usize = 26;
+pub const UI_CMD_APP_LAUNCH_DENIED: usize = 27;
+pub const UI_CMD_APP_CLIP_GRANTED: usize = 28;
+
+// ---------------------------------------------------------------------------
+// R13-4 USB Airlock, Hardware Gate, RAM-Only Caches & Timed Encrypted Log
+// ---------------------------------------------------------------------------
+
+pub const USB_CMD_SET_SESSION: usize = 0x0502;
+pub const USB_CMD_AIRLOCK_APPROVE: usize = 0x0503;
+pub const USB_CMD_GET_SCRATCH_INFO: usize = 0x0504;
+pub const USB_CMD_REVOKE_ALL: usize = 0x0505;
+pub const USB_CMD_TICK_SEC: usize = 0x0506;
+pub const USB_CMD_HUB_APPROVE: usize = 0x0507;
+
+pub const USB_SESSION_BFU: usize = 0;
+pub const USB_SESSION_UNLOCKED: usize = 1;
+pub const USB_SESSION_LOCKED: usize = 2;
+
+pub const HW_GATE_CAMERA: usize = 0;
+pub const HW_GATE_MIC: usize = 1;
+pub const HW_GATE_BT: usize = 2;
+pub const HW_GATE_WIFI: usize = 3;
+pub const HW_GATE_NFC: usize = 4;
+pub const HW_GATE_USB: usize = 5;
+pub const HW_GATE_NET: usize = 6;
+
+pub const TIMED_LOG_OFF: usize = 0;
+pub const TIMED_LOG_5H: usize = 1;
+pub const TIMED_LOG_RAM: usize = 2;
+
+pub const SUP_CMD_HW_GATE: usize = 105;
+pub const SUP_CMD_LOCKDOWN: usize = 106;
+pub const SUP_CMD_TIMED_LOG: usize = 107;
+pub const SUP_CMD_USB_SESSION: usize = 108;
+pub const SUP_CMD_USB_APPROVE: usize = 109;
+pub const SUP_CMD_USB_SCRATCH_QUERY: usize = 110;
+pub const SUP_CMD_LINK_FLAP: usize = 111;
+pub const SUP_CMD_HUB_APPROVE: usize = 112;
+
+pub const UI_CMD_TICK_SECS: usize = 29;
+pub const UI_CMD_USB_AIRLOCK_STATE: usize = 30;
+pub const UI_CMD_HW_GATE_STATE: usize = 31;
+pub const UI_CMD_LOCK_NOW: usize = 32;
+
+pub const GW_OP_LINK_FLAP: usize = 11;
+pub const GW_OP_GET_LAST_MAC: usize = 12;
+
+pub const OP_TIMED_LOG_CTL: u32 = 0x0114;
+
+
 

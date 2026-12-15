@@ -1,19 +1,19 @@
 =================================================================
   KASHOS PART B: HYBRID ISO & USB IMAGE AUDIT REPORT
-  Generated: 2026-11-19T04:35:37.703034+00:00
+  Generated: 2026-12-15T06:56:58.346290+00:00
   Status: PASS
 =================================================================
 
 Deliverable Artifacts:
-  dist/kashos.iso SHA-256: 784c5bde28e323b574e41d0e49321a22ef2e8d7831b54426b1cdefc022fcb5b2 (73449472 bytes)
-  dist/kashos.img SHA-256: 19a36b37c0a11b161a50c9d330be5e58fad747111aed1841751e72a05f38b2fc (167772160 bytes)
+  dist/kashos.iso SHA-256: d3bf43b326b8e5bb4e3b9e57440300f6793a9416a28dbb20be674d7c27061c23 (73449472 bytes)
+  dist/kashos.img SHA-256: 6ab68e927234dbdbcd5b5c1de80ac40fe85cac20c4ef4e89761d5d1bce644930 (167772160 bytes)
 
 Test Assertions & Results:
-PASS: B1: UEFI DVD-ROM boot from dist/kashos.iso (-cdrom) reached event dispatch (evidence/iso/uefi_cdrom_serial.log)
-PASS: B1: Desktop screendump captured, frame SHA-256: 533940c4f4d31323c7ead66ac1aeb85e00f47858b381661532f66d166da52c72
-PASS: B2: UEFI USB disk boot from dist/kashos.img reached event dispatch (evidence/iso/uefi_usb_serial.log)
-PASS: B3: 256 MiB low-RAM profile booted to event dispatch (evidence/iso/iso_256m_serial.log)
-PASS: B3: 4096 MiB high-RAM profile booted to event dispatch (evidence/iso/iso_4096m_serial.log)
+PASS: B1: UEFI DVD-ROM release boot dist/kashos.iso (0 userspace log bytes + live UI frame) (evidence/iso/uefi_cdrom_serial.log)
+PASS: B1: Release screendump captured, frame SHA-256: 8c2428c05dfe99290dfacb53cdfed6fbbec3eafb1a05af1d3adf29625e519dcf
+PASS: B2: UEFI USB disk release boot dist/kashos.img (0 userspace log bytes + live UI frame) (evidence/iso/uefi_usb_serial.log)
+PASS: B3: 256 MiB low-RAM selftest profile booted to event dispatch (evidence/iso/iso_256m_serial.log)
+PASS: B3: 4096 MiB high-RAM selftest profile booted to event dispatch (evidence/iso/iso_4096m_serial.log)
 PASS: B4: SeaBIOS legacy BIOS booted through Milestone M11 (evidence/iso/bios_serial.log)
 
 Total checks: 5

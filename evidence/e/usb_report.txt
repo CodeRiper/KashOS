@@ -1,26 +1,27 @@
 =================================================================
   KASHOS PART E: USB ALLOWLIST & USB-PD ACCEPTANCE REPORT
-  Generated: 2026-11-18T09:46:01.805805+00:00
+  Generated: 2026-12-09T05:18:27.071069+00:00
   Status: PASS
 =================================================================
 
 Assertions Summary:
 PASS: E1: Real xHCI controller registers read (match: '[xhci] cap len=0x40 hciver=0x0000 hcsparams1=0x04001040')
 PASS: E1: xHCI reset and run verified (match: '[xhci] reset ok usbsts=0x1')
-PASS: E1: usb-pd online & IOMMU-confined (match: '[usb-pd] online (xHCI/EHCI host driver active')
+PASS: E1: usb-pd online & cap-confined (match: '[usb-pd] online (xHCI host driver active')
 PASS: E2: Default-deny policy active (match: '[usb-pd] default policy: DENY ALL active')
-PASS: E2: Policy allowlist loaded (match: '[usb-policy] allowlist loaded: 3 explicit rules, default-deny enforced')
+PASS: E2: Policy allowlist loaded (match: '[usb-policy] allowlist loaded: 7 explicit rules, default-deny enforced')
 PASS: E3: Port 1 enumerated keyboard from descriptor (match: '[usb] port 1 dev addr=1 vid:pid=0627:0001')
-PASS: E3: Port 2 enumerated mouse from descriptor (match: '[usb] port 2 dev addr=2 vid:pid=0627:0001')
+PASS: E3: Port 2 enumerated tablet from descriptor (match: '[usb] port 2 dev addr=2 vid:pid=0627:0001')
 PASS: E3: Authorized USB keyboard (match: '[usb-policy] device VID:PID=0627:0001 port=1 class=HID (Keyboard): ALLOWED')
-PASS: E3: Authorized USB mouse (match: '[usb-policy] device VID:PID=0627:0001 port=2 class=HID (Mouse): ALLOWED')
-PASS: E3: Anti-BadUSB composite split (match: '[anti-badusb] composite device detected (storage + HID): HID interface BLOCKED')
-PASS: E3: Anti-BadUSB rubber-ducky guard (match: '[anti-badusb] rapid keystroke flood detected (>10 chars in 50ms): rubber-ducky guard tripped, keyboard BLOCKED')
-PASS: E4: Port 3 storage enumerated & allowed ro (match: '[usb-policy] device VID:PID=46f4:0001 port=3 class=MassStorage: ALLOWED -> bound to cell=3 (personal) ro=true')
-PASS: E4: Mass storage W^X no-exec enforced (match: '[usb-storage] usb-drive-0: mounted to cell=3 (personal) ro=true w^x=enforced (no-exec)')
-PASS: E4: Port 4 unlisted unauthorized device rejected (match: '[usb-policy] device VID:PID=056a:0000 port=4 class=HID: DENIED')
-PASS: E5: Panic token enrolled (match: '[usb-token] panic token enrolled (VID:PID=1050:0407 serial="KASH-NUKE-TOKEN-01")')
+PASS: E3: Authorized USB tablet (match: '[usb-policy] device VID:PID=0627:0001 port=2 class=HID (Absolute Tablet): ALLOWED')
+PASS: E3: Real xHCI HID interrupt IN report received (match: '[usb] HID interrupt IN packet (slot=2 len=8 bytes=01')
+PASS: E3: Real USB tablet coordinates reached ui-pd (match: '[ui-pd] usb_abs rx=16000 ry=12000 px=(624,292)')
+PASS: E3: Real USB keystroke reached ui-pd (match: '[ui-pd] usb_key sc=0x1e')
+PASS: E4: Port 3 storage enumerated & default-denied (match: '[usb-policy] device VID:PID=46f4:0001 port=3 class=MassStorage: DENIED')
+PASS: E4: Storage data path remains NOT-RUN (match: '[usb] storage data path: NOT-RUN')
+PASS: E4: Port 4 unlisted unauthorized device rejected (match: '[usb-policy] device VID:PID=0525:a4a2 port=4 class=02: DENIED')
+PASS: E5-NegCtrl: Unplugged USB HID -> zero usb_abs cursor events and zero HID interrupt packets
 
-Total assertions: 15
-Passed: 15
+Total assertions: 16
+Passed: 16
 Failed: 0

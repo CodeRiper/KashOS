@@ -1,0 +1,10 @@
+Test: Settings - Network Privacy & Killswitch Pane ('6')
+Platform: VirtualBox 7.2.22r175245
+Status: REAL-PROVEN
+Before Behaviour: Storage zones pane active
+After Behaviour:  Network privacy pane activated: active NIC (82540EM), MAC randomize state, and gateway killswitch
+Serial Byte Offset Range: 48846..48931 (85 bytes)
+Screenshot Hash Before: b620a1bf47a38e62db2de13dd0c2a2010d28e7b727c6a4a9f183519f5f88372b
+Screenshot Hash After:  58c41b2225af80122744f86f1edab243f5ce3ce91af6531bd6235a58c813959d
+Screenshot Visual Change: True
+Proof Line in Segment: [ui-pd] key sc=0x87

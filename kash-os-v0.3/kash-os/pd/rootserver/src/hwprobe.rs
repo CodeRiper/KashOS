@@ -115,6 +115,7 @@ pub fn live_cpuid(leaf: u32, subleaf: u32) -> (u32, u32, u32, u32) {
     let ebx: u32;
     let ecx: u32;
     let edx: u32;
+    // SAFETY: Unprivileged CPUID instruction saving/restoring rbx.
     unsafe {
         core::arch::asm!(
             "push rbx",
@@ -208,6 +209,7 @@ pub fn probe_live_cpu() -> CpuProbe {
 pub fn live_rdtsc() -> u64 {
     let lo: u32;
     let hi: u32;
+    // SAFETY: Unprivileged x86_64 RDTSC timestamp counter read.
     unsafe {
         core::arch::asm!(
             "rdtsc",
@@ -224,6 +226,7 @@ fn try_rdrand64() -> Option<u64> {
     let mut val: u64 = 0;
     let mut ok: u8 = 0;
     for _ in 0..16 {
+        // SAFETY: RDRAND instruction guarded by live CPUID leaf 1 feature check.
         unsafe {
             core::arch::asm!(
                 "rdrand {val}",
@@ -254,6 +257,7 @@ pub fn collect_hw_entropy(domain_tag: &[u8], mix_val: u64) -> ([u8; 32], &'stati
         // Serialize and force instruction + memory timing jitter
         let (_, b, c, d) = live_cpuid(0, 0);
         let mut stack_var = round.wrapping_mul(0x9E37_79B9);
+        // SAFETY: Unprivileged x86_64 RDTSC timestamp counter read.
         unsafe {
             core::ptr::write_volatile(&mut stack_var, stack_var ^ b ^ c ^ d);
             core::arch::asm!("mfence", options(nostack));
@@ -278,4 +282,53 @@ pub fn collect_hw_entropy(domain_tag: &[u8], mix_val: u64) -> ([u8; 32], &'stati
         "rdtsc+jitter"
     };
     (h.finalize(), source)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identify_cpu_model_recognizes_intel_generations() {
+        assert_eq!(identify_cpu_model(b"GenuineIntel", 6, 0x3C), "Haswell");
+        assert_eq!(identify_cpu_model(b"GenuineIntel", 6, 0x5E), "Skylake");
+        assert_eq!(identify_cpu_model(b"GenuineIntel", 6, 0xAA), "Intel Core (Generic)");
+        assert_eq!(identify_cpu_model(b"GenuineIntel", 15, 0x02), "Intel (Generic)");
+    }
+
+    #[test]
+    fn identify_cpu_model_recognizes_amd_and_unknown_vendors() {
+        assert_eq!(identify_cpu_model(b"AuthenticAMD", 0x17, 0x01), "Zen / EPYC");
+        assert_eq!(identify_cpu_model(b"AuthenticAMD", 0x19, 0x21), "Zen / EPYC");
+        assert_eq!(identify_cpu_model(b"AuthenticAMD", 0x12, 0x00), "AMD (Generic)");
+        assert_eq!(identify_cpu_model(b"KVMKVMKVM\0\0\0", 6, 0), "Generic x86_64");
+    }
+
+    #[test]
+    fn cpu_probe_default_disables_all_security_features() {
+        let p = CpuProbe::default();
+        assert!(!p.is_64bit);
+        assert!(!p.has_nx);
+        assert!(!p.has_smep);
+        assert!(!p.has_smap);
+        assert!(!p.has_rdrand);
+    }
+
+    #[test]
+    fn probe_live_cpu_reports_64bit_on_x86_64_host() {
+        let cpu = probe_live_cpu();
+        assert!(cpu.is_64bit);
+        assert!(cpu.has_nx);
+        assert_ne!(cpu.model_name, "");
+    }
+
+    #[test]
+    fn collect_hw_entropy_produces_distinct_non_zero_digests() {
+        let (d1, src1) = collect_hw_entropy(b"kash-test-1", 0x1111);
+        let (d2, src2) = collect_hw_entropy(b"kash-test-2", 0x2222);
+        assert_ne!(d1, [0u8; 32]);
+        assert_ne!(d1, d2);
+        assert!(src1 == "rdrand+rdtsc+jitter" || src1 == "rdtsc+jitter");
+        assert_eq!(src1, src2);
+    }
 }

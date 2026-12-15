@@ -1,0 +1,9 @@
+[ui-pd] pane blit spans=4773 px=104759
+[ui-pd] key submit blit spans=4773 px=104759
+[sel4-usage] total=172536 calls=0 sends=2 recvs=172534 reply_recvs=0 replies=0
+[ui-pd] key sc=0x9c
+[ui-pd] key sc=0x3d
+[ui-pd] window opened kind=Terminal rect=(72,70,760,480)
+[ui-pd] window opened kind=Settings rect=(42,50,880,608)
+[ui-pd] pane blit spans=88 px=3363
+[ui-pd] key sc=0xbd

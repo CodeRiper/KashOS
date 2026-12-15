@@ -114,7 +114,10 @@ impl Settings {
         let shown = self.ring.x.clamp(0.0, 100.0);
         let (gname, gcol) = grade(shown);
         let gc = Color::hex(gcol);
-        let (n_ok, n_all) = (cs.iter().filter(|c| c.ok).count(), cs.len());
+        let (n_ok, n_all) = (
+            cs.iter().filter(|c| c.source != CheckSource::ConfigOnly && c.ok).count(),
+            cs.iter().filter(|c| c.source != CheckSource::ConfigOnly).count(),
+        );
         let pidx = cx.sys.sec.preset_index();
 
         // ── hero ──
@@ -197,12 +200,12 @@ impl Settings {
         // ── recommendations ──
         let st = self.rv_begin(f, 2);
         let fails: Vec<usize> = (0..cs.len()).filter(|i| !cs[*i].ok).collect();
-        let fixable: Vec<usize> = fails.iter().copied().filter(|i| matches!(cs[*i].action, Action::Fix(_))).collect();
-        let head = if fails.is_empty() { String::from("Recommendations") } else { format!("Recommendations · {}", fails.len()) };
+        let fixable: Vec<usize> = fails.iter().copied().filter(|i| cs[*i].source != CheckSource::ConfigOnly && matches!(cs[*i].action, Action::Fix(_))).collect();
+        let head = if fails.is_empty() { String::from("Recommendations & Enforcement") } else { format!("Recommendations & Enforcement · {}", fails.len()) };
         cx.heading(f, &head);
-        if fixable.len() > 1 && cx.button("fixall", Rect::new(f.x + f.w - 96.0, f.y - 27.0, 96.0, 24.0), "Fix all", true) {
+        if !fixable.is_empty() && cx.button("fixall", Rect::new(f.x + f.w - 96.0, f.y - 27.0, 96.0, 24.0), "Fix all", true) {
             for i in fixable.iter() { if let Action::Fix(func) = cs[*i].action { func(cx.sys); } }
-            note(cx, 1, format!("Applied {} recommended fixes", fixable.len()));
+            note(cx, 1, format!("Applied {} enforced fixes", fixable.len()));
             cx.cmds.push(Cmd::Toast(format!("Applied {} fixes", fixable.len())));
         }
         if fails.is_empty() {
@@ -212,25 +215,31 @@ impl Settings {
             cx.cv.fill_circle(r.x + 28.0, r.cy(), 15.0, green.fade(0.16));
             draw_icon(cx.cv, Icon::Check, Rect::new(r.x + 20.0, r.cy() - 8.0, 16.0, 16.0), green);
             let lb = cx.th.label(); let l2 = cx.th.label2();
-            cx.text(r.x + 54.0, r.cy() - 2.0, "Everything recommended is on", 13.5, Weight::Medium, lb);
-            cx.text(r.x + 54.0, r.cy() + 13.0, "Your security posture has no open recommendations.", 11.5, Weight::Regular, l2);
+            cx.text(r.x + 54.0, r.cy() - 2.0, "Everything measured and enforced is on", 13.5, Weight::Medium, lb);
+            cx.text(r.x + 54.0, r.cy() + 13.0, "Your measured and enforced posture has no open recommendations.", 11.5, Weight::Regular, l2);
         } else {
             let mut g = cx.group_begin(f, fails.len(), 54.0);
             for (n, i) in fails.iter().enumerate() {
                 let r = cx.group_row(&mut g);
                 let c = &cs[*i];
-                let warn = Color::hex(0xFF9F0A);
+                let is_cfg_only = c.source == CheckSource::ConfigOnly;
+                let warn = if is_cfg_only { Color::hex(0x8E8E93) } else { Color::hex(0xFF9F0A) };
                 cx.cv.fill_circle(r.x + 28.0, r.cy(), 15.0, warn.fade(0.16));
                 draw_icon(cx.cv, Icon::Warn, Rect::new(r.x + 20.0, r.cy() - 8.5, 16.0, 16.0), warn);
-                let lb = cx.th.label(); let l2 = cx.th.label2();
-                cx.text(r.x + 54.0, r.cy() - 2.0, c.title, 13.5, Weight::Medium, lb);
-                let d = cx.fonts.fit(c.detail, 11.5, Weight::Regular, r.w - 54.0 - 112.0);
+                let lb = if is_cfg_only { cx.th.label2() } else { cx.th.label() };
+                let l2 = cx.th.label2();
+                cx.text(r.x + 54.0, r.cy() - 2.0, &format!("{} [{}]", c.title, c.source.tag()), 13.5, Weight::Medium, lb);
+                let d = cx.fonts.fit(c.detail, 11.5, Weight::Regular, r.w - 54.0 - 118.0);
                 cx.text(r.x + 54.0, r.cy() + 13.0, &d, 11.5, Weight::Regular, l2);
-                let br = Rect::new(r.right() - 14.0 - 76.0, r.cy() - 13.0, 76.0, 26.0);
-                match &c.action {
-                    Action::Fix(func) => { if cx.button(&format!("fix{}", n), br, "Fix", true) { func(cx.sys); note(cx, 1, format!("Fixed: {}", c.title)); } }
-                    Action::Review(p) => { if cx.button(&format!("rev{}", n), br, "Review", false) { cx.sys.settings_pane_request = Some(*p); } }
-                    Action::Firmware => { cx.text_in(br, "Firmware", 12.0, Weight::Medium, l2, Align::Right); }
+                let br = Rect::new(r.right() - 14.0 - 96.0, r.cy() - 13.0, 96.0, 26.0);
+                if is_cfg_only {
+                    cx.text_in(br, "Not enforced yet", 11.0, Weight::Regular, Color::hex(0x8E8E93), Align::Right);
+                } else {
+                    match &c.action {
+                        Action::Fix(func) => { if cx.button(&format!("fix{}", n), br, "Fix", true) { func(cx.sys); note(cx, 1, format!("Fixed: {}", c.title)); } }
+                        Action::Review(p) => { if cx.button(&format!("rev{}", n), br, "Review", false) { cx.sys.settings_pane_request = Some(*p); } }
+                        Action::Firmware => { cx.text_in(br, "Hardware", 12.0, Weight::Medium, l2, Align::Right); }
+                    }
                 }
             }
         }
@@ -326,7 +335,7 @@ impl Settings {
         tog(cx, &mut g, "x_wx", "Enforce W^X", "No page is ever writable and executable at once", &mut c.wx);
         tog(cx, &mut g, "x_alloc", "Hardened allocator", "Guard pages, randomised placement and free-list quarantine", &mut c.hardened_alloc);
         tog(cx, &mut g, "x_zero", "Zero memory on free", "Stops data leaking between allocations", &mut c.zero_free);
-        cx.caption(f, "Uses hardware memory tagging when the CPU has it; otherwise the kernel allocator tags pointers in software.");
+        cx.caption(f, "Hardware MTE is Not available / UNSUPPORTED on x86_64; pd_rt enforces unmapped guard pages, per-allocation canaries, and delayed-reuse quarantine instead.");
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 2);
@@ -499,7 +508,15 @@ impl Settings {
         cx.heading(f, "Ports");
         let mut g = cx.group_begin(f, 3, 56.0);
         step(cx, &mut g, "h_usb", "USB and Thunderbolt data", USB_NOTE[c.usb.min(3)], &USB_MODE, &mut c.usb);
-        tog(cx, &mut g, "h_dma", "Block unverified DMA", "IOMMU confines every device to the memory it was given", &mut c.dma_guard);
+        if cx.sys.sec.hw.iommu == Feat::On {
+            tog(cx, &mut g, "h_dma", "Block unverified DMA", "IOMMU confines every device to the memory it was given", &mut c.dma_guard);
+        } else {
+            c.dma_guard = false;
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Block unverified DMA", 13.5, Weight::Regular, cx.th.label2());
+            cx.text(r.x + 14.0, r.cy() + 13.0, "Not available on this hardware — DMA-capable drivers are confined by cap only", 11.0, Weight::Regular, cx.th.label3());
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Unavailable", 12.0, Weight::Medium, Color::hex(0x8E8E93), Align::Right);
+        }
         tog(cx, &mut g, "h_new", "Ask before enabling new hardware", "New devices stay off until you approve them", &mut c.hotplug_prompt);
         self.rv_end(cx, f, st);
 
@@ -589,7 +606,7 @@ impl Settings {
         self.rv_end(cx, f, st);
 
         let st = self.rv_begin(f, 1);
-        cx.heading(f, "Anonymity Gateway");
+        cx.heading(f, "Network Gateway");
         let mut g = cx.group_begin(f, 4, 56.0);
         let (mut a, mut k, mut p) = (cx.sys.anon_gateway, cx.sys.kill_switch, cx.sys.packet_filter);
         tog(cx, &mut g, "n_gw", "Route all traffic through the gateway", "Nothing leaves this machine except through the tunnel", &mut a);
@@ -599,26 +616,42 @@ impl Settings {
         cx.sys.anon_gateway = a; cx.sys.kill_switch = k; cx.sys.packet_filter = p;
         self.rv_end(cx, f, st);
 
+        let net_info = cx.sys.backend.with(|b| b.net()).ok();
+        let gw_status = match net_info.as_ref().and_then(|n| n.ip.as_ref()) {
+            Some(ip) => (format!("Connected ({})", ip), "Connected", Color::hex(0x30D158)),
+            None if net_info.as_ref().map(|n| n.link_up).unwrap_or(false) => {
+                (String::from("No peer configured"), "Standby", Color::hex(0xFF9F0A))
+            }
+            None => (String::from("No peer configured"), "Offline", cx.th.label2()),
+        };
+        let mac_sub = net_info
+            .as_ref()
+            .and_then(|n| n.mac.as_ref())
+            .map(|m| format!("{} (per-boot NIC hardware MAC)", m))
+            .unwrap_or_else(|| String::from("Unprogrammed (no active NIC MAC)"));
+        let mac_badge = if net_info.as_ref().and_then(|n| n.mac.as_ref()).is_some() { "Ephemeral" } else { "Absent" };
+        let ks_active = cx.sys.kill_switch;
+
         let st = self.rv_begin(f, 2);
         cx.heading(f, "WireGuard & Network Isolation");
         let mut g = cx.group_begin(f, 3, 52.0);
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "WireGuard peer gateway-wg0", 13.0, Weight::Regular, cx.th.label());
-            cx.text(r.x + 14.0, r.cy() + 12.0, "Peer pubkey: 4A9f...b7e2 · Endpoint 10.0.0.1:51820", 11.0, Weight::Regular, cx.th.label2());
-            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Connected", 12.0, Weight::Medium, Color::hex(0x30D158), Align::Right);
+            cx.text(r.x + 14.0, r.cy() + 12.0, &gw_status.0, 11.0, Weight::Regular, cx.th.label2());
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), gw_status.1, 12.0, Weight::Medium, gw_status.2, Align::Right);
         }
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Randomized hardware address", 13.0, Weight::Regular, cx.th.label());
-            cx.text(r.x + 14.0, r.cy() + 12.0, "1e:4d:9a:23:11:4c (per-network SHA-256 hash)", 11.0, Weight::Regular, cx.th.label2());
-            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Ephemeral", 12.0, Weight::Medium, cx.th.accent(), Align::Right);
+            cx.text(r.x + 14.0, r.cy() + 12.0, &mac_sub, 11.0, Weight::Regular, cx.th.label2());
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), mac_badge, 12.0, Weight::Medium, cx.th.accent(), Align::Right);
         }
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Airgap kill switch", 13.0, Weight::Regular, cx.th.label());
-            cx.text(r.x + 14.0, r.cy() + 12.0, "Hardware-enforced via CNode slot 3 revocation", 11.0, Weight::Regular, cx.th.label2());
-            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Active", 12.0, Weight::Medium, Color::hex(0x30D158), Align::Right);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Hardware-enforced via CNode endpoint revocation", 11.0, Weight::Regular, cx.th.label2());
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), if ks_active { "Armed" } else { "Off" }, 12.0, Weight::Medium, if ks_active { Color::hex(0x30D158) } else { cx.th.label2() }, Align::Right);
         }
         self.rv_end(cx, f, st);
 

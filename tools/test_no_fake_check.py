@@ -132,7 +132,55 @@ def main():
         if os.path.exists(trap_hw):
             os.remove(trap_hw)
 
-    # 5. Post-cleanup check: tree must be clean again
+    # 5. Test Rule 1.1: Planted OS Log Forgery literal in tools/
+    trap_forgery = os.path.join(REPO_ROOT, "tools", "trap_forgery.py")
+    try:
+        with open(trap_forgery, "w", encoding="utf-8") as f:
+            f.write('fake_syscall = "[linux-abi:syscall] nr=1 ret=46"\n')
+        code, out = run_linter()
+        total += 1
+        if code == 0 or "rule 1.1 log-forgery" not in out.lower():
+            print(f"FAIL: Planted Rule 1.1 OS log forgery was NOT caught! code={code}, out={out}")
+            sys.exit(1)
+        passed += 1
+        print("  [OK] Caught planted Rule 1.1 OS log forgery in tools/")
+    finally:
+        if os.path.exists(trap_forgery):
+            os.remove(trap_forgery)
+
+    # 6. Test Rule 1.1: Planted data dict REAL-PROVEN status
+    trap_dict = os.path.join(REPO_ROOT, "tests", "trap_dict.py")
+    try:
+        with open(trap_dict, "w", encoding="utf-8") as f:
+            f.write('report = {"status": "REAL-PROVEN", "tests": 10}\n')
+        code, out = run_linter()
+        total += 1
+        if code == 0 or "rule 1.1 log-forgery" not in out.lower():
+            print(f"FAIL: Planted Rule 1.1 data dict REAL-PROVEN was NOT caught! code={code}, out={out}")
+            sys.exit(1)
+        passed += 1
+        print("  [OK] Caught planted Rule 1.1 hardcoded REAL-PROVEN in data dict")
+    finally:
+        if os.path.exists(trap_dict):
+            os.remove(trap_dict)
+
+    # 7. Test Rule 1.2: Planted unindexed evidence file
+    trap_ev = os.path.join(REPO_ROOT, "evidence", "trap_unindexed.txt")
+    try:
+        with open(trap_ev, "w", encoding="utf-8") as f:
+            f.write("unindexed test evidence\n")
+        code, out = run_linter()
+        total += 1
+        if code == 0 or "rule 1.2 evidence-provenance" not in out.lower():
+            print(f"FAIL: Planted Rule 1.2 unindexed evidence file was NOT caught! code={code}, out={out}")
+            sys.exit(1)
+        passed += 1
+        print("  [OK] Caught planted Rule 1.2 unindexed evidence file")
+    finally:
+        if os.path.exists(trap_ev):
+            os.remove(trap_ev)
+
+    # 8. Post-cleanup check: tree must be clean again
     code, out = run_linter()
     if code != 0:
         print("FAILED: Post-cleanup check failed; files might have leaked!")

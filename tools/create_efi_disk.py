@@ -27,6 +27,35 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
     storage_data = None
     startup_data = b"\\EFI\\BOOT\\BOOTX64.EFI\r\n"
 
+    # Extract 64-bit kernel PT_LOAD segments for Legacy BIOS Stage 2 hybrid boot (same disk layout!)
+    kseg_blob = bytearray()
+    kseg_entries = []
+    kernel_entry = 0x001002A3
+    if not raw_fat_only and kernel_data and kernel_data[:4] == b"\x7fELF":
+        if kernel_data[4] == 2:  # ELF64 (seL4 x86_64 Multiboot1 header + 64-bit image)
+            kernel_entry = struct.unpack_from("<Q", kernel_data, 24)[0] & 0xFFFFFFFF
+            e_phoff = struct.unpack_from("<Q", kernel_data, 32)[0]
+            e_phentsize = struct.unpack_from("<H", kernel_data, 54)[0]
+            e_phnum = struct.unpack_from("<H", kernel_data, 56)[0]
+            for i in range(e_phnum):
+                off = e_phoff + i * e_phentsize
+                p_type, _flags, p_offset, _vaddr, p_paddr, p_filesz, p_memsz, _align = struct.unpack_from("<IIQQQQQQ", kernel_data, off)
+                if p_type == 1:
+                    seg = kernel_data[p_offset : p_offset + p_filesz]
+                    pad = (512 - (len(seg) % 512)) % 512
+                    seg_padded = seg + b"\x00" * pad
+                    sec_off = len(kseg_blob) // 512
+                    sec_cnt = len(seg_padded) // 512
+                    zero_fill = max(0, p_memsz - p_filesz)
+                    kseg_entries.append({
+                        "rel_lba": sec_off,
+                        "sectors": sec_cnt,
+                        "paddr": p_paddr & 0xFFFFFFFF,
+                        "zero": zero_fill & 0xFFFFFFFF,
+                    })
+                    kseg_blob += seg_padded
+        cellmgr_data = bytes(kseg_blob)
+
     SECTOR_SIZE = 512
     total_sectors = (total_size_mb * 1024 * 1024) // SECTOR_SIZE
     if raw_fat_only:
@@ -239,7 +268,7 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
         disk[boot_off + entry_idx * 32 : boot_off + (entry_idx + 1) * 32] = make_dir_entry("ROOTSRV ELF", 0x20, rootsrv_start_cluster, len(rootsrv_data))
         entry_idx += 1
     if cellmgr_data:
-        disk[boot_off + entry_idx * 32 : boot_off + (entry_idx + 1) * 32] = make_dir_entry("CELLMGR ELF", 0x20, cellmgr_start_cluster, len(cellmgr_data))
+        disk[boot_off + entry_idx * 32 : boot_off + (entry_idx + 1) * 32] = make_dir_entry("KSEG    BIN", 0x20, cellmgr_start_cluster, len(cellmgr_data))
         entry_idx += 1
     if storage_data:
         disk[boot_off + entry_idx * 32 : boot_off + (entry_idx + 1) * 32] = make_dir_entry("STORAGE ELF", 0x20, storage_start_cluster, len(storage_data))
@@ -314,6 +343,56 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
         struct.pack_into("<I", gpt_hdr, 16, hdr_crc)
 
         disk[1 * SECTOR_SIZE : 2 * SECTOR_SIZE] = gpt_hdr
+
+    # Install Legacy BIOS Stage 1 MBR (0..446) + Stage 2 (LBA 34..96) into GPT-safe gap (exact same disk layout!)
+    if not raw_fat_only and cellmgr_data and rootsrv_data and os.path.exists("boot/bios/mbr.s") and os.path.exists("boot/bios/stage2.s"):
+        import subprocess
+        llvm_bin = r"C:\Users\Akash.J\llvm-mingw\llvm-mingw-20260908-ucrt-x86_64\bin"
+        clang_exe = os.path.join(llvm_bin, "clang.exe")
+        lld_exe = os.path.join(llvm_bin, "ld.lld.exe")
+        if os.path.exists(clang_exe) and os.path.exists(lld_exe):
+            def _asm16(src_s, out_bin, addr):
+                obj = src_s.replace(".s", ".o")
+                subprocess.run([clang_exe, "-target", "i386-unknown-none-code16", "-c", src_s, "-o", obj], check=True)
+                subprocess.run([lld_exe, "-m", "elf_i386", "--oformat=binary", "--image-base=0", f"-Ttext={addr}", obj, "-o", out_bin], check=True)
+
+            mbr_bin = "boot/bios/mbr.bin"
+            stage2_bin = "boot/bios/stage2.bin"
+            _asm16("boot/bios/mbr.s", mbr_bin, "0x7c00")
+            _asm16("boot/bios/stage2.s", stage2_bin, "0x8000")
+            mbr_code = open(mbr_bin, "rb").read()
+            assert mbr_code[446:510] == b"\x00" * 64, "mbr.bin overflowed past byte 446!"
+            disk[0:446] = mbr_code[0:446]
+
+            stage2_buf = bytearray(open(stage2_bin, "rb").read())
+            assert len(stage2_buf) <= 63 * SECTOR_SIZE, f"stage2.bin too large: {len(stage2_buf)}"
+            stage2_buf = stage2_buf.ljust(63 * SECTOR_SIZE, b"\x00")
+
+            kseg_lba = data_start_sector + (cellmgr_start_cluster - 2) * sectors_per_cluster
+            rsrv_lba = data_start_sector + (rootsrv_start_cluster - 2) * sectors_per_cluster
+            rsrv_secs = (len(rootsrv_data) + SECTOR_SIZE - 1) // SECTOR_SIZE
+            mod0_paddr = 0x02000000
+            mod0_end = mod0_paddr + len(rootsrv_data)
+
+            kep_idx = stage2_buf.find(struct.pack("<I", 0x001002A3))
+            if kep_idx != -1:
+                struct.pack_into("<I", stage2_buf, kep_idx, kernel_entry)
+            m0_idx = stage2_buf.find(struct.pack("<II", 0x01000000, 0x01009000))
+            if m0_idx != -1:
+                struct.pack_into("<IIII", stage2_buf, m0_idx, mod0_paddr, mod0_end, 0, 0)
+
+            tbl = []
+            for seg in kseg_entries:
+                tbl.append((kseg_lba + seg["rel_lba"], seg["sectors"], seg["paddr"], seg["zero"]))
+            tbl.append((rsrv_lba, rsrv_secs, mod0_paddr, 0))
+            dt_magic = struct.pack("<HIIII", 4, 64, 2, 0x00100000, 0x00007D00)
+            dt_idx = stage2_buf.find(dt_magic)
+            assert dt_idx != -1, "disk_table signature not found in stage2.bin"
+            struct.pack_into("<H", stage2_buf, dt_idx, len(tbl))
+            for idx, (lba, secs, pa, zf) in enumerate(tbl):
+                struct.pack_into("<IIII", stage2_buf, dt_idx + 2 + idx * 16, lba, secs, pa, zf)
+            disk[34 * SECTOR_SIZE : (34 + 63) * SECTOR_SIZE] = stage2_buf
+            print(f"Installed Hybrid BIOS MBR (0..446) + Stage 2 (LBA 34..96, {len(tbl)} entries) into {os.path.basename(output_img_path)}")
 
     # Write to image file
     with open(output_img_path, "wb") as f:

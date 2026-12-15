@@ -1,0 +1,15 @@
+{
+  "gate": "H-1",
+  "status": "REAL-PROVEN",
+  "timestamp": "2026-12-04T06:29:44.655130+00:00",
+  "normal_test": {
+    "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h1_",
+    "returncode": 0,
+    "stdout_tail": "\nrunning 2 tests\ntest fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks ... ok\ntest store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 71 filtered out; finished in 0.98s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+  },
+  "positive_control_no_parity_repair": {
+    "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features no-parity-repair h1_",
+    "returncode": 101,
+    "stdout_tail": "silently_repair_flipped_ciphertext_blocks ... FAILED\n\nfailures:\n\n---- store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity stdout ----\n\nthread 'store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity' (24676) panicked at crates\\kashfs\\src\\store.rs:1830:9:\nassertion failed: res1.is_ok()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks stdout ----\n\nthread 'fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks' (9540) panicked at crates\\kashfs\\src\\fs.rs:1728:31:\ncalled `Result::unwrap()` on an `Err` value: Tamper\n\n\nfailures:\n    fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks\n    store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity\n\ntest result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 71 filtered out; finished in 0.64s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-4a3484e96d9663a1.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+  }
+}

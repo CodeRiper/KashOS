@@ -12,7 +12,9 @@ import time
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tests"))
 from kash_env import get_qemu_bin, get_ovmf_code
+from wg_test_cfg import write_wg_peer_cfg
 
 QEMU_BIN = get_qemu_bin()
 OVMF_CODE = get_ovmf_code()
@@ -31,6 +33,8 @@ def run_boot_smoke_test():
         if os.path.exists(p):
             os.remove(p)
 
+    wg_cfg_path = write_wg_peer_cfg(os.path.abspath(os.path.join("tests", "wg_peer_smoke_cfg.bin")))
+
     cmd = [
         QEMU_BIN,
         "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
@@ -38,6 +42,7 @@ def run_boot_smoke_test():
         "-netdev", "user,id=net0",
         "-device", "e1000,netdev=net0,mac=52:54:00:aa:bb:cc",
         "-object", f"filter-dump,id=dump0,netdev=net0,file={PCAP_LOG}",
+        "-fw_cfg", f"name=opt/kashos.wg_peer,file={wg_cfg_path}",
         "-m", "512",
         "-serial", f"file:{SERIAL_LOG}",
         "-d", "int,cpu_reset",
@@ -60,13 +65,13 @@ def run_boot_smoke_test():
     print(f"Launching QEMU...")
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    deadline = time.time() + 60
+    deadline = time.time() + 120
     while time.time() < deadline:
         if proc.poll() is not None:
             break
         if os.path.exists(SERIAL_LOG):
             with open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore") as f:
-                if "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch." in f.read():
+                if re.search(r"\[ROOTSERVER\]\s+KashOS Root Task operational", f.read()):
                     time.sleep(0.4)
                     break
         time.sleep(0.4)
@@ -106,10 +111,10 @@ def run_boot_smoke_test():
         print(f"ASSERTION SUCCESS (kernel): {line}")
 
     required_rootserver = [
-        "[ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).",
-        "[ROOTSERVER] Usable Untyped RAM:",
-        "[ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified",
-        "[ROOTSERVER] IPC Buffer memory test: PASSED",
+        re.compile(r"\[ROOTSERVER\]\s+Protection domain: Ring 3 Root Server \(CPL=3\)"),
+        re.compile(r"\[ROOTSERVER\]\s+Usable Untyped RAM:"),
+        re.compile(r"\[ROOTSERVER\]\s+ACPI RSDP: Signature 'RSD PTR ' verified"),
+        re.compile(r"\[ROOTSERVER\]\s+IPC Buffer memory test: PASSED"),
         "[hwprobe] cpu=",
         "vtx=0",
         "Native cells only",
@@ -124,7 +129,7 @@ def run_boot_smoke_test():
         "[installer] target disk (ATA 0xB0) not detected -> NOT-RUN",
         "[MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)",
         "[MILESTONE M6] Unprivileged ui-pd",
-        "[ui-pd] GOP console + passphrase prompt drawn",
+        "[ui-pd] Kash UI compositor online",
         "[input-pd] PS/2 scancode loop online",
         "[network] DHCP ACK ip=",
         "(hostname_opt=absent)",
@@ -139,7 +144,7 @@ def run_boot_smoke_test():
         "[cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB",
         "[cell untrusted] alloc loop: denied at 32768 KiB (err=10 seL4_NotEnoughMemory from allocator)",
         "[disposable] destroyed: scrub readback 0 nonzero of 1048576",
-        "[supervisor] domains spawned: storage-peer",
+        re.compile(r"\[supervisor\]\s+domains spawned: storage-peer"),
         "[peer] storage-peer heartbeat #1",
         "netvm real fault caught (label=3",
         "netvm restarted & sent IPC 0x4f4b (scrub_nonzero=0",
@@ -149,14 +154,17 @@ def run_boot_smoke_test():
         "[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS",
         "[MILESTONE M12] Terminal, Files, Settings killswitches, Browser, and A/B Updater: SUCCESS",
         "[MILESTONE P9] Real PC hardware support, tiered drivers, PCI/ACPI probe, TPM2 RootOfTrust, and entropy: SUCCESS",
-        "[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.",
+        re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational\. Dropping to event dispatch"),
     ]
 
     for s in required_rootserver:
-        if s not in final_output:
-            print(f"ASSERTION FAILURE: Missing '{s}' in serial log!\n--- LOG TAIL ---\n{final_output[-2000:]}")
+        matched = bool(s.search(final_output)) if hasattr(s, "search") else s in final_output
+        if not matched:
+            label = s.pattern if hasattr(s, "pattern") else s
+            print(f"ASSERTION FAILURE: Missing '{label}' in serial log!\n--- LOG TAIL ---\n{final_output[-2000:]}")
             sys.exit(1)
-        print(f"ASSERTION SUCCESS: {s}")
+        label = s.pattern if hasattr(s, "pattern") else s
+        print(f"ASSERTION SUCCESS: {label}")
 
     if os.path.exists(PCAP_LOG) and os.path.getsize(PCAP_LOG) >= 24:
         print(f"ASSERTION SUCCESS: QEMU filter-dump captured {os.path.getsize(PCAP_LOG)} B PCAP at {PCAP_LOG}")

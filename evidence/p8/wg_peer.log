@@ -1,11 +1,1 @@
 [wg-peer] Noise_IKpsk2 + smoltcp(10.77.0.1/24) listening 127.0.0.1:51820 pub=91cfe19bbc00648ff2c6c4e86cb8f6b136c4bbd0c162b005e61d9020ca96e960
-wg_peer(host): handshake complete peer=KashOS rx=148 tx=92 resp_idx=0x51820001
-wg_peer(host): handshake complete peer=KashOS rx=148 tx=92 resp_idx=0x51820002
-wg_peer(host): dns A wg.kashos.test -> 10.77.0.1 (48 B)
-wg_peer(host): dns A wg.kashos.test -> 10.77.0.1 (48 B)
-wg_peer(host): http GET /hello -> 200 (52 B) over WireGuard Type4
-wg_peer(host): http GET /time -> 200 (64 B) over WireGuard Type4
-wg_peer(host): handshake complete peer=KashOS rx=148 tx=92 resp_idx=0x51820003
-wg_peer(host): dns A wg.kashos.test -> 10.77.0.1 (48 B)
-wg_peer(host): dns A wg.kashos.test -> 10.77.0.1 (48 B)
-wg_peer(host): http GET /hello -> 200 (52 B) over WireGuard Type4

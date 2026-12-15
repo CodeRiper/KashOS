@@ -5,7 +5,7 @@ use core::fmt::{self, Write};
 use core::sync::atomic::{AtomicBool, Ordering};
 
 static RT_CONSOLE_LOCK: AtomicBool = AtomicBool::new(false);
-static RT_DEBUG_PRINT_ENABLED: AtomicBool = AtomicBool::new(true);
+static RT_DEBUG_PRINT_ENABLED: AtomicBool = AtomicBool::new(cfg!(feature = "selftest"));
 
 pub fn set_debug_print_enabled(enabled: bool) {
     RT_DEBUG_PRINT_ENABLED.store(enabled, Ordering::Release);
@@ -15,7 +15,7 @@ struct DebugConsole;
 
 impl Write for DebugConsole {
     fn write_str(&mut self, s: &str) -> fmt::Result {
-        if !RT_DEBUG_PRINT_ENABLED.load(Ordering::Relaxed) {
+        if !cfg!(feature = "selftest") || !RT_DEBUG_PRINT_ENABLED.load(Ordering::Relaxed) {
             return Ok(());
         }
         for &b in s.as_bytes() {
@@ -29,6 +29,9 @@ impl Write for DebugConsole {
 }
 
 pub fn _print(args: fmt::Arguments<'_>) {
+    if !cfg!(feature = "selftest") {
+        return;
+    }
     while RT_CONSOLE_LOCK
         .compare_exchange_weak(false, true, Ordering::Acquire, Ordering::Relaxed)
         .is_err()
@@ -40,6 +43,21 @@ pub fn _print(args: fmt::Arguments<'_>) {
     RT_CONSOLE_LOCK.store(false, Ordering::Release);
 }
 
+#[cfg(feature = "selftest")]
+#[macro_export]
+macro_rules! klog {
+    () => ($crate::print!("\n"));
+    ($($arg:tt)*) => ($crate::print!("{}\n", core::format_args!($($arg)*)));
+}
+
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! klog {
+    () => {{}};
+    ($($arg:tt)*) => {{}};
+}
+
+#[cfg(feature = "selftest")]
 #[macro_export]
 macro_rules! print {
     ($($arg:tt)*) => {
@@ -47,8 +65,22 @@ macro_rules! print {
     };
 }
 
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! print {
+    ($($arg:tt)*) => {{}};
+}
+
+#[cfg(feature = "selftest")]
 #[macro_export]
 macro_rules! println {
     () => ($crate::print!("\n"));
     ($($arg:tt)*) => ($crate::print!("{}\n", core::format_args!($($arg)*)));
+}
+
+#[cfg(not(feature = "selftest"))]
+#[macro_export]
+macro_rules! println {
+    () => {{}};
+    ($($arg:tt)*) => {{}};
 }

@@ -1,0 +1,54 @@
+[package]
+name = "apps_pd"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[features]
+default = []
+selftest = ["pd_rt/selftest"]
+
+[dependencies]
+pd_rt = { path = "../pd_rt" }
+kash-abi = { path = "../../crates/kash-abi" }
+kash-app-abi = { path = "../../crates/kash-app-abi" }
+
+[[bin]]
+name = "terminal_app"
+path = "src/bin/terminal.rs"
+
+[[bin]]
+name = "files_app"
+path = "src/bin/files.rs"
+
+[[bin]]
+name = "settings_app"
+path = "src/bin/settings.rs"
+
+[[bin]]
+name = "browser_app"
+path = "src/bin/browser.rs"
+
+[[bin]]
+name = "notes_app"
+path = "src/bin/notes.rs"
+
+[[bin]]
+name = "calculator_app"
+path = "src/bin/calculator.rs"
+
+[[bin]]
+name = "photos_app"
+path = "src/bin/photos.rs"
+
+[[bin]]
+name = "monitor_app"
+path = "src/bin/monitor.rs"
+
+[[bin]]
+name = "about_app"
+path = "src/bin/about.rs"
+
+[[bin]]
+name = "hostile_app"
+path = "src/bin/hostile.rs"

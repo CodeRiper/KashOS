@@ -1,0 +1,7 @@
+[ui-pd] key sc=0x1d
+[ui-pd] key sc=0x38
+[ui-pd] key sc=0x3d
+[ui-pd] switched to /dev/tty3 interactive console
+[ui-pd] key sc=0xbd
+[ui-pd] key sc=0xb8
+[ui-pd] key sc=0x9d

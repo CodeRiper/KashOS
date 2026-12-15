@@ -8,13 +8,13 @@
 
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
-    probe_acpi_tables, spawn_elf_domain, ExtraCapGrant, SpawnConfig, CHILD_STACK_PAGES,
-    CHILD_STACK_TOP, ELF_WX_VIOLATIONS, RIGHTS_ALL, RIGHTS_RW,
+    probe_acpi_tables, spawn_elf_domain, ExtraCapGrant, SpawnConfig, CHILD_HEAP_VADDR,
+    CHILD_STACK_PAGES, CHILD_STACK_TOP, RIGHTS_ALL, RIGHTS_RW,
 };
 use crate::hwprobe::CpuProbe;
 use crate::supervisor::P2SharedHandles;
 use crate::syscall::{
-    message_info_label, message_info_new, sel4_cnode_delete, sel4_cnode_mint, sel4_recv,
+    message_info_label, message_info_new, sel4_cnode_delete, sel4_cnode_mint, sel4_cnode_revoke, sel4_recv,
     sel4_reply, sel4_send, sel4_tcb_suspend, sel4_untyped_retype, CAP_INIT_THREAD_CNODE,
     OBJ_ENDPOINT,
 };
@@ -54,6 +54,7 @@ pub struct MeasuredProtections {
     pub flags_mask: usize,
 }
 
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_single_fault_probe`.
 unsafe fn run_single_fault_probe(
     bi: &BootInfo,
     untyped_cap: usize,
@@ -66,11 +67,18 @@ unsafe fn run_single_fault_probe(
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
 ) -> (bool, usize, usize, usize, usize) {
+    let snap = crate::meminfo::take_snapshot();
     let slot_start = *dest_slot;
     let ep_probe = *dest_slot;
     *dest_slot += 1;
-    // SAFETY: Untyped RAM capability managed monotonically by rootserver init.
-    if sel4_untyped_retype(untyped_cap, OBJ_ENDPOINT, 0, CAP_INIT_THREAD_CNODE, ep_probe, 1, ipc).is_err() {
+    // Retype endpoint via dedicated untyped or meminfo pool with capacity pre-checks
+    let use_dedicated = untyped_cap != 0 && untyped_cap != crate::meminfo::get_primary_untyped();
+    let ep_res = if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_ENDPOINT, 0, CAP_INIT_THREAD_CNODE, ep_probe, 1, ipc)
+    } else {
+        crate::meminfo::alloc_endpoint(ep_probe, ipc).map(|_| ())
+    };
+    if ep_res.is_err() {
         return (false, 0, 0, 0, 0);
     }
 
@@ -127,14 +135,17 @@ unsafe fn run_single_fault_probe(
         (label_match && pf_match, lbl, f_mr0, f_mr1, f_mr2)
     };
 
-    // SAFETY: Clean up all capability slots allocated for this probe domain.
+    // SAFETY: Clean up all capability slots allocated for this probe domain and restore untypeds.
+    let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, untyped_cap, 64);
     for s in (slot_start..*dest_slot).rev() {
         let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, s, 64);
     }
     *dest_slot = slot_start;
+    crate::meminfo::restore_snapshot(&snap);
     res
 }
 
+// SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m10`.
 #[allow(clippy::too_many_arguments)]
 pub unsafe fn run_milestone_m10(
     bi: &BootInfo,
@@ -171,8 +182,7 @@ pub unsafe fn run_milestone_m10(
     m.pcid_cr4 = boot_prot_valid && (cr4 & (1 << 17)) != 0;
     m.cet_cr4 = boot_prot_valid && (cr4 & (1 << 23)) != 0;
 
-    // SAFETY: Single-threaded rootserver init inspects ELF_WX_VIOLATIONS accumulated by spawn_elf_domain.
-    let wx_violations = *core::ptr::addr_of!(ELF_WX_VIOLATIONS);
+    let wx_violations = crate::elf_spawn::elf_wx_violations();
     m.wx_ok = wx_violations == 0;
 
     let acpi = probe_acpi_tables(bi, untyped_cap, rsdt_paddr, xsdt_paddr, rsdp_rev, dest_slot, ipc);
@@ -270,6 +280,31 @@ pub unsafe fn run_milestone_m10(
         g_addr,
         guard_vaddr & !0xFFF,
         g_pf
+    );
+
+    // Live Probe 2b: Write to unmapped guard page directly below child heap (`CHILD_HEAP_VADDR - 2048`)
+    let heap_guard_vaddr = CHILD_HEAP_VADDR - 2048;
+    let (hguard_ok, hg_lbl, hg_ip, hg_addr, hg_pf) = run_single_fault_probe(
+        bi,
+        untyped_cap,
+        "m10-probe-heap-guard",
+        5,
+        CMD_PROBE_GUARD,
+        heap_guard_vaddr,
+        SEL4_FAULT_VM_FAULT,
+        Some(0),
+        dest_slot,
+        ipc,
+    );
+    let heap_guard_ok = hguard_ok && ((hg_addr & !0xFFF) == (heap_guard_vaddr & !0xFFF));
+    println!(
+        "[m10] probe_heap_guard ok={} lbl={} ip=0x{:x} addr=0x{:x} expect_page=0x{:x} prefetch={}",
+        heap_guard_ok,
+        hg_lbl,
+        hg_ip,
+        hg_addr,
+        heap_guard_vaddr & !0xFFF,
+        hg_pf
     );
 
     // Live Probe 3: Write to Read-Only executable .text page (W^X enforcement)

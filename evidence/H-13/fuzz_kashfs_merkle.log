@@ -1,0 +1,79 @@
+[fuzz_kashfs_merkle] Loaded 3 seeds. Timed run 610s...
+[kashfs_merkle] Iterations:   500000 | Elapsed:   15.3s / 610s | Execs/sec:   32663.0 | Panics: 0
+[kashfs_merkle] Iterations:  1000000 | Elapsed:   25.0s / 610s | Execs/sec:   39951.4 | Panics: 0
+[kashfs_merkle] Iterations:  1500000 | Elapsed:   36.2s / 610s | Execs/sec:   41460.4 | Panics: 0
+[kashfs_merkle] Iterations:  2000000 | Elapsed:   46.3s / 610s | Execs/sec:   43209.8 | Panics: 0
+[kashfs_merkle] Iterations:  2500000 | Elapsed:   57.9s / 610s | Execs/sec:   43168.1 | Panics: 0
+[kashfs_merkle] Iterations:  3000000 | Elapsed:   70.6s / 610s | Execs/sec:   42502.6 | Panics: 0
+[kashfs_merkle] Iterations:  3500000 | Elapsed:   83.2s / 610s | Execs/sec:   42074.8 | Panics: 0
+[kashfs_merkle] Iterations:  4000000 | Elapsed:   94.7s / 610s | Execs/sec:   42257.5 | Panics: 0
+[kashfs_merkle] Iterations:  4500000 | Elapsed:  102.4s / 610s | Execs/sec:   43942.2 | Panics: 0
+[kashfs_merkle] Iterations:  5000000 | Elapsed:  110.5s / 610s | Execs/sec:   45250.5 | Panics: 0
+[kashfs_merkle] Iterations:  5500000 | Elapsed:  118.5s / 610s | Execs/sec:   46403.3 | Panics: 0
+[kashfs_merkle] Iterations:  6000000 | Elapsed:  126.3s / 610s | Execs/sec:   47503.9 | Panics: 0
+[kashfs_merkle] Iterations:  6500000 | Elapsed:  135.9s / 610s | Execs/sec:   47822.8 | Panics: 0
+[kashfs_merkle] Iterations:  7000000 | Elapsed:  145.1s / 610s | Execs/sec:   48245.4 | Panics: 0
+[kashfs_merkle] Iterations:  7500000 | Elapsed:  154.3s / 610s | Execs/sec:   48612.7 | Panics: 0
+[kashfs_merkle] Iterations:  8000000 | Elapsed:  164.5s / 610s | Execs/sec:   48625.9 | Panics: 0
+[kashfs_merkle] Iterations:  8500000 | Elapsed:  172.8s / 610s | Execs/sec:   49187.6 | Panics: 0
+[kashfs_merkle] Iterations:  9000000 | Elapsed:  182.4s / 610s | Execs/sec:   49351.5 | Panics: 0
+[kashfs_merkle] Iterations:  9500000 | Elapsed:  191.6s / 610s | Execs/sec:   49577.8 | Panics: 0
+[kashfs_merkle] Iterations: 10000000 | Elapsed:  200.7s / 610s | Execs/sec:   49836.8 | Panics: 0
+[kashfs_merkle] Iterations: 10500000 | Elapsed:  209.6s / 610s | Execs/sec:   50106.9 | Panics: 0
+[kashfs_merkle] Iterations: 11000000 | Elapsed:  218.1s / 610s | Execs/sec:   50446.7 | Panics: 0
+[kashfs_merkle] Iterations: 11500000 | Elapsed:  226.4s / 610s | Execs/sec:   50790.8 | Panics: 0
+[kashfs_merkle] Iterations: 12000000 | Elapsed:  235.4s / 610s | Execs/sec:   50975.4 | Panics: 0
+[kashfs_merkle] Iterations: 12500000 | Elapsed:  244.2s / 610s | Execs/sec:   51181.2 | Panics: 0
+[kashfs_merkle] Iterations: 13000000 | Elapsed:  252.7s / 610s | Execs/sec:   51450.5 | Panics: 0
+[kashfs_merkle] Iterations: 13500000 | Elapsed:  262.1s / 610s | Execs/sec:   51507.3 | Panics: 0
+[kashfs_merkle] Iterations: 14000000 | Elapsed:  271.9s / 610s | Execs/sec:   51496.2 | Panics: 0
+[kashfs_merkle] Iterations: 14500000 | Elapsed:  281.1s / 610s | Execs/sec:   51589.2 | Panics: 0
+[kashfs_merkle] Iterations: 15000000 | Elapsed:  290.6s / 610s | Execs/sec:   51625.7 | Panics: 0
+[kashfs_merkle] Iterations: 15500000 | Elapsed:  300.5s / 610s | Execs/sec:   51580.4 | Panics: 0
+[kashfs_merkle] Iterations: 16000000 | Elapsed:  310.7s / 610s | Execs/sec:   51492.3 | Panics: 0
+[kashfs_merkle] Iterations: 16500000 | Elapsed:  322.5s / 610s | Execs/sec:   51162.3 | Panics: 0
+[kashfs_merkle] Iterations: 17000000 | Elapsed:  331.4s / 610s | Execs/sec:   51304.0 | Panics: 0
+[kashfs_merkle] Iterations: 17500000 | Elapsed:  340.2s / 610s | Execs/sec:   51441.8 | Panics: 0
+[kashfs_merkle] Iterations: 18000000 | Elapsed:  349.0s / 610s | Execs/sec:   51578.7 | Panics: 0
+[kashfs_merkle] Iterations: 18500000 | Elapsed:  357.0s / 610s | Execs/sec:   51818.4 | Panics: 0
+[kashfs_merkle] Iterations: 19000000 | Elapsed:  365.4s / 610s | Execs/sec:   52003.9 | Panics: 0
+[kashfs_merkle] Iterations: 19500000 | Elapsed:  373.2s / 610s | Execs/sec:   52243.8 | Panics: 0
+[kashfs_merkle] Iterations: 20000000 | Elapsed:  381.0s / 610s | Execs/sec:   52490.5 | Panics: 0
+[kashfs_merkle] Iterations: 20500000 | Elapsed:  388.9s / 610s | Execs/sec:   52706.8 | Panics: 0
+[kashfs_merkle] Iterations: 21000000 | Elapsed:  396.7s / 610s | Execs/sec:   52933.7 | Panics: 0
+[kashfs_merkle] Iterations: 21500000 | Elapsed:  404.5s / 610s | Execs/sec:   53146.2 | Panics: 0
+[kashfs_merkle] Iterations: 22000000 | Elapsed:  411.9s / 610s | Execs/sec:   53409.9 | Panics: 0
+[kashfs_merkle] Iterations: 22500000 | Elapsed:  419.0s / 610s | Execs/sec:   53699.3 | Panics: 0
+[kashfs_merkle] Iterations: 23000000 | Elapsed:  426.4s / 610s | Execs/sec:   53937.9 | Panics: 0
+[kashfs_merkle] Iterations: 23500000 | Elapsed:  433.6s / 610s | Execs/sec:   54193.3 | Panics: 0
+[kashfs_merkle] Iterations: 24000000 | Elapsed:  441.0s / 610s | Execs/sec:   54426.7 | Panics: 0
+[kashfs_merkle] Iterations: 24500000 | Elapsed:  448.3s / 610s | Execs/sec:   54654.0 | Panics: 0
+[kashfs_merkle] Iterations: 25000000 | Elapsed:  455.5s / 610s | Execs/sec:   54883.1 | Panics: 0
+[kashfs_merkle] Iterations: 25500000 | Elapsed:  462.8s / 610s | Execs/sec:   55095.2 | Panics: 0
+[kashfs_merkle] Iterations: 26000000 | Elapsed:  470.0s / 610s | Execs/sec:   55317.3 | Panics: 0
+[kashfs_merkle] Iterations: 26500000 | Elapsed:  477.6s / 610s | Execs/sec:   55490.0 | Panics: 0
+[kashfs_merkle] Iterations: 27000000 | Elapsed:  486.3s / 610s | Execs/sec:   55526.6 | Panics: 0
+[kashfs_merkle] Iterations: 27500000 | Elapsed:  495.4s / 610s | Execs/sec:   55514.8 | Panics: 0
+[kashfs_merkle] Iterations: 28000000 | Elapsed:  504.6s / 610s | Execs/sec:   55489.0 | Panics: 0
+[kashfs_merkle] Iterations: 28500000 | Elapsed:  513.9s / 610s | Execs/sec:   55454.6 | Panics: 0
+[kashfs_merkle] Iterations: 29000000 | Elapsed:  522.5s / 610s | Execs/sec:   55505.3 | Panics: 0
+[kashfs_merkle] Iterations: 29500000 | Elapsed:  531.7s / 610s | Execs/sec:   55486.2 | Panics: 0
+[kashfs_merkle] Iterations: 30000000 | Elapsed:  540.5s / 610s | Execs/sec:   55506.6 | Panics: 0
+[kashfs_merkle] Iterations: 30500000 | Elapsed:  549.6s / 610s | Execs/sec:   55496.9 | Panics: 0
+[kashfs_merkle] Iterations: 31000000 | Elapsed:  558.1s / 610s | Execs/sec:   55545.5 | Panics: 0
+[kashfs_merkle] Iterations: 31500000 | Elapsed:  566.0s / 610s | Execs/sec:   55649.9 | Panics: 0
+[kashfs_merkle] Iterations: 32000000 | Elapsed:  574.1s / 610s | Execs/sec:   55743.3 | Panics: 0
+[kashfs_merkle] Iterations: 32500000 | Elapsed:  582.1s / 610s | Execs/sec:   55834.4 | Panics: 0
+[kashfs_merkle] Iterations: 33000000 | Elapsed:  589.7s / 610s | Execs/sec:   55960.6 | Panics: 0
+[kashfs_merkle] Iterations: 33500000 | Elapsed:  597.1s / 610s | Execs/sec:   56103.5 | Panics: 0
+[kashfs_merkle] Iterations: 34000000 | Elapsed:  604.6s / 610s | Execs/sec:   56235.8 | Panics: 0
+[fuzz_kashfs_merkle] Summary:
+{
+  "target": "kashfs_merkle",
+  "iterations": 34350000,
+  "elapsed_secs": 610.230,
+  "execs_per_sec": 56290.3,
+  "panics": 0,
+  "errors_handled": 0,
+  "valid_inputs": 34350000
+}

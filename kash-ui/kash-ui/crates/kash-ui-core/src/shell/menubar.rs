@@ -6,6 +6,7 @@ use crate::anim::*;
 use crate::app::*;
 use crate::color::*;
 use crate::geom::*;
+use crate::gfx::Canvas;
 use crate::icons::*;
 use crate::registry::Perm;
 use crate::text::*;
@@ -35,18 +36,24 @@ pub fn hm_string(h: u32, mi: u32) -> String {
     let (h12, ap) = if h == 0 { (12, "AM") } else if h < 12 { (h, "AM") } else if h == 12 { (12, "PM") } else { (h - 12, "PM") };
     format!("{}:{:02} {}", h12, mi, ap)
 }
-pub fn clock_string(unix: i64) -> String {
+pub fn clock_string(unix: i64, tz_min: i64) -> String {
+    if unix <= 0 {
+        return String::from("--:-- UTC");
+    }
     const WD: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const MO: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (_, m, d, wd, h, mi) = civil(unix, 330);
+    let (_, m, d, wd, h, mi) = civil(unix, tz_min);
     format!("{} {} {}   {}", WD[wd as usize], MO[(m - 1) as usize], d, hm_string(h, mi))
 }
 
 /// (date, time) strings for the bar clocks: "Mon 12 Oct" / "12:04 PM"
-pub fn clock_parts(unix: i64) -> (String, String) {
+pub fn clock_parts(unix: i64, tz_min: i64) -> (String, String) {
+    if unix <= 0 {
+        return (String::from("--"), String::from("--:--"));
+    }
     const WD: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
     const MO: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    let (_, m, d, wd, h, mi) = civil(unix, 330);
+    let (_, m, d, wd, h, mi) = civil(unix, tz_min);
     (format!("{} {} {}", WD[wd as usize], d, MO[(m - 1) as usize]), hm_string(h, mi))
 }
 
@@ -76,13 +83,17 @@ pub struct MenuBar {
     priv_open: bool,
     priv_t: Spring,
     ind_rect: Rect,
+    cache: Canvas,
+    cache_bg_sig: u64,
+    cache_state_sig: u64,
+    hover_cool: u8,
 }
 
 pub enum BarEvent { None, Action(Action), ControlCenter, Spotlight, Notifications }
 
 impl MenuBar {
     pub fn new() -> MenuBar {
-        MenuBar { open: None, popup_t: Spring::new(0.0, 0.2, 0.95), luma: Spring::new(0.0, 0.3, 1.0), xs: Vec::new(), last_open: 0, status_cc: Rect::ZERO, status_search: Rect::ZERO, popup_rect: Rect::ZERO, priv_open: false, priv_t: Spring::new(0.0, 0.26, 0.9), ind_rect: Rect::ZERO }
+        MenuBar { open: None, popup_t: Spring::new(0.0, 0.2, 0.95), luma: Spring::new(0.0, 0.3, 1.0), xs: Vec::new(), last_open: 0, status_cc: Rect::ZERO, status_search: Rect::ZERO, popup_rect: Rect::ZERO, priv_open: false, priv_t: Spring::new(0.0, 0.26, 0.9), ind_rect: Rect::ZERO, cache: Canvas::new(1, 1), cache_bg_sig: 0, cache_state_sig: 0, hover_cool: 0 }
     }
     pub fn busy(&self) -> bool { self.open.is_some() || self.priv_open || !self.priv_t.settled() || !self.popup_t.settled() || !self.luma.settled() }
     pub fn close(&mut self) { self.open = None; self.priv_open = false; }
@@ -90,10 +101,64 @@ impl MenuBar {
 
     pub fn update_draw(&mut self, cx: &mut Ctx, screen: Rect, menus: &[(String, Vec<MenuItem>)], hot_bar: bool) -> BarEvent {
         let th = *cx.th;
+        let bh = bar_h() as i32;
+        let bar = Rect::new(0.0, 0.0, screen.w, bar_h());
+        let m = cx.io.mouse;
+        let over_bar_pre = hot_bar && bar.contains(m.x, m.y);
+        let mut bg_sig = 0x517c_c1b7_2722_0a95u64;
+        for y in [4i32, 14, 24] {
+            if y < cx.cv.h {
+                let row = (y * cx.cv.w) as usize;
+                let step = (cx.cv.w / 16).max(1);
+                let mut x = 0;
+                while x < cx.cv.w {
+                    bg_sig = bg_sig.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (cx.cv.px[row + x as usize] as u64);
+                    x += step;
+                }
+            }
+        }
+        let minute = (cx.sys.unix_secs + (cx.sys.clock.tz_offset_min as i64) * 60).div_euclid(60);
+        let dots_mask: u64 = (cx.sys.reg.in_use(Perm::Camera) as u64)
+            | ((cx.sys.reg.in_use(Perm::Microphone) as u64) << 1)
+            | ((cx.sys.reg.in_use(Perm::Screen) as u64) << 2)
+            | ((cx.sys.sec.cfg.kill_state().any() as u64) << 3);
+        let mut state_sig = (screen.w as u64) << 32 | (bh as u64);
+        state_sig ^= ((cx.sys.shell.bar as u64) << 40)
+            ^ ((cx.sys.shell.bar_chips as u64) << 44)
+            ^ ((cx.sys.shell.bar_bg as u64) << 48)
+            ^ ((cx.sys.shell.clock_date as u64) << 52)
+            ^ ((cx.sys.wifi as u64) << 53)
+            ^ ((th.reduce_transparency as u64) << 54)
+            ^ (dots_mask << 56);
+        state_sig = state_sig.wrapping_mul(0xBF58_476D_1CE4_E5B9) ^ (minute as u64);
+        state_sig = state_sig.wrapping_mul(0x94D0_49BB_1331_11EB) ^ (th.dark_t.to_bits() as u64);
+        state_sig ^= (cx.sys.bar_items.search as u64) | ((cx.sys.bar_items.battery as u64) << 1) | ((cx.sys.bar_items.wifi as u64) << 2);
+        for (title, _) in menus.iter() {
+            for b in title.as_bytes() {
+                state_sig = state_sig.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ (*b as u64);
+            }
+        }
+        if over_bar_pre || self.open.is_some() || self.priv_open {
+            self.hover_cool = 8;
+        }
+        if !over_bar_pre && self.open.is_none() && !self.priv_open && (self.luma.x - self.luma.target).abs() < 0.08 {
+            self.luma.snap(self.luma.target);
+        }
+        if self.hover_cool == 0
+            && !self.busy()
+            && self.open.is_none()
+            && !self.priv_open
+            && bg_sig == self.cache_bg_sig
+            && state_sig == self.cache_state_sig
+            && self.cache.w == cx.cv.w
+            && self.cache.h == bh
+        {
+            cx.cv.blit_opaque(&self.cache, 0, 0);
+            return BarEvent::None;
+        }
         let mut ev = BarEvent::None;
         let style = cx.sys.shell.bar;
         let chips = cx.sys.shell.bar_chips;
-        let bar = Rect::new(0.0, 0.0, screen.w, bar_h());
         // adaptive ink from what's behind the bar
         let (mut s, mut n) = (0.0f32, 0.0f32);
         for y in (2..(bar_h() as i32 - 2)).step_by(4) { for x in (0..cx.cv.w).step_by(24) { s += Color::from_pix(cx.cv.px[(y * cx.cv.w + x) as usize]).luma(); n += 1.0; } }
@@ -108,6 +173,9 @@ impl MenuBar {
             _ => { cx.cv.fill_rect(bar, th.pick(Color::rgba(246, 246, 250, 244), Color::rgba(22, 22, 27, 244))); cx.cv.fill_rect(Rect::new(0.0, bar.h - 1.0, bar.w, 1.0), th.separator()); }
         }
         self.luma.set(if l > 0.58 { 1.0 } else { 0.0 }); self.luma.update(cx.io.dt);
+        if !over_bar_pre && self.open.is_none() && !self.priv_open && (self.luma.x - self.luma.target).abs() < 0.08 {
+            self.luma.snap(self.luma.target);
+        }
         let ink = Color::rgb(245, 246, 250).mix(Color::rgb(18, 18, 22), self.luma.x.clamp(0.0, 1.0));
         // legibility shadow only when the text sits straight on the wallpaper
         let sh = if mode == 1 { (1.0 - self.luma.x).clamp(0.0, 1.0) } else { 0.0 };
@@ -169,10 +237,11 @@ impl MenuBar {
         let mut rects = [Rect::ZERO; 4];
         let with_date = cx.sys.shell.clock_date;
         let unix = cx.sys.unix_secs;
+        let tz_min = cx.sys.clock.tz_offset_min as i64;
         let tz = bar_h() * 0.5 + 4.7;
         if style == BarStyle::Harmony {
             // clock + date sit on the left, next to the logo
-            let (d, tm) = clock_parts(unix);
+            let (d, tm) = clock_parts(unix, tz_min);
             let lx = self.xs.first().map(|(x, w)| x + w + 4.0).unwrap_or(40.0);
             let tw = cx.measure(&tm, 13.5, Weight::Bold);
             let dw = if with_date { cx.measure(&d, 12.0, Weight::Regular) + 10.0 } else { 0.0 };
@@ -186,8 +255,8 @@ impl MenuBar {
             rx = screen.w - 16.0;
         } else {
             // Mac bar: clock + date at the far right
-            let clock = clock_string(unix);
-            let clock = if with_date { clock } else { clock_parts(unix).1 };
+            let clock = clock_string(unix, tz_min);
+            let clock = if with_date { clock } else { clock_parts(unix, tz_min).1 };
             let cw = cx.measure(&clock, 13.0, Weight::Medium);
             rx = screen.w - 14.0 - cw;
             let cr = Rect::new(rx - 7.0, 3.0, cw + 14.0, bar_h() - 6.0);
@@ -333,6 +402,15 @@ impl MenuBar {
             cx.cv.pop_clip();
             if popup_hot { *cx.over_widget = true; }
         } else { self.popup_t.snap(0.0); }
+        if !over_bar_pre && self.open.is_none() && !self.priv_open && !self.busy() {
+            if self.hover_cool > 0 {
+                self.hover_cool -= 1;
+            } else if cx.cv.h >= bh {
+                cx.cv.capture_region(&mut self.cache, IRect::new(0, 0, cx.cv.w, bh));
+                self.cache_bg_sig = bg_sig;
+                self.cache_state_sig = state_sig;
+            }
+        }
         ev
     }
 }
@@ -349,4 +427,36 @@ pub fn phantom_menu() -> Vec<MenuItem> {
 fn dur_text(secs: i64) -> String {
     let s = secs.max(0);
     if s < 60 { format!("{} s", s) } else if s < 3600 { format!("{} min", s / 60) } else if s < 86400 { format!("{} h", s / 3600) } else { format!("{} d", s / 86400) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::{SysClock, SysState};
+
+    #[test]
+    fn clock_menubar_and_widgets_share_single_timezone() {
+        let mut sys = SysState::new();
+        let utc = 1_795_515_480; // 2026-11-25 10:18:00 UTC
+        sys.unix_secs = utc;
+        sys.clock = SysClock::new(utc, 0);
+
+        let bar_hm = clock_parts(sys.unix_secs, sys.clock.tz_offset_min as i64).1;
+        let (_, _, _, _, wh, wm) = sys.clock.local_civil_at(sys.unix_secs);
+        let wid_hm = hm_string(wh, wm);
+        assert_eq!(bar_hm, wid_hm, "Menubar and widget clocks must match in UTC");
+        assert_eq!(bar_hm, "10:18 AM");
+
+        // Change timezone to IST (+330) via single SysClock source: both must update identically
+        sys.clock.tz_offset_min = 330;
+        let bar_ist = clock_parts(sys.unix_secs, sys.clock.tz_offset_min as i64).1;
+        let (_, _, _, _, wh2, wm2) = sys.clock.local_civil_at(sys.unix_secs);
+        let wid_ist = hm_string(wh2, wm2);
+        assert_eq!(bar_ist, wid_ist, "Menubar and widget clocks must match after timezone change");
+        assert_eq!(bar_ist, "3:48 PM");
+
+        // Positive control: hardcoded 330 against UTC 0 must NOT match UTC menubar
+        let (_, _, _, _, bad_h, bad_m) = civil(utc, 330);
+        assert_ne!(bar_hm, hm_string(bad_h, bad_m));
+    }
 }

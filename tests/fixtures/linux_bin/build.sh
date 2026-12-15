@@ -23,6 +23,7 @@ $CC -O2 -static -nostdlib -fno-stack-protector -fno-pie -no-pie -o "$DIR/hello.e
 $CC -O2 -static -nostdlib -fno-stack-protector -fno-pie -no-pie -o "$DIR/coreutils.elf" "$DIR/coreutils.c"
 $CC -O2 -static -nostdlib -fno-stack-protector -fno-pie -no-pie -o "$DIR/curl_app.elf" "$DIR/curl_app.c"
 $CC -O2 -static -nostdlib -fno-stack-protector -fno-pie -no-pie -o "$DIR/gui_tty_app.elf" "$DIR/gui_tty_app.c"
+$CC -Os -ffreestanding -fno-builtin -static -nostdlib -fno-stack-protector -fno-pie -no-pie -mno-sse -mno-mmx -o "$DIR/busybox.elf" "$DIR/busybox.c"
 
 echo "Built ELF binaries:"
 sha256sum "$DIR"/*.elf

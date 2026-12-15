@@ -1,7 +1,5 @@
-//! Photos: a library of every image in a folder (real thumbnails decoded by `media`) and a full viewer with zoom, pan,
-//! rotate, EXIF orientation, animated GIFs, slideshow and an info panel. Files come from `sys.media` (the kernel's VFS);
-//! with no backend attached the tiles are clearly-labelled demo art. Camera capture goes through the permission registry
-//! and the Sensor Kill Switches like every other app (the kernel owns the real camera).
+//! Photos: a library of every image in a folder (decoded by `media`) and a viewer with zoom, pan,
+//! rotate, EXIF orientation, animated GIFs, slideshow and an info panel.
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -15,26 +13,24 @@ use crate::geom::*;
 use crate::gfx::*;
 use crate::icons::*;
 use crate::mathf::*;
-use crate::media::{DecodeOpts, MediaError, Picture};
+use crate::media::{DecodeOpts, Picture};
 use crate::registry::Perm;
 use crate::text::*;
 use crate::theme::*;
 use crate::ui::*;
 use crate::vfs::Vfs;
-use crate::wallpaper;
 
 const TW: i32 = 240;
 const TH: i32 = 180;
 const SLIDE_SECS: f32 = 3.5;
 
-enum Thumb { Pending, Ready(Canvas), Demo(Canvas), Failed(&'static str) }
+enum Thumb { Pending, Ready(Canvas), Failed(&'static str) }
 struct Item { name: String, path: String, size: u64, date: &'static str, thumb: Thumb, dims: (u32, u32), fmt: &'static str, animated: bool }
 
 struct Viewer {
     idx: usize,
     pic: Option<Picture>,
     err: Option<&'static str>,
-    demo: bool,
     /// frames to wait before decoding, so the "loading" frame is shown first
     wait: u8,
     ang: Spring,
@@ -60,7 +56,7 @@ struct Viewer {
 
 impl Viewer {
     fn new(idx: usize) -> Viewer {
-        Viewer { idx, pic: None, err: None, demo: false, wait: 2, ang: Spring::new(0.0, 0.32, 0.85), rot: 0, mirror: false, z: Spring::new(1.0, 0.28, 0.9), px: Spring::new(0.0, 0.28, 0.9), py: Spring::new(0.0, 0.28, 0.9),
+        Viewer { idx, pic: None, err: None, wait: 2, ang: Spring::new(0.0, 0.32, 0.85), rot: 0, mirror: false, z: Spring::new(1.0, 0.28, 0.9), px: Spring::new(0.0, 0.28, 0.9), py: Spring::new(0.0, 0.28, 0.9),
             fade: Spring::new(0.0, 0.3, 1.0), drag: None, frame: 0, gif_t: 0.0, info: Spring::new(0.0, 0.3, 0.88), info_on: false, idle: 0.0, tb: Spring::new(1.0, 0.25, 1.0), last_mouse: Pt::new(-1.0, -1.0), ss: false, ss_t: 0.0, cache: None }
     }
     fn busy(&self) -> bool {
@@ -117,7 +113,6 @@ impl Photos {
         let path = self.items[i].path.clone();
         match media.load_picture(&path, &DecodeOpts::thumb()) {
             Ok(p) => { let c = cover(&oriented(&p, 0), TW, TH); let it = &mut self.items[i]; it.dims = (p.src_w, p.src_h); it.fmt = p.format; it.animated = p.animated(); it.thumb = Thumb::Ready(c); }
-            Err(MediaError::Unreadable) if !media.attached() => { let it = &mut self.items[i]; it.thumb = Thumb::Demo(demo_canvas(i, TW, TH)); it.fmt = "Demo"; }
             Err(e) => { self.items[i].thumb = Thumb::Failed(e.text()); }
         }
     }
@@ -129,7 +124,6 @@ impl Photos {
         let opts = DecodeOpts { max_dim: [1280, 2048, 2560][(cx.sys.mem_tier as usize).min(2)], ..DecodeOpts::view() };
         match media.load_picture(&it.path, &opts) {
             Ok(p) => { v.pic = Some(p); }
-            Err(MediaError::Unreadable) if !media.attached() => { v.demo = true; v.pic = Some(demo_picture(v.idx)); }
             Err(e) => { v.err = Some(e.text()); }
         }
         if let Some(p) = v.pic.as_ref() {
@@ -188,16 +182,6 @@ fn cover(src: &Canvas, tw: i32, th: i32) -> Canvas {
         out.px[(y * tw + x) as usize] = res;
     } }
     out
-}
-
-fn demo_canvas(i: usize, w: i32, h: i32) -> Canvas {
-    let mut cv = Canvas::new(w, h); wallpaper::paint(&mut cv, i % 5);
-    if i >= 5 { for p in cv.px.iter_mut() { let c = Color::from_pix(*p); *p = Color::rgb(c.b, c.r, c.g).pix(); } }
-    cv
-}
-fn demo_picture(i: usize) -> Picture {
-    let cv = demo_canvas(i, 960, 720);
-    Picture { w: 960, h: 720, src_w: 960, src_h: 720, frames: alloc::vec![crate::media::Frame { px: cv.px.iter().map(|p| 0xFF000000 | p).collect(), delay_ms: 0 }], orientation: 1, format: "Demo", has_alpha: false }
 }
 
 #[inline] fn rot_cw(x: f32, y: f32, c: f32, s: f32) -> (f32, f32) { (x * c - y * s, x * s + y * c) }
@@ -315,7 +299,7 @@ impl App for Photos {
             let hv = cx.anim(id2(i as u32, 0xC1), if h.hovered && !viewing { 1.0 } else { 0.0 });
             let it = &self.items[i];
             match &it.thumb {
-                Thumb::Ready(cv) | Thumb::Demo(cv) => cx.cv.blit_scaled(cv, rect.inset(-hv * 2.0), 6.0, 1.0),
+                Thumb::Ready(cv) => cx.cv.blit_scaled(cv, rect.inset(-hv * 2.0), 6.0, 1.0),
                 Thumb::Pending => { cx.cv.fill_rrect(rect, 6.0, Color::rgba(128, 128, 140, 40)); let ph = fract(cx.io.time * 0.9 + i as f32 * 0.13); cx.cv.fill_rrect(Rect::new(rect.x + rect.w * ph - 30.0, rect.y, 60.0, rect.h).intersect(&rect), 6.0, Color::rgba(255, 255, 255, 18)); }
                 Thumb::Failed(msg) => {
                     cx.cv.fill_rrect(rect, 6.0, Color::rgba(128, 128, 140, 46));
@@ -326,7 +310,7 @@ impl App for Photos {
             }
             // caption + badges
             if hv > 0.01 { let g = Rect::new(rect.x, rect.bottom() - 34.0, rect.w, 34.0); cx.cv.fill_rrect(g, 6.0, Paint::VGrad { y0: g.y, y1: g.bottom(), c0: Color::rgba(0, 0, 0, 0), c1: Color::rgba(0, 0, 0, (150.0 * hv) as u8) }); cx.text_in(Rect::new(rect.x + 8.0, rect.bottom() - 24.0, rect.w - 16.0, 16.0), &it.name, 11.5, Weight::Medium, Color::WHITE.fade(hv), Align::Left); }
-            let tag = if it.animated { "GIF" } else if matches!(it.thumb, Thumb::Demo(_)) { "demo" } else { "" };
+            let tag = if it.animated { "GIF" } else { "" };
             if !tag.is_empty() { let tw = cx.measure(tag, 9.5, Weight::Semibold) + 12.0; let b = Rect::new(rect.x + 6.0, rect.y + 6.0, tw, 16.0); cx.cv.fill_rrect(b, 8.0, Color::rgba(0, 0, 0, 120)); cx.text_in(b, tag, 9.5, Weight::Semibold, Color::WHITE, Align::Center); }
             if h.clicked && !viewing { clicked = Some(i); }
         }
@@ -358,14 +342,7 @@ impl App for Photos {
             if self.su.using(Perm::Camera) {
                 let vf = Rect::new(area.cx() - 190.0, 54.0 + sh + 16.0, 380.0, (area.h - 54.0 - sh - 110.0).clamp(140.0, 285.0));
                 cx.cv.fill_rrect(vf, 16.0, Color::rgb(14, 16, 24));
-                let ph = self.su.t * 0.8;
-                cx.cv.fill_rrect(vf.inset(2.0), 14.0, Paint::Linear { p0: Pt::new(vf.x + vf.w * (0.5 + 0.5 * sin(ph)), vf.y), p1: Pt::new(vf.right(), vf.bottom()), c0: Color::rgb(36, 52, 88), c1: Color::rgb(18, 22, 40) });
-                cx.text_in(Rect::new(vf.x, vf.cy() - 10.0, vf.w, 20.0), "Camera preview — demo frame", 12.0, Weight::Medium, Color::rgba(255, 255, 255, 150), Align::Center);
-                let sr = Rect::new(area.cx() - 22.0, vf.bottom() + 14.0, 44.0, 44.0);
-                let h = cx.hit(id_of("ph_shutter"), sr);
-                cx.cv.fill_circle(sr.cx(), sr.cy(), 22.0, Color::WHITE.fade(0.9)); cx.cv.ring(sr.cx(), sr.cy(), 22.0, 2.0, Color::rgba(0, 0, 0, 90));
-                if h.hovered { cx.cv.fill_circle(sr.cx(), sr.cy(), 18.0, Color::rgba(0, 0, 0, 24)); }
-                if h.clicked { self.shots += 1; cx.cmds.push(Cmd::Toast(format!("Shutter pressed — demo only, no photo is saved ({})", self.shots))); }
+                cx.text_in(Rect::new(vf.x, vf.cy() - 10.0, vf.w, 20.0), "No hardware camera device attached", 12.0, Weight::Medium, Color::rgba(255, 255, 255, 160), Align::Center);
             }
         }
     }
@@ -497,7 +474,7 @@ impl Photos {
             let mut y = view.cy() + 30.0; for l in lines.iter().take(3) { cx.text_in(Rect::new(view.x, y - 12.0, view.w, 16.0), l, 12.5, Weight::Regular, Color::rgba(255, 255, 255, 160), Align::Center); y += 16.0; }
         } else {
             // loading: show the library thumbnail enlarged, plus a spinner
-            if let Some(Thumb::Ready(c)) | Some(Thumb::Demo(c)) = self.items.get(v.idx).map(|i| &i.thumb) {
+            if let Some(Thumb::Ready(c)) = self.items.get(v.idx).map(|i| &i.thumb) {
                 let sc = (view.w / c.w as f32).min(view.h / c.h as f32).min(3.0) * 0.9;
                 let (w, h) = (c.w as f32 * sc, c.h as f32 * sc);
                 cx.cv.blit_scaled(c, Rect::new(view.cx() - w * 0.5, view.cy() - h * 0.5, w, h), 4.0, 0.55);
@@ -505,7 +482,6 @@ impl Photos {
             let a = cx.io.time * 5.0; cx.cv.arc(view.cx(), view.cy(), 14.0, a, a + 4.2, 2.6, Color::rgba(255, 255, 255, 210));
         }
         cx.cv.pop_clip();
-        if v.demo { cx.text_in(Rect::new(0.0, area.h - 94.0 - 14.0 * (1.0 - ta), area.w, 16.0), "Demo image — no media backend attached", 11.0, Weight::Medium, Color::rgba(255, 255, 255, 120), Align::Center); }
 
         // ── top bar: back + name ──
         {

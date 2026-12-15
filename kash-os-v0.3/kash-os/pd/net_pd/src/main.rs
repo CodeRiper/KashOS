@@ -20,6 +20,9 @@ use pd_rt::syscall::{
 };
 use rtl8139::Rtl8139Driver;
 
+#[global_allocator]
+static ALLOC: pd_rt::heap::FreeListAllocator = pd_rt::heap::FreeListAllocator::new();
+
 const EP_FRAME_TX: usize = 1;
 const IOPORT_PCI: usize = 10; // 0xCF8..=0xCFF
 const IOPORT_RTL: usize = 11; // RTL8139 I/O base
@@ -84,6 +87,7 @@ struct DmaRxDesc {
     special: u16,
 }
 
+// SAFETY: Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_read`.
 #[inline(always)]
 unsafe fn mmio_read(reg: u32) -> u32 {
     // SAFETY: MMIO_VADDR holds mapped e1000 BAR0 CacheDisabled frames.
@@ -105,6 +109,7 @@ fn pci_cfg_addr(bus: u8, dev: u8, func: u8, off: u8) -> u32 {
         | ((off as u32) & 0xFC)
 }
 
+// SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `pci_read32`.
 unsafe fn pci_read32(bus: u8, dev: u8, func: u8, off: u8) -> Result<u32, usize> {
     // SAFETY: Slot 10 holds 0xCF8..=0xCFF PCI config IOPorts.
     unsafe {
@@ -113,6 +118,7 @@ unsafe fn pci_read32(bus: u8, dev: u8, func: u8, off: u8) -> Result<u32, usize> 
     }
 }
 
+// SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `pci_write32`.
 unsafe fn pci_write32(bus: u8, dev: u8, func: u8, off: u8, val: u32) -> Result<(), usize> {
     // SAFETY: Slot 10 holds 0xCF8..=0xCFF PCI config IOPorts.
     unsafe {
@@ -158,6 +164,7 @@ impl NicState {
         }
     }
 
+    // SAFETY: Caller must uphold hardware, capability, and pointer preconditions required by `probe_pci`.
     unsafe fn probe_pci(&mut self) -> bool {
         for dev in 0..32u8 {
             // SAFETY: PCI config reads via slot 10.
@@ -177,7 +184,7 @@ impl NicState {
                 };
                 let vid = (v & 0xFFFF) as u16;
                 let did = ((v >> 16) & 0xFFFF) as u16;
-                if vid == 0x8086 && (did == 0x100E || did == 0x1004 || did == 0x100F || did == 0x1539) {
+                if vid == 0x8086 && (did == 0x100E || did == 0x1004 || did == 0x100F || did == 0x1539 || did == 0x10D3) {
                     // SAFETY: PCI config reads via slot 10.
                     let bar0 = unsafe { pci_read32(0, dev, func, 0x10) }.unwrap_or(0);
                     let bar1 = unsafe { pci_read32(0, dev, func, 0x14) }.unwrap_or(0);
@@ -195,6 +202,7 @@ impl NicState {
         false
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `init_e1000`.
     unsafe fn init_e1000(&mut self, mac: &[u8; 6]) -> Result<u32, ()> {
         if !self.has_mmio || self.vid == 0 {
             return Err(());
@@ -286,6 +294,7 @@ impl NicState {
         }
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `tx_frame`.
     unsafe fn tx_frame(&mut self, frame: &[u8]) -> bool {
         if !self.initialized || frame.len() > 2048 || frame.is_empty() {
             return false;
@@ -324,6 +333,7 @@ impl NicState {
         false
     }
 
+    // SAFETY: Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `poll_rx`.
     unsafe fn poll_rx(&mut self, out: &mut [u8], max_tsc_wait: u64) -> Option<usize> {
         if !self.initialized || out.len() < 2048 {
             return None;
@@ -450,26 +460,36 @@ pub extern "C" fn _start(nic_mode: usize, boot_gen: usize, arg_rdx: usize) -> ! 
             continue;
         }
         if badge == BADGE_NET_SUPERVISOR && req_label == NET_OP_GET_STATS {
-            let (tpt, rx_p, tx_t) = match &nic_driver {
+            let (tpt, rx_p, tx_t, mac48) = match &nic_driver {
                 ActiveNic::E1000(nic) => {
                     let t = if nic.has_mmio {
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         unsafe { mmio_read(E1000_REG_TPT) as usize }
                     } else {
                         0
                     };
-                    (t, nic.rx_packets as usize, nic.tx_tail)
+                    let mac = if nic.has_mmio {
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
+                        let ral = unsafe { mmio_read(E1000_REG_RAL0) as usize };
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
+                        let rah = (unsafe { mmio_read(E1000_REG_RAH0) } & 0xFFFF) as usize;
+                        ral | (rah << 32)
+                    } else {
+                        0
+                    };
+                    (t, nic.rx_packets as usize, nic.tx_tail, mac)
                 }
-                ActiveNic::Rtl8139(rtl) => (rtl.tx_packets, rtl.rx_packets, rtl.tx_cur),
-                ActiveNic::None => (0, 0, 0),
+                ActiveNic::Rtl8139(rtl) => (rtl.tx_packets, rtl.rx_packets, rtl.tx_cur, 0),
+                ActiveNic::None => (0, 0, 0, 0),
             };
             // SAFETY: Valid reply slot.
             unsafe {
                 sel4_reply(
-                    message_info_new(NET_STATUS_OK as usize, 0, 0, 3),
+                    message_info_new(NET_STATUS_OK as usize, 0, 0, 4),
                     tpt,
                     rx_p,
                     tx_t,
-                    0,
+                    mac48,
                 );
             }
             continue;
@@ -506,6 +526,7 @@ pub extern "C" fn _start(nic_mode: usize, boot_gen: usize, arg_rdx: usize) -> ! 
         let status = match op {
             NET_OP_PROBE => match &mut nic_driver {
                 ActiveNic::E1000(nic) => {
+                    // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                     if unsafe { nic.probe_pci() } {
                         r0 = ((nic.vid as usize) << 16) | (nic.did as usize);
                         r1 = ((nic.pci_bus as usize) << 16)
@@ -531,7 +552,13 @@ pub extern "C" fn _start(nic_mode: usize, boot_gen: usize, arg_rdx: usize) -> ! 
                 let mut mac = [0u8; 6];
                 mac.copy_from_slice(&shared[16..22]);
                 match &mut nic_driver {
-                    ActiveNic::E1000(nic) => match unsafe { nic.init_e1000(&mac) } {
+                    // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
+                    ActiveNic::E1000(nic) => match unsafe {
+                        if nic.vid == 0 {
+                            let _ = nic.probe_pci();
+                        }
+                        nic.init_e1000(&mac)
+                    } {
                         Ok(nic_st) => {
                             r0 = nic_st as usize;
                             r1 = nic.dma_paddrs[0];
@@ -539,6 +566,7 @@ pub extern "C" fn _start(nic_mode: usize, boot_gen: usize, arg_rdx: usize) -> ! 
                         }
                         Err(()) => NET_STATUS_ERR_IO,
                     },
+                    // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                     ActiveNic::Rtl8139(rtl) => match unsafe { rtl.init(&mac) } {
                         Ok(()) => {
                             shared[16..22].copy_from_slice(&rtl.mac);
@@ -557,9 +585,11 @@ pub extern "C" fn _start(nic_mode: usize, boot_gen: usize, arg_rdx: usize) -> ! 
                 } else {
                     let sent = match &mut nic_driver {
                         ActiveNic::E1000(nic) => {
+                            // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                             unsafe { nic.tx_frame(&shared[NET_DATA_OFFSET..NET_DATA_OFFSET + len]) }
                         }
                         ActiveNic::Rtl8139(rtl) => {
+                            // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                             unsafe { rtl.tx_frame(&shared[NET_DATA_OFFSET..NET_DATA_OFFSET + len]) }
                         }
                         ActiveNic::None => false,
@@ -578,12 +608,14 @@ pub extern "C" fn _start(nic_mode: usize, boot_gen: usize, arg_rdx: usize) -> ! 
                     200_000_000
                 };
                 let rx_res = match &mut nic_driver {
+                    // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                     ActiveNic::E1000(nic) => unsafe {
                         nic.poll_rx(
                             &mut shared[NET_DATA_OFFSET..NET_DATA_OFFSET + NET_MAX_FRAME_LEN],
                             wait_cycles,
                         )
                     },
+                    // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                     ActiveNic::Rtl8139(rtl) => unsafe {
                         rtl.poll_rx(
                             &mut shared[NET_DATA_OFFSET..NET_DATA_OFFSET + NET_MAX_FRAME_LEN],
@@ -604,7 +636,9 @@ pub extern "C" fn _start(nic_mode: usize, boot_gen: usize, arg_rdx: usize) -> ! 
             NET_OP_GET_STATS => match &nic_driver {
                 ActiveNic::E1000(nic) => {
                     if nic.has_mmio {
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         r0 = unsafe { mmio_read(E1000_REG_TPT) } as usize;
+                        // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         r1 = unsafe { mmio_read(E1000_REG_STATUS) } as usize;
                         r2 = nic.tx_tail;
                         r3 = nic.rx_packets;

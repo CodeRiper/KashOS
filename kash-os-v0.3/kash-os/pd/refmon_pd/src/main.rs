@@ -22,6 +22,9 @@ const EP_KASHFS: usize = 3;
 
 static mut BOUNCE_BUFFER: [u8; 4096] = [0u8; 4096];
 
+#[global_allocator]
+static ALLOC: pd_rt::heap::FreeListAllocator = pd_rt::heap::FreeListAllocator::new();
+
 #[panic_handler]
 fn panic(info: &PanicInfo<'_>) -> ! {
     pd_rt::panic_halt("refmon-pd", info)
@@ -69,14 +72,7 @@ fn map_badge_to_actor(badge: usize) -> Option<usize> {
     match badge as u8 {
         CELL_ID_UI => Some(ACTOR_TRUSTED_UI),
         CELL_ID_PERSONAL | CELL_ID_WORK | CELL_ID_UNTRUSTED => Some(badge),
-        _ if badge == BADGE_APP_TERMINAL
-            || badge == BADGE_APP_FILES
-            || badge == BADGE_APP_SETTINGS
-            || badge == BADGE_APP_BROWSER
-            || badge == BADGE_UPDATER =>
-        {
-            Some(badge)
-        }
+        _ if (10..=19).contains(&badge) || badge == BADGE_APP_HOSTILE => Some(badge),
         _ => None,
     }
 }
@@ -234,7 +230,7 @@ pub extern "C" fn _start() -> ! {
                         )
                     }
                 }
-                OP_KFS_SETUP | OP_KFS_PUT | OP_KFS_GET | OP_KFS_SCAN_RAW | OP_KFS_LIST | OP_KFS_DELETE | OP_PANIC_LOCK => {
+                OP_KFS_SETUP | OP_KFS_PUT | OP_KFS_GET | OP_KFS_SCAN_RAW | OP_KFS_LIST | OP_KFS_DELETE | OP_PANIC_LOCK | OP_TIMED_LOG_CTL | OP_KFS_USER_SELFTEST => {
                     // Forward to `kashfs-pd` with kernel badge injected as `mr0` (`payload` stays in `ipc.msg[4..12]`)
                     // SAFETY: Call `kashfs-pd` over dedicated `EP_KASHFS` slot.
                     let (_kd, k_info, km0, km1, km2, km3) = unsafe {
@@ -250,6 +246,28 @@ pub extern "C" fn _start() -> ! {
                     let kl = message_info_label(k_info);
                     audit.append(badge, label, if kl == RES_DENIED as usize { km0 } else { 0 });
                     (k_info, km0, km1, km2, km3)
+                }
+                OP_TRANSFER_PICKER => {
+                    if actor != ACTOR_TRUSTED_UI {
+                        println!("[refmon-pd] REJECTED unauthorized picker copy from non-UI badge={}", badge);
+                        audit.append(badge, label, DenyCode::WrongChannel as usize);
+                        encode_denied(DenyCode::WrongChannel)
+                    } else {
+                        // SAFETY: Forward trusted UI share/picker transfer (`mr1=dst_badge, mr2=slot, mr3=src_badge`).
+                        let (_kd, k_info, km0, km1, km2, km3) = unsafe {
+                            sel4_call(
+                                EP_KASHFS,
+                                message_info_new(OP_TRANSFER_PICKER as usize, 0, 0, 12),
+                                badge,
+                                mr1,
+                                mr2,
+                                mr3,
+                            )
+                        };
+                        let kl = message_info_label(k_info);
+                        audit.append(badge, label, if kl == RES_DENIED as usize { km0 } else { 0 });
+                        (k_info, km0, km1, km2, km3)
+                    }
                 }
                 OP_AUDIT_INFO => {
                     let head_lo = u64::from_le_bytes([
@@ -273,6 +291,7 @@ pub extern "C" fn _start() -> ! {
                         ipc.msg[4] = actor;
                         ipc.msg[5] = now_ms;
                         ipc.msg[6] = 3;
+                        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
                         let (_pd, pol_info, pm0, pm1, pm2, pm3) = unsafe {
                             sel4_call(
                                 EP_POLICY,
@@ -291,6 +310,7 @@ pub extern "C" fn _start() -> ! {
                     ipc.msg[4] = actor;
                     ipc.msg[5] = now_ms;
                     ipc.msg[6] = 2;
+                    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
                     let (_pd, _pol_info, pm0, _pm1, _pm2, _pm3) = unsafe {
                         sel4_call(
                             EP_POLICY,
@@ -314,6 +334,31 @@ pub extern "C" fn _start() -> ! {
                         println!("[refmon-pd] app={} perm={} -> PROMPT_QUEUED (Ask)", mr0, mr1);
                         audit.append(badge, label, DenyCode::NoUserGesture as usize);
                         encode_denied(DenyCode::NoUserGesture)
+                    }
+                }
+                OP_POLICY_SUDO_AUTH | OP_POLICY_SUDO_CHECK => {
+                    if label == OP_POLICY_SUDO_AUTH && actor != ACTOR_TRUSTED_UI {
+                        println!("[refmon-pd] REJECTED sudo auth from non-UI cell badge={}", badge);
+                        audit.append(badge, label, DenyCode::WrongChannel as usize);
+                        encode_denied(DenyCode::WrongChannel)
+                    } else {
+                        ipc.msg[4] = actor;
+                        ipc.msg[5] = now_ms;
+                        ipc.msg[6] = 3;
+                        // SAFETY: seL4 IPC syscall using valid endpoint CPtr and mapped thread IpcBuffer.
+                        let (_pd, pol_info, pm0, pm1, pm2, pm3) = unsafe {
+                            sel4_call(
+                                EP_POLICY,
+                                message_info_new(label as usize, 0, 0, 3),
+                                mr0,
+                                mr1,
+                                mr2,
+                                0,
+                            )
+                        };
+                        let pol_lbl = message_info_label(pol_info) as u32;
+                        audit.append(badge, label, if pol_lbl == RES_OK { 0 } else { DenyCode::NotPermitted as usize });
+                        (pol_info, pm0, pm1, pm2, pm3)
                     }
                 }
                 _ => {
