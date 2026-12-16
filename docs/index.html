@@ -14,11 +14,13 @@
 :root{--bg:#fff;--alt:#f5f5f7;--ink:#1d1d1f;--mute:#57575c;--blue:#0071e3;--line:#d2d2d7;--nav:rgba(255,255,255,.72);--card:#fff;--glass:rgba(255,255,255,.55);--gb:rgba(255,255,255,.7);--sh:rgba(0,0,0,.25);--mint:#1a7f3c;--amber:#b25e00;--rose:#c4262e}
 :root[data-theme=dark]{--bg:#000;--alt:#141416;--ink:#f5f5f7;--mute:#a1a1a6;--blue:#2997ff;--line:#38383c;--nav:rgba(22,22,24,.72);--card:#1c1c1e;--glass:rgba(34,34,48,.58);--gb:rgba(255,255,255,.16);--sh:rgba(0,0,0,.7);--mint:#30d158;--amber:#ff9f0a;--rose:#ff453a}
 *{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth}
-body{transition:background .5s,color .5s;font:400 17px/1.56 -apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html,body{overflow-x:clip}
+html{scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+body{transition:background .5s,color .5s;font:400 17px/1.56 -apple-system,BlinkMacSystemFont,'SF Pro Text','Inter',sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
 h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,'SF Pro Display','Inter',sans-serif;letter-spacing:-.03em;line-height:1.05;font-weight:700}
 a{color:inherit;text-decoration:none}
-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;white-space:nowrap}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.88em;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
 :focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:8px}
 
 /* Sticky Apple-Style Frosted Nav */
@@ -35,7 +37,13 @@ nav ul a.on::after{content:'';position:absolute;left:0;right:0;bottom:-15px;heig
 .pillbtn.sec{background:var(--alt);color:var(--ink)!important;border:1px solid var(--line)}
 .pillbtn.sec:hover{border-color:var(--blue)}
 
-section{padding:116px 22px;text-align:center;scroll-margin-top:56px}
+.mbtn{display:none;width:36px;height:32px;border-radius:10px;border:1px solid var(--line);background:var(--alt);color:var(--ink);font-size:17px;line-height:1;cursor:pointer;place-items:center}
+#mobNav{display:none;position:fixed;top:48px;left:0;right:0;z-index:19;background:var(--nav);backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);border-bottom:1px solid var(--line);padding:14px 18px;gap:8px;flex-wrap:wrap;justify-content:center}
+#mobNav.open{display:flex}
+#mobNav a{padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600}
+.tour-ctl{display:none;align-items:center;gap:10px;margin-top:14px}
+
+section{padding:116px 22px;text-align:center;scroll-margin-top:56px;overflow-x:clip}
 .alt{background:var(--alt)}
 .dark{background:#000;color:#f5f5f7}
 .wrap{max-width:1060px;margin:auto}
@@ -231,7 +239,53 @@ html{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .lb.open{display:grid}
 .lb img{max-width:92vw;max-height:88vh;border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.65)}
 
-@media(max-width:760px){.gw,.wall{display:none}.stick{grid-template-columns:1fr;gap:24px;align-content:center}.dockbar{--sz:34px;gap:6px;padding:8px 10px}nav ul{display:none}.tiles,.dl-cards,.theater,.shot-grid{grid-template-columns:1fr}.tile,.tile.w,.tile.x,.tile.f{grid-column:auto;min-height:220px}.specs div{grid-template-columns:1fr;gap:6px}section{padding:80px 22px}}
+@media(max-width:940px){
+  .gw,.wall{display:none}
+  nav>div{padding:0 14px}
+  nav ul{display:none}
+  .mbtn{display:grid}
+  section{padding:68px 16px}
+  #hero{padding-top:92px}
+  h1{font-size:clamp(2.45rem,11vw,3.5rem)}
+  h2{font-size:clamp(1.9rem,8vw,2.6rem)}
+  .eyebrow{font-size:14px;line-height:1.4}
+  .sub{font-size:16px}
+  .links{gap:12px;font-size:15.5px}
+  .btn{padding:11px 18px;font-size:15px}
+  .notice-pill{width:100%;text-align:left;font-size:12.5px;padding:12px 14px}
+  .shot{margin-top:30px;transform:none!important}
+  .mq{margin-top:34px;padding:16px 0}
+  .mq div{font-size:18px;gap:26px}
+  #say p{font-size:clamp(1.45rem,5.8vw,2rem);line-height:1.28}
+  .tiles,.dl-cards,.theater,.shot-grid{grid-template-columns:1fr;gap:16px}
+  .tiles{margin-top:36px}
+  .tiles .sl:nth-child(odd),.tiles .sl:nth-child(even){--dx:0px}
+  .tile,.tile.w,.tile.x,.tile.f,.dl-card{grid-column:auto;min-height:auto;padding:24px 18px;border-radius:22px}
+  .pin{height:auto;padding:64px 16px}
+  .stick{position:static;height:auto;grid-template-columns:1fr;gap:20px;padding:0}
+  #cap{transition:none}
+  #cap h2{font-size:1.75rem}
+  #cap p{font-size:16px;margin-top:10px}
+  .tour-ctl{display:flex}
+  .dots{margin-top:16px}
+  .desk{padding:20px 12px 14px;min-height:360px;border-radius:24px;margin-top:32px}
+  .tw pre{min-height:148px;padding:14px;font-size:12px}
+  .dockbar{--sz:30px;gap:5px;padding:7px 9px;margin-top:20px;border-radius:18px;max-width:100%;overflow-x:auto;justify-content:flex-start}
+  .app::after{display:none}
+  .vlist{max-height:260px}
+  .specs{margin-top:32px}
+  .specs div{grid-template-columns:1fr;gap:6px;padding:16px 0}
+  .specs b,.specs span{font-size:16px}
+  .list summary{font-size:16.5px;padding:18px 0;gap:12px}
+  .list p{font-size:15.5px;padding:0 8px 18px 0}
+  .tag{display:table;margin:6px 0 0}
+  pre{padding:18px 14px;font-size:12.5px}
+  footer{padding:32px 16px}
+}
+@media(max-width:520px){
+  .chunk-grid{grid-template-columns:repeat(4,1fr)}
+  .bar span{font-size:13px}
+}
 @media(prefers-reduced-motion:reduce){.wv svg,#hero::before{animation:none}body::after{display:none}#boot,#glow,#fx,.st{display:none}.grad,.btn::before,.gw::before{animation:none}body.booting{overflow:auto}.pin{height:auto}.stick{position:static;height:auto;padding:60px 22px}.win{aspect-ratio:auto}.win img{position:static;margin-bottom:16px}.mq div{animation:none}.rv{filter:none;opacity:1;transform:none;transition:none}.shot{transform:none!important}#say span{color:#f5f5f7}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -256,13 +310,16 @@ html{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
   <li><a href="#status">Status</a></li>
   <li><a href="#downloads">Releases</a></li>
 </ul>
-<span class="mr"><span id="clk"></span><button class="tg" id="tg" aria-label="Switch between light and dark mode"></button></span></div></nav>
+<span class="mr"><span id="clk"></span><button class="tg" id="tg" aria-label="Switch between light and dark mode"></button><button class="mbtn" id="mobBtn" aria-label="Open navigation menu" aria-expanded="false">☰</button></span></div></nav>
+<div id="mobNav" aria-label="Mobile Navigation">
+  <a href="#say">Overview</a><a href="#features">Security</a><a href="#tour">Tour</a><a href="#apps">Apps</a><a href="#labs">Labs</a><a href="#videos">Demos</a><a href="#specs">Specs</a><a href="#status">Status</a><a href="#downloads">Releases</a>
+</div>
 <div id="bar"></div>
 
 <section id="hero"><div class="wall"></div><div class="wrap" id="top">
   <p class="eyebrow rv">v0.13.0-r13 · seL4 17.0.0 · 34/35 Master Suites PASS · research-grade, unaudited</p>
   <h1 class="rv">KashOS.<br><span class="grad">Security, by design.</span></h1>
-  <p class="sub rv">A capability-isolated <code>x86_64</code> OS built on the seL4 microkernel, freestanding Rust <code>#![no_std]</code> domains, self-healing KashFS storage, and 9 signed <code>.kapp</code> apps that cannot see each other.</p>
+  <p class="sub rv">A capability-isolated <code class="nw">x86_64</code> OS built on the seL4 microkernel, freestanding Rust <code class="nw">#![no_std]</code> domains, self-healing KashFS storage, and 9 signed <code class="nw">.kapp</code> apps that cannot see each other.</p>
   <div class="links rv"><a href="#downloads" class="btn">Download v0.13.0-r13</a><a href="#tour">Take the tour ›</a><a href="#videos">Watch 8 VM demos ›</a><a href="https://github.com/CodeRiper/KashOS" target="_blank" rel="noopener">GitHub ›</a></div>
   <div class="notice-pill rv"><strong>Honest Kernel Scope:</strong> Built on <code>seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration</code>. Verified in QEMU 9.0.0 (UEFI &amp; SeaBIOS) and VirtualBox 7.2.22; bare-metal PC &amp; MacBook Pro mid-2012 remain <strong style="white-space:nowrap">NOT-RUN.</strong></div>
   <div class="shot" id="shot"><img src="assets/img/desktop_overview.png" alt="KashOS Liquid Glass Desktop with Clock, Security Score and Dock">
@@ -292,7 +349,7 @@ html{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 </div></section>
 
 <section class="pin" id="tour"><div class="stick">
-  <div id="cap"><h2 id="ch">Locked until you unlock it.</h2><p id="cp">Argon2id unlock with LBA 2040 throttling before checking credentials, plus empty-passphrase rejection and equalized duress wipe.</p><div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div></div>
+  <div id="cap"><h2 id="ch">Locked until you unlock it.</h2><p id="cp">Argon2id unlock with LBA 2040 throttling before checking credentials, plus empty-passphrase rejection and equalized duress wipe.</p><div class="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i><i></i><i></i></div><div class="tour-ctl"><button class="pillbtn sec" id="tPrev">← Prev</button><button class="pillbtn" id="tNext">Next slide →</button></div></div>
   <div class="win">
     <img src="assets/img/lock_screen.png" alt="KashOS Passphrase Lock Screen">
     <img src="assets/img/desktop_overview.png" alt="KashOS Desktop with Clock, Security Gauge and Dock" style="opacity:0">
@@ -496,6 +553,11 @@ const navLinks=$$('nav ul a');
 const spy=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)navLinks.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-42% 0px -50% 0px'});
 ['say','features','tour','apps','labs','videos','specs','status','downloads'].forEach(id=>{const el=document.getElementById(id);if(el)spy.observe(el)});
 
+// Mobile Navigation Drawer + Tour Prev/Next
+const mobBtn=$('#mobBtn'),mobNav=$('#mobNav');
+mobBtn.onclick=()=>{const o=mobNav.classList.toggle('open');mobBtn.setAttribute('aria-expanded',o);mobBtn.textContent=o?'✕':'☰'};
+$$('#mobNav a').forEach(a=>a.onclick=()=>{mobNav.classList.remove('open');mobBtn.setAttribute('aria-expanded','false');mobBtn.textContent='☰'});
+
 // View-Transition Theme Toggle & Live Clock
 const root=document.documentElement;
 $('#tg').onclick=e=>{const t=root.dataset.theme=='dark'?'light':'dark',set=()=>{root.dataset.theme=t;try{localStorage.setItem('kt',t)}catch(_){}};
@@ -511,7 +573,7 @@ $('#mq').innerHTML=[...F,...F].map(f=>`<span>${f}</span>`).join('');
 
 // Interactive Dock Magnification + App Inspector Typing
 const dk=$('#appgrid'),ic=$$('#appgrid i'),tp=$('#tp'),wt=$('#winTitle');
-dk.addEventListener('mousemove',e=>{if(reduce)return;const base=innerWidth<900?34:56;ic.forEach(i=>{const r=i.getBoundingClientRect(),d=e.clientX-(r.left+r.width/2),s=base+base*.75*Math.exp(-d*d/(2*70*70));i.style.width=i.style.height=s+'px';i.style.fontSize=s/40+'rem'})});
+dk.addEventListener('mousemove',e=>{if(reduce||innerWidth<=940)return;const base=56;ic.forEach(i=>{const r=i.getBoundingClientRect(),d=e.clientX-(r.left+r.width/2),s=base+base*.75*Math.exp(-d*d/(2*70*70));i.style.width=i.style.height=s+'px';i.style.fontSize=s/40+'rem'})});
 dk.addEventListener('mouseleave',()=>ic.forEach(i=>{i.style.width=i.style.height=i.style.fontSize=''}));
 dk.addEventListener('click',e=>{
   const app=e.target.closest('.app'),icon=app?.querySelector('i');
@@ -592,29 +654,43 @@ const CAP=[
   ['Boots UEFI and legacy SeaBIOS identically.','Same 160 MiB GPT + FAT32 ESP + MBR + KashFS layout with xHCI and EHCI 8087:0024 USB hub downstream HID routing.']
 ];
 let step=0;
-function setStep(i){
+function setStep(i,instant){
   if(i===step)return;step=i;
   dots.forEach((d,j)=>d.classList.toggle('on',j===i));
+  if(instant||innerWidth<=940){
+    $('#ch').textContent=CAP[i][0];$('#cp').textContent=CAP[i][1];
+    wins.forEach((im,j)=>{im.style.opacity=j===i?1:0;im.style.transform='none'});
+    return;
+  }
   cap.style.opacity=0;cap.style.transform='translateY(14px)';
   setTimeout(()=>{$('#ch').textContent=CAP[i][0];$('#cp').textContent=CAP[i][1];cap.style.opacity=1;cap.style.transform='none'},160);
 }
 dots.forEach((d,i)=>d.onclick=()=>{
+  if(innerWidth<=940){setStep(i,true);return}
   const top=pin.offsetTop+(i/5)*(pin.offsetHeight-innerHeight);
   scrollTo({top,behavior:'smooth'});
 });
+$('#tPrev').onclick=()=>setStep((step+5)%6,true);
+$('#tNext').onclick=()=>setStep((step+1)%6,true);
 function tick(){
-  const H=innerHeight,y=scrollY;
+  const H=innerHeight,W=innerWidth,y=scrollY;
   $('nav').classList.toggle('sc',y>10);
   bar.style.width=y/Math.max(1,document.documentElement.scrollHeight-H)*100+'%';
   if(reduce){$$('.sl,[data-p]').forEach(e=>e.style.setProperty('--p',1));ramn.textContent='80 MiB';wins.forEach(i=>i.style.opacity=1)}
   else{
-    const k=cl((1-shot.getBoundingClientRect().top/H)*1.6);
-    shot.style.transform=`perspective(1600px) rotateX(${(1-k)*10}deg) scale(${.86+.14*k})`;
-    if(y<H*1.6)$$('[data-par]').forEach(e=>e.style.transform=`translateY(${y*e.dataset.par}px)`);
-    $$('.sl,[data-p]').forEach(e=>e.style.setProperty('--p',cl((H-e.getBoundingClientRect().top)/(H*.55)).toFixed(3)));
-    const pr=pin.getBoundingClientRect(),s=cl(-pr.top/Math.max(1,pr.height-H))*5;
-    wins.forEach((im,i)=>{const d=s-i,a=Math.abs(d);im.style.opacity=cl(1-a*1.4);im.style.transform=`perspective(1200px) rotateX(${d*-7}deg) translateY(${d*-36}px) scale(${1-.07*Math.min(1,a)})`});
-    setStep(Math.round(s));
+    if(W<=940){
+      shot.style.transform='none';
+      $$('.sl,[data-p]').forEach(e=>e.style.setProperty('--p',cl((H-e.getBoundingClientRect().top)/(H*.4)).toFixed(3)));
+      wins.forEach((im,j)=>{im.style.opacity=j===step?1:0;im.style.transform='none'});
+    }else{
+      const k=cl((1-shot.getBoundingClientRect().top/H)*1.6);
+      shot.style.transform=`perspective(1600px) rotateX(${(1-k)*10}deg) scale(${.86+.14*k})`;
+      if(y<H*1.6)$$('[data-par]').forEach(e=>e.style.transform=`translateY(${y*e.dataset.par}px)`);
+      $$('.sl,[data-p]').forEach(e=>e.style.setProperty('--p',cl((H-e.getBoundingClientRect().top)/(H*.55)).toFixed(3)));
+      const pr=pin.getBoundingClientRect(),s=cl(-pr.top/Math.max(1,pr.height-H))*5;
+      wins.forEach((im,i)=>{const d=s-i,a=Math.abs(d);im.style.opacity=cl(1-a*1.4);im.style.transform=`perspective(1200px) rotateX(${d*-7}deg) translateY(${d*-36}px) scale(${1-.07*Math.min(1,a)})`});
+      setStep(Math.round(s));
+    }
     ramn.textContent=Math.round(80*cl((H-$('#ramn').getBoundingClientRect().top)/(H*.32)))+' MiB';
   }
   const r=st.getBoundingClientRect(),p=cl((H*.85-r.top)/(r.height+H*.4));
