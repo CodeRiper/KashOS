@@ -1,0 +1,57 @@
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+[ INFO]:  src\main.rs@064: ==================================================
+[ INFO]:  src\main.rs@065:      KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  
+[ INFO]:  src\main.rs@066: ==================================================
+
+==================================================
+  seL4 17.0.0 MICROKERNEL STAGED BOOTLOADER
+==================================================
+[ INFO]:  src\main.rs@075: Locating GOP Graphics protocol...
+[ INFO]:  src\main.rs@137: Display initialized: 1280x800 (stride: 1280, format: Bgr)
+[gop] Querying available display modes from UEFI GOP:
+[gop] mode #0: 1280x800 stride=1280 format=Bgr
+[gop] mode #1: 640x480 stride=640 format=Bgr
+[gop] mode #2: 800x480 stride=800 format=Bgr
+[gop] mode #3: 800x600 stride=800 format=Bgr
+[gop] mode #4: 832x624 stride=832 format=Bgr
+[gop] mode #5: 960x640 stride=960 format=Bgr
+[gop] mode #6: 1024x600 stride=1024 format=Bgr
+[gop] mode #7: 1024x768 stride=1024 format=Bgr
+[gop] mode #8: 1152x864 stride=1152 format=Bgr
+[gop] mode #9: 1152x870 stride=1152 format=Bgr
+[gop] mode #10: 1280x720 stride=1280 format=Bgr
+[gop] mode #11: 1280x760 stride=1280 format=Bgr
+[gop] mode #12: 1280x768 stride=1280 format=Bgr
+[gop] mode #13: 1280x960 stride=1280 format=Bgr
+[gop] mode #14: 1280x1024 stride=1280 format=Bgr
+[gop] mode #15: 1360x768 stride=1360 format=Bgr
+[gop] mode #16: 1366x768 stride=1366 format=Bgr
+[gop] mode #17: 1400x1050 stride=1400 format=Bgr
+[gop] mode #18: 1440x900 stride=1440 format=Bgr
+[gop] mode #19: 1600x900 stride=1600 format=Bgr
+[gop] mode #20: 1600x1200 stride=1600 format=Bgr
+[gop] mode #21: 1680x1050 stride=1680 format=Bgr
+[gop] mode #22: 1920x1080 stride=1920 format=Bgr
+[gop] mode #23: 1920x1200 stride=1920 format=Bgr
+[gop] mode #24: 1920x1440 stride=1920 format=Bgr
+[gop] mode #25: 2000x2000 stride=2000 format=Bgr
+[gop] mode #26: 2048x1536 stride=2048 format=Bgr
+[gop] mode #27: 2048x2048 stride=2048 format=Bgr
+[gop] mode #28: 2560x1440 stride=2560 format=Bgr
+[gop] mode #29: 2560x1600 stride=2560 format=Bgr
+[gop] native selected mode: 1280x800 stride=1280 format=Bgr
+[ INFO]:  src\main.rs@162: ==================================================
+[ INFO]:  src\main.rs@163:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
+[ INFO]:  src\main.rs@164: ==================================================
+[ INFO]: src\loader.rs@730: --------------------------------------------------
+[ INFO]: src\loader.rs@731:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
+[ INFO]: src\loader.rs@732: --------------------------------------------------
+[BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...
+[ INFO]: src\loader.rs@548: [BOOTLOADER] Read 2857568 bytes from EFI volume
+[ INFO]: src\loader.rs@471: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@748: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
+[ INFO]: src\loader.rs@748: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
+[ INFO]: src\loader.rs@748: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
+[ERROR]:  src\main.rs@171: [BOOTLOADER] FATAL: Staged loader failed: Failed to load /EFI/BOOT/rootserver.elf from boot volume. Halting.
+[BOOTLOADER] FATAL: seL4 staging failed. Halting.

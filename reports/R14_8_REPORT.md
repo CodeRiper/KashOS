@@ -28,8 +28,12 @@ Round 14 restored the full original `kash-ui-core` UI inside isolated per-app Pr
 - **Hostile app suite (`hostile_apps/run_all.py`):** `c1..c9=true`, `capgraph=PASS` (injected edge `FAIL`), `ui_p50=0.4 ms`, `ui_p95=0.7 ms`, `wipe_nz=0`, fuzzers `0` panics.
 - **Forensic carving gate (`forensic_carve_test.py`):** KashFS entropy `7.999833 bpb`, `0` canaries, `0` magics (plain control: `4` canaries, `0.002491 bpb`).
 - **Boot smoke test (`tests/boot_smoke.py`):** `PASS` end-to-end (`M0..M12`, `P9`, vaulted `m8-disposable-cell`: `scrub readback 0 nonzero of 1048576`, `Dropping to event dispatch`; honest `NOT-RUN` on absent M5 target disk).
-- **Clean-directory rebuild check (`tools/rebuild_check.py`):** `PASS` from empty temp dir extracting `source.zip` (`1,212` files incl. `assets/fonts/`; `kashfs_test: PASS`, `kash_app_abi_test: PASS`).
-- **Evidence manifest (`verify_evidence.py`):** regenerated below with `missing=0 mismatched=0`.
+- **Clean-directory rebuild check (`tools/rebuild_check.py`):** `PASS` from empty temp dir extracting `source_full.zip` (`1,225` files incl. `assets/fonts/`; `kashfs_test: PASS`, `kash_app_abi_test: PASS`).
+- **Multi-profile QEMU session (`tests/qemu_full_session.py`):** `PASS` (`uefi_64m` clean refusal; `uefi_80m`: `5.43 s`, `uefi_128m`: `8.75 s`, `uefi_512m`: `14.17 s` `8/8`, `uefi_1024m`: `18.39 s` `8/8`, `seabios_256m`: `10.55 s` `6/8`).
+- **Part C extras (`tests/r14_part_c_extras_test.py`):** `PASS` (header-shape uniform + `GELI`-magic positive control caught, `kashfs_cli` export/import `1,048,656 B` + 1-byte tamper rejected, `epoch=onyx-briar-amber-glass`, `snapshots_retention=0 default_off=true`, `power_cut_at_any_point_of_a_removal` `ok`, `no-swap` `0` hits).
+- **Live VirtualBox session video (`evidence/video/R14_8.mp4`):** `67.67 s`, `1,453,377 B`, `sha256=cc67d3da5b17775f1665d0e73f6fea57872f7c9306e94d770133e72c6487908f` (keyframes `r14_8_kf1..3.png` inspected via `read_file`; noted minor Dock hover tooltip clipping behind magnified icon at `1024x768`).
+- **Release hashes (`hashes.txt`):** records SHA-256 and byte sizes for `source.zip`, `source_full.zip`, `evidence.zip`, `kashos-uefi.img`, `R14_8.mp4`, and `R13_8.mp4`.
+- **Evidence manifest (`verify_evidence.py`):** regenerated with `missing=0 mismatched=0`.
 - **UNSAFE audit (`audit_unsafe.py`):** `1122` audited entries, `0` undocumented.
 
 ## What I Still Cannot Prove

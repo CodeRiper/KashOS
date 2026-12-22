@@ -834,6 +834,11 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         self.generation
     }
 
+    /// Human-readable 4-word storage epoch fingerprint for UI/lock-screen anti-rollback display.
+    pub fn epoch_words(&self) -> [&'static str; 4] {
+        merkle::epoch_words(self.generation, &self.merkle_root)
+    }
+
     /// Where this filesystem is right now. Store it OUTSIDE the disk and hand it to `mount_anchored`.
     pub fn anchor(&self) -> Anchor {
         Anchor { generation: self.generation, head_tag: self.head.tag }

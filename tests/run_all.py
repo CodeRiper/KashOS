@@ -67,6 +67,11 @@ TEST_SUITES = [
     ("Round 12 Leftovers (Clock/PS/USB Hub/Mouse)", "tests/round12_leftovers_test.py", "evidence/round12_leftovers/result.json", r'"gate":\s*"CLOCK-EQUALITY"'),
     ("Signed .kapp v2 Ed25519 Verification", "tests/kapp_signing_test.py", "evidence/apps/signing_result.json", r'"status":\s*"REAL-PROVEN"'),
     ("All 9 Dock .kapp Click & Zeroize Regression", "tests/click_every_dock_app_test.py", "evidence/apps/click_dock_result.json", r'"status":\s*"REAL-PROVEN"'),
+    ("R14 G-UI-FREEZE (33 Panes, 9 Dock, 0% Static Diff)", "tests/g_ui_freeze_test.py", "evidence/r14/G-UI-FREEZE/result.json", r'"status":\s*"REAL-PROVEN"'),
+    ("R14 C-3 Forensic Carving & Entropy Gate", "tests/forensic_carve_test.py", "evidence/r14/C-3-forensic/result.json", r'"status":\s*"REAL-PROVEN"'),
+    ("R14 Part C Extras (Shred/Shape/Backup/Epoch/NoSwap)", "tests/r14_part_c_extras_test.py", "evidence/r14/C-extras/result.json", r'"status":\s*"REAL-PROVEN"'),
+    ("R14 Clean-Directory Rebuild Check (DD-20)", "tools/rebuild_check.py", "evidence/rebuild/result.json", r'"status":\s*"REAL-PROVEN"'),
+    ("R14 Multi-Profile QEMU Session (OVMF + SeaBIOS)", "tests/qemu_full_session.py", "evidence/r14/session/result.json", r'"status":\s*"REAL-PROVEN"'),
 ]
 
 

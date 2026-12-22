@@ -626,6 +626,23 @@ impl Settings {
         let mut nat = cx.sys.natural_scroll;
         cx.row_toggle(&mut g, "natural", "Natural scrolling", "Content follows the direction you scroll", &mut nat); cx.sys.natural_scroll = nat;
         cx.caption(f, "Try it: scroll this pane with the wheel, drag the scrollbar at the right edge, or press Page Up / Page Down.");
+        let hw = cx.sys.backend.with(|b| b.hardware()).ok();
+        let ps2_txt = match hw.as_ref().map(|h| h.has_ps2_mouse) {
+            Some(true) => "Active (8042 aux)",
+            Some(false) => "Absent",
+            None => "Probing...",
+        };
+        let usb_txt = match hw.as_ref() {
+            Some(h) if !h.usb_hid_name.is_empty() => h.usb_hid_name.as_str(),
+            Some(h) if h.has_xhci => "xHCI controller detected",
+            Some(_) => "No xHCI/EHCI HID detected",
+            None => "Probing...",
+        };
+        cx.heading(f, "Detected Controllers");
+        let mut g = cx.group_begin(f, 3, 46.0);
+        cx.row_value(&mut g, "PS/2 Mouse", ps2_txt);
+        cx.row_value(&mut g, "USB HID (xHCI / EHCI)", usb_txt);
+        cx.row_note(&mut g, "USB 1.1 (UHCI / OHCI)", "USB 1.1 pointer not supported; use PS/2, xHCI or EHCI");
     }
 
     fn pane_generic(&mut self, cx: &mut Ctx, f: &mut Form) {

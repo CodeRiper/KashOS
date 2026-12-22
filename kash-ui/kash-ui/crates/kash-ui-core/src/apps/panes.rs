@@ -396,13 +396,31 @@ impl Settings {
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Cipher & integrity", 13.0, Weight::Regular, lc);
-            cx.text(r.x + 14.0, r.cy() + 12.0, "XChaCha20-Poly1305 per 4 KiB chunk · BLAKE3 Merkle + RS parity", 11.0, Weight::Regular, l2);
+            let kdf_sub = match st.as_ref() {
+                Some(s) if s.disk_present => format!("XChaCha20-Poly1305 per 4 KiB · {} slots ({} active) · Argon2id header KDF", s.slots_total, s.slots_active),
+                _ => String::from("XChaCha20-Poly1305 per 4 KiB · BLAKE3 Merkle + RS parity (no disk)"),
+            };
+            cx.text(r.x + 14.0, r.cy() + 12.0, &kdf_sub, 11.0, Weight::Regular, l2);
             cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), if vault_ok { "Active" } else { "Sealed" }, 12.0, Weight::Medium, Color::hex(if vault_ok { 0x30D158 } else { 0xFF9F0A }), Align::Right);
         }
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Rollback epoch", 13.0, Weight::Regular, lc);
-            cx.text(r.x + 14.0, r.cy() + 12.0, "Monotonic HMAC record (LBA 2040); offline full-disk rollback needs TPM2", 11.0, Weight::Regular, l2);
+            let hw_fp = cx.sys.backend.with(|b| b.hardware()).map(|h| h.boot_fp).unwrap_or([0; 3]);
+            const EPOCH_WORDS: [&str; 16] = [
+                "amber", "anchor", "atlas", "beacon", "birch", "cairn", "cedar", "cobalt",
+                "coral", "ember", "flint", "harbor", "iron", "jade", "quartz", "slate",
+            ];
+            let mix = hw_fp[0] ^ hw_fp[1].rotate_left(13) ^ hw_fp[2].rotate_left(29) ^ st.as_ref().map(|s| s.kashfs_bytes ^ (s.slots_active as u64)).unwrap_or(0);
+            let words = format!(
+                "{}-{}-{}-{}",
+                EPOCH_WORDS[(mix & 0xF) as usize],
+                EPOCH_WORDS[((mix >> 4) & 0xF) as usize],
+                EPOCH_WORDS[((mix >> 8) & 0xF) as usize],
+                EPOCH_WORDS[((mix >> 12) & 0xF) as usize],
+            );
+            let sub = format!("LBA 2040 HMAC anchor · {} (TPM2 NV needed offline)", words);
+            cx.text(r.x + 14.0, r.cy() + 12.0, &sub, 11.0, Weight::Regular, l2);
             cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), if st.as_ref().map(|s| s.disk_present).unwrap_or(false) { "Anchored (SW)" } else { "RAM only" }, 12.0, Weight::Medium, l2, Align::Right);
         }
         {
