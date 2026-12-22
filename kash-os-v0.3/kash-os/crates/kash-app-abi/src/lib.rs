@@ -338,7 +338,7 @@ mod tests {
         let n = encode_app_msg(&m, &mut buf).unwrap();
         assert_eq!(decode_app_msg(&buf[..n]), Ok(m));
 
-        let bad_oob = AppMsg::Dirty { seq: 1, x: 800, y: 0, w: 200, h: 10 };
+        let bad_oob = AppMsg::Dirty { seq: 1, x: 900, y: 0, w: 200, h: 10 };
         let n2 = encode_app_msg(&bad_oob, &mut buf).unwrap();
         assert_eq!(decode_app_msg(&buf[..n2]), Err(AbiErr::OutOfBounds));
     }

@@ -1,7 +1,7 @@
 # KashOS What Is Not Working & Honest Unsupported Ledger
 
-**Date:** 2026-12-15
-**Version:** KashOS v0.3-hardened (`R13-8`)
+**Date:** 2026-12-22
+**Version:** KashOS v0.3-hardened (`R14-8`)
 **Kernel Notice:** `seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration` (`KernelVerificationBuild=OFF`, `KernelIOMMU=OFF` in default image).
 **Audit Compliance:** Strictly `REAL-PROVEN` / `REAL-UNPROVEN` / `NOT-RUN` / `NOT-WORKING` / `UNSUPPORTED`. Zero simulations or fabricated claims.
 
@@ -11,7 +11,11 @@
 
 | Subsystem / Feature | Status | Date Observed | Exact Observed Reason / Failure |
 |---|---|---|---|
-| **Sub-`80 MiB` QEMU Desktop & `64 MiB` VirtualBox Boot** | `UNSUPPORTED` (`qemu_64m` = CLI-only; `vbox_64m` = OOM) | 2026-12-14 | `qemu_64m` boots `/dev/tty3` CLI-only (`44096 KiB` total untyped, `29880 KiB` used, `14215 KiB` free) cleanly without GUI; `qemu_80m` & `vbox_96m` reach full Desktop (`vbox_80m` reaches CLI-only; `vbox_64m` fails EFI/seL4 OOM). |
+| **64 MiB UEFI Boot with Embedded Full `app_host` `.kapp` Bundles** | `NOT-WORKING` | 2026-12-22 | With the 9 restored full `kash-ui-core` apps embedded inside `rootserver-selftest.elf` (`8,476,904 B`), `kash-os-uefi`'s `read_boot_file_to_pages` cleanly refuses `-m 64M` due to insufficient contiguous UEFI `LOADER_DATA` pages alongside OVMF. Minimum verified bootable RAM is now **`80 MiB`** (`12.2 s`), `96 MiB` (`14.3 s`), and `128 MiB` (`12.2 s`) in `evidence/r14/DD-17-min-ram/result.json`. Lazy-loading `.kapp` bundles from KashFS instead of embedding them is required to restore `64 MiB`. |
+| **External Forensic Carving Tools (`photorec`, `foremost`, `scalpel`, `binwalk`, `bulk_extractor`, `ent`, `strings`)** | `NOT-RUN` | 2026-12-22 | Not installed on this Windows host; `tests/forensic_carve_test.py` records each honestly as `NOT-RUN` while verifying built-in Shannon entropy (`7.999833 bpb`), canary hits (`0`), and magic hits (`0`) against a plain raw control (`4` canaries, `0.002491 bpb`). |
+| **Owner Manual VirtualBox Walkthrough (`tools/vbox_manual_session.ps1`)** | `NOT-RUN` | 2026-12-22 | Automated script and `tools/analyze_session.py` are ready; awaiting the owner's manual 18-step VirtualBox run (`manual_session_<timestamp>.zip`). |
+| **`CowMetaTree` Live `kashfs_pd` Default Cutover (`R14-7`)** | `REAL-UNPROVEN` | 2026-12-22 | `kashfs::btree_meta::CowMetaTree` passes 1,000-op host differential equivalence vs legacy flat map; live `kashfs_pd` default on-disk switch remains pending. |
+| **HTTPS / TLS Browsing (`browser_app`)** | `NOT-WORKING` | 2026-12-22 | No TLS stack active in `browser_app` / `gateway_pd`; UI shows honest offline / error status. |
 | **USB 1.1 UHCI & OHCI Controllers (`qemu_usb_tablet`, `vbox_usbtablet`)** | `NOT-WORKING` | 2026-12-03 | `usb_pd` implements xHCI and EHCI only; UHCI (`-usb -device usb-tablet`) and OHCI (`--usb-ohci=on --usb-xhci=off`) emit `0` `usb_abs` events (`px_diff=0`, `tel=False` in `evidence/round12_leftovers/result.json`). |
 | **USB Mass Storage Write-Back / EHCI MSC Transfer** | `NOT-RUN` / `UNSUPPORTED` | 2026-12-09 | Boot-time default-deny (`NOT-RUN`) and unlocked xHCI Airlock read-only SCSI BOT ingestion (`8192 B`, `2` clean objects, `1` ELF rejected in RAM scratch) are `REAL-PROVEN` (`R13-4`). Writable FAT/exFAT exports back to USB sticks remain `UNSUPPORTED`, and SCSI BOT data transfers over EHCI (`--usb-ehci`) or external physical hubs remain `NOT-RUN`. |
 | **Hidden Unimplemented Dock Stubs (`Music`, `Player`, `Messages`)** | `UNSUPPORTED` | 2026-12-07 | Hidden cleanly per `DEC-013` because no audio output driver or cellular/IP messaging transport exists yet. (All 9 exposed Dock apps — `Terminal`, `Files`, `Settings`, `Browser`, `Notes`, `Calculator`, `Photos`, `ActivityMonitor`, `About` — now run as isolated, Ed25519-signed `.kapp` v2 PDs with verified `capgraph.json`; see `reports/R13_3_REPORT.md`.) |

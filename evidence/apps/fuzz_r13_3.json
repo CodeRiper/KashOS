@@ -2,8 +2,8 @@
   "fuzz_kash_app_abi": {
     "target": "kash_app_abi",
     "iterations": 250000,
-    "elapsed_secs": 0.329,
-    "execs_per_sec": 760662.9,
+    "elapsed_secs": 0.306,
+    "execs_per_sec": 816450.8,
     "panics": 0,
     "errors_handled": 0,
     "valid_inputs": 250000,
@@ -12,8 +12,8 @@
   "fuzz_media_decoders": {
     "target": "media_decoders",
     "iterations": 250000,
-    "elapsed_secs": 0.042,
-    "execs_per_sec": 5909955.9,
+    "elapsed_secs": 0.039,
+    "execs_per_sec": 6473497.5,
     "panics": 0,
     "errors_handled": 0,
     "valid_inputs": 250000,

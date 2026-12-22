@@ -55,7 +55,6 @@ def create_source_zip(full=False):
             ".idea",
             ".vscode",
             "esp",
-            "assets",
             "build",
             "out",
             "REPORT_PACKAGE",
@@ -91,6 +90,8 @@ def create_source_zip(full=False):
         }
         code_exts = {
             ".rs",
+            ".ttf",
+            ".otf",
             ".toml",
             ".lock",
             ".py",

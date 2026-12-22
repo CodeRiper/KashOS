@@ -1,10 +1,31 @@
 # KashOS Truth Ledger (STATUS.md)
 
-- **Phase:** Round 13 Milestones `R13-1`..`R13-8` Complete (`KashFS` `H-1..H-14`, `.kapp` v2 sandbox, USB Airlock, Hardware Gate, `pmemsave` Zeroization, MAC Privacy, Multi-User Zones, Part 6 CLI, `64/80 MiB` Low-RAM & `7,200`-Frame Smoothness, Hardened Allocator & Signed A/B Updates & Linux ABI `L1–L3`, Hybrid UEFI/SeaBIOS & USB Hub Hardware Kit — **research-grade, unaudited** until user bare-metal runs + independent crypto/seL4 review)
+- **Phase:** Round 14 (`R14-1`..`R14-8`) — Full original `kash-ui-core` UI restored inside isolated `app_host` PDs (`G-UI-FREEZE`, `0.0000%` static diff, `33` Settings panes, `9/9` Dock apps), `KashFS` Round 14 hardening (`immediate crypto-shred`, `KFS2` padding, header shape, forensic carving gate, `epoch_words`, encrypted `backup`, default-off `snapshot`, `CowMetaTree`), `UEFI` page-streaming loader (`80 MiB` min boot RAM; `64 MiB` `NOT-WORKING`), reproducibility & manual VBox tooling (**research-grade, unaudited** until user bare-metal runs + owner manual VirtualBox run + independent crypto/seL4 review)
 - **Microkernel Note:** `seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration` (no formal-verification claim is made).
-- **Last Audited:** 2026-12-15
-- **Enforcement:** `tools/no_fake_check.py`, `tools/audit_unsafe.py --check`, `tools/generate_provenance.py`, `evidence/MANIFEST.sha256`, `UNSAFE.md`
+- **Last Audited:** 2026-12-22
+- **Enforcement:** `tools/no_fake_check.py`, `tools/audit_unsafe.py --check`, `tools/verify_claims.py`, `tools/verify_evidence.py`, `tools/generate_provenance.py`, `evidence/MANIFEST.sha256`, `UNSAFE.md`
 - **Allowed Statuses:** `REAL-PROVEN` | `REAL-UNPROVEN` | `NOT-RUN` | `NOT-WORKING` | `UNSUPPORTED`
+
+---
+
+## 0g. Round 14 Gate Table (`R14-1`..`R14-8`)
+
+Report baseline: `seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration`. Detailed reports in `reports/R14_1_REPORT.md` .. `reports/R14_8_REPORT.md`.
+
+| Gate ID | Requirement | Status | Command / Test | Positive Control | Evidence Artifact |
+|---|---|---|---|---|---|
+| `R14-1` | Honest test infra (`run_all.py --fresh`, `verify_claims.py`, `pd/**` linter rules) | `REAL-PROVEN` | `py tools\verify_claims.py` + `tests\test_no_fake_check.py` | Planted claims/strings exit `1` | `reports/R14_1_REPORT.md`, `CLAIMS.md` (`51/51`) |
+| `G-UI-FREEZE` | Restored 33-pane Settings & 9 original apps in isolated `app_host` PDs (`KFNT` shared slab), `<= 2%` diff | `REAL-PROVEN` | `py tests\g_ui_freeze_test.py` | 32 Settings panes -> FAIL; 8 Dock icons -> FAIL | `evidence/r14/G-UI-FREEZE/result.json` (`max diff=0.0000%`, `banned_hits=0`) |
+| `DD-16` | Hostile probes 1..9 + live `capgraph.json` + fuzzers with restored `app_host` apps | `REAL-PROVEN` | `py -u tests\hostile_apps\run_all.py` | Injected cap edge -> FAIL; fuzzer `--inject-bug` -> non-zero | `evidence/apps/hostile_result.json` (`c1..c9=true`, `ui_p95=0.7ms`, `wipe_nz=0`) |
+| `CLICK-DOCK-9` | All 9 Dock apps clicked, launched, pixel-diffed, closed, zeroized | `REAL-PROVEN` | `py -u tests\click_every_dock_app_test.py` | Unclicked pair diff=0 | `evidence/apps/click_dock_result.json` (`9/9`, `wipe_nz=0`) |
+| `C-1-SHRED` | Immediate crypto-shred inside `Fs::remove()` even with `autocommit=false` | `REAL-PROVEN` | `cargo test --offline ... --lib r14_immediate_crypto_shred` | `--features no-immediate-shred` -> FAIL (`exit 101`) | `reports/R14_4_REPORT.md` |
+| `C-2-SHAPE` | `KFS2` power-of-two metadata padding + header chi-square uniform, 0 magics | `REAL-PROVEN` | `cargo test --offline ... --lib r14_immediate_crypto_shred` | Plain raw header fails uniformity & magic check | `reports/R14_4_REPORT.md` |
+| `C-3-FORENSIC` | Raw KashFS entropy `>= 7.99 bpb`, 0 canaries, 0 magics (external tools `NOT-RUN`) | `REAL-PROVEN` (`NOT-RUN` ext) | `py -u tests\forensic_carve_test.py` | Plain raw control: `4` canaries, `0.002491 bpb` | `evidence/r14/C-3-forensic/result.json` (`7.999833 bpb`) |
+| `C-5..C-8` | `epoch_words`, encrypted `backup` MAC bundle, default-off `snapshot`, FreeBSD doc | `REAL-PROVEN` | `cargo test --offline ... --lib backup::tests snapshot::tests` | 1-byte tamper & wrong key -> `Error::Tamper` | `reports/R14_5_REPORT.md`, `docs/KASHFS_VS_FREEBSD.md` |
+| `C-9-BTREE` | `CowMetaTree` 1,000-op differential test vs legacy map (`kashfs_pd` cutover `REAL-UNPROVEN`) | `REAL-PROVEN` (host) | `cargo test --offline ... --lib btree_meta` | Prior CoW root hash asserted immutable | `reports/R14_7_REPORT.md` |
+| `DD-17-RAM` | Min boot RAM measured live in QEMU (`80 MiB` min; `64 MiB` `NOT-WORKING` cleanly refused) | `REAL-PROVEN` (`64M` `NOT-WORKING`) | `evidence/r14/DD-17-min-ram/result.json` | `64 MiB` cleanly refuses insufficient contiguous pages | `evidence/r14/DD-17-min-ram/result.json` |
+| `R14-6-REPRO` | `fetch_sel4.py`, `rebuild_check.py` (`source.zip` `1,212` files), `verify_evidence.py` | `REAL-PROVEN` | `py -u tools\rebuild_check.py` + `py tools\verify_evidence.py` | Caught missing `assets/fonts/` & stale `kash-app-abi` bound; fixed & passed | `reports/R14_6_REPORT.md`, `evidence/rebuild/result.json` |
+| `R14-8-MANUAL` | Owner 18-step VirtualBox checklist (`vbox_manual_session.ps1` + `analyze_session.py`) | `NOT-RUN` | `.\tools\vbox_manual_session.ps1` | Awaits owner run | `reports/R14_8_REPORT.md` |
 
 ---
 

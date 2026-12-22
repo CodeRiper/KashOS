@@ -553,28 +553,28 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:503` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:526` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:542` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:563` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:565` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:568` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:590` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:592` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:596` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:599` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:627` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:762` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:776` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:798` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:800` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:802` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:805` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:811` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:819` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:850` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:869` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:875` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:877` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:880` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:920` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `complete_gesture_clipboard`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:562` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:564` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:567` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:589` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:591` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:595` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:598` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:626` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:761` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:775` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:797` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:799` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:801` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:804` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:810` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:818` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:849` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:868` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:874` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:876` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:879` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs:919` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `complete_gesture_clipboard`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/console.rs:39` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/console.rs:49` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/console.rs:65` | unsafe block | seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12. |
@@ -591,22 +591,22 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:451` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `reclaim_and_remap_cnode_frames`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:527` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `ensure_root_high_vspace`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:560` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `unmap_and_scrub_4k_frames`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:595` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `retype_ram_object`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:617` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `retype_ram_4k_page`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:633` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_disp_1m`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:674` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_root_heap_2m`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:698` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `copy_via_scratch`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:737` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `ensure_child_pt`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:758` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_zeroed_persistent_frame`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:772` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_frame`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:786` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `query_storage_info_via_shm`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:824` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_zeroed_shared_frame`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:838` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_untyped_subtree`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1030` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_device_4k_frames`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1124` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_range_into_vspace`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1204` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_2m_ram_page`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1278` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_elf_domain`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:2025` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `probe_acpi_tables`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:599` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `retype_ram_object`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:621` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `retype_ram_4k_page`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:637` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_disp_1m`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:685` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_root_heap_2m`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:709` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `copy_via_scratch`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:748` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `ensure_child_pt`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:769` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_zeroed_persistent_frame`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:783` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_frame`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:797` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `query_storage_info_via_shm`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:835` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_zeroed_shared_frame`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:849` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_untyped_subtree`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1041` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_device_4k_frames`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1135` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_range_into_vspace`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1215` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_2m_ram_page`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1289` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_elf_domain`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:2036` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `probe_acpi_tables`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:97` | unsafe fn | Single-threaded rootserver initialization with valid untyped & IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:102` | unsafe block | Single-threaded rootserver initialization with valid untyped & IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:107` | unsafe block | Single-threaded rootserver init ensures root high VSpace scratch PD/PDPT exists. |

@@ -27,7 +27,9 @@ Round 14 restored the full original `kash-ui-core` UI inside isolated per-app Pr
 - **Dock isolation test (`click_every_dock_app_test.py`):** `9/9` apps launched, pixel-diffed, closed, and zeroized (`wipe_nz=0`).
 - **Hostile app suite (`hostile_apps/run_all.py`):** `c1..c9=true`, `capgraph=PASS` (injected edge `FAIL`), `ui_p50=0.4 ms`, `ui_p95=0.7 ms`, `wipe_nz=0`, fuzzers `0` panics.
 - **Forensic carving gate (`forensic_carve_test.py`):** KashFS entropy `7.999833 bpb`, `0` canaries, `0` magics (plain control: `4` canaries, `0.002491 bpb`).
-- **Evidence manifest (`verify_evidence.py`):** `present=1391 missing=0 mismatched=0`.
+- **Boot smoke test (`tests/boot_smoke.py`):** `PASS` end-to-end (`M0..M12`, `P9`, vaulted `m8-disposable-cell`: `scrub readback 0 nonzero of 1048576`, `Dropping to event dispatch`; honest `NOT-RUN` on absent M5 target disk).
+- **Clean-directory rebuild check (`tools/rebuild_check.py`):** `PASS` from empty temp dir extracting `source.zip` (`1,212` files incl. `assets/fonts/`; `kashfs_test: PASS`, `kash_app_abi_test: PASS`).
+- **Evidence manifest (`verify_evidence.py`):** regenerated below with `missing=0 mismatched=0`.
 - **UNSAFE audit (`audit_unsafe.py`):** `1122` audited entries, `0` undocumented.
 
 ## What I Still Cannot Prove

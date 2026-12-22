@@ -558,9 +558,8 @@ pub unsafe fn run_milestone_m8(
             ipc,
         )
     } {
-        let mut disp_frames = [0usize; 256];
         // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
-        if unsafe { alloc_and_map_disp_1m(bi, disp_target_ut, disp_dom.pml4, &mut disp_frames, dest_slot, ipc) }.is_ok() {
+        if let Ok((disp_vault, disp_scratch)) = unsafe { alloc_and_map_disp_1m(bi, disp_target_ut, disp_dom.pml4, dest_slot, ipc) } {
             // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
             let _ = unsafe { crate::syscall::sel4_tcb_resume(disp_dom.tcb) };
             // Create ephemeral disposable encrypted zone inside kashfs-pd
@@ -593,7 +592,7 @@ pub unsafe fn run_milestone_m8(
 
             if let Ok((dirty_seen, rem_nz)) =
                 // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
-                unsafe { unmap_and_scrub_4k_frames(&disp_frames, disp_target_ut, dest_slot, ipc) }
+                unsafe { unmap_and_scrub_4k_frames(disp_vault, disp_scratch, 256, disp_target_ut, dest_slot, ipc) }
             {
                 // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
                 let (_wd, w_inf, key_nz, raw_hits, _, _) = unsafe {

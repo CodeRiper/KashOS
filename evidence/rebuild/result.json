@@ -1,0 +1,26 @@
+{
+  "gate": "DD-20-CLEAN-REBUILD",
+  "status": "REAL-PROVEN",
+  "source_zip": "source.zip",
+  "checks": [
+    {
+      "name": "required_assets_present",
+      "ok": true,
+      "missing": []
+    },
+    {
+      "name": "kashfs_test",
+      "ok": true,
+      "rc": 0,
+      "tail": "v0.9.1\n   Compiling ctr v0.9.2\n   Compiling aes v0.8.4\n   Compiling chacha20poly1305 v0.10.1\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\AppData\\Local\\Temp\\kashos_clean_rebuild_skcyc_a_\\kash-os-v0.3\\kash-os\\crates\\kashfs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 24.25s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-61ff9f9ee8f333ab.exe)\n"
+    },
+    {
+      "name": "kash_app_abi_test",
+      "ok": true,
+      "rc": 0,
+      "tail": "|\n609 |     pub data: [u8; 160],\n    |     ^^^^^^^^^^^^^^^^^^^\n\nwarning: `kash-app-abi` (lib) generated 148 warnings\nwarning: `kash-app-abi` (lib test) generated 148 warnings (148 duplicates)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.46s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kash_app_abi-5c81a6cfd1244d5b.exe)\n   Doc-tests kash_app_abi\n"
+    }
+  ],
+  "note": "Full seL4 kernel rebuild requires seL4 17.0.0 source fetched via tools/fetch_sel4.py.",
+  "timestamp_utc": "2026-12-22T05:37:42.887095+00:00"
+}

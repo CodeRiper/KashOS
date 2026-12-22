@@ -1,14 +1,23 @@
-# KashOS Round 13 Complete Technical Audit Report
+# KashOS Round 14 Technical Audit Report (with Round 13 Baseline)
 
-- **Date:** 2026-12-15
-- **Scope:** Round 13 Milestones `R13-1` through `R13-8` (`Parts 1–9`)
-- **Label:** **research-grade, unaudited** (awaiting user bare-metal hardware runs and independent third-party cryptography & seL4 patch review)
+- **Date:** 2026-12-22
+- **Scope:** Round 14 Milestones `R14-1` through `R14-8` (superseding Round 13 baseline below)
+- **Label:** **research-grade, unaudited** (awaiting user bare-metal hardware runs, owner manual VirtualBox walkthrough, and independent third-party cryptography & seL4 patch review)
 - **Microkernel Boundary:** `seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration` (`KernelVerificationBuild=OFF`, `KernelIOMMU=OFF` on standard QEMU/VirtualBox boots)
-- **Test Environments:** `QEMU 9.0.0` (x86_64 TCG: OVMF UEFI & SeaBIOS MBR) and `Oracle VirtualBox 7.2` on Windows 11. Physical bare-metal remains `NOT-RUN`.
+- **Test Environments:** `QEMU 9.0.0` (x86_64 TCG: OVMF UEFI & SeaBIOS MBR) and `Oracle VirtualBox 7.2` on Windows 11. Physical bare-metal and manual VirtualBox owner checklist remain `NOT-RUN`.
+
+## 0. Round 14 Executive Delta
+- Restored the full original `kash-ui-core` UI (`33` Settings panes, `9` Dock apps) inside isolated per-app `app_host` PDs sharing a single read-only `KFNT` font slab (`2,820,620 B`; `ui_pd.stripped`: `4,068,960 B -> 1,250,936 B`).
+- `G-UI-FREEZE`: `0.0000%` static pixel diff across all `9` apps; both `32`-pane and `8`-Dock-icon positive controls failed as required.
+- Removed legacy `b"[terminal-app badge=10] dlist IPC: 0 fb caps"` literals and banned palette constants from `cell_pd/src/main.rs:704-727`.
+- Vaulted `m8-disposable-cell`'s 256 frame caps into an 8-bit CNode (`4` root slots instead of `258`), resolving the selftest `#4096` root-CNode overflow.
+- Added KashFS Round 14 hardening: immediate crypto-shred on delete (`--features no-immediate-shred` exits `101`), `KFS2` power-of-two metadata padding + header uniformity, forensic carving gate (`entropy=7.999833 bpb`, `0` canaries, `0` magics vs plain control `4` canaries / `0.002491 bpb`), `epoch_words`, encrypted `backup` MAC bundle, default-off `snapshot`, and `CowMetaTree` (1,000-op differential test).
+- Switched `kash-os-uefi` to stream `ROOTSERVER.ELF` directly into `LOADER_DATA` pages; measured minimum bootable RAM is **`80 MiB`** (`12.2 s`); **`64 MiB`** is honestly `NOT-WORKING` (clean refusal due to `8.48 MiB` embedded `.kapp` selftest rootserver alongside OVMF).
+- See `reports/R14_1_REPORT.md` .. `reports/R14_8_REPORT.md` and `docs/KASHFS_VS_FREEBSD.md`.
 
 ---
 
-## 1. Executive Summary & Honest Posture
+## 1. Round 13 Baseline Executive Summary & Honest Posture
 
 Round 13 refactored and verified KashOS end-to-end under strict no-fake / zero-simulation / positive-control rules:
 - Removed Round 12 leftovers (`FIX-4` purged hardcoded `wg.kashos.test` / `M5_PERSIST_PAYLOAD`; `FIX-6` silenced release COM1 `0 B` over 60s; duress timing difference equalized to `0.315%` mean / `2.073%` p95 across `1000` host pairs and `0.812%` in VM; `54` rootserver host unit tests; `UNSAFE.md` per-block coverage with `1,080` audited entries, `0` undocumented).

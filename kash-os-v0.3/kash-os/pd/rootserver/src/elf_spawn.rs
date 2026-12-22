@@ -558,7 +558,9 @@ pub unsafe fn ensure_root_high_vspace(
 /// Returns `(dirty_seen_bytes, remaining_nonzero_bytes)`.
 // SAFETY: Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `unmap_and_scrub_4k_frames`.
 pub unsafe fn unmap_and_scrub_4k_frames(
-    frames: &[usize],
+    vault_cnode: usize,
+    scratch_slot: usize,
+    count: usize,
     untyped_cap: usize,
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
@@ -566,9 +568,10 @@ pub unsafe fn unmap_and_scrub_4k_frames(
     ensure_root_high_vspace(untyped_cap, dest_slot, ipc)?;
     let mut dirty_seen = 0usize;
     let mut nz_total = 0usize;
-    for &f in frames {
-        let _ = sel4_x86_page_unmap(f);
-        sel4_x86_page_map(f, CAP_INIT_THREAD_VSPACE, ROOT_SCRATCH_VADDR, RIGHTS_RW, 0, ipc)?;
+    for i in 0..count {
+        sel4_cnode_move(CAP_INIT_THREAD_CNODE, scratch_slot, 64, vault_cnode, i, 8, ipc)?;
+        let _ = sel4_x86_page_unmap(scratch_slot);
+        sel4_x86_page_map(scratch_slot, CAP_INIT_THREAD_VSPACE, ROOT_SCRATCH_VADDR, RIGHTS_RW, 0, ipc)?;
         let ptr = ROOT_SCRATCH_VADDR as *mut u8;
         if core::ptr::read_volatile(ptr) != 0 {
             dirty_seen += 4096;
@@ -584,7 +587,8 @@ pub unsafe fn unmap_and_scrub_4k_frames(
                 nz_total += 1;
             }
         }
-        sel4_x86_page_unmap(f)?;
+        sel4_x86_page_unmap(scratch_slot)?;
+        sel4_cnode_delete(CAP_INIT_THREAD_CNODE, scratch_slot, 64)?;
     }
     Ok((dirty_seen, nz_total))
 }
@@ -634,10 +638,9 @@ pub unsafe fn alloc_and_map_disp_1m(
     bi: &BootInfo,
     untyped_cap: usize,
     pml4: usize,
-    out_frames: &mut [usize; 256],
     dest_slot: &mut usize,
     ipc: &mut IpcBuffer,
-) -> Result<(), usize> {
+) -> Result<(usize, usize), usize> {
     let use_dedicated = untyped_cap != 0 && untyped_cap != crate::meminfo::get_primary_untyped();
     let pd = *dest_slot;
     *dest_slot += 1;
@@ -655,18 +658,26 @@ pub unsafe fn alloc_and_map_disp_1m(
         retype_ram_object(bi, untyped_cap, OBJ_X86_PAGE_TABLE, 0, pt, ipc)?;
     }
     sel4_x86_page_table_map(pt, pml4, CHILD_HEAP_VADDR, 0, ipc)?;
-    for i in 0..256usize {
-        let f = *dest_slot;
-        *dest_slot += 1;
-        if use_dedicated {
-            sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, f, 1, ipc)?;
-        } else {
-            retype_ram_4k_page(bi, untyped_cap, f, ipc)?;
-        }
-        sel4_x86_page_map(f, pml4, CHILD_HEAP_VADDR + i * 4096, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
-        out_frames[i] = f;
+    // Vault all 256 frame caps in a single 8-bit CNode so CAP_INIT_THREAD_CNODE only spends 4 slots.
+    let vault = *dest_slot;
+    *dest_slot += 1;
+    if use_dedicated {
+        sel4_untyped_retype(untyped_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, vault, 1, ipc)?;
+    } else {
+        crate::meminfo::alloc_cnode_obj(8, vault, ipc)?;
     }
-    Ok(())
+    let scratch = *dest_slot;
+    *dest_slot += 1;
+    for i in 0..256usize {
+        if use_dedicated {
+            sel4_untyped_retype(untyped_cap, OBJ_X86_4K, 0, CAP_INIT_THREAD_CNODE, scratch, 1, ipc)?;
+        } else {
+            retype_ram_4k_page(bi, untyped_cap, scratch, ipc)?;
+        }
+        sel4_x86_page_map(scratch, pml4, CHILD_HEAP_VADDR + i * 4096, RIGHTS_RW, SEL4_X86_EXECUTE_NEVER, ipc)?;
+        sel4_cnode_move(vault, i, 8, CAP_INIT_THREAD_CNODE, scratch, 64, ipc)?;
+    }
+    Ok((vault, scratch))
 }
 
 /// Allocate and map `pages_2m * 2 MiB` RW heap in `CAP_INIT_THREAD_VSPACE` at `ROOT_HEAP_VADDR`.
