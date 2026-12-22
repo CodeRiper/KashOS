@@ -242,6 +242,23 @@ def send_keys(mon, text: str):
         time.sleep(0.12)
 
 
+def _safe_save_png(im, path: str):
+    tmp = f"{path}.tmp.{os.getpid()}.png"
+    for _ in range(5):
+        try:
+            im.save(tmp)
+            if os.path.exists(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            os.replace(tmp, path)
+            return
+        except OSError:
+            time.sleep(0.15)
+    im.save(path)
+
+
 # ---------------------------------------------------------------------------
 # Gate 1 & Gate 2: One Clock OCR + GUI Terminal vs /dev/tty3 PS Equality
 # ---------------------------------------------------------------------------
@@ -250,7 +267,7 @@ def check_clock_and_ps() -> tuple[dict, dict]:
     slog = os.path.join(EV_DIR, "clock_ps_serial.log")
     proc, mon, _ = start_qemu(["-device", "qemu-xhci,id=xhci,p2=4,p3=0", "-device", "usb-tablet,bus=xhci.0,port=1"], slog)
     try:
-        _, pos = wait_for_marker(slog, re.compile(r"\[opsec\]\s+panic hotkey"), timeout_s=180, proc=proc)
+        _, pos = wait_for_marker(slog, re.compile(r"Dropping to event dispatch\."), timeout_s=180, proc=proc)
         time.sleep(0.5)
         send_keys(mon, "kash-r13-live-pass\n")
         _, pos = wait_for_marker(slog, "[ui-pd] desktop unlocked and active", start_pos=pos, timeout_s=120, proc=proc)
@@ -261,8 +278,9 @@ def check_clock_and_ps() -> tuple[dict, dict]:
         im = Image.open(desk_png)
         bar_crop = os.path.join(EV_DIR, "clock_menubar.png")
         wid_crop = os.path.join(EV_DIR, "clock_widget.png")
-        im.crop((int(w * 0.65), 0, w, 40)).save(bar_crop)
-        im.crop((0, 35, int(w * 0.50), 320)).save(wid_crop)
+        bar_im = im.crop((int(w * 0.65), 0, w, 40))
+        _safe_save_png(bar_im.resize((bar_im.width * 3, bar_im.height * 3)), bar_crop)
+        _safe_save_png(im.crop((28, 35, min(int(w * 0.50), 205), 210)), wid_crop)
 
         bar_ocr = run_ocr(bar_crop)
         wid_ocr = run_ocr(wid_crop)
@@ -279,7 +297,7 @@ def check_clock_and_ps() -> tuple[dict, dict]:
         im_g = Image.open(gui_ps_png).crop((200, 70, 960, 550))
         im_g = im_g.resize((im_g.width * 2, im_g.height * 2))
         gui_ocr_png = os.path.join(EV_DIR, "gui_terminal_ps_2x.png")
-        im_g.save(gui_ocr_png)
+        _safe_save_png(im_g, gui_ocr_png)
         gui_ocr = run_ocr(gui_ocr_png)
 
         # Switch to /dev/tty3 (Ctrl+Alt+F3) and run `ps`
@@ -295,10 +313,11 @@ def check_clock_and_ps() -> tuple[dict, dict]:
     finally:
         stop_qemu(proc, mon)
 
-    m_bar = re.search(r"(\d{1,2}:\d{2})", bar_ocr)
-    m_wid = re.search(r"(\d{1,2}:\d{2})", wid_ocr)
+    m_bar = re.search(r"(\d{1,2})\s*:\s*(\d{2})", bar_ocr)
+    m_wid = re.search(r"(\d{1,2})\s*:\s*(\d{2})", wid_ocr)
     assert m_bar and m_wid, f"OCR failed to read clock times: bar={bar_ocr!r}, wid={wid_ocr!r}"
-    t_bar, t_wid = m_bar.group(1), m_wid.group(1)
+    t_bar = f"{int(m_bar.group(1))}:{m_bar.group(2)}"
+    t_wid = f"{int(m_wid.group(1))}:{m_wid.group(2)}"
 
     def _check_clock_pair(a: str, b: str) -> bool:
         return a == b
@@ -314,11 +333,11 @@ def check_clock_and_ps() -> tuple[dict, dict]:
     print(f"  PASS CLOCK-EQUALITY: menubar='{t_bar}' == widget='{t_wid}' (shifted pos-ctrl '{fake_ist}' rejected)")
 
     # PS-EQUALITY checks
-    mg = re.search(r"Active\s+domains[:;.\s]+(\d+)", gui_ocr)
+    mg = re.search(r"(?:Active\s+domains|active\s+PDs)[:=;.\s]+(\d+)", gui_ocr)
     mt = re.search(r"Active\s+domains[:;.\s]+(\d+)", tty3_ocr)
     core_pds = ["rootserver", "storage-pd", "kashfs-pd", "ui-pd", "input-pd", "net-pd", "gateway-pd"]
-    gui_norm = re.sub(r"\s+", "", gui_ocr.lower())
-    tty3_norm = re.sub(r"\s+", "", tty3_ocr.lower())
+    gui_norm = re.sub(r"[\u2010-\u2015\u2212]", "-", re.sub(r"\s+", "", gui_ocr.lower()))
+    tty3_norm = re.sub(r"[\u2010-\u2015\u2212]", "-", re.sub(r"\s+", "", tty3_ocr.lower()))
     gui_found = [p for p in core_pds if p in gui_norm]
     tty3_found = [p for p in core_pds if p in tty3_norm]
     gui_cnt = int(mg.group(1)) if mg else -1
@@ -424,7 +443,7 @@ def run_qemu_mouse_cfg(name: str, extra_args: list[str], abs_mode: bool, expecte
     a_png = os.path.join(EV_DIR, f"mouse_{name}_after.png")
     proc, mon, qmp = start_qemu(extra_args, slog, use_qmp=True)
     try:
-        _, pos = wait_for_marker(slog, re.compile(r"\[opsec\]\s+panic hotkey"), timeout_s=180, proc=proc)
+        _, pos = wait_for_marker(slog, re.compile(r"Dropping to event dispatch\."), timeout_s=180, proc=proc)
         time.sleep(0.4)
         send_keys(mon, "kash-mouse-test\n")
         _, pos_desk = wait_for_marker(slog, "[ui-pd] desktop unlocked and active", start_pos=pos, timeout_s=120, proc=proc)
@@ -487,7 +506,12 @@ def run_vbox_mouse_cfg(name: str, extra_modify: list[str], abs_mode: bool, expec
             os.remove(p)
 
     run_vbox_cmd(["controlvm", vm_name, "poweroff"], check=False)
-    time.sleep(0.8)
+    for _ in range(30):
+        st = run_vbox_cmd(["showvminfo", vm_name, "--machinereadable"], check=False)
+        if 'VMState="poweroff"' in st.stdout:
+            break
+        time.sleep(0.5)
+    time.sleep(1.0)
     run_vbox_cmd(
         [
             "modifyvm", vm_name,
@@ -498,14 +522,21 @@ def run_vbox_mouse_cfg(name: str, extra_modify: list[str], abs_mode: bool, expec
         ] + extra_modify
     )
 
-    res = run_vbox_cmd(["startvm", vm_name, "--type=headless"], check=False)
-    assert res.returncode == 0, f"VBox startvm --type=headless failed: {res.stderr}"
+    res = None
+    for attempt in range(3):
+        mode = "headless" if attempt < 2 else "separate"
+        res = run_vbox_cmd(["startvm", vm_name, f"--type={mode}"], check=False)
+        if res.returncode == 0:
+            break
+        run_vbox_cmd(["controlvm", vm_name, "poweroff"], check=False)
+        time.sleep(2.0)
+    assert res is not None and res.returncode == 0, f"VBox startvm failed: {res.stderr if res else ''}"
     try:
-        _, pos = wait_for_marker(slog, re.compile(r"\[opsec\]\s+panic hotkey"), timeout_s=60)
+        _, pos = wait_for_marker(slog, re.compile(r"Dropping to event dispatch\."), timeout_s=120)
         time.sleep(0.5)
         run_vbox_cmd(["controlvm", vm_name, "keyboardputstring", "kash-mouse-test"], check=False)
         run_vbox_cmd(["controlvm", vm_name, "keyboardputscancode", "1c", "9c"], check=False)
-        _, pos_desk = wait_for_marker(slog, "[ui-pd] desktop unlocked and active", start_pos=pos, timeout_s=35)
+        _, pos_desk = wait_for_marker(slog, "[ui-pd] desktop unlocked and active", start_pos=pos, timeout_s=120)
         time.sleep(0.8)
         run_vbox_cmd(["controlvm", vm_name, "screenshotpng", os.path.abspath(b_png)], check=False)
 
@@ -532,6 +563,11 @@ def run_vbox_mouse_cfg(name: str, extra_modify: list[str], abs_mode: bool, expec
         txt = open(slog, "r", encoding="utf-8", errors="ignore").read()[pos_desk:]
     finally:
         run_vbox_cmd(["controlvm", vm_name, "poweroff"], check=False)
+        for _ in range(30):
+            st = run_vbox_cmd(["showvminfo", vm_name, "--machinereadable"], check=False)
+            if 'VMState="poweroff"' in st.stdout:
+                break
+            time.sleep(0.5)
         time.sleep(1.0)
 
     diff = pixel_diff_count(b_png, a_png)

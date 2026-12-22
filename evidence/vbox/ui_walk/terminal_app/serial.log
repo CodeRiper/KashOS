@@ -1,7 +1,8 @@
-[ui-pd] key sc=0x19
-[ui-pd] pane blit spans=7472 px=60420
-[ui-pd] key sc=0x99
-[ui-pd] key sc=0x1f
-[ui-pd] pane blit spans=12309 px=46991
-[ui-pd] key sc=0x9f
-[ui-pd] key sc=0x1c
+[ui-pd] app_input -> badge=10 slot=0 kind=5 kc=0 ch=112
+[ui-pd] app_input -> badge=10 slot=0 kind=5 kc=0 ch=115
+[ui-pd] app_surface_dirty badge=10 slot=0 seq=2 ok=true
+[ui-pd] key scancode=0x1c SUBMIT
+[ui-pd] key submit blit spans=0 px=0
+[ui-pd] app_input -> badge=10 slot=0 kind=5 kc=13 ch=10
+[terminal-app] exec cmd=ps
+[ui-pd] app_surface_dirty badge=10 slot=0 seq=3 ok=true

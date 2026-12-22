@@ -98,3 +98,13 @@ def get_llvm_tool(tool_name="llvm-strip"):
         if os.path.exists(cand2):
             return os.path.abspath(cand2)
     return tool_name
+
+
+def strip_elf(src, dst):
+    """Strip debug symbols from an ELF binary using llvm-strip or llvm-objcopy fallback."""
+    import subprocess
+    strip_bin = get_llvm_tool("llvm-strip")
+    if os.path.isabs(strip_bin) or shutil.which(strip_bin):
+        return subprocess.run([strip_bin, "--strip-all", "-o", dst, src], capture_output=True, text=True)
+    objcopy_bin = get_llvm_tool("llvm-objcopy")
+    return subprocess.run([objcopy_bin, "--strip-all", src, dst], capture_output=True, text=True)

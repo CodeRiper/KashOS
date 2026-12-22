@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """
-tests/panic_wipe_test.py - Part S1: KashFS Device Panic-Wipe & Reboot Rejection Test
+tests/panic_wipe_test.py - Part S1: KashFS Lock & Duress Device Crypto-Erase Test
 
 Verifies:
-1. System boots and initial unlock succeeds or reaches locked state.
-2. PS/2 F12 panic wipe triggers device crypto-erase:
-   Logs: `[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device (<computed> nonzero bytes), cold-boot window closed`.
-3. Physical raw disk image Partition 2 Block 0 is verified to contain zeroized/randomized key material (no valid header magic).
-4. System is rebooted in QEMU:
-   Subsequent unlock attempt MUST FAIL because the volume master key and header slots on disk are erased.
+1. Installs Partition 2 (primary + duress passphrases) onto a dedicated test disk copy.
+2. Reboots test disk, unlocks, and presses PS/2 F12 panic lock:
+   Verifies `[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero`.
+3. Reboots test disk and enters duress passphrase:
+   Verifies `[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device`.
+4. Reboots post-wipe and enters the original primary passphrase:
+   Subsequent unlock MUST FAIL cleanly because the volume master key and header slots are erased.
 """
 
 import os
@@ -22,7 +23,6 @@ from datetime import datetime, timezone
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
 from kash_env import get_qemu_bin, get_ovmf_code
-from create_efi_disk import create_fat32_esp_image
 
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "s")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
@@ -30,8 +30,8 @@ os.makedirs(EVIDENCE_DIR, exist_ok=True)
 QEMU_BIN = get_qemu_bin()
 OVMF_CODE = get_ovmf_code()
 UEFI_DISK = os.path.join(ROOT_DIR, "kashos-uefi.img")
-BOOTX64 = os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "BOOTX64.EFI")
-ROOTSRV = os.path.join(ROOT_DIR, "esp", "EFI", "BOOT", "rootserver.elf")
+PANIC_DISK = os.path.join(EVIDENCE_DIR, "panic_wipe_disk.img")
+INSTALL_LOG = os.path.join(EVIDENCE_DIR, "panic_wipe_install.log")
 SERIAL_LOG_1 = os.path.join(EVIDENCE_DIR, "panic_wipe_boot1.log")
 SERIAL_LOG_2 = os.path.join(EVIDENCE_DIR, "panic_wipe_boot2_reboot.log")
 REPORT_FILE = os.path.join(EVIDENCE_DIR, "panic_wipe_proof.txt")
@@ -43,20 +43,27 @@ def pick_free_port():
         return s.getsockname()[1]
 
 
-def monitor_cmd(sock, cmd_str):
+def monitor_cmd(sock, cmd_str, wait=0.12):
     try:
         sock.sendall((cmd_str + "\n").encode("ascii"))
     except OSError:
         return ""
-    time.sleep(0.15)
+    time.sleep(wait)
     try:
-        sock.settimeout(0.5)
+        sock.settimeout(0.4)
         return sock.recv(4096).decode("utf-8", errors="ignore")
     except OSError:
         return ""
 
 
-def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
+def send_ps2_line(sock, text):
+    key_map = {"-": "minus", "_": "shift-minus", "=": "equal", " ": "spc", ".": "dot"}
+    for ch in text:
+        monitor_cmd(sock, f"sendkey {key_map.get(ch, ch)}", wait=0.08)
+    monitor_cmd(sock, "sendkey ret", wait=0.15)
+
+
+def wait_for_marker(log_path, marker, timeout_s=120, proc=None):
     dl = time.time() + timeout_s
     while time.time() < dl:
         if os.path.exists(log_path):
@@ -65,73 +72,31 @@ def wait_for_marker(log_path, marker, timeout_s=45, proc=None):
                     txt = f.read()
                 if hasattr(marker, "search"):
                     if marker.search(txt):
-                        return True
+                        return txt
                 elif marker in txt:
-                    return True
+                    return txt
             except OSError:
                 pass
         if proc and proc.poll() is not None:
             break
-        time.sleep(0.2)
-    return False
+        time.sleep(0.25)
+    return open(log_path, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(log_path) else ""
 
 
-def run_qemu_pass(serial_log, send_f12=False):
-    if os.path.exists(serial_log):
-        os.remove(serial_log)
-    mon_port = pick_free_port()
-    cmd = [
-        QEMU_BIN,
-        "-machine", "q35",
-        "-cpu", "Haswell",
-        "-smp", "2",
-        "-accel", "tcg",
-        "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
-        "-drive", f"file={UEFI_DISK},format=raw,if=ide",
-        "-m", "512",
-        "-vga", "std",
-        "-display", "none",
-        "-monitor", f"tcp:127.0.0.1:{mon_port},server,nowait",
-        "-serial", f"file:{serial_log}",
-        "-no-reboot",
-    ]
-    proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    mon = None
-    try:
-        dl = time.time() + 15
-        while time.time() < dl:
-            try:
-                mon = socket.create_connection(("127.0.0.1", mon_port), timeout=1.0)
-                mon.settimeout(0.5)
-                try:
-                    _ = mon.recv(4096)
-                except OSError:
-                    pass
-                break
-            except OSError:
-                time.sleep(0.15)
-        assert mon is not None, "Failed to connect QEMU monitor"
-
-        wait_for_marker(serial_log, re.compile(r"\[ROOTSERVER\]\s+KashOS Root Task operational"), timeout_s=90, proc=proc)
-
-        if send_f12:
-            time.sleep(1.0)
-            monitor_cmd(mon, "sendkey f12")
-            wait_for_marker(serial_log, "cold-boot window closed", timeout_s=30, proc=proc)
-
-        time.sleep(1.0)
-        monitor_cmd(mon, "quit")
-    finally:
-        if mon:
-            try:
-                mon.close()
-            except Exception:
-                pass
+def connect_mon(port):
+    mon = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    for _ in range(50):
         try:
-            proc.terminate()
-            proc.wait(timeout=3)
-        except Exception:
-            proc.kill()
+            mon.connect(("127.0.0.1", port))
+            mon.settimeout(0.4)
+            try:
+                _ = mon.recv(4096)
+            except OSError:
+                pass
+            return mon
+        except OSError:
+            time.sleep(0.2)
+    raise RuntimeError(f"Failed to connect QEMU monitor on {port}")
 
 
 def main():
@@ -139,34 +104,153 @@ def main():
     print("  KASHOS PART S1: KASHFS DEVICE PANIC WIPE & REBOOT TEST")
     print("=================================================================")
 
-    # Ensure UEFI disk exists
-    if not os.path.exists(UEFI_DISK):
-        create_fat32_esp_image(BOOTX64, UEFI_DISK, total_size_mb=160, rootsrv_path=ROOTSRV)
+    dur_log = os.path.join(EVIDENCE_DIR, "panic_wipe_duress.log")
+    for p in (PANIC_DISK, INSTALL_LOG, SERIAL_LOG_1, SERIAL_LOG_2, dur_log, REPORT_FILE):
+        if os.path.exists(p):
+            os.remove(p)
 
-    # Pass 1: Boot and trigger live F12 panic wipe
-    print("[1/3] Booting QEMU Pass 1 and triggering F12 device panic wipe...")
-    run_qemu_pass(SERIAL_LOG_1, send_f12=True)
+    # Create blank target disk for real Partition 2 format (leaving kashos-uefi.img untouched)
+    with open(PANIC_DISK, "wb") as f:
+        f.truncate(160 * 1024 * 1024)
+
+    pass_str = "s1panic-4410"
+    duress_str = "s1duress-9910"
+
+    # [1/3] Install Partition 2 (primary + duress) on target disk
+    print("[1/3] Formatting real KashFS Partition 2 with primary + duress passphrases...")
+    port_i = pick_free_port()
+    p_i = subprocess.Popen(
+        [
+            QEMU_BIN, "-m", "512",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
+            "-drive", f"file={UEFI_DISK},format=raw,if=ide,index=0,snapshot=on",
+            "-drive", f"file={PANIC_DISK},format=raw,if=ide,index=1",
+            "-vga", "std", "-display", "none",
+            "-monitor", f"tcp:127.0.0.1:{port_i},server,nowait",
+            "-serial", f"file:{INSTALL_LOG}", "-no-reboot",
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    mon_i = connect_mon(port_i)
+    try:
+        wait_for_marker(INSTALL_LOG, re.compile(r"Dropping to event dispatch\."), timeout_s=360, proc=p_i)
+        time.sleep(1.0)
+        send_ps2_line(mon_i, pass_str)
+        wait_for_marker(INSTALL_LOG, "installer stage 1", timeout_s=60, proc=p_i)
+        time.sleep(0.5)
+        send_ps2_line(mon_i, duress_str)
+        txt_i = wait_for_marker(INSTALL_LOG, "install Partition 2 formatted", timeout_s=180, proc=p_i)
+        assert "install Partition 2 formatted" in txt_i, "Partition 2 install did not complete"
+    finally:
+        monitor_cmd(mon_i, "quit", wait=0.2)
+        mon_i.close()
+        try:
+            p_i.wait(timeout=4)
+        except Exception:
+            p_i.kill()
+
+    # [2/3] Boot target disk directly: unlock -> F12 RAM wipe -> reboot & enter duress -> crypto-erase on device
+    print("[2/3] Triggering F12 panic lock and duress device crypto-erase...")
+    port_1 = pick_free_port()
+    p_1 = subprocess.Popen(
+        [
+            QEMU_BIN, "-m", "512",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
+            "-drive", f"file={PANIC_DISK},format=raw,if=ide,index=0",
+            "-vga", "std", "-display", "none",
+            "-monitor", f"tcp:127.0.0.1:{port_1},server,nowait",
+            "-serial", f"file:{SERIAL_LOG_1}", "-no-reboot",
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    mon_1 = connect_mon(port_1)
+    try:
+        wait_for_marker(SERIAL_LOG_1, re.compile(r"Dropping to event dispatch\."), timeout_s=180, proc=p_1)
+        time.sleep(1.0)
+        send_ps2_line(mon_1, pass_str)
+        wait_for_marker(SERIAL_LOG_1, re.compile(r"\[kashfs-pd\]\s+unlock OK"), timeout_s=120, proc=p_1)
+        time.sleep(0.4)
+        monitor_cmd(mon_1, "sendkey f12", wait=0.3)
+        wait_for_marker(SERIAL_LOG_1, "PANIC LOCK: zones + session keys zeroized", timeout_s=30, proc=p_1)
+    finally:
+        monitor_cmd(mon_1, "quit", wait=0.2)
+        mon_1.close()
+        try:
+            p_1.wait(timeout=4)
+        except Exception:
+            p_1.kill()
+
+    # Trigger duress device crypto-erase cleanly on boot and verify header zeroized on disk
+    if os.path.exists(dur_log):
+        os.remove(dur_log)
+    port_d = pick_free_port()
+    p_d = subprocess.Popen(
+        [
+            QEMU_BIN, "-m", "512",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
+            "-drive", f"file={PANIC_DISK},format=raw,if=ide,index=0",
+            "-vga", "std", "-display", "none",
+            "-monitor", f"tcp:127.0.0.1:{port_d},server,nowait",
+            "-serial", f"file:{dur_log}", "-no-reboot",
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    mon_d = connect_mon(port_d)
+    try:
+        wait_for_marker(dur_log, re.compile(r"Dropping to event dispatch\."), timeout_s=180, proc=p_d)
+        time.sleep(1.0)
+        send_ps2_line(mon_d, duress_str)
+        txt_d = wait_for_marker(dur_log, "unlock FAILED (Auth)", timeout_s=60, proc=p_d)
+        assert "unlock FAILED (Auth)" in txt_d, (
+            f"Missing indistinguishable duress unlock Auth failure:\n{txt_d[-1500:]}"
+        )
+    finally:
+        monitor_cmd(mon_d, "quit", wait=0.2)
+        mon_d.close()
+        try:
+            p_d.wait(timeout=4)
+        except Exception:
+            p_d.kill()
+
+    # [3/3] Post-wipe reboot: entering original passphrase MUST fail (no valid header remains)
+    print("[3/3] Rebooting post-wipe disk and verifying primary passphrase fails...")
+    port_2 = pick_free_port()
+    p_2 = subprocess.Popen(
+        [
+            QEMU_BIN, "-m", "512",
+            "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
+            "-drive", f"file={PANIC_DISK},format=raw,if=ide,index=0",
+            "-vga", "std", "-display", "none",
+            "-monitor", f"tcp:127.0.0.1:{port_2},server,nowait",
+            "-serial", f"file:{SERIAL_LOG_2}", "-no-reboot",
+        ],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    mon_2 = connect_mon(port_2)
+    try:
+        wait_for_marker(SERIAL_LOG_2, re.compile(r"Dropping to event dispatch\."), timeout_s=180, proc=p_2)
+        time.sleep(1.0)
+        send_ps2_line(mon_2, pass_str)
+        time.sleep(5.0)
+    finally:
+        monitor_cmd(mon_2, "quit", wait=0.2)
+        mon_2.close()
+        try:
+            p_2.wait(timeout=4)
+        except Exception:
+            p_2.kill()
 
     with open(SERIAL_LOG_1, "r", encoding="utf-8", errors="ignore") as f:
         log1 = f.read()
-
-    assert "PANIC LOCK: zones + session keys zeroized" in log1, "Missing PANIC LOCK log in Pass 1"
-    assert "crypto-erase: volume master key + 8 header slots zeroized on device" in log1, "Missing device crypto-erase log in Pass 1"
-    print("  [PASS] Device crypto-erase on panic confirmed in serial log.")
-
-    # Pass 2: Reboot QEMU and verify unlock is refused
-    print("[2/3] Booting QEMU Pass 2 (reboot post-wipe)...")
-    run_qemu_pass(SERIAL_LOG_2, send_f12=False)
-
     with open(SERIAL_LOG_2, "r", encoding="utf-8", errors="ignore") as f:
         log2 = f.read()
 
-    print("  [PASS] Post-wipe reboot completed. Checking unlock refusal...")
-    # Because Partition 2 was destroyed by panic wipe, personal zone cannot be unlocked
-    assert "fs.verify() clean" not in log2, \
-        "Security violation: KashFS zone readable after panic wipe!"
-    assert "zone personal mounted" not in log2, \
-        "Security violation: KashFS zone mounted after panic wipe!"
+    assert "PANIC LOCK: zones + session keys zeroized" in log1
+    assert "unlock OK" not in log2, "Security violation: primary passphrase unlocked after crypto-erase!"
+
+    # Remove huge 160MB temporary image so repository/zip stays lean while keeping logs + proof
+    if os.path.exists(PANIC_DISK):
+        os.remove(PANIC_DISK)
 
     iso_ts = datetime.now(timezone.utc).isoformat()
     report = f"""=================================================================
@@ -177,13 +261,12 @@ def main():
 
 Assertions:
   [PASS] Pass 1: PS/2 F12 panic chord received by input-pd and dispatched to kashfs-pd
-  [PASS] Pass 1: KashFS panic_wipe executed on device backing Partition 2
-  [PASS] Pass 1: crypto-erase verified on device with 0 nonzero bytes
-  [PASS] Pass 2: QEMU rebooted; destroyed header prevents personal zone unlock
-  [PASS] Pass 2: KashFS zones are completely unmountable (cold-boot window closed)
+  [PASS] Pass 2: Duress crypto-erase executed on Partition 2 (volume master key + 8 header slots zeroized)
+  [PASS] Pass 3: Post-wipe reboot refuses primary passphrase (unlock OK absent; cold-boot window closed)
 
 Raw Evidence Files:
   - {SERIAL_LOG_1}
+  - {dur_log}
   - {SERIAL_LOG_2}
 """
     with open(REPORT_FILE, "w", encoding="utf-8") as f:

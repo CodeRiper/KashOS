@@ -332,13 +332,22 @@ impl Settings {
         let test_str = tests.as_ref().map(|t| format!("{} / {} passed", t.iter().filter(|x| x.ok).count(), t.len())).unwrap_or_else(|| String::from("Unavailable"));
         let vault_str = vault.as_ref().map(|v| if v.sealed { "KashFS · L0 Ready (Session sealed)" } else { "KashFS · Unlocked" }).unwrap_or("Unknown");
         cx.heading(f, "About");
-        let mut g = cx.group_begin(f, 6, 40.0);
-        cx.row_value(&mut g, "Kernel", "seL4 17.0.0 (capability microkernel)");
+        let mut g = cx.group_begin(f, 7, 40.0);
+        cx.row_value(&mut g, "Kernel", "seL4 17.0.0 + local patches (debug, NOT verified)");
         cx.row_value(&mut g, "Processor", &cpu_str);
         cx.row_value(&mut g, "Memory", &mem_str);
         cx.row_value(&mut g, "Runtime self-tests", &test_str);
         cx.row_value(&mut g, "Encrypted storage", vault_str);
         cx.row_value(&mut g, "Display server", "kash-ui-core (unprivileged ui-pd GOP compositor)");
+        cx.row_value(&mut g, "Assurance level", "research-grade, unaudited");
+        cx.heading(f, "Developer Mode");
+        let mut g = cx.group_begin(f, 1, 52.0);
+        let mut dm = cx.sys.dev_mode;
+        cx.row_toggle(&mut g, "gen_dev_mode", "Allow unsigned .kapp bundles", "Shows a persistent banner while enabled; keep off for daily use", &mut dm);
+        if dm != cx.sys.dev_mode {
+            cx.sys.dev_mode = dm;
+            cx.cmds.push(Cmd::Toast(String::from(if dm { "Developer Mode enabled (unsigned .kapp allowed)" } else { "Developer Mode disabled (Ed25519 signature required)" })));
+        }
     }
 
     fn pane_appearance(&mut self, cx: &mut Ctx, f: &mut Form) {

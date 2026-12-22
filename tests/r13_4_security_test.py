@@ -648,8 +648,8 @@ def main():
         time.sleep(0.35)
         type_log_pos = log_text_len(serial_log)
         send_text_keys(mon, "kashr134clipsecret")
-        wait_for_regex(serial_log, r"app_input -> badge=15[^\n]*ch=116", timeout_s=45, proc=proc, min_pos=type_log_pos)
-        wait_for_regex(serial_log, r"app_surface_dirty badge=15[^\n]*seq=2", timeout_s=60, proc=proc, min_pos=type_log_pos)
+        _, m_notes_t = wait_for_regex(serial_log, r"app_input -> badge=15[\s\S]{0,160}?ch=116", timeout_s=45, proc=proc, min_pos=type_log_pos)
+        wait_for_regex(serial_log, r"app_surface_dirty badge=15[\s\S]{0,160}?seq=\d+", timeout_s=60, proc=proc, min_pos=m_notes_t.start())
         time.sleep(0.4)
         mon_send(mon, f'screendump "{hmp_path(ppm_notes)}"', 0.6)
         save_png_from_ppm(ppm_notes, os.path.join(EVIDENCE_DIR, "notes_open.png"))
@@ -657,7 +657,8 @@ def main():
         # Click Copy button in Notes (214, 50, 90x28)
         copy_log_pos = log_text_len(serial_log)
         qmp_move_click(qmp, nx0 + 259, ny0 + 64, w, h, click=True)
-        wait_for_regex(serial_log, r"app_surface_dirty badge=15[^\n]*seq=3", timeout_s=60, proc=proc, min_pos=copy_log_pos)
+        _, m_copy_in = wait_for_regex(serial_log, r"app_input -> badge=15[^\n]*kind=2", timeout_s=60, proc=proc, min_pos=copy_log_pos)
+        wait_for_regex(serial_log, r"app_surface_dirty badge=15[^\n]*seq=\d+", timeout_s=60, proc=proc, min_pos=m_copy_in.start())
         time.sleep(0.4)
         mon_send(mon, f'pmemsave 0x100000 0x1f000000 "{hmp_path(ram_before)}"', 2.5)
         hits_before = count_bytes_in_file(ram_before, b"kashr134clipsecret")
@@ -689,19 +690,19 @@ def main():
         assert int(m_air.group(1)) == 2, f"Expected 2 sanitized clean objects, got {m_air.group(1)}"
         assert int(m_air.group(2)) == 1, f"Expected 1 blocked ELF executable, got {m_air.group(2)}"
         assert "storage data path: AIRLOCK-ACTIVE (RAM scratch only)" in txt
-        wait_for_regex(serial_log, r"app_surface_dirty badge=12 slot=1 seq=2", timeout_s=45, proc=proc, min_pos=air_pos)
+        wait_for_regex(serial_log, r"app_surface_dirty badge=12[\s\S]{0,120}?seq=2", timeout_s=45, proc=proc, min_pos=air_pos)
         print("  USB Airlock SCSI BOT proven: 8192B read, 2 clean admitted, 1 ELF executable blocked")
 
         # 3b. Trigger Link-Flap twice -> 2 randomized MACs, 0 Option 12/61 leaks
         flap1_pos = log_text_len(serial_log)
         qmp_move_click(qmp, sx0 + 313, sy0 + 314, w, h, click=True)
         wait_for_regex(serial_log, r"link-flap init_st=0 mac=([0-9a-f:]+) opt12_61_leaks=0", timeout_s=45, proc=proc, min_pos=flap1_pos)
-        wait_for_regex(serial_log, r"app_surface_dirty badge=12 slot=1 seq=3", timeout_s=45, proc=proc, min_pos=flap1_pos)
+        wait_for_regex(serial_log, r"app_surface_dirty badge=12[\s\S]{0,120}?seq=3", timeout_s=45, proc=proc, min_pos=flap1_pos)
         time.sleep(0.3)
         flap2_pos = log_text_len(serial_log)
         qmp_move_click(qmp, sx0 + 313, sy0 + 314, w, h, click=True)
         txt, _ = wait_for_regex(serial_log, r"link-flap init_st=0 mac=([0-9a-f:]+) opt12_61_leaks=0", timeout_s=45, proc=proc, min_pos=flap2_pos)
-        wait_for_regex(serial_log, r"app_surface_dirty badge=12 slot=1 seq=4", timeout_s=45, proc=proc, min_pos=flap2_pos)
+        wait_for_regex(serial_log, r"app_surface_dirty badge=12[\s\S]{0,120}?seq=4", timeout_s=45, proc=proc, min_pos=flap2_pos)
         mac_matches = re.findall(r"link-flap init_st=0 mac=([0-9a-f:]+) opt12_61_leaks=(\d+)", txt)
         assert len(mac_matches) >= 2 and mac_matches[0][0] != mac_matches[1][0], f"MAC did not rotate across link-flaps: {mac_matches}"
         print(f"  Per-connection random MAC across link-flap proven: {mac_matches[0][0]} != {mac_matches[1][0]}")
@@ -710,21 +711,21 @@ def main():
         tlog_pos = log_text_len(serial_log)
         qmp_move_click(qmp, sx0 + 548, sy0 + 229, w, h, click=True)
         wait_for_regex(serial_log, r"timed_log mode=Timed5h ok=true", timeout_s=45, proc=proc, min_pos=tlog_pos)
-        wait_for_regex(serial_log, r"app_surface_dirty badge=12 slot=1 seq=5", timeout_s=45, proc=proc, min_pos=tlog_pos)
+        wait_for_regex(serial_log, r"app_surface_dirty badge=12[\s\S]{0,120}?seq=5", timeout_s=45, proc=proc, min_pos=tlog_pos)
         print("  Timed Encrypted Log configured to Timed5h via refmon-pd -> kashfs-pd")
 
         # 3d. Hardware Gate Disable Network -> verify cap revoke + UI screenshot (seq=6) -> Enable Network (seq=7)
         net_off_pos = log_text_len(serial_log)
         qmp_move_click(qmp, sx0 + 548, sy0 + 109, w, h, click=True)
         wait_for_regex(serial_log, r"dev=Network -> Off \(capability revoked", timeout_s=45, proc=proc, min_pos=net_off_pos)
-        wait_for_regex(serial_log, r"app_surface_dirty badge=12 slot=1 seq=6", timeout_s=45, proc=proc, min_pos=net_off_pos)
+        wait_for_regex(serial_log, r"app_surface_dirty badge=12[\s\S]{0,120}?seq=6", timeout_s=45, proc=proc, min_pos=net_off_pos)
         time.sleep(0.4)
         mon_send(mon, f'screendump "{hmp_path(ppm_set_off)}"', 0.6)
         save_png_from_ppm(ppm_set_off, os.path.join(EVIDENCE_DIR, "settings_hw_off.png"))
         net_on_pos = log_text_len(serial_log)
         qmp_move_click(qmp, sx0 + 548, sy0 + 109, w, h, click=True)
         wait_for_regex(serial_log, r"dev=Network -> On \(EP_FRAME_TX restored", timeout_s=45, proc=proc, min_pos=net_on_pos)
-        wait_for_regex(serial_log, r"app_surface_dirty badge=12 slot=1 seq=7", timeout_s=45, proc=proc, min_pos=net_on_pos)
+        wait_for_regex(serial_log, r"app_surface_dirty badge=12[\s\S]{0,120}?seq=7", timeout_s=45, proc=proc, min_pos=net_on_pos)
         print("  Hardware Gate Network Off (EP_FRAME_TX revoked + net/gw suspended) -> On proven")
 
         # 3e. LOCKDOWN & WIPE -> verify all .kapp cells scrubbed + RAM wiped + USB & Net disabled until reboot

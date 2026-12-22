@@ -163,7 +163,7 @@ pub fn flyout(anchor: Rect, screen: Rect) -> (Rect, Vec<Rect>) {
 /// Right-hand styles stay inside the `CAPTION_RESERVE` (128 px) apps leave free at the top-right.
 pub fn caption_rects(style: CaptionStyle, w: f32) -> [Rect; 3] {
     match style {
-        CaptionStyle::Classic => { let bw = crate::desktop::CAPTION_BTN_W; let gx = w - 8.0 - bw * 3.0; [Rect::new(gx, 2.0, bw, 30.0), Rect::new(gx + bw, 2.0, bw, 30.0), Rect::new(gx + 2.0 * bw, 2.0, bw, 30.0)] }
+        CaptionStyle::Classic => { let bw = 38.0; let gx = w - 8.0 - bw * 3.0; [Rect::new(gx, 2.0, bw, 30.0), Rect::new(gx + bw, 2.0, bw, 30.0), Rect::new(gx + 2.0 * bw, 2.0, bw, 30.0)] }
         CaptionStyle::Harmony => { let (bw, bh) = (34.0, 28.0); let gap = 4.0; let gx = w - 12.0 - bw * 3.0 - gap * 2.0; [Rect::new(gx, 9.0, bw, bh), Rect::new(gx + bw + gap, 9.0, bw, bh), Rect::new(gx + 2.0 * (bw + gap), 9.0, bw, bh)] }
         // traffic lights: close · minimise · zoom, left to right
         CaptionStyle::Traffic => { let s = 14.0; let gap = 8.0; [Rect::new(14.0 + s + gap, 16.0, s, s), Rect::new(14.0 + 2.0 * (s + gap), 16.0, s, s), Rect::new(14.0, 16.0, s, s)] }

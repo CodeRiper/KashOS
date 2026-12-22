@@ -1,16 +1,16 @@
 {
   "gate": "H-9",
   "status": "REAL-PROVEN",
-  "timestamp": "2026-12-04T06:31:50.273412+00:00",
+  "timestamp": "2026-12-22T05:14:09.552106+00:00",
   "host_floor_test": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib kdf_params_round_trip",
     "returncode": 0,
-    "stdout_tail": "\nrunning 1 test\ntest header::tests::kdf_params_round_trip_and_downgrade_rejected ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.01s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+    "stdout_tail": "\nrunning 1 test\ntest header::tests::kdf_params_round_trip_and_downgrade_rejected ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.01s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
   },
   "allow_weak_kdf_branch_test": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features allow-weak-kdf kdf_params_round_trip",
     "returncode": 101,
-    "stdout_tail": "\nrunning 1 test\ntest header::tests::kdf_params_round_trip_and_downgrade_rejected ... FAILED\n\nfailures:\n\n---- header::tests::kdf_params_round_trip_and_downgrade_rejected stdout ----\n\nthread 'header::tests::kdf_params_round_trip_and_downgrade_rejected' (9012) panicked at crates\\kashfs\\src\\header.rs:360:9:\nassertion failed: matches!(res, Err(Error::Auth))\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    header::tests::kdf_params_round_trip_and_downgrade_rejected\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.02s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-574d94281e00109e.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+    "stdout_tail": "\nrunning 1 test\ntest header::tests::kdf_params_round_trip_and_downgrade_rejected ... FAILED\n\nfailures:\n\n---- header::tests::kdf_params_round_trip_and_downgrade_rejected stdout ----\n\nthread 'header::tests::kdf_params_round_trip_and_downgrade_rejected' (18288) panicked at crates\\kashfs\\src\\header.rs:360:9:\nassertion failed: matches!(res, Err(Error::Auth))\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    header::tests::kdf_params_round_trip_and_downgrade_rejected\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.03s\n\n\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\crates\\kashfs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.54s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-574d94281e00109e.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
   },
   "vm_tiers": [
     {
@@ -18,7 +18,7 @@
       "found_log": true,
       "mem_kib": 16384,
       "iters": 4,
-      "one_pass_ms": 643,
+      "one_pass_ms": 0,
       "floor_kib": 16384,
       "floor_iters": 3
     },
@@ -27,7 +27,7 @@
       "found_log": true,
       "mem_kib": 16384,
       "iters": 4,
-      "one_pass_ms": 962,
+      "one_pass_ms": 923,
       "floor_kib": 16384,
       "floor_iters": 3
     },
@@ -36,7 +36,7 @@
       "found_log": true,
       "mem_kib": 16384,
       "iters": 4,
-      "one_pass_ms": 823,
+      "one_pass_ms": 785,
       "floor_kib": 16384,
       "floor_iters": 3
     },
@@ -45,7 +45,7 @@
       "found_log": true,
       "mem_kib": 32768,
       "iters": 4,
-      "one_pass_ms": 917,
+      "one_pass_ms": 853,
       "floor_kib": 16384,
       "floor_iters": 3
     }

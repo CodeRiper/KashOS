@@ -7,6 +7,7 @@ Fails test on CPU reset or triple fault.
 """
 
 import os
+import re
 import sys
 import time
 import subprocess

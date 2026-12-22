@@ -3,8 +3,8 @@ Platform: VirtualBox 7.2.22r175245
 Status: REAL-UNPROVEN
 Before Behaviour: Terminal active on desktop
 After Behaviour:  Mouse clicked Settings icon in Dock, settings application loaded
-Serial Byte Offset Range: 48031..48421 (390 bytes)
-Screenshot Hash Before: 763ecd4070a77ce174d19d6fadde4d6ebe1d8d88bfd79c8cd32559dc686d118a
-Screenshot Hash After:  e2e79cc31dbff045e4362ea86c8dc6d0cb7084bfdfddceeaef8e2fc4cd91b3f1
+Serial Byte Offset Range: 102484..103382 (898 bytes)
+Screenshot Hash Before: 652f236bf7fc4466a54154c6ba25762dc77d1772f5785a4c547f718826f9e2bf
+Screenshot Hash After:  c79012db7661803a5784cdf9c42599713b5b159db073f2fcfeae3b5a9decbcbe
 Screenshot Visual Change: True
-Note: Evaluated across segment 48031..48421
+Note: Evaluated across segment 102484..103382

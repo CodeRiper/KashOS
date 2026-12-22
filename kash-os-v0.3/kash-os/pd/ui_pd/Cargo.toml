@@ -11,5 +11,5 @@ selftest = []
 pd_rt = { path = "../pd_rt" }
 kash-abi = { path = "../../crates/kash-abi" }
 kash-app-abi = { path = "../../crates/kash-app-abi" }
-kash-ui-core = { path = "../../../../kash-ui/kash-ui/crates/kash-ui-core" }
+kash-ui-core = { path = "../../../../kash-ui/kash-ui/crates/kash-ui-core", features = ["shared-fonts"] }
 zeroize = { version = "1.5", default-features = false }

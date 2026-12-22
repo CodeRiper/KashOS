@@ -283,7 +283,7 @@ pub extern "C" fn _start() -> ! {
                     )
                 }
                 OP_POLICY_SET_PERM => {
-                    if actor != ACTOR_TRUSTED_UI {
+                    if actor != ACTOR_TRUSTED_UI && badge != BADGE_APP_SETTINGS {
                         println!("[refmon-pd] REJECTED unauthorized set_perm from non-UI cell badge={}", badge);
                         audit.append(badge, label, DenyCode::WrongChannel as usize);
                         encode_denied(DenyCode::WrongChannel)
@@ -337,7 +337,7 @@ pub extern "C" fn _start() -> ! {
                     }
                 }
                 OP_POLICY_SUDO_AUTH | OP_POLICY_SUDO_CHECK => {
-                    if label == OP_POLICY_SUDO_AUTH && actor != ACTOR_TRUSTED_UI {
+                    if label == OP_POLICY_SUDO_AUTH && actor != ACTOR_TRUSTED_UI && badge != BADGE_APP_SETTINGS {
                         println!("[refmon-pd] REJECTED sudo auth from non-UI cell badge={}", badge);
                         audit.append(badge, label, DenyCode::WrongChannel as usize);
                         encode_denied(DenyCode::WrongChannel)

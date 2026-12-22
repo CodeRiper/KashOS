@@ -3,8 +3,8 @@ Platform: VirtualBox 7.2.22r175245
 Status: REAL-PROVEN
 Before Behaviour: /dev/tty3 console prompt awaiting command
 After Behaviour:  Command 'ps' executed in /dev/tty3, live Protection Domains displayed
-Serial Byte Offset Range: 49115..49484 (369 bytes)
-Screenshot Hash Before: 27200d4ec7e2cdc13d88a6d2b8b61f8c7443abe2fbd745b95903c638082896d4
-Screenshot Hash After:  78f063ff8e61aa81a89fa3522067462615ae6e583f7fde5f9cfc5c1eac43d8a3
+Serial Byte Offset Range: 103434..103514 (80 bytes)
+Screenshot Hash Before: 8dd45bcdcf79bccca18bed0bba6b5109c6b6d29b4191930eeee2a9e6da80c281
+Screenshot Hash After:  0853f9b6ed110b0e83567510231c3cc031c8f5ad7f1237e664b1a82891aca7b3
 Screenshot Visual Change: True
-Proof Line in Segment: [ui-pd] key sc=0x9c
+Proof Line in Segment: [ui-pd] key submit blit spans=414 px=50880

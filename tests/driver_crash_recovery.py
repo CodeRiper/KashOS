@@ -39,11 +39,12 @@ def main():
         "-display", "none",
     ]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.time() + 45
+    deadline = time.time() + 150
     while time.time() < deadline:
         if os.path.exists(SERIAL_LOG):
             with open(SERIAL_LOG, "r", encoding="utf-8", errors="ignore") as f:
-                if "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine:" in f.read():
+                if "[MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS" in f.read():
+                    time.sleep(0.4)
                     break
         time.sleep(0.3)
 

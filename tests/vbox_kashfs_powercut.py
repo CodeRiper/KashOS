@@ -21,14 +21,21 @@ from datetime import datetime, timezone
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "powercut")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
+sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
 
-VBOX_MANAGE = r"C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
+from vbox_lab import VBOX_MANAGE, ensure_vdi_updated, run_vbox_cmd
+
 VM_NAME = "KashOS-v0.3"
 
 
-def run_vbox_cmd(args):
-    cmd = [VBOX_MANAGE] + args
-    return subprocess.run(cmd, capture_output=True, text=True)
+def wait_vm_poweroff(vm_name, timeout_s=15.0):
+    dl = time.time() + timeout_s
+    while time.time() < dl:
+        res = run_vbox_cmd(["showvminfo", vm_name, "--machinereadable"], check=False)
+        if 'VMState="poweroff"' in res.stdout:
+            return True
+        time.sleep(0.5)
+    return False
 
 
 def main():
@@ -50,23 +57,31 @@ def main():
             except OSError:
                 pass
 
-    # Ensure VM is off
-    run_vbox_cmd(["controlvm", VM_NAME, "poweroff"])
+    # Ensure VDI is updated and VM is cleanly powered off & configured
+    ensure_vdi_updated()
+    run_vbox_cmd(["controlvm", VM_NAME, "poweroff"], check=False)
+    wait_vm_poweroff(VM_NAME, timeout_s=15.0)
     time.sleep(1.0)
 
     # 1. Start VM with serial logging to cut_log
-    run_vbox_cmd(["modifyvm", VM_NAME, "--uart1=0x3f8", "4", "--uart-mode1=file", os.path.abspath(cut_log)])
+    run_vbox_cmd([
+        "modifyvm", VM_NAME,
+        "--memory=1024", "--cpus=2", "--firmware=efi",
+        "--mouse=usbtablet", "--usb-xhci=on", "--recording=off",
+        "--uart1=0x3f8", "4", "--uart-mode1=file", os.path.abspath(cut_log),
+    ])
     print("[1/3] Starting VirtualBox VM KashOS-v0.3 for write-path power-cut...")
-    res = run_vbox_cmd(["startvm", VM_NAME, "--type=headless"])
+    res = run_vbox_cmd(["startvm", VM_NAME, "--type=headless"], check=False)
     if res.returncode != 0:
-        res = run_vbox_cmd(["startvm", VM_NAME, "--type=separate"])
+        res = run_vbox_cmd(["startvm", VM_NAME, "--type=separate"], check=False)
+    assert res.returncode == 0, f"VBox startvm failed: {res.stdout}\n{res.stderr}"
 
     # Monitor for active KashFS write
     print("[*] Monitoring serial log for active filesystem writes...")
     t_start = time.time()
     cut_done = False
     cut_line = ""
-    deadline = t_start + 85
+    deadline = t_start + 120
 
     while time.time() < deadline:
         if os.path.exists(cut_log):
@@ -77,7 +92,7 @@ def main():
             if m:
                 # Abrupt hypervisor power cut during active write!
                 cut_time = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                cut_res = run_vbox_cmd(["controlvm", VM_NAME, "poweroff"])
+                cut_res = run_vbox_cmd(["controlvm", VM_NAME, "poweroff"], check=False)
                 cut_done = True
                 cut_line = m.group(0)
                 print(f"[!] REAL POWER-CUT EXECUTED at {cut_time} via VBoxManage poweroff!")
@@ -87,22 +102,24 @@ def main():
 
     if not cut_done:
         print("[FAIL] Did not observe active filesystem write before timeout.")
-        run_vbox_cmd(["controlvm", VM_NAME, "poweroff"])
+        run_vbox_cmd(["controlvm", VM_NAME, "poweroff"], check=False)
         return False
 
-    time.sleep(2.0)
+    wait_vm_poweroff(VM_NAME, timeout_s=15.0)
+    time.sleep(1.5)
 
     # 2. Boot VM again to verify recovery
     print("[2/3] Rebooting VM to verify KashFS recovery after abrupt power cut...")
     run_vbox_cmd(["modifyvm", VM_NAME, "--uart1=0x3f8", "4", "--uart-mode1=file", os.path.abspath(recovery_log)])
-    res = run_vbox_cmd(["startvm", VM_NAME, "--type=headless"])
+    res = run_vbox_cmd(["startvm", VM_NAME, "--type=headless"], check=False)
     if res.returncode != 0:
-        res = run_vbox_cmd(["startvm", VM_NAME, "--type=separate"])
+        res = run_vbox_cmd(["startvm", VM_NAME, "--type=separate"], check=False)
+    assert res.returncode == 0, f"VBox recovery startvm failed: {res.stdout}\n{res.stderr}"
 
     recovered_ok = False
     recovery_evidence = []
     t_rec_start = time.time()
-    rec_deadline = t_rec_start + 85
+    rec_deadline = t_rec_start + 120
 
     while time.time() < rec_deadline:
         if os.path.exists(recovery_log):
@@ -120,7 +137,8 @@ def main():
                     break
         time.sleep(1.0)
 
-    run_vbox_cmd(["controlvm", VM_NAME, "poweroff"])
+    run_vbox_cmd(["controlvm", VM_NAME, "poweroff"], check=False)
+    wait_vm_poweroff(VM_NAME, timeout_s=15.0)
 
     # 3. Write VBOX_POWERCUT.md
     print("[3/3] Generating evidence/powercut/VBOX_POWERCUT.md...")

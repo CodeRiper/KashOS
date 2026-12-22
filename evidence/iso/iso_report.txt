@@ -1,16 +1,16 @@
 =================================================================
   KASHOS PART B: HYBRID ISO & USB IMAGE AUDIT REPORT
-  Generated: 2026-12-15T06:56:58.346290+00:00
+  Generated: 2026-12-18T08:12:11.771959+00:00
   Status: PASS
 =================================================================
 
 Deliverable Artifacts:
-  dist/kashos.iso SHA-256: d3bf43b326b8e5bb4e3b9e57440300f6793a9416a28dbb20be674d7c27061c23 (73449472 bytes)
-  dist/kashos.img SHA-256: 6ab68e927234dbdbcd5b5c1de80ac40fe85cac20c4ef4e89761d5d1bce644930 (167772160 bytes)
+  dist/kashos.iso SHA-256: 328455a040054e80ae8c2d23412bd21628a57e58fae24f79ad8359075b15750a (73449472 bytes)
+  dist/kashos.img SHA-256: dd87398f370cf7c42bf1656944824c30d6de5295fe210d8675f5f914c343ab93 (167772160 bytes)
 
 Test Assertions & Results:
 PASS: B1: UEFI DVD-ROM release boot dist/kashos.iso (0 userspace log bytes + live UI frame) (evidence/iso/uefi_cdrom_serial.log)
-PASS: B1: Release screendump captured, frame SHA-256: 8c2428c05dfe99290dfacb53cdfed6fbbec3eafb1a05af1d3adf29625e519dcf
+PASS: B1: Release screendump captured, frame SHA-256: 755d7d45cf1d4b1062cb13001561ba7773c11ff2482d092f260b5ee07460760a
 PASS: B2: UEFI USB disk release boot dist/kashos.img (0 userspace log bytes + live UI frame) (evidence/iso/uefi_usb_serial.log)
 PASS: B3: 256 MiB low-RAM selftest profile booted to event dispatch (evidence/iso/iso_256m_serial.log)
 PASS: B3: 4096 MiB high-RAM selftest profile booted to event dispatch (evidence/iso/iso_4096m_serial.log)

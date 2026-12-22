@@ -15,13 +15,13 @@
       "mem_mb": 80,
       "mode": "desktop",
       "profile": "minimal",
-      "total_kib": 60416,
-      "used_kib": 29880,
-      "free_kib": 30535,
+      "total_kib": 56576,
+      "used_kib": 31940,
+      "free_kib": 24635,
       "ro_saved_kib": 24,
-      "bs_reclaim_kib": 44124,
+      "bs_reclaim_kib": 44596,
       "png": "evidence/r13_6/qemu_80m_desktop.png",
-      "sha256": "88fadc27bb2b65cb7b67a7fd6baf3b508c246e67ca286d0bcb41b5e1ad7870dd",
+      "sha256": "58342e29dc4ae109e19d6b16b43ab543be9ec0bde6f7896042dc913e682074ca",
       "w": 1280,
       "h": 800
     },
@@ -29,13 +29,13 @@
       "mem_mb": 64,
       "mode": "cli-only",
       "profile": "minimal",
-      "total_kib": 44096,
-      "used_kib": 29880,
-      "free_kib": 14215,
+      "total_kib": 45504,
+      "used_kib": 31940,
+      "free_kib": 13563,
       "ro_saved_kib": 24,
-      "bs_reclaim_kib": 44112,
+      "bs_reclaim_kib": 44596,
       "png": "evidence/r13_6/qemu_64m_cli.png",
-      "sha256": "e83b204638f587a422fd97ea752c81702e03b54d0d193a8441b96cedc631a835",
+      "sha256": "db43c0286e7e9e2899058fc490ddd224b906715a63373cee4e1130d0aa6ee4a5",
       "w": 1280,
       "h": 800
     }
@@ -44,77 +44,77 @@
     "qemu_tcg": {
       "window_open": {
         "n": 600,
-        "p50_ms": 0.013,
-        "p95_ms": 0.014,
-        "max_ms": 311.538
+        "p50_ms": 2.208,
+        "p95_ms": 4.893,
+        "max_ms": 284.501
       },
       "window_close": {
         "n": 600,
-        "p50_ms": 0.013,
-        "p95_ms": 0.03,
-        "max_ms": 109.065
+        "p50_ms": 2.124,
+        "p95_ms": 4.492,
+        "max_ms": 60.201
       },
       "window_drag": {
         "n": 600,
-        "p50_ms": 9.309,
-        "p95_ms": 13.667,
-        "max_ms": 284.87
+        "p50_ms": 9.133,
+        "p95_ms": 14.953,
+        "max_ms": 269.452
       },
       "dock_magnify": {
         "n": 600,
-        "p50_ms": 8.63,
-        "p95_ms": 14.26,
-        "max_ms": 23.695
+        "p50_ms": 8.904,
+        "p95_ms": 14.145,
+        "max_ms": 167.98
       },
       "lock_to_desktop": {
         "n": 600,
-        "p50_ms": 0.013,
-        "p95_ms": 6.376,
-        "max_ms": 47.328
+        "p50_ms": 2.178,
+        "p95_ms": 8.333,
+        "max_ms": 47.897
       },
       "workspace_switch": {
         "n": 600,
-        "p50_ms": 0.013,
-        "p95_ms": 5.658,
-        "max_ms": 98.944
+        "p50_ms": 2.799,
+        "p95_ms": 6.513,
+        "max_ms": 121.544
       }
     },
     "virtualbox": {
       "window_open": {
         "n": 600,
-        "p50_ms": 0.001,
-        "p95_ms": 0.002,
-        "max_ms": 63.828
+        "p50_ms": 0.825,
+        "p95_ms": 3.71,
+        "max_ms": 72.953
       },
       "window_close": {
         "n": 600,
-        "p50_ms": 0.0,
-        "p95_ms": 0.001,
-        "max_ms": 16.261
+        "p50_ms": 0.903,
+        "p95_ms": 6.123,
+        "max_ms": 38.69
       },
       "window_drag": {
         "n": 600,
-        "p50_ms": 2.73,
-        "p95_ms": 7.197,
-        "max_ms": 27.946
+        "p50_ms": 3.421,
+        "p95_ms": 8.027,
+        "max_ms": 56.675
       },
       "dock_magnify": {
         "n": 600,
-        "p50_ms": 1.95,
-        "p95_ms": 5.09,
-        "max_ms": 7.309
+        "p50_ms": 2.439,
+        "p95_ms": 7.342,
+        "max_ms": 27.47
       },
       "lock_to_desktop": {
         "n": 600,
-        "p50_ms": 0.001,
-        "p95_ms": 0.905,
-        "max_ms": 16.44
+        "p50_ms": 1.018,
+        "p95_ms": 7.6,
+        "max_ms": 21.832
       },
       "workspace_switch": {
         "n": 600,
-        "p50_ms": 0.001,
-        "p95_ms": 3.237,
-        "max_ms": 16.845
+        "p50_ms": 1.135,
+        "p95_ms": 4.073,
+        "max_ms": 22.767
       }
     },
     "qemu_p95_limit_ms": 33.0,
@@ -125,79 +125,79 @@
       "resolution": "800x600",
       "mem_mb": 512,
       "path": "evidence/ui/scale_800x600.png",
-      "sha256": "ba20db4bc96bc79a728a827f62ec9b03008645c06089d6b91c13f8eba88dc704"
+      "sha256": "f84a269367968617eb54b356fc9905e01348f28e18e6ad914c6d4c9c289a9f02"
     },
     {
       "resolution": "1024x768",
       "mem_mb": 512,
       "path": "evidence/ui/scale_1024x768.png",
-      "sha256": "d51f497bf7c57dc9d6d3ba6e8056079952ef29163d06f982d9ba301d0593f3d4"
+      "sha256": "1ab6b1edb4a2a44a9408e4b6ac822f67aa2543c7cf1162b40bdcbd129bd752f8"
     },
     {
       "resolution": "1280x800",
       "mem_mb": 512,
       "path": "evidence/ui/scale_1280x800.png",
-      "sha256": "7902aaf8073727d649e218120f88ac5bf6e94cb2f54f386e7368a3fedb7486cf"
+      "sha256": "ba253fc2dcd7aa741778e6e7f129c62af0dfa6be0143cd64ed281d6206e8df9d"
     },
     {
       "resolution": "1440x900",
       "mem_mb": 512,
       "path": "evidence/ui/scale_1440x900.png",
-      "sha256": "7ad473f9a7f1649cdc576a6eb36669c22b172a70e52a6d37df847aab9a3ca324"
+      "sha256": "95792f5316e675426546636db5740be732b75bb6a909dc9c41a65f2927a2709d"
     },
     {
       "resolution": "1920x1080",
       "mem_mb": 512,
       "path": "evidence/ui/scale_1920x1080.png",
-      "sha256": "b1585fb500b14162b89d81dbabe9de985f156b42cbb6284b6952aeb9e9be7a50"
+      "sha256": "e19c74e120edec1c3631e5ef94880a234a505ccbbdcf8beaaac2e873f5bb35b3"
     },
     {
       "resolution": "2560x1600",
       "mem_mb": 1024,
       "path": "evidence/ui/scale_2560x1600.png",
-      "sha256": "2c5eed33600fd96cc7a97d75fed6483b572d502214e4a4167c98bd759c4de82c"
+      "sha256": "ca903beb09fde8864e8f666e5305c2d940ca09f53c1cde6e0a49c0fe85a04732"
     }
   ],
   "artifacts": [
     {
       "path": "evidence/r13_6/qemu_64m_cli.png",
-      "sha256": "e83b204638f587a422fd97ea752c81702e03b54d0d193a8441b96cedc631a835"
+      "sha256": "db43c0286e7e9e2899058fc490ddd224b906715a63373cee4e1130d0aa6ee4a5"
     },
     {
       "path": "evidence/r13_6/qemu_80m_desktop.png",
-      "sha256": "88fadc27bb2b65cb7b67a7fd6baf3b508c246e67ca286d0bcb41b5e1ad7870dd"
+      "sha256": "58342e29dc4ae109e19d6b16b43ab543be9ec0bde6f7896042dc913e682074ca"
     },
     {
       "path": "evidence/ui/frametimes.csv",
-      "sha256": "2e8bd7f589c7bd72037dbc1807c3c71128367ded1598daf6cfa418afc559f819"
+      "sha256": "ab9eb477bff9b62649c801efac69f9bd154c1bb33fdfab663dfd53c7def3f508"
     },
     {
       "path": "evidence/mem/SUMMARY.md",
-      "sha256": "49c4fa881b64d2c7907e56512ca92a2f17107159382141b5541d7bc4a56acc9d"
+      "sha256": "f0a075eea8ec416fd25c45f24816d3a57bb3318796c8fde3c707c67beb96d961"
     },
     {
       "path": "evidence/ui/scale_800x600.png",
-      "sha256": "ba20db4bc96bc79a728a827f62ec9b03008645c06089d6b91c13f8eba88dc704"
+      "sha256": "f84a269367968617eb54b356fc9905e01348f28e18e6ad914c6d4c9c289a9f02"
     },
     {
       "path": "evidence/ui/scale_1024x768.png",
-      "sha256": "d51f497bf7c57dc9d6d3ba6e8056079952ef29163d06f982d9ba301d0593f3d4"
+      "sha256": "1ab6b1edb4a2a44a9408e4b6ac822f67aa2543c7cf1162b40bdcbd129bd752f8"
     },
     {
       "path": "evidence/ui/scale_1280x800.png",
-      "sha256": "7902aaf8073727d649e218120f88ac5bf6e94cb2f54f386e7368a3fedb7486cf"
+      "sha256": "ba253fc2dcd7aa741778e6e7f129c62af0dfa6be0143cd64ed281d6206e8df9d"
     },
     {
       "path": "evidence/ui/scale_1440x900.png",
-      "sha256": "7ad473f9a7f1649cdc576a6eb36669c22b172a70e52a6d37df847aab9a3ca324"
+      "sha256": "95792f5316e675426546636db5740be732b75bb6a909dc9c41a65f2927a2709d"
     },
     {
       "path": "evidence/ui/scale_1920x1080.png",
-      "sha256": "b1585fb500b14162b89d81dbabe9de985f156b42cbb6284b6952aeb9e9be7a50"
+      "sha256": "e19c74e120edec1c3631e5ef94880a234a505ccbbdcf8beaaac2e873f5bb35b3"
     },
     {
       "path": "evidence/ui/scale_2560x1600.png",
-      "sha256": "2c5eed33600fd96cc7a97d75fed6483b572d502214e4a4167c98bd759c4de82c"
+      "sha256": "ca903beb09fde8864e8f666e5305c2d940ca09f53c1cde6e0a49c0fe85a04732"
     }
   ],
   "host": {
@@ -205,5 +205,5 @@
     "hv": "QEMU 9.0 TCG + VirtualBox 7.2",
     "note": "seL4 17.0.0 + local patches, debug build, NOT the verified configuration"
   },
-  "timestamp_utc": "2026-12-14T09:25:35Z"
+  "timestamp_utc": "2026-12-18T09:34:51Z"
 }

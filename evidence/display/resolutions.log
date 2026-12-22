@@ -1,6 +1,6 @@
-[display-res] mode=1024x768 aspect=1024x768_4x3 dpi=85.3 scale=1.0x median_ms=50.12 dock_w=809 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1024x768_4x3.png
-[display-res] mode=1280x800 aspect=1280x800_16x10_macbook13 dpi=113.3 scale=1.0x median_ms=53.91 dock_w=809 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1280x800_16x10_macbook13.png
-[display-res] mode=1440x900 aspect=1440x900_16x10_macbook15 dpi=110.2 scale=1.0x median_ms=58.95 dock_w=809 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1440x900_16x10_macbook15.png
-[display-res] mode=1920x1080 aspect=1920x1080_16x9_fhd dpi=141.4 scale=1.5x median_ms=67.56 dock_w=809 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1920x1080_16x9_fhd.png
-[display-res] mode=2560x1440 aspect=2560x1440_16x9_qhd dpi=220.4 scale=2.0x median_ms=52.06 dock_w=809 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/2560x1440_16x9_qhd.png
-[display-res] mode=3840x2160 aspect=3840x2160_16x9_4k dpi=282.7 scale=3.0x median_ms=82.85 dock_w=809 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/3840x2160_16x9_4k.png
+[display-res] mode=1024x768 aspect=1024x768_4x3 dpi=85.3 scale=1.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1024x768_4x3.png
+[display-res] mode=1280x800 aspect=1280x800_16x10_macbook13 dpi=113.3 scale=1.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1280x800_16x10_macbook13.png
+[display-res] mode=1440x900 aspect=1440x900_16x10_macbook15 dpi=110.2 scale=1.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1440x900_16x10_macbook15.png
+[display-res] mode=1920x1080 aspect=1920x1080_16x9_fhd dpi=141.4 scale=1.5x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1920x1080_16x9_fhd.png
+[display-res] mode=2560x1440 aspect=2560x1440_16x9_qhd dpi=220.4 scale=2.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/2560x1440_16x9_qhd.png
+[display-res] mode=3840x2160 aspect=3840x2160_16x9_4k dpi=282.7 scale=3.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/3840x2160_16x9_4k.png

@@ -1,7 +1,5 @@
-[ui-pd] key sc=0x58
-[ui-pd] F12 panic/lock hotkey pressed -> locking desktop
-[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 3063 us)
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 510 us)
 [kashfs-pd] crypto-erase: device wipe skipped (unmounted/no device)
-[bench] panic_wipe_ms=3.0
-[ui-pd] panic lock blit spans=865 px=786185
-[ui-pd] lock requested -> zeroizing session keys via kashfs-pd...
+[bench] panic_wipe_ms=0.5
+[ui-pd] lock requested -> zeroizing session keys, RAM caches, clipboard & USB airlock...
+[usb-airlock] session=LOCKED -> scratch wiped (nz=0), new non-HID USB denied

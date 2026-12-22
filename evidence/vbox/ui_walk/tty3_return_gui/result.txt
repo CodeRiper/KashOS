@@ -3,8 +3,8 @@ Platform: VirtualBox 7.2.22r175245
 Status: REAL-PROVEN
 Before Behaviour: /dev/tty3 CLI console active
 After Behaviour:  GOP framebuffer returned to Kash UI graphical desktop
-Serial Byte Offset Range: 49484..49664 (180 bytes)
-Screenshot Hash Before: 78f063ff8e61aa81a89fa3522067462615ae6e583f7fde5f9cfc5c1eac43d8a3
-Screenshot Hash After:  1d8fb90284eeef7ff0855e43550f56d7ec6c716669b67bf63c48bc6ddff10136
+Serial Byte Offset Range: 103514..103562 (48 bytes)
+Screenshot Hash Before: 0853f9b6ed110b0e83567510231c3cc031c8f5ad7f1237e664b1a82891aca7b3
+Screenshot Hash After:  d6a42ee4630a67cfc21bbbe7c7965c0a6f442808d99ae1b74df68749b9372646
 Screenshot Visual Change: True
-Proof Line in Segment: [ui-pd] key sc=0x9d
+Proof Line in Segment: [ui-pd] switched to Kash UI graphical desktop

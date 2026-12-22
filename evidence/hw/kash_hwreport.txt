@@ -1,6 +1,6 @@
 =================================================================
   KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)
-  Generated: 2026-11-18T12:13:00.064231+00:00
+  Generated: 2026-12-18T08:28:48.378642+00:00
   source=qemu
   pci_discovery_path=kash-os-v0.3/kash-os/pd/rootserver/src/pci.rs:scan_pci_bus (IOPort 0xCF8/0xCFC)
   Host Architecture: x86_64 (KashOS (seL4 17.0.0 DebugBuild))

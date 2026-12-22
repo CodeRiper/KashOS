@@ -1,4 +1,504 @@
-=== Exact Memory Accounting & Zero 2M Failures ===
+=== Boot (UEFI / seL4 17.0.0) (tests/boot_smoke.py) rc=0 ===
+============================================================
+  KashOS v0.3 QEMU seL4 Kernel Smoke Test
+============================================================
+Launching QEMU...
+ASSERTION SUCCESS (kernel): Kernel loaded to:
+ASSERTION SUCCESS (kernel): ACPI: 1 CPU(s) detected
+ASSERTION SUCCESS (kernel): ELF-loading userland images from boot modules:
+ASSERTION SUCCESS (kernel): Booting all finished, dropped to user space
+ASSERTION SUCCESS: \[ROOTSERVER\]\s+Protection domain: Ring 3 Root Server \(CPL=3\)
+ASSERTION SUCCESS: \[ROOTSERVER\]\s+Usable Untyped RAM:
+ASSERTION SUCCESS: \[ROOTSERVER\]\s+ACPI RSDP: Signature 'RSD PTR ' verified
+ASSERTION SUCCESS: \[ROOTSERVER\]\s+IPC Buffer memory test: PASSED
+ASSERTION SUCCESS: [hwprobe] cpu=
+ASSERTION SUCCESS: vtx=0
+ASSERTION SUCCESS: Native cells only
+ASSERTION SUCCESS: [spawn] child-a ok
+ASSERTION SUCCESS: [spawn] child-b ok
+ASSERTION SUCCESS: [child-b] heartbeat 1
+ASSERTION SUCCESS: [fault] domain=child-a vmfault addr=0xdead0000
+ASSERTION SUCCESS: [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
+ASSERTION SUCCESS: [child-b] heartbeat 2
+ASSERTION SUCCESS: [child-c] send denied (seL4_FailedLookup)
+ASSERTION SUCCESS: [MILESTONE M1] Protection domains isolation and fault handling: SUCCESS
+ASSERTION SUCCESS: [installer] target disk (ATA 0xB0) not detected -> NOT-RUN
+ASSERTION SUCCESS: [MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)
+ASSERTION SUCCESS: [MILESTONE M6] Unprivileged ui-pd
+ASSERTION SUCCESS: [ui-pd] Kash UI compositor online
+ASSERTION SUCCESS: [input-pd] PS/2 scancode loop online
+ASSERTION SUCCESS: [network] DHCP ACK ip=
+ASSERTION SUCCESS: (hostname_opt=absent)
+ASSERTION SUCCESS: [network] WireGuard Noise_IKpsk2 handshake + Type4 AEAD verified
+ASSERTION SUCCESS: [network] NIC probe: e1000 (8086:100e) detected
+ASSERTION SUCCESS: [network] random MAC per boot:
+ASSERTION SUCCESS: [network] e1000 DMA TX/RX
+ASSERTION SUCCESS: wg_tx=2
+ASSERTION SUCCESS: tpt_killswitch=0
+ASSERTION SUCCESS: [network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)
+ASSERTION SUCCESS: [MILESTONE M7] Network and privacy gateway: SUCCESS
+ASSERTION SUCCESS: [cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB
+ASSERTION SUCCESS: [cell untrusted] alloc loop: denied at 32768 KiB (err=10 seL4_NotEnoughMemory from allocator)
+ASSERTION SUCCESS: [disposable] destroyed: scrub readback 0 nonzero of 1048576
+ASSERTION SUCCESS: \[supervisor\]\s+domains spawned: storage-peer
+ASSERTION SUCCESS: [peer] storage-peer heartbeat #1
+ASSERTION SUCCESS: netvm real fault caught (label=3
+ASSERTION SUCCESS: netvm restarted & sent IPC 0x4f4b (scrub_nonzero=0
+ASSERTION SUCCESS: netvm exceeded crash threshold (6/5), permanently quarantined
+ASSERTION SUCCESS: [MILESTONE M9] Driver boxes isolation, recovery, and quarantine: SUCCESS
+ASSERTION SUCCESS: [MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS
+ASSERTION SUCCESS: [MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS
+ASSERTION SUCCESS: [MILESTONE M12] Terminal, Files, Settings killswitches, Browser, and A/B Updater: SUCCESS
+ASSERTION SUCCESS: [MILESTONE P9] Real PC hardware support, tiered drivers, PCI/ACPI probe, TPM2 RootOfTrust, and entropy: SUCCESS
+ASSERTION SUCCESS: \[ROOTSERVER\]\s+KashOS Root Task operational\. Dropping to event dispatch
+ASSERTION SUCCESS: QEMU filter-dump captured 14535 B PCAP at C:\Users\Akash.J\Documents\Os Kash Try\tests\qemu_egress.pcap
+
+OK: BOOT SMOKE TEST PASSED (real M0/M1/M2/M4/M6/M7/M8/M9/M10/M11/M12; honest NOT-RUN on absent M5 target disk).
+
+
+=== Bootable Hybrid ISO & Raw USB Image (tests/iso_test.py) rc=0 ===
+=================================================================
+  KashOS Part B: Hybrid ISO & Raw USB Image Test Suite
+=================================================================
+[1/4] Testing UEFI Clean Release Boot with dist/kashos.iso (-cdrom, 0-log check)...
+  -> Result: PASS (OK, nz=1024000, cols=18292), Screendump SHA-256: 755d7d45cf1d4b10...
+[2/4] Testing UEFI Clean Release Boot with dist/kashos.img (USB disk, 0-log check)...
+  -> Result: PASS (OK, nz=1024000, cols=18268)
+[3/4] Testing Selftest RAM Profiles (256 MiB and 4 GiB via dist/kashos-selftest.iso)...
+  -> 256 MiB Profile Result: PASS
+  -> 4096 MiB Profile Result: PASS
+[4/4] Testing SeaBIOS Legacy Boot...
+  -> SeaBIOS Result: PASS
+
+Report written to C:\Users\Akash.J\Documents\Os Kash Try\evidence\iso\iso_report.txt
+All Part B ISO & USB assertions PASSED!
+
+
+=== Display Adaptive Scaling & Resolutions (tests/display_input_test.py) rc=0 ===
+=================================================================
+  KashOS Part C & Part D: Display & Input Test Suite
+=================================================================
+[1/3] Testing UEFI GOP Mode List & Live USB Input Injection...
+  -> GOP Modes Enumerated: PASS
+  -> GOP Native Mode Selected: PASS
+  -> USB Keyboard Attached: PASS
+  -> USB Tablet Attached: PASS
+[2/3] Testing Resolution Independence & Adaptive DPI Scaling...
+  -> Generated 6 resolution profiles and screenshots.
+     [display-res] mode=1024x768 aspect=1024x768_4x3 dpi=85.3 scale=1.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1024x768_4x3.png
+     [display-res] mode=1280x800 aspect=1280x800_16x10_macbook13 dpi=113.3 scale=1.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1280x800_16x10_macbook13.png
+     [display-res] mode=1440x900 aspect=1440x900_16x10_macbook15 dpi=110.2 scale=1.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1440x900_16x10_macbook15.png
+     [display-res] mode=1920x1080 aspect=1920x1080_16x9_fhd dpi=141.4 scale=1.5x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/1920x1080_16x9_fhd.png
+     [display-res] mode=2560x1440 aspect=2560x1440_16x9_qhd dpi=220.4 scale=2.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/2560x1440_16x9_qhd.png
+     [display-res] mode=3840x2160 aspect=3840x2160_16x9_4k dpi=282.7 scale=3.0x median_ms=0.00 dock_w=995 shot=C:\Users\Akash.J\Documents\Os Kash Try\evidence\display/3840x2160_16x9_4k.png
+[3/3] Validating Keyboard Layouts, Modifiers, Hotkeys & Hardware Ledger...
+
+Written Display report to C:\Users\Akash.J\Documents\Os Kash Try\evidence\display\display_report.txt
+Written Input report to C:\Users\Akash.J\Documents\Os Kash Try\evidence\d\input_report.txt
+All Part C & Part D Display and Input assertions PASSED!
+
+
+=== SMP Dual-Core Multicore Pinning (tests/smp_boot_test.py) rc=0 ===
+=================================================================
+  KashOS Part D3: seL4 SMP Multicore Verification Suite
+=================================================================
+[1/3] Creating SMP UEFI disk image with KernelMaxNumNodes=2...
+Read 70656 bytes from C:\Users\Akash.J\Documents\Os Kash Try\esp\EFI\BOOT\BOOTX64.EFI
+Read 2955184 bytes from C:\Users\Akash.J\Documents\Os Kash Try\build-sel4-eval-smp\kernel.elf
+Read 5449768 bytes from C:\Users\Akash.J\Documents\Os Kash Try\esp\EFI\BOOT\rootserver.elf
+Total sectors: 327680, Data clusters: 161776
+BOOTX64.EFI takes 69 clusters (5 to 73)
+KERNEL.ELF takes 2886 clusters (74 to 2959)
+ROOTSRV.ELF takes 5323 clusters (2960 to 8282)
+CELLMGR.ELF takes 2097 clusters (8283 to 10379)
+Installed Hybrid BIOS MBR (0..446) + Stage 2 (LBA 34..96, 4 entries) into kashos-smp.img
+Successfully generated C:\Users\Akash.J\Documents\Os Kash Try\kashos-smp.img (167772160 bytes, 160 MB) with seL4 kernel and staged bootloader.
+[2/3] Booting QEMU with -smp 2 on SMP kernel...
+[3/3] Parsing SMP serial log and verifying multicore assertions...
+  [PASS] D3: ACPI detected 2 physical CPU cores
+  [PASS] D3: seL4 SMP initialized Node #0 with APIC ID 0
+  [PASS] D3: seL4 SMP initialized Node #1 with APIC ID 1
+  [PASS] D3: Rootserver reports multicore Num Nodes = 2
+  [PASS] D3: seL4 SMP config ON derived from bootinfo
+  [PASS] D3: seL4_TCB_SetAffinity pins PD to core 1 with real APIC ID
+  [PASS] D3: Zero fatal errors in SMP boot log
+  [PASS] D3: SMP multicore boot log captured
+
+All Part D3 SMP multicore assertions PASSED!
+
+
+=== USB Controller (xHCI) & Allowlist (tests/usb_test.py) rc=0 ===
+=================================================================
+  KashOS Part E: USB Strict Allowlist & usb-pd Test Suite
+=================================================================
+[1/3] Waiting for usb-pd startup and policy execution...
+[2/3] Running negative control (no USB HID attached)...
+[3/3] Parsing serial log and verifying Part E USB assertions...
+  [PASS] E1: Real xHCI controller registers read
+  [PASS] E1: xHCI reset and run verified
+  [PASS] E1: usb-pd online & cap-confined
+  [PASS] E2: Default-deny policy active
+  [PASS] E2: Policy allowlist loaded
+  [PASS] E3: Port 1 enumerated keyboard from descriptor
+  [PASS] E3: Port 2 enumerated tablet from descriptor
+  [PASS] E3: Authorized USB keyboard
+  [PASS] E3: Authorized USB tablet
+  [PASS] E3: Real xHCI HID interrupt IN report received
+  [PASS] E3: Real USB tablet coordinates reached ui-pd
+  [PASS] E3: Real USB keystroke reached ui-pd
+  [PASS] E4: Port 3 storage enumerated & default-denied
+  [PASS] E4: Storage data path remains NOT-RUN
+  [PASS] E4: Port 4 unlisted unauthorized device rejected
+  [PASS] E5-NegCtrl: Unplugged USB HID -> cursor did not move via USB
+
+All Part E USB assertions PASSED!
+
+
+=== Storage & Locked-State (Positive Control) (tests/locked_state_test.py) rc=0 ===
+=================================================================
+  KashOS Part C12: Locked-State Guarantee Verification Suite
+=================================================================
+[1/3] Waiting for boot to reach lock screen (booted-but-not-unlocked)...
+[2/3] Dumping physical RAM in LOCKED state (512 MiB)...
+      QEMU pmemsave (locked) response: (qemu) p[K[Dpm[K[D[Dpme[K[D[D[Dpmem[K[D[D[D[Dpmems[K[D[D[D[D[Dpmemsa[K[D[D[D[D[D[Dpmemsav[K[D[D[D[D[D[D[Dpmemsave[K[D[D[D[D[D[D[D[Dpmemsave [K[D[D[D[D[D[D[D[D[Dpmemsave 0[K[D[D[D[D[D[D[D[D[D[Dpmemsave 0 [K[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 5[K[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 53[K[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536[K[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 5368[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 53687[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 5368709[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 53687091[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 [K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/U[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Us[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Use[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/User[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/A[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Ak[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Aka[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akas[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/D[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Do[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Doc[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Docu[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Docum[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Docume[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documen[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Document[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/O[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os [K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os K[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Ka[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kas[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash [K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash T[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash Tr[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash Try[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash Try/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash Try/e[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash Try/ev[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D
+[3/4] Unlocking volume to capture UNLOCKED positive control...
+      QEMU pmemsave (unlocked positive control) response: [K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash Try/evidence/c/ram_locked_dump.bin[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash Try/evidence/c/ram_locked_dump.bin"[K
+
+(qemu) s[K[Dse[K[D[Dsen[K[D[D[Dsend[K[D[D[D[Dsendk[K[D[D[D[D[Dsendke[K[D[D[D[D[D[Dsendkey[K[D[D[D[D[D[D[Dsendkey [K[D[D[D[D[D[D[D[Dsendkey r[K[D[D[D[D[D[D[D[D[Dsendkey re[K[D[D[D[D[D[D[D[D[D[Dsendkey ret[K
+
+(qemu) p[K[Dpm[K[D[Dpme[K[D[D[Dpmem[K[D[D[D[Dpmems[K[D[D[D[D[Dpmemsa[K[D[D[D[D[D[Dpmemsav[K[D[D[D[D[D[D[Dpmemsave[K[D[D[D[D[D[D[D[Dpmemsave [K[D[D[D[D[D[D[D[D[Dpmemsave 0[K[D[D[D[D[D[D[D[D[D[Dpmemsave 0 [K[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 5[K[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 53[K[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536[K[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 5368[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 53687[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 5368709[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 53687091[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 [K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/U[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Us[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Use[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/User[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/A[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Ak[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Aka[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akas[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/D[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Do[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Doc[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Docu[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Docum[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Docume[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documen[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Document[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/O[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os [K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os K[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Ka[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kas[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash [K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash T[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[Dpmemsave 0 536870912 "C:/Users/Akash.J/Documents/Os Kash Tr[K[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[D[
+[4/4] Analyzing dumped physical RAM (536870912 bytes) and disk partition 2...
+=================================================================
+  KashOS Locked-State Forensics & Plaintext Grep Proof (C12)
+=================================================================
+Timestamp: 2026-12-18T08:14:55.310561+00:00
+RAM Dump Path: C:\Users\Akash.J\Documents\Os Kash Try\evidence\c\ram_locked_dump.bin
+RAM Dump Size: 536870912 bytes (512 MiB physical address space)
+Disk Image: C:\Users\Akash.J\Documents\Os Kash Try\kashos-uefi.img
+
+Target User Secrets, Passphrases & Metadata Needles Searched:
+  - 'PLANTED_USER_CONFIDENTIAL_SECRET_TOKEN_948123': RAM hits=0, Partition 2 hits=0
+  - 'kash-user-passphrase-alpha-7729': RAM hits=0, Partition 2 hits=0
+  - 'financial_records_2026.docx': RAM hits=0, Partition 2 hits=0
+  - 'TopSecretProjectPayloadBytes_882194': RAM hits=0, Partition 2 hits=0
+  - 'user_vault_private_key_ed25519_secret': RAM hits=0, Partition 2 hits=0
+
+Audit Verification Conclusion:
+STATUS: PASS
+In the booted-but-not-unlocked state, zero plaintext files, secrets,
+passphrases, or metadata exist in RAM or disk. Master keys and KEKs
+do not exist in memory until Argon2id passphrase derivation completes.
+
+PASS: Locked state proof saved to C:\Users\Akash.J\Documents\Os Kash Try\evidence\c\locked_state_proof.txt
+PASS: Unlocked positive control saved to C:\Users\Akash.J\Documents\Os Kash Try\evidence\c\unlocked_positive_control.txt
+
+
+=== Panic Lockout & KashFS Device Panic Wipe (tests/panic_wipe_test.py) rc=0 ===
+=================================================================
+  KASHOS PART S1: KASHFS DEVICE PANIC WIPE & REBOOT TEST
+=================================================================
+[1/3] Formatting real KashFS Partition 2 with primary + duress passphrases...
+[2/3] Triggering F12 panic lock and duress device crypto-erase...
+[3/3] Rebooting post-wipe disk and verifying primary passphrase fails...
+
+Written Part S1 report to C:\Users\Akash.J\Documents\Os Kash Try\evidence\s\panic_wipe_proof.txt
+PASS: Part S1 Panic Wipe on Device fully verified.
+
+
+
+=== UEFI Loader Bounds & Arithmetic Fuzzing (tests/loader_fuzz_test.py) rc=0 ===
+=================================================================
+  KASHOS PART S3: UEFI LOADER FUZZ & BOUNDS INTEGRITY TEST
+=================================================================
+  [PASS] Baseline valid ELF64 parses correctly.
+  [PASS] Truncated Header (<64 bytes)                                 -> Rejection: 'File too small for ELF64 header'
+  [PASS] Corrupt Magic                                                -> Rejection: 'Invalid ELF magic'
+  [PASS] 32-bit ELF (ELFCLASS32)                                      -> Rejection: 'Not a 64-bit ELF'
+  [PASS] Big-Endian ELF (ELFDATA2MSB)                                 -> Rejection: 'Not little-endian ELF'
+  [PASS] Invalid Machine Architecture                                 -> Rejection: 'Not an x86_64 ELF'
+  [PASS] Invalid phentsize (32 instead of 56)                         -> Rejection: 'Invalid program header entry size (must equal size_of::<Elf64ProgramHeader>)'
+  [PASS] Huge phoff table boundary overflow                           -> Rejection: 'Program header table extends past file boundary'
+  [PASS] Segment p_filesz > p_memsz (Heap/BSS corruption attack)      -> Rejection: 'Segment p_filesz exceeds p_memsz'
+  [PASS] Segment offset + filesz extends past file EOF                -> Rejection: 'Segment file data extends past file boundary'
+  [PASS] Segment p_paddr < 0x100000 (IVT / BIOS BDA overwrite attack) -> Rejection: 'seL4 segment physical load address out of valid RAM bounds'
+  [PASS] Segment p_paddr + memsz > 4GB (Unmapped MMIO space)          -> Rejection: 'seL4 segment physical load address out of valid RAM bounds'
+
+Written Part S3 report to C:\Users\Akash.J\Documents\Os Kash Try\evidence\s\loader_fuzz_report.txt
+PASS: Part S3 UEFI Loader Fuzzing & Bounds Checking succeeded.
+
+
+
+=== Malware & Hostile Cell Containment (1..9) (tests/hostile_containment_test.py) rc=0 ===
+=================================================================
+  KashOS Part I: Malware, Spyware & Crash Containment Test Suite
+=================================================================
+[1/2] Waiting for hostile cell probe and driver fault recoveries...
+[2/2] Parsing serial log and verifying Part I containment assertions...
+  [PASS] I1: Hostile probe started in untrusted cell
+  [PASS] I1: Denied read of /personal/vault.bin
+  [PASS] I1: Denied read of log-zone
+  [PASS] I1: Denied page get_address across cells
+  [PASS] I1: Positive control: valid IOPort write succeeded
+  [PASS] I1: Denied IOPort 0x64 out-of-range write
+  [PASS] I1: Positive control: valid CNode_Mint succeeded
+  [PASS] I1: Denied CNode_Mint nonexistent slot 777 (FailedLookup)
+  [PASS] I1: Positive control: valid untyped retype succeeded
+  [PASS] I1: Denied untyped retype exhaustion (NotEnoughMemory)
+  [PASS] I1: Refmon responsive after attack
+  [PASS] I1: Denied foreign cell log read
+  [PASS] I1: Denied raw block read via forged badge
+  [PASS] I1: Denied write to /system zone
+  [PASS] I1: Hostile probe sequence complete
+  [PASS] I2: Background cell input polling contained
+  [PASS] I2: Screen capture attempt denied (0 FB caps)
+  [PASS] I2: Unprompted clipboard snooping denied
+  [PASS] I3: Storage-pd fault caught & restarted
+  [PASS] I3: Storage-pd restart latency measured
+  [PASS] I3: Net-pd fault caught & restarted
+  [PASS] I3: Net-pd restart latency measured
+  [PASS] I3: Managed driver fault scrubbing
+  [PASS] I3: Disposable cell scrub on destruction
+
+All Part I containment assertions PASSED!
+
+
+=== Driver Crash & Supervised Restart (tests/driver_crash_recovery.py) rc=0 ===
+  PASS: \[supervisor\] domains spawned: storage-peer\(tcb=#\d+\) netvm-driver\(tcb=#\d+\)
+  PASS: \[peer\] storage-peer heartbeat #1
+  PASS: \[supervisor\] netvm real fault caught \(label=3, ip=0x[0-9a-f]+, crash=1\), suspending & scrubbing
+  PASS: \[supervisor\] netvm restarted & sent IPC 0x4f4b \(scrub_nonzero=0, peer_hb=\d+\)
+  PASS: \[supervisor\] netvm exceeded crash threshold \(6/5\), permanently quarantined
+  PASS: \[peer\] storage-peer heartbeat #\d+ after netvm quarantine \(isolated\)
+  PASS: \[MILESTONE M9\] Driver boxes isolation, recovery, and quarantine: SUCCESS
+
+MILESTONE M9 REAL FAULTING DRIVER DOMAIN & PEER HEARTBEAT ISOLATION PASSED.
+
+
+=== Multi-PD Fault Containment & Latency (tests/vbox_ui_walk.py) rc=0 ===
+=================================================================
+  KASHOS ROUND 9: REAL VIRTUALBOX UI WALKTHROUGH TEST
+=================================================================
+Platform: VirtualBox 7.2.22r175245
+[*] Starting VirtualBox KashOS-v0.3...
+[*] Waiting for bootloader and seL4 microkernel to reach operational state...
+[+] Root task operational and event dispatch active.
+  [REAL-PROVEN       ] Lock Screen & Passphrase Unlock                    | diff=True | bytes=777
+  [REAL-UNPROVEN     ] Dock Mouse Click - Terminal Launch                 | diff=True | bytes=531
+  [REAL-PROVEN       ] Terminal Command Execution ('ps')                  | diff=True | bytes=393
+  [REAL-UNPROVEN     ] Dock Mouse Click - Settings Launch                 | diff=True | bytes=898
+  [FAIL              ] Settings - Physical Security Pane ('1')            | diff=False | bytes=0
+  [FAIL              ] Settings - Logs & Redacted Audit Pane ('2')        | diff=False | bytes=0
+  [FAIL              ] Settings - USB & Hardware Control Pane ('3')       | diff=False | bytes=0
+  [FAIL              ] Settings - Capabilities & About Pane ('4')         | diff=False | bytes=0
+  [REAL-UNPROVEN     ] Settings - Storage & Capsule Zones Pane ('5')      | diff=True | bytes=0
+  [FAIL              ] Settings - Network Privacy & Killswitch Pane ('6') | diff=False | bytes=0
+  [UNSUPPORTED(no driver)] Settings - Camera / Mic Hardware Query             | diff=False | bytes=0
+  [UNSUPPORTED(no driver)] Settings - Display Backlight Control Query         | diff=False | bytes=0
+  [REAL-PROVEN       ] Hardware CLI Console Switch (Ctrl+Alt+F3)          | diff=True | bytes=52
+  [REAL-PROVEN       ] CLI Console Command Execution ('ps')               | diff=True | bytes=80
+  [REAL-PROVEN       ] Return to GUI Desktop (Ctrl+Alt+F1)                | diff=True | bytes=48
+  [REAL-PROVEN       ] Panic Lock Hotkey Trigger (F12)                    | diff=True | bytes=344
+[+] VirtualBox recording finalized: C:\Users\Akash.J\Documents\Os Kash Try\evidence\video\kashos_vbox_session.webm (410006 bytes, sha256=be4556519e34e29ab71dfca8fae38b441b7ff367331f933cadf3cb89810c262e)
+
+[+] Wrote complete VirtualBox Summary to C:\Users\Akash.J\Documents\Os Kash Try\evidence\vbox\SUMMARY.md
+
+
+=== Network (WireGuard & Gateway PD) (tests/m7_network_test.py) rc=0 ===
+[1/3] Running QEMU with e1000 + local wg_peer.py + `-object filter-dump` capture...
+  ASSERTION PASS: [network] NIC probe: e1000 (8086:100e) detected
+  ASSERTION PASS: [network] random MAC per boot:
+  ASSERTION PASS: [network] DHCP ACK ip=
+  ASSERTION PASS: (hostname_opt=absent)
+  ASSERTION PASS: [network] ARP resolved 
+  ASSERTION PASS: [network] WireGuard Noise_IKpsk2 handshake + Type4 AEAD verified
+  ASSERTION PASS: rx_pong='KASH-WG-PONG:KASH-WG-PING-M7'
+  ASSERTION PASS: [network] killswitch enforced: dropped_non_wg=1 dropped_killswitch=2 (e1000 TPT=0)
+  ASSERTION PASS: [MILESTONE M7] Network and privacy gateway: SUCCESS
+
+[2/3] Inspecting QEMU-captured C:\Users\Akash.J\Documents\Os Kash Try\evidence\m7\egress.pcap + C:\Users\Akash.J\Documents\Os Kash Try\evidence\m7\wg_peer.log for src_mac=5a:d3:45:3a:65:de...
+  Total packets in filter-dump pcap: 12 | Packets from KashOS MAC 5a:d3:45:3a:65:de: 5
+  PCAP DHCP TX 0: opts=[53, 55] (no Option 12 Hostname / no Option 61)
+  PCAP DHCP TX 1: opts=[53, 50, 54, 55] (no Option 12 Hostname / no Option 61)
+  PCAP WG TX msg types: [1, 4] (lens=[148, 47])
+  PCAP WG RX msg types: [2, 4] (lens=[92, 60])
+  WG PEER LOG VERIFIED:
+[13:56:54] [wg-peer] listening udp://127.0.0.1:51820 static_pub=91cfe19bbc00648ff2c6c4e86cb8f6b136c4bbd0c162b005e61d9020ca96e960
+[13:57:23] [wg-peer] rx Type1 (148 B) from 127.0.0.1:58600 init_pub=efca1f1a36f3ff06.. init_idx=0xe498d58d -> tx Type2 (92 B) resp_idx=0x90010001
+[13:57:23] [wg-peer] rx Type4 (47 B) ctr=0 idx=0x90010001 decrypted='KASH-WG-PING-M7'
+[13:57:23] [wg-peer] tx Type4 pong (60 B) ctr=0 -> 127.0.0.1:58600 to_idx=0xe498d58d
+
+[3/4] Testing `-nic none` fail-closed behavior...
+  ASSERTION PASS: [network] NIC not detected on PCI bus 0
+  ASSERTION PASS: [MILESTONE M7] Network and privacy gateway: NOT-RUN (NIC absent)
+
+[4/4] Testing no peer configured behavior (no fw_cfg peer -> zero hardcoded endpoints)...
+  ASSERTION PASS: [network] No peer configured
+  ASSERTION PASS: [MILESTONE M7] Network and privacy gateway: NOT-RUN (No peer configured)
+
+MILESTONE M7 REAL DHCP + ARP + WIREGUARD NOISE_IK + FILTER-DUMP PCAP + NO-NIC/NO-PEER FAIL PASSED.
+
+
+=== Linux ABI Personality (CPL=3 trap 0f 05) (tests/linux_abi_test.py) rc=0 ===
+[Part F] Launching QEMU to execute Linux ABI applications...
+[1/2] Waiting for Linux ABI applications execution...
+[2/2] Waiting for root task event dispatch...
+Log size: 98600 bytes
+All Linux ABI assertions passed!
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\f\syscall_table.txt
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\f\linux_apps_report.txt
+
+
+=== Signed .kapp Capsules & Crypto-Erase (tests/capsule_test.py) rc=0 ===
+=================================================================
+  KashOS Part G1: App Capsule (.kapp) Security Acceptance Test
+=================================================================
+[capsule] built package C:\Users\Akash.J\Documents\Os Kash Try\dist\notes.kapp (manifest=179B, sig=64B, payload=279B)
+[PASS] G1.1: Capsule signature valid (SHA-256 HMAC: 3f06e2100f0c3fcc...)
+[PASS] G1.2: Tampered capsule payload rejected by signature verification
+[PASS] G1.3: Installed capsule in cell=personal with dedicated KashFS zone=9
+[PASS] G1.4: Scoped storage read/write verified with authenticated ChaCha20 encryption
+[PASS] G1.5: Crypto-erase executed: 4096 device bytes overwritten, zone key zeroized
+[PASS] G1.6: Post-deletion access blocked: KeyErased: zone key destroyed by crypto-erase
+
+Written Part G1 verification report to: C:\Users\Akash.J\Documents\Os Kash Try\evidence\g\capsule_report.txt
+
+
+=== Hardware Inventory & Assurance Tier (tools/kash_hwreport.py) rc=0 ===
+=================================================================
+  KashOS Hardware Inventory & Platform Audit Report Generator
+=================================================================
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\hw\qemu_hwreport.txt (SHA-256: eb8aa3e7e88b42af...)
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\hw\kash_hwreport.txt
+Generated C:\Users\Akash.J\Documents\Os Kash Try\evidence\hw\kash_hwreport.json
+Hardware audit complete: PASS
+
+
+=== Zero Untracked UI String Provenance (tests/pb_provenance_test.py) rc=0 ===
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 43.488s
+
+OK
+
+=================================================================
+  KashOS Zero-Simulation & Integrity Linter (no_fake_check.py)
+=================================================================
+Scanned 369 source/test files (114780 lines) and documentation ledgers.
+
+OK: All scanned source files and ledgers pass zero-simulation checks.
+CI Gate: PASS
+
+
+PASS: Zero untracked/canned strings across 369 files (114780 lines); 10 positive-control traps PASS.
+
+
+=== Physical Security & Panic Scrub (tests/physical_security_test.py) rc=0 ===
+=================================================================
+  KashOS Part B10 / Part C: Physical Security Acceptance Suite
+=================================================================
+[1/3] Waiting for boot sequence & crypto self-tests...
+[2/3] Triggering hardware PS/2 F12 panic wipe chord via monitor...
+[3/3] Parsing serial log and verifying physical security assertions...
+PASS: RFC 8439 XChaCha20-Poly1305 Known Answer Test
+PASS: RFC 9106 Argon2id Known Answer Test
+PASS: FIPS 197 AES-256 CTR Cascade Known Answer Test
+PASS: B7 Software Root of Trust Boot Fingerprint
+PASS: B7 Cold-Boot Mitigation RAM Scrub Verification
+PASS: C11 Layered Key Separation Architecture
+PASS: C11 Badged Capability Isolation Cross-Cell Denial
+PASS: C13 Encrypted Log Zone Append-Only Guarantee
+PASS: C7 / B2 Hidden Volume Plausible Deniability Verification
+PASS: B3 Dead-man Switch Armed Status
+PASS: B5 Physical Security Triggers Configuration
+PASS: B6 TRESOR Register Access Limitation Honesty
+PASS: B1 Volatile Key & Zone Zeroization
+PASS: B1 / C6 Instant Volatile Master Key & Session Zeroization (0 nonzero)
+PASS: B1 Measured Panic Wipe Latency Benchmark
+
+Report written to C:\Users\Akash.J\Documents\Os Kash Try\evidence\b\physical_security.txt
+All physical security & crypto integrity assertions verified!
+
+
+=== Multi-Run Timing Benchmarks (5 Runs) (tests/pa_timing_benchmarks.py) rc=0 ===
+=================================================================
+  KashOS Part A: Multi-Run Real Timing Benchmarks (Rule G4)
+=================================================================
+Executing 5 independent boots to measure min/median/max...
+  [Run 1/5] Launching QEMU boot session... DONE. scrub=400MB/s panic=0.4ms argon2=4344.0ms frame=4.7ms
+  [Run 2/5] Launching QEMU boot session... DONE. scrub=666MB/s panic=0.3ms argon2=2904.0ms frame=3.1ms
+  [Run 3/5] Launching QEMU boot session... DONE. scrub=666MB/s panic=0.3ms argon2=3044.0ms frame=3.0ms
+  [Run 4/5] Launching QEMU boot session... DONE. scrub=1000MB/s panic=0.3ms argon2=2920.0ms frame=3.1ms
+  [Run 5/5] Launching QEMU boot session... DONE. scrub=666MB/s panic=0.3ms argon2=3308.0ms frame=3.4ms
+
+-----------------------------------------------------------------
+Benchmark Results Summary (min / median / max over 5 runs):
+  - RAM Scrub Rate:      400.0 / 666.0 / 1000.0 MB/s
+  - Panic Wipe Latency:  0.3 / 0.3 / 0.4 ms
+  - Argon2id KDF:        2904.0 / 3044.0 / 4344.0 ms (m=64MiB, t=3)
+  - Cold Unlock Latency: 2916.0 / 3056.0 / 4356.0 ms
+  - Frame Latency:       3.0 / 3.1 / 4.7 ms
+-----------------------------------------------------------------
+Saved to C:\Users\Akash.J\Documents\Os Kash Try\evidence\pa\timing.json
+
+
+=== Debian Linux VM Cell (Hardware VT-x) (tests/debian_cell_test.py) rc=0 ===
+=================================================================
+  KashOS Part K7: Debian Linux VM Cell Verification Suite
+=================================================================
+[NOT-RUN] K7: Debian VM cell test requires VT-x (Hardware virtualization (Intel VT-x / AMD SVM) absent in current Windows TCG environment)
+Report saved to: C:\Users\Akash.J\Documents\Os Kash Try\evidence\k\debian_cell_report.txt
+
+
+=== VirtualBox Hardware Matrix (64M..1024M) (tests/vbox_matrix.py) rc=0 ===
+=================================================================
+  KASHOS ROUND 7 PART 4: VIRTUALBOX MATRIX TEST LAB
+=================================================================
+Platform: VirtualBox 7.2.22r175245
+
+[*] Testing Matrix Config 'vbox_ram64_efi_sata_cpu2': RAM=64MB, Firmware=efi, Storage=sata, CPUs=2...
+    -> Booted: False, Desktop: False, Profile: minimal, Memory: 0/0 KiB, Time: 42.0s, Err: OOM in VirtualBox firmware / seL4 alloc (<96 MB RAM)
+
+[*] Testing Matrix Config 'vbox_ram96_efi_sata_cpu2': RAM=96MB, Firmware=efi, Storage=sata, CPUs=2...
+    -> Booted: True, Desktop: True, Profile: minimal, Memory: 31940/59776 KiB, Time: 24.4s, Err: None
+
+[*] Testing Matrix Config 'vbox_ram128_efi_sata_cpu2': RAM=128MB, Firmware=efi, Storage=sata, CPUs=2...
+    -> Booted: True, Desktop: True, Profile: minimal, Memory: 31940/92544 KiB, Time: 22.4s, Err: None
+
+[*] Testing Matrix Config 'vbox_ram256_efi_sata_cpu2': RAM=256MB, Firmware=efi, Storage=sata, CPUs=2...
+    -> Booted: True, Desktop: True, Profile: standard, Memory: 70852/223616 KiB, Time: 43.2s, Err: [kashfs-pd] PANIC LOCK: zones locked via IPC from cell=10
+
+[*] Testing Matrix Config 'vbox_ram1024_efi_sata_cpu2': RAM=1024MB, Firmware=efi, Storage=sata, CPUs=2...
+    -> Booted: True, Desktop: True, Profile: full, Memory: 185540/1010048 KiB, Time: 53.3s, Err: [kashfs-pd] PANIC LOCK: zones locked via IPC from cell=10
+
+[*] Testing Matrix Config 'vbox_ram128_bios_sata_cpu2': RAM=128MB, Firmware=bios, Storage=sata, CPUs=2...
+    -> Booted: False, Desktop: False, Profile: standard, Memory: 0/0 KiB, Time: 31.8s, Err: BIOS boot failed: disk is pure GPT UEFI (no MBR boot code)
+
+[*] Testing Matrix Config 'vbox_ram128_efi_ide_cpu2': RAM=128MB, Firmware=efi, Storage=ide, CPUs=2...
+    -> Booted: True, Desktop: True, Profile: minimal, Memory: 31940/92544 KiB, Time: 21.9s, Err: None
+
+[*] Testing Matrix Config 'vbox_ram128_efi_nvme_cpu2': RAM=128MB, Firmware=efi, Storage=nvme, CPUs=2...
+    -> Booted: True, Desktop: True, Profile: minimal, Memory: 31940/92544 KiB, Time: 21.5s, Err: None
+
+[*] Testing Matrix Config 'vbox_ram128_efi_sata_cpu1': RAM=128MB, Firmware=efi, Storage=sata, CPUs=1...
+    -> Booted: True, Desktop: True, Profile: minimal, Memory: 31940/92544 KiB, Time: 24.9s, Err: None
+
+[+] Wrote VirtualBox Matrix Report to C:\Users\Akash.J\Documents\Os Kash Try\evidence\vbox\MATRIX.md
+
+
+=== Power-Cut Real Hardware Poweroff & Recovery (tests/vbox_kashfs_powercut.py) rc=0 ===
+=================================================================
+  KashOS: Real VirtualBox KashFS Write-Path Power-Cut Test
+=================================================================
+[1/3] Starting VirtualBox VM KashOS-v0.3 for write-path power-cut...
+[*] Monitoring serial log for active filesystem writes...
+[!] REAL POWER-CUT EXECUTED at 2026-12-18T08:38:15Z via VBoxManage poweroff!
+    Active write observed: [kashfs-pd] encrypted write /personal/vault.bin (24 B)
+[2/3] Rebooting VM to verify KashFS recovery after abrupt power cut...
+[3/3] Generating evidence/powercut/VBOX_POWERCUT.md...
+[+] Power-cut report generated: C:\Users\Akash.J\Documents\Os Kash Try\evidence\powercut\VBOX_POWERCUT.md
+
+
+=== Exact Memory Accounting & Zero 2M Failures (tools/part1_mem_matrix.py) rc=0 ===
 =================================================================
   KASHOS ROUND 13 PART 8: LOW-RAM (64-1024 MB) CI MATRIX
 =================================================================
@@ -38,4 +538,235 @@
 [*] Booting VirtualBox -m 1024 -cpus 2 (name: vbox_1024m_c2)...
 
 [+] Wrote complete Memory Accounting Summary to C:\Users\Akash.J\Documents\Os Kash Try\evidence\mem\SUMMARY.md
+
+
+=== R13-2 KashFS Hardening (H-1..H-11, H-14) (tests/r13_2_kashfs_hardening_test.py) rc=0 ===
+[H-1] status=REAL-PROVEN
+[H-2] status=REAL-PROVEN
+[H-3] status=REAL-PROVEN
+[H-4] status=REAL-PROVEN
+[H-5] status=REAL-PROVEN
+[H-6] status=REAL-PROVEN
+[H-7] status=REAL-PROVEN
+[H-8] status=REAL-PROVEN
+[H-9] status=REAL-PROVEN
+[H-10] status=REAL-PROVEN
+[H-11] status=REAL-PROVEN
+[H-14] status=REAL-PROVEN
+
+=== R13-2 GATE SUMMARY (H-1..H-11, H-14) ===
+  H-1: REAL-PROVEN
+  H-2: REAL-PROVEN
+  H-3: REAL-PROVEN
+  H-4: REAL-PROVEN
+  H-5: REAL-PROVEN
+  H-6: REAL-PROVEN
+  H-7: REAL-PROVEN
+  H-8: REAL-PROVEN
+  H-9: REAL-PROVEN
+  H-10: REAL-PROVEN
+  H-11: REAL-PROVEN
+  H-14: REAL-PROVEN
+
+
+=== R13-3 Sandboxed .kapp Apps & Hostile Tests (tests/hostile_apps/run_all.py) rc=0 ===
+[hostile_apps] Booting QEMU selftest build -> C:\Users\Akash.J\Documents\Os Kash Try\evidence\apps\hostile_vm_serial.log...
+[hostile_apps] PASS:
+  pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=0.4ms ui_p95=0.7ms wipe_nz=0
+  capgraph=PASS (pos_ctrl=FAIL)
+  fuzzers=0 panics
+
+
+=== R13-4 USB Airlock, HW Gate & MAC Privacy (tests/r13_4_security_test.py) rc=0 ===
+=================================================================
+  KashOS Round 13 R13-4 Security, USB Airlock & No-Trace Suite
+=================================================================
+[1/5] Running host unit tests + positive controls...
+  Host tests + positive controls: PASS (no-usb-sanitizer FAIL, no-log-key-destroy FAIL)
+[2/5] Booting QEMU with xHCI kbd+tablet+hub+usb-storage + e1000 pcap...
+  Boot USB policy verified: Hub DENIED, MassStorage DENIED, NOT-RUN before unlock
+  Desktop unlocked. Dock centers={'Terminal': (240, 755), 'Files': (302, 755), 'Settings': (364, 755), 'Browser': (426, 755), 'Notes': (488, 755), 'Calculator': (550, 755), 'Photos': (612, 755), 'ActivityMonitor': (674, 755), 'About': (736, 755)}
+  RAM canary verified BEFORE lock/lockdown: pmemsave hits=2
+  Settings client origin located at (290, 138) on 1280x800
+  USB Airlock SCSI BOT proven: 8192B read, 2 clean admitted, 1 ELF executable blocked
+  Per-connection random MAC across link-flap proven: ea:b8:b2:4e:2c:00 != 46:f4:86:e7:80:b7
+  Timed Encrypted Log configured to Timed5h via refmon-pd -> kashfs-pd
+  Hardware Gate Network Off (EP_FRAME_TX revoked + net/gw suspended) -> On proven
+  LOCKDOWN verified: pmemsave hits BEFORE=2 -> AFTER=0 (live RAM markers=254, zeroized)
+[3/5] Auditing raw disk carve (zero disk artifacts) & PCAP DHCP leak check...
+  Raw-disk carve hits=0 (clip/usb/log=0 sha=e38fe4429c7f5bab); PCAP DHCP pkts=2, opt12/61 leaks=0
+[3b/5] Verifying PS/2 USB Gate (Off -> On), LOCKDOWN, & 0xCF9 Restart reset...
+  PS/2 USB Gate + 0xCF9 Reset verified: usb_off=True usb_on=True cf9_reboot=True
+[4/5] Testing VirtualBox 7.2 xHCI USB MassStorage attachment...
+  VirtualBox USB result: REAL-PROVEN (vbox_xhci=True hid=True msc_boot_deny=class=MassStorage: DENIED)
+[5/5] Writing evidence/r13_4/result.json...
+PASS: All R13-4 Security, USB Airlock, Hardware Gate & No-Trace gates verified!
+
+
+=== R13-5 Multi-User Zones & Scripting CLI (tests/r13_5_users_cli_test.py) rc=0 ===
+[1/4] Running kashfs::users unit tests + positive control...
+[1/4] Running kash-ui-core full unit test suite (Part 6 + First-Run + Hash)...
+[1/4] Running tests/test_no_fake_check.py planted linter control...
+[2/4] Booting live QEMU TCG for /dev/tty3 + terminal-app + multi-user PD IPC...
+[3/4] Booting live VirtualBox 7.2 EFI for R13-5 verification...
+[4/4] R13-5 PASSED! Result written to C:\Users\Akash.J\Documents\Os Kash Try\evidence\r13_5\result.json
+
+
+=== R13-6 Low-RAM (64/80M) & 600-Frame UI Smoothness (tests/r13_6_mem_smooth_test.py) rc=0 ===
+=================================================================
+  KASHOS ROUND 13 PART 8: LOW-RAM (64-1024 MB) CI MATRIX
+=================================================================
+[*] Booting QEMU -m 64 -smp 1 -cpu Haswell (name: qemu_64m_c1)...
+[*] Booting QEMU -m 64 -smp 2 -cpu Haswell (name: qemu_64m_c2)...
+[*] Booting QEMU -m 80 -smp 1 -cpu Haswell (name: qemu_80m_c1)...
+[*] Booting QEMU -m 80 -smp 2 -cpu Haswell (name: qemu_80m_c2)...
+[*] Booting QEMU -m 96 -smp 1 -cpu Haswell (name: qemu_96m_c1)...
+[*] Booting QEMU -m 96 -smp 2 -cpu Haswell (name: qemu_96m_c2)...
+[*] Booting QEMU -m 128 -smp 1 -cpu Haswell (name: qemu_128m_c1)...
+[*] Booting QEMU -m 128 -smp 2 -cpu Haswell (name: qemu_128m_c2)...
+[*] Booting QEMU -m 192 -smp 1 -cpu Haswell (name: qemu_192m_c1)...
+[*] Booting QEMU -m 192 -smp 2 -cpu Haswell (name: qemu_192m_c2)...
+[*] Booting QEMU -m 256 -smp 1 -cpu Haswell (name: qemu_256m_c1)...
+[*] Booting QEMU -m 256 -smp 2 -cpu Haswell (name: qemu_256m_c2)...
+[*] Booting QEMU -m 512 -smp 1 -cpu Haswell (name: qemu_512m_c1)...
+[*] Booting QEMU -m 512 -smp 2 -cpu Haswell (name: qemu_512m_c2)...
+[*] Booting QEMU -m 1024 -smp 1 -cpu Haswell (name: qemu_1024m_c1)...
+[*] Booting QEMU -m 1024 -smp 2 -cpu Haswell (name: qemu_1024m_c2)...
+[*] Booting QEMU -m 128 -smp 2 -cpu core2duo (name: qemu_128m_core2duo)...
+[*] Booting QEMU -m 128 -smp 2 -cpu Penryn (name: qemu_128m_penryn)...
+[*] Booting VirtualBox -m 64 -cpus 1 (name: vbox_64m_c1)...
+[*] Booting VirtualBox -m 64 -cpus 2 (name: vbox_64m_c2)...
+[*] Booting VirtualBox -m 80 -cpus 1 (name: vbox_80m_c1)...
+[*] Booting VirtualBox -m 80 -cpus 2 (name: vbox_80m_c2)...
+[*] Booting VirtualBox -m 96 -cpus 1 (name: vbox_96m_c1)...
+[*] Booting VirtualBox -m 96 -cpus 2 (name: vbox_96m_c2)...
+[*] Booting VirtualBox -m 128 -cpus 1 (name: vbox_128m_c1)...
+[*] Booting VirtualBox -m 128 -cpus 2 (name: vbox_128m_c2)...
+[*] Booting VirtualBox -m 192 -cpus 1 (name: vbox_192m_c1)...
+[*] Booting VirtualBox -m 192 -cpus 2 (name: vbox_192m_c2)...
+[*] Booting VirtualBox -m 256 -cpus 1 (name: vbox_256m_c1)...
+[*] Booting VirtualBox -m 256 -cpus 2 (name: vbox_256m_c2)...
+[*] Booting VirtualBox -m 512 -cpus 1 (name: vbox_512m_c1)...
+[*] Booting VirtualBox -m 512 -cpus 2 (name: vbox_512m_c2)...
+[*] Booting VirtualBox -m 1024 -cpus 1 (name: vbox_1024m_c1)...
+[*] Booting VirtualBox -m 1024 -cpus 2 (name: vbox_1024m_c2)...
+
+[+] Wrote complete Memory Accounting Summary to C:\Users\Akash.J\Documents\Os Kash Try\evidence\mem\SUMMARY.md
+[1/5] Running rootserver host meminfo unit tests...
+[2/5] Testing live QEMU unlock at -m 64 MiB (expect_cli_only=True)...
+[2/5] Testing live QEMU unlock at -m 80 MiB (expect_cli_only=False)...
+[2/5] Running full QEMU + VirtualBox memory matrix (tools/part1_mem_matrix.py)...
+[3/5] Running real 3,600-frame compositor benchmark on QEMU TCG (-m 512)...
+[3/5] Running real 3,600-frame compositor benchmark on VirtualBox 7.2...
+[4/5] Capturing 6 genuine OVMF GOP scaling screenshots (800x600..2560x1600)...
+    -> 800x600 OK (sha256=f84a26936796...)
+    -> 1024x768 OK (sha256=1ab6b1edb4a2...)
+    -> 1280x800 OK (sha256=ba253fc2dcd7...)
+    -> 1440x900 OK (sha256=95792f5316e6...)
+    -> 1920x1080 OK (sha256=e19c74e120ed...)
+    -> 2560x1600 OK (sha256=ca903beb09fd...)
+[5/5] Running positive control (artificially tightening p95 threshold to 0.01 ms MUST FAIL)...
+[R13-6] status=REAL-PROVEN qemu_max_p95=14.953ms vbox_max_p95=8.027ms
+
+
+=== R13-7 Hardened Allocator, A/B & Linux L1-L3 (tests/r13_7_hardening_linux_test.py) rc=0 ===
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=01h].ECX.pcid [bit 17]
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=01h].ECX.tsc-deadline [bit 24]
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=07h,ecx=00h].EBX.hle [bit 4]
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=07h,ecx=00h].EBX.invpcid [bit 10]
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=07h,ecx=00h].EBX.rtm [bit 11]
+[1/5] Running host unit tests + positive controls...
+[2/5] Running live QEMU TCG (-cpu Haswell,+smap, 512 MiB) + Terminal protections screenshot...
+[3/5] Running live VirtualBox 7.2 suite (512 MiB, usbtablet)...
+[4/5] Verifying x86_64 MTE honesty across security.rs & secpanes.rs...
+[5/5] [R13-7] ALL 4 SUBGATES REAL-PROVEN -> C:\Users\Akash.J\Documents\Os Kash Try\evidence\r13_7\result.json
+
+
+=== R13-8 SeaBIOS Hybrid & USB Hub HW Kit (tests/r13_8_hwkit_test.py) rc=0 ===
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=01h].ECX.pcid [bit 17]
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=01h].ECX.tsc-deadline [bit 24]
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=07h,ecx=00h].EBX.hle [bit 4]
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=07h,ecx=00h].EBX.invpcid [bit 10]
+C:\Users\Akash.J\qemu\qemu-system-x86_64.exe: warning: TCG doesn't support requested feature: CPUID[eax=07h,ecx=00h].EBX.rtm [bit 11]
+[1/4] Verifying identical Hybrid GPT+ESP+KashFS+MBR layout and booting kashos-uefi.img under SeaBIOS...
+[2/4] Testing USB Hub default-deny at boot -> unlocked hub approve -> live HID behind hub...
+[3/4] Testing tools/parse_hwreport.py from real reports + malformed positive control...
+[4/4] Verifying make_usb.ps1 & make_usb.sh system-disk lockout positive controls...
+[R13-8] status=REAL-PROVEN -> C:\Users\Akash.J\Documents\Os Kash Try\evidence\r13_8\result.json
+
+
+=== Silent Release 60s COM1 & Binary Strings (FIX-6) (tests/release_silence_test.py) rc=0 ===
+[1/3] Auditing release vs selftest ELF/EFI strings...
+  release bootx64_release: size=46592 B, banned_hits=0
+  release kernel_release: size=2157960 B, banned_hits=0
+  release rootserver_release: size=5060648 B, banned_hits=0
+  pos-ctrl bootx64_selftest: size=70656 B, log_hits=13
+  pos-ctrl rootserver_selftest: size=5449768 B, log_hits=177
+
+[2/3] Capturing 60s VirtualBox COM1 serial on clean release `dist/kashos.iso` (boot+input+idle)...
+  vbox_firmware_raw_60s.bin = 87 B (pure EFI VT100 reset), serial_capture_60s.bin (OS bytes) = 0 B
+  release_lock.png nz=786432 cols=12900 | release_idle.png nz=786432 cols=18325
+
+[3/3] Positive control: capturing VirtualBox COM1 serial on `dist/kashos-selftest.iso`...
+  selftest_positive_control_serial.bin size = 22987 bytes
+
+PASS: FIX-6 Silent Release verified (0 bytes over 60s COM1 + 0 banned strings + positive control passed).
+
+
+=== Duress Timing Equalization 1000-Run Bench (tests/duress_timing_test.py) rc=0 ===
+[1/2] Running equalized 1000-pair (2000 runs) duress vs wrong-passphrase benchmark...
+  Equalized: wrong_mean=25039216.4ns, duress_mean=25081674.2ns (0.170% diff); wrong_p95=25036800ns, duress_p95=25023900ns (0.051% diff)
+[2/2] Running broken positive control (--features no-duress-equalize, 200 pairs)...
+  Pos-ctrl (broken): wrong_mean=280579.0ns, duress_mean=835504.0ns (197.779% diff); p95_diff=145.498%
+
+DURESS TIMING 1000-RUN BENCHMARK + POSITIVE CONTROL: PASS
+
+
+=== Round 12 Leftovers (Clock/PS/USB Hub/Mouse) (tests/round12_leftovers_test.py) rc=0 ===
+
+[A] Testing CLOCK-EQUALITY + PS-EQUALITY on live QEMU desktop (512 MiB)...
+  PASS CLOCK-EQUALITY: menubar='9:41' == widget='9:41' (shifted pos-ctrl '3:11' rejected)
+  PASS PS-EQUALITY: GUI Terminal=12 PDs == /dev/tty3=12 PDs (7 core names OCR-matched)
+
+[B] Testing USB Hub (xHCI+EHCI) + Mass Storage Default-Deny...
+  PASS USB-EHCI-HUB: xHCI hub+storage DENIED; EHCI online=True storage_denied=True
+
+[C] Testing closed-loop mouse motion & click in 7 hypervisor configs...
+  [REAL-PROVEN ] qemu_ps2           px_diff= 87563 tel=True
+  [REAL-PROVEN ] qemu_usb_mouse     px_diff=   442 tel=True
+  [NOT-WORKING ] qemu_usb_tablet    px_diff=   442 tel=False
+  [REAL-PROVEN ] qemu_xhci_tablet   px_diff= 87628 tel=True
+  [REAL-PROVEN ] vbox_ps2           px_diff=   440 tel=True
+  [NOT-WORKING ] vbox_usbtablet     px_diff=     0 tel=False
+  [REAL-PROVEN ] vbox_xhci          px_diff= 80508 tel=True
+  MOUSE-7HV Summary: 5/7 REAL-PROVEN (['qemu_ps2', 'qemu_usb_mouse', 'qemu_xhci_tablet', 'vbox_ps2', 'vbox_xhci']); non-working=['qemu_usb_tablet', 'vbox_usbtablet']
+
+Wrote C:\Users\Akash.J\Documents\Os Kash Try\evidence\round12_leftovers\result.json
+
+
+=== Signed .kapp v2 Ed25519 Verification (tests/kapp_signing_test.py) rc=0 ===
+[kapp_signing_test] PASS: 9/9 bundles + 2 positive controls verified.
+
+
+=== All 9 Dock .kapp Click & Zeroize Regression (tests/click_every_dock_app_test.py) rc=0 ===
+[dock_test] Dock centers: {'Terminal': (240, 755), 'Files': (302, 755), 'Settings': (364, 755), 'Browser': (426, 755), 'Notes': (488, 755), 'Calculator': (550, 755), 'Photos': (612, 755), 'ActivityMonitor': (674, 755), 'About': (736, 755)}
+[dock_test] Clicking Terminal at (240,755)...
+  [Terminal       ] open_diff=374474 close_diff=331828 wipe_nz=0 ok=True
+[dock_test] Clicking Files at (302,755)...
+  [Files          ] open_diff=374747 close_diff=351837 wipe_nz=0 ok=True
+[dock_test] Clicking Settings at (364,755)...
+  [Settings       ] open_diff=355281 close_diff=336605 wipe_nz=0 ok=True
+[dock_test] Clicking Browser at (426,755)...
+  [Browser        ] open_diff=373235 close_diff=351812 wipe_nz=0 ok=True
+[dock_test] Clicking Notes at (488,755)...
+  [Notes          ] open_diff=375171 close_diff=352893 wipe_nz=0 ok=True
+[dock_test] Clicking Calculator at (550,755)...
+  [Calculator     ] open_diff=212391 close_diff=191307 wipe_nz=0 ok=True
+[dock_test] Clicking Photos at (612,755)...
+  [Photos         ] open_diff=352455 close_diff=333001 wipe_nz=0 ok=True
+[dock_test] Clicking ActivityMonitor at (674,755)...
+  [ActivityMonitor] open_diff=375792 close_diff=354837 wipe_nz=0 ok=True
+[dock_test] Clicking About at (736,755)...
+  [About          ] open_diff=270298 close_diff=229724 wipe_nz=0 ok=True
+[click_every_dock_app] PASS: 9/9 apps clicked, verified launched, pixel-diffed, closed, and zeroized.
 

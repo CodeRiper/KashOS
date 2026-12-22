@@ -7,28 +7,28 @@
     "build": "--features no-duress-equalize",
     "expected": "FAIL",
     "observed": "FAIL",
-    "mean_diff_pct": 111.2073,
-    "p95_diff_pct": 129.3697
+    "mean_diff_pct": 197.7785,
+    "p95_diff_pct": 145.4983
   },
   "metrics": {
     "runs": 1000,
-    "deadline_ns": 8443500,
-    "wrong_mean_ns": 10229315.7,
-    "duress_mean_ns": 10261530.2,
-    "mean_diff_pct": 0.3149,
-    "wrong_p95_ns": 11633500,
-    "duress_p95_ns": 11392400,
-    "p95_diff_pct": 2.0725
+    "deadline_ns": 25000000,
+    "wrong_mean_ns": 25039216.4,
+    "duress_mean_ns": 25081674.2,
+    "mean_diff_pct": 0.1696,
+    "wrong_p95_ns": 25036800,
+    "duress_p95_ns": 25023900,
+    "p95_diff_pct": 0.0515
   },
   "artifacts": [
     {
       "path": "evidence/p2/duress_timing.csv",
-      "sha256": "44fb364bafbb72a53f70f2b13649647962b87c89fd1ce3004ba1ece443423c74"
+      "sha256": "2d3aad9baf329a239a743fdc0252c134e7e038539f1d774f2f041f840fe65f6a"
     },
     {
       "path": "evidence/p2/duress_timing.txt",
-      "sha256": "fa034f0c69fefc4ebf4ecba7090124d85bf493641ec56c18c70097c4be5e8a99"
+      "sha256": "d6a853bbea588d7e4b6818a7edffc69c8d2de3218185b2f5346347d5f20a88ce"
     }
   ],
-  "timestamp_utc": "2026-12-03T04:34:32.244387+00:00"
+  "timestamp_utc": "2026-12-18T09:40:41.156020+00:00"
 }

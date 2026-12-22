@@ -83,7 +83,7 @@ pub enum UiEvent {
     /// Window closed — supervisor must zeroize 2 MiB surface & `seL4_CNode_Revoke` child untyped.
     AppCloseRequested { badge: usize },
     /// Forward mouse/keyboard event ONLY to the focused app's `InputRing`.
-    AppInput { badge: usize, slot_idx: usize, kind: u8, x: i32, y: i32, key_code: u16, ch: u32 },
+    AppInput { badge: usize, slot_idx: usize, kind: u8, flags: u8, x: i32, y: i32, key_code: u16, ch: u32 },
     /// Trusted permission modal decision (`Allow` / `Deny`).
     AppPermDecision { badge: usize, perm_id: u8, allow: bool },
     /// Trusted cross-zone Share/Picker transfer decision.
@@ -160,8 +160,8 @@ impl Lock {
             kernel_verify: false,
             pending_auth: false,
             first_run_pending: false,
-            setup_login: String::from("akash"),
-            setup_name: String::from("Primary Admin"),
+            setup_login: String::new(),
+            setup_name: String::new(),
             setup_keyfile: String::new(),
             setup_focus: 1,
             setup_err: None,
@@ -326,6 +326,7 @@ impl Lock {
             now,
         ) {
             Ok(id) => {
+                sys.fs.sync_users(&sys.users);
                 self.first_run_pending = false;
                 self.setup_err = None;
                 self.setup_keyfile.clear();
@@ -365,7 +366,7 @@ impl Lock {
         if h0.clicked { self.setup_focus = 0; }
         cx.glass(r_login, GlassKind::Control, 10.0);
         if self.setup_focus == 0 { cx.cv.stroke_rrect(r_login, 10.0, 1.5, Color::hex(0x62CBFF)); }
-        let ltxt = if self.setup_login.is_empty() { "Login (e.g. akash)" } else { self.setup_login.as_str() };
+        let ltxt = if self.setup_login.is_empty() { "Admin login (e.g. alice)" } else { self.setup_login.as_str() };
         cx.text(r_login.x + 12.0, r_login.cy() + 5.0, ltxt, 13.5, Weight::Medium, if self.setup_login.is_empty() { Color::rgba(255, 255, 255, 120) } else { Color::WHITE });
 
         let r_pass = Rect::new(fx, card.y + 126.0, fw, 36.0);

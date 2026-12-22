@@ -196,7 +196,9 @@ def main():
     vbox_ver = get_vbox_version()
     print(f"Platform: VirtualBox {vbox_ver}")
 
-    # Ensure VDI is fresh
+    # Ensure VDI is fresh and poweroff registered on exit
+    import atexit
+    atexit.register(lambda: run_vbox_cmd(["controlvm", "KashOS-v0.3", "poweroff"], check=False))
     ensure_vdi_updated()
 
     # Matrix configurations covering all dimensions:

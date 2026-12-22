@@ -1,4 +1,4 @@
-[10:48:28] [wg-peer] listening udp://127.0.0.1:51820 static_pub=91cfe19bbc00648ff2c6c4e86cb8f6b136c4bbd0c162b005e61d9020ca96e960
-[10:49:34] [wg-peer] rx Type1 (148 B) from 127.0.0.1:62285 init_pub=a7fe9a4897d70972.. init_idx=0x23fdd53f -> tx Type2 (92 B) resp_idx=0x90010001
-[10:49:34] [wg-peer] rx Type4 (47 B) ctr=0 idx=0x90010001 decrypted='KASH-WG-PING-M7'
-[10:49:34] [wg-peer] tx Type4 pong (60 B) ctr=0 -> 127.0.0.1:62285 to_idx=0x23fdd53f
+[13:56:54] [wg-peer] listening udp://127.0.0.1:51820 static_pub=91cfe19bbc00648ff2c6c4e86cb8f6b136c4bbd0c162b005e61d9020ca96e960
+[13:57:23] [wg-peer] rx Type1 (148 B) from 127.0.0.1:58600 init_pub=efca1f1a36f3ff06.. init_idx=0xe498d58d -> tx Type2 (92 B) resp_idx=0x90010001
+[13:57:23] [wg-peer] rx Type4 (47 B) ctr=0 idx=0x90010001 decrypted='KASH-WG-PING-M7'
+[13:57:23] [wg-peer] tx Type4 pong (60 B) ctr=0 -> 127.0.0.1:58600 to_idx=0xe498d58d

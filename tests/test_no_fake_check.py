@@ -171,6 +171,60 @@ class TestNoFakeCheckRules(unittest.TestCase):
             if os.path.exists(planted_file):
                 os.remove(planted_file)
 
+    def test_planted_no_hardcoded_identity(self):
+        """Rule NO-HARDCODED-IDENTITY: uid=1000(user) or hardcoded login in pd/** must be caught."""
+        pd_dir = os.path.join(ROOT_DIR, "kash-os-v0.3", "kash-os", "pd", "apps_pd", "src")
+        self.assertTrue(os.path.exists(pd_dir), f"apps_pd dir not found at {pd_dir}")
+        planted_file = os.path.join(pd_dir, "_planted_identity.rs")
+        try:
+            with open(planted_file, "w", encoding="utf-8") as f:
+                f.write('pub fn fake_id() -> &\'static str { "uid=1000(akash) gid=1000(akash)" }\n')
+            violations = check_round10_ui_and_test_rules(ROOT_DIR)
+            reasons = [v["reason"] for v in violations]
+            self.assertTrue(
+                any("NO-HARDCODED-IDENTITY" in r for r in reasons),
+                f"Planted hardcoded uid/login in pd/apps_pd was not detected: {reasons}",
+            )
+        finally:
+            if os.path.exists(planted_file):
+                os.remove(planted_file)
+
+    def test_planted_no_wrong_crypto_label(self):
+        """Rule NO-WRONG-CRYPTO-LABEL: wrong cipher label like AES-CTR must be caught."""
+        pd_dir = os.path.join(ROOT_DIR, "kash-os-v0.3", "kash-os", "pd", "apps_pd", "src")
+        self.assertTrue(os.path.exists(pd_dir), f"apps_pd dir not found at {pd_dir}")
+        planted_file = os.path.join(pd_dir, "_planted_crypto.rs")
+        try:
+            with open(planted_file, "w", encoding="utf-8") as f:
+                f.write('pub fn fake_cipher() -> &\'static str { "encrypted AES-CTR + XChaCha20" }\n')
+            violations = check_round10_ui_and_test_rules(ROOT_DIR)
+            reasons = [v["reason"] for v in violations]
+            self.assertTrue(
+                any("NO-WRONG-CRYPTO-LABEL" in r for r in reasons),
+                f"Planted wrong crypto label AES-CTR was not detected: {reasons}",
+            )
+        finally:
+            if os.path.exists(planted_file):
+                os.remove(planted_file)
+
+    def test_planted_no_constant_device_state(self):
+        """Rule NO-CONSTANT-DEVICE-STATE: hardcoded hardware UI row without backend query must be caught."""
+        pd_dir = os.path.join(ROOT_DIR, "kash-os-v0.3", "kash-os", "pd", "apps_pd", "src")
+        self.assertTrue(os.path.exists(pd_dir), f"apps_pd dir not found at {pd_dir}")
+        planted_file = os.path.join(pd_dir, "_planted_devstate.rs")
+        try:
+            with open(planted_file, "w", encoding="utf-8") as f:
+                f.write('pub fn fake_row() -> (&\'static str, &\'static str) { ("Cam / Mic / BT", "Off (no hw / cap revoked)") }\n')
+            violations = check_round10_ui_and_test_rules(ROOT_DIR)
+            reasons = [v["reason"] for v in violations]
+            self.assertTrue(
+                any("NO-CONSTANT-DEVICE-STATE" in r for r in reasons),
+                f"Planted constant device state row was not detected: {reasons}",
+            )
+        finally:
+            if os.path.exists(planted_file):
+                os.remove(planted_file)
+
 
 if __name__ == "__main__":
     unittest.main()

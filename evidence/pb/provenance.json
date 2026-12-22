@@ -1,7 +1,15 @@
 {
-  "allowlist_strings": 14,
-  "ipc_strings": 3,
-  "measured_strings": 8,
+  "gate": "F-3 / Zero Untracked UI & PD String Provenance",
+  "status": "REAL-PROVEN",
+  "scanned_files": 369,
+  "scanned_lines": 114780,
+  "positive_control_traps": 10,
   "untracked_strings": 0,
-  "status": "PASS"
+  "rules_enforced": [
+    "UI-CANNED-OUTPUT",
+    "NO-HARDCODED-IDENTITY",
+    "NO-WRONG-CRYPTO-LABEL",
+    "NO-CONSTANT-DEVICE-STATE"
+  ],
+  "timestamp_utc": "2026-12-18T08:29:50.341578+00:00"
 }

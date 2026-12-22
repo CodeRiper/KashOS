@@ -11,7 +11,22 @@ libm = "0.2"
 ttf-parser = { version = "0.25", default-features = false, features = ["no-std-float"] }
 
 [features]
-default = []
+default = ["desktop", "full-apps"]
+desktop = []
+full-apps = ["app-files", "app-settings", "app-terminal", "app-browser", "app-notes", "app-photos", "app-tools", "app-about", "app-installer", "app-player"]
+app-host = []
+app-files = []
+app-settings = []
+app-terminal = []
+app-browser = []
+app-notes = []
+app-photos = []
+app-tools = []
+app-about = []
+app-installer = []
+app-player = []
+shared-fonts = []
+inproc-apps = ["desktop", "full-apps"]
 test-bypass = []
 
 [dev-dependencies]

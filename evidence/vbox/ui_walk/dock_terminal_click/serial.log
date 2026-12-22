@@ -1,7 +1,9 @@
-[ui-pd] desktop unlocked and active, dirty-rect blit spans=795 px=786277
-[ui-pd] unlocked dock centers: Terminal=(205,723) Files=(267,723) Settings=(329,723) Installer=(391,723) Browser=(453,723) About=(515,723)
-[ui-pd] dock centers active: Terminal=(205,723) Settings=(329,723)
-[ui-pd] key sc=0x3b
-[ui-pd] window opened kind=Terminal rect=(72,70,760,480)
+[ui-pd] window opened kind=Terminal rect=(132,70,640,462)
 [ui-pd] lock screen reported unlocked
-[ui-pd] key sc=0xbb
+[ui-pd] requesting .kapp launch badge=10 from rootserver
+[elf-spawn] terminal-app ok entry=0x2032c9 tcb=#3213 caps=6 elf_4k=107 2m=1
+[kapp-sup] launched terminal-app badge=10 pid=107 slot=0 tcb=#3213 surf_pa=0x1c400000 dev_mode=false
+[ui-pd] app_launched badge=10 slot=0 early_px=false
+[terminal-app] _start badge=10 tel=1
+[ui-pd] app_surface_dirty badge=10 slot=0 seq=1 ok=true
+[terminal-app] initial flush done seq=1

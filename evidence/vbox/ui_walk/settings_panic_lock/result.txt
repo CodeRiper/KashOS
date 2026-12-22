@@ -3,8 +3,8 @@ Platform: VirtualBox 7.2.22r175245
 Status: REAL-PROVEN
 Before Behaviour: System fully unlocked and operational
 After Behaviour:  F12 hotkey triggers immediate OP_PANIC_LOCK: memory keys zeroed, disk locked
-Serial Byte Offset Range: 49664..50034 (370 bytes)
-Screenshot Hash Before: 1d8fb90284eeef7ff0855e43550f56d7ec6c716669b67bf63c48bc6ddff10136
-Screenshot Hash After:  d500a84dee1fa552a7126f7795052a875dfe4416b3957486240a422c6d6e9aa6
+Serial Byte Offset Range: 103562..103906 (344 bytes)
+Screenshot Hash Before: d6a42ee4630a67cfc21bbbe7c7965c0a6f442808d99ae1b74df68749b9372646
+Screenshot Hash After:  4ed580f9b98a0179ec330a24a12871073ada88f0d5a5a3df51016a41ff37db49
 Screenshot Visual Change: True
-Proof Line in Segment: [ui-pd] lock requested -> zeroizing session keys via kashfs-pd...
+Proof Line in Segment: [ui-pd] lock requested -> zeroizing session keys, RAM caches, clipboard & USB airlock...

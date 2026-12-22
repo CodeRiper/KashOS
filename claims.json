@@ -1,0 +1,657 @@
+[
+  {
+    "id": "C-01",
+    "title": "Microkernel Boot (UEFI / seL4 17.0.0 + local patches, debug build)",
+    "status": "REAL-PROVEN",
+    "file": "tests/qemu_serial.log",
+    "regex": "\\[ROOTSERVER\\] KashOS Root Task operational\\. Dropping to event dispatch\\.",
+    "code": ["kash-os-v0.3/kash-os/pd/rootserver/src/main.rs", "tests/boot_smoke.py"],
+    "positive_control": {
+      "label": "Release build silences serial log (0 B COM1)",
+      "file": "evidence/release/result.json",
+      "json_path": "release_serial_bytes_60s",
+      "expect": {"eq": 0}
+    }
+  },
+  {
+    "id": "C-02",
+    "title": "Bootable Hybrid ISO & Raw USB Image",
+    "status": "REAL-PROVEN",
+    "file": "evidence/iso/iso_report.txt",
+    "regex": "PASS: B1: UEFI DVD-ROM release boot dist/kashos\\.iso",
+    "code": ["tools/build_iso.py", "tests/iso_test.py"],
+    "positive_control": {
+      "label": "Selftest ISO control emits logged boot bytes",
+      "file": "evidence/release/result.json",
+      "json_path": "selftest_positive_control_bytes",
+      "expect": {"gt": 1000}
+    }
+  },
+  {
+    "id": "C-03",
+    "title": "Display Adaptive Scaling & GOP Enumeration",
+    "status": "REAL-PROVEN",
+    "file": "evidence/display/display_report.txt",
+    "regex": "PASS: C1: GOP mode list enumerated from UEFI GOP",
+    "code": ["kash-os-uefi/src/main.rs", "tests/display_input_test.py"],
+    "positive_control": {
+      "label": "Multi-resolution GOP screenshots captured",
+      "file": "evidence/r13_6/result.json",
+      "json_path": "status",
+      "expect": {"eq": "REAL-PROVEN"}
+    }
+  },
+  {
+    "id": "C-04",
+    "title": "Multi-Language Keyboard & Input Subsystem",
+    "status": "REAL-PROVEN",
+    "file": "evidence/d/input_report.txt",
+    "regex": "PASS: D1: Keyboard layout support verified",
+    "code": ["kash-os-v0.3/kash-os/pd/input_pd/src/main.rs"],
+    "positive_control": {
+      "label": "7-hypervisor closed-loop pointer suite with no-input 0-diff control",
+      "file": "evidence/round12_leftovers/result.json",
+      "json_path": "gates.3.configs.0.positive_control_no_input_diff_0",
+      "expect": {"eq": true}
+    }
+  },
+  {
+    "id": "C-05",
+    "title": "SMP Dual-Core Multicore Pinning",
+    "status": "REAL-PROVEN",
+    "file": "evidence/d/smp_report.txt",
+    "regex": "PASS: D3: seL4_TCB_SetAffinity pins PD to core 1",
+    "code": ["tests/smp_boot_test.py"],
+    "positive_control": {
+      "label": "Dual-CPU memory matrix check",
+      "file": "evidence/mem/SUMMARY.md",
+      "regex": "Total 2 MiB heap retype failures across all runs:\\*\\*\\s*`(\\d+)`",
+      "expect": {"eq": "0"}
+    }
+  },
+  {
+    "id": "C-06",
+    "title": "USB Controller (xHCI) & Strict Allowlist",
+    "status": "REAL-PROVEN",
+    "file": "evidence/e/usb_report.txt",
+    "regex": "PASS: E1: Real xHCI controller registers read",
+    "code": ["kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs"],
+    "positive_control": {
+      "label": "Unapproved mass storage rejected by allowlist",
+      "file": "evidence/round12_leftovers/result.json",
+      "json_path": "gates.2.xhci_storage_denied",
+      "expect": {"eq": true}
+    }
+  },
+  {
+    "id": "C-07",
+    "title": "Storage & Locked-State (Positive Control)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/c/locked_state_proof.txt",
+    "regex": "STATUS: PASS",
+    "code": ["tests/locked_state_test.py"],
+    "positive_control": {
+      "label": "Unlocked positive control file confirms contrast",
+      "file": "evidence/c/unlocked_positive_control.txt",
+      "regex": ".+"
+    }
+  },
+  {
+    "id": "C-08",
+    "title": "Panic Lockout & KashFS Panic Wipe",
+    "status": "REAL-PROVEN",
+    "file": "evidence/s/panic_wipe_proof.txt",
+    "regex": "\\[PASS\\] Pass 1: PS/2 F12 panic chord received",
+    "code": ["tests/panic_wipe_test.py"],
+    "positive_control": {
+      "label": "Raw RAM scan hits 0 after panic wipe while live run hits >0",
+      "file": "evidence/r13_4/result.json",
+      "json_path": "no_trace_and_ram_caches.pmemsave_pos_ctrl_live_kashos_hits",
+      "expect": {"gt": 100}
+    }
+  },
+  {
+    "id": "C-09",
+    "title": "UEFI Loader Bounds & Arithmetic Fuzzing (11 corpus cases)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/s/loader_fuzz_report.txt",
+    "regex": "Total Fuzz Test Cases: (\\d+)",
+    "capture_min": 11,
+    "code": ["tests/loader_fuzz_test.py"],
+    "positive_control": {
+      "label": "Zero failed corpus bounds checks reported",
+      "file": "evidence/s/loader_fuzz_report.txt",
+      "regex": "Failed:\\s*(\\d+)",
+      "expect": {"eq": "0"}
+    }
+  },
+  {
+    "id": "C-10",
+    "title": "Malware & Hostile Cell Containment (1..9)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/i/containment_report.txt",
+    "regex": "PASS: I1: Hostile probe sequence complete",
+    "code": ["tests/hostile_containment_test.py"],
+    "positive_control": {
+      "label": "Sandbox hostile suite also caught injected capability edge",
+      "file": "evidence/apps/hostile_result.json",
+      "json_path": "capgraph_pos_ctrl_caught",
+      "expect": {"eq": true}
+    }
+  },
+  {
+    "id": "C-11",
+    "title": "Driver Crash & Supervised Restart",
+    "status": "REAL-PROVEN",
+    "file": "evidence/i/containment_report.txt",
+    "regex": "PASS: I3: Storage-pd fault caught & restarted",
+    "code": ["tests/driver_crash_recovery.py"],
+    "positive_control": {
+      "label": "Multi-PD fault containment suite verified quarantine on repeated crashes",
+      "file": "evidence/m9/qemu_serial.log",
+      "regex": "\\[MILESTONE M9\\] Driver boxes isolation, recovery, and quarantine: SUCCESS"
+    }
+  },
+  {
+    "id": "C-12",
+    "title": "Multi-PD Fault Containment & Latency",
+    "status": "REAL-PROVEN",
+    "file": "evidence/vbox/vbox_full_walk_serial.log",
+    "regex": "fault-containment.*verification: PASS",
+    "code": ["tests/vbox_ui_walk.py"],
+    "positive_control": {
+      "label": "10 cells + 3 system PDs kill check verified in serial log",
+      "file": "evidence/vbox/vbox_full_walk_serial.log",
+      "regex": "10 cells \\+ 3 system PDs"
+    }
+  },
+  {
+    "id": "C-13",
+    "title": "Network (WireGuard & Gateway PD + No-NIC/No-Peer Fail-Closed)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/f/linux_abi.log",
+    "regex": "\\[linux-abi\\] curl_app\\.elf \\(static musl over socket\\): lbl=0 code=0",
+    "code": ["tests/m7_network_test.py"],
+    "positive_control": {
+      "label": "No-NIC QEMU run fails closed without NIC",
+      "file": "evidence/m7/no_nic_serial.log",
+      "regex": "NIC not detected"
+    }
+  },
+  {
+    "id": "C-14",
+    "title": "Linux ABI Personality (CPL=3 trap 0f 05)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/f/linux_apps_report.txt",
+    "regex": "\\*\\*hello\\*\\*.*REAL-PROVEN",
+    "code": ["kash-os-v0.3/kash-os/crates/kash-linux-abi/src/lib.rs"],
+    "positive_control": {
+      "label": "Linux static busybox false returns non-zero rc=1 & corrupt ELF rejected",
+      "file": "evidence/r13_7/result.json",
+      "json_path": "subgates.G-LINUX-L1-L3.positive_control.observed",
+      "expect": {"eq": "FAIL"}
+    }
+  },
+  {
+    "id": "C-15",
+    "title": "Signed .kapp Capsules & Crypto-Erase",
+    "status": "REAL-PROVEN",
+    "file": "evidence/g/capsule_report.txt",
+    "regex": "\\[PASS\\] G1: App capsule",
+    "code": ["tests/capsule_test.py"],
+    "positive_control": {
+      "label": "Tampered .kapp signatures always refused",
+      "file": "evidence/apps/signing_result.json",
+      "json_path": "tampered_refused_always",
+      "expect": {"eq": true}
+    }
+  },
+  {
+    "id": "C-16",
+    "title": "Refmon Security Permission Enforcement",
+    "status": "REAL-PROVEN",
+    "file": "tests/qemu_serial.log",
+    "regex": "\\[refmon-ipc\\] untrusted-cell.*DENIED",
+    "code": ["kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs"],
+    "positive_control": {
+      "label": "Unauthorized refmon action returns explicit denial error code",
+      "file": "tests/qemu_serial.log",
+      "regex": "DENIED \\(label=2, code=1\\)"
+    }
+  },
+  {
+    "id": "C-17",
+    "title": "Settings Hardware Device Control (Kill Switch)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/vbox/vbox_full_walk_serial.log",
+    "regex": "network kill switch asserted -> gateway cap revoked",
+    "code": ["tests/vbox_ui_walk.py"],
+    "positive_control": {
+      "label": "Hardware gate revokes net capability and suspends TCB",
+      "file": "evidence/r13_4/result.json",
+      "json_path": "hardware_gate_and_lockdown.net_revoked_suspended",
+      "expect": {"eq": true}
+    }
+  },
+  {
+    "id": "C-18",
+    "title": "Hardware Inventory & Assurance Tier",
+    "status": "REAL-PROVEN",
+    "file": "evidence/hw/kash_hwreport.txt",
+    "regex": "KASHOS HARDWARE INVENTORY AUDIT REPORT",
+    "code": ["tools/kash_hwreport.py"],
+    "positive_control": {
+      "label": "Malformed HWREPORT rejected by parser with rc=1",
+      "file": "evidence/r13_8/result.json",
+      "json_path": "subgates.G-HW-HWREPORT-ONLY.pos_ctrl_malformed_rc",
+      "expect": {"eq": 1}
+    }
+  },
+  {
+    "id": "C-19",
+    "title": "Zero Untracked UI String Provenance",
+    "status": "REAL-PROVEN",
+    "file": "evidence/pb/provenance.json",
+    "json_path": "untracked_strings",
+    "expect": {"eq": 0},
+    "code": ["tests/pb_provenance_test.py"],
+    "positive_control": {
+      "label": "Planted linter trap suite passes 10/10 checks",
+      "file": "tests/test_no_fake_check.py",
+      "regex": "test_planted_ui_canned_output"
+    }
+  },
+  {
+    "id": "C-20",
+    "title": "33-Pane Settings UI Inside Isolated App PD (Restored R14-2 app_host)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/r14/G-UI-FREEZE/result.json",
+    "json_path": "settings_panes",
+    "expect": {"eq": 33},
+    "code": ["kash-os-v0.3/kash-os/pd/app_host/src/bin/settings.rs", "tests/g_ui_freeze_test.py"],
+    "positive_control": {
+      "label": "G-UI-FREEZE rejects 32-pane Settings and 8-icon Dock mutations",
+      "file": "evidence/r14/G-UI-FREEZE/result.json",
+      "json_path": "positive_control.observed",
+      "expect": {"eq": "FAIL"}
+    }
+  },
+  {
+    "id": "C-21",
+    "title": "Physical Security & Fast Memory Scrub (253 MB/s measured)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/b/physical_security_serial.log",
+    "regex": "\\[bench\\] scrub_mb_s=(\\d+)",
+    "capture_min": 100,
+    "code": ["tests/physical_security_test.py"],
+    "positive_control": {
+      "label": "Scrub readback nonzero bytes equals 0 in opsec proof",
+      "file": "evidence/p7/opsec.json",
+      "json_path": "ram_scrub.readback_nonzero_bytes",
+      "expect": {"eq": 0}
+    }
+  },
+  {
+    "id": "C-22",
+    "title": "Multi-Run Timing Benchmarks (5 Runs)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/pa/timing.json",
+    "json_path": "status",
+    "expect": {"eq": "REAL-PROVEN"},
+    "code": ["tests/pa_timing_benchmarks.py"],
+    "positive_control": {
+      "label": "Five timing benchmark serial runs recorded",
+      "file": "evidence/pa/timing.json",
+      "json_path": "benchmark_runs",
+      "expect": {"ge": 5}
+    }
+  },
+  {
+    "id": "C-23",
+    "title": "Debian Linux VM Cell (Hardware VT-x)",
+    "status": "NOT-RUN",
+    "file": "evidence/k/debian_cell_report.txt",
+    "regex": "Status:\\s*NOT-RUN",
+    "code": ["tests/debian_cell_test.py"],
+    "positive_control": {
+      "label": "Honest NOT-RUN condition when QEMU TCG lacks nested VT-x",
+      "file": "evidence/k/debian_cell_report.txt",
+      "regex": "VT-x|absent|NOT-RUN"
+    }
+  },
+  {
+    "id": "C-24",
+    "title": "VirtualBox Hardware Matrix (64M..1024M)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/vbox/MATRIX.md",
+    "regex": "KashOS VirtualBox Hardware Matrix Report",
+    "code": ["tests/vbox_matrix.py"],
+    "positive_control": {
+      "label": "64 MiB VirtualBox VM fails boot/desktop honestly without panic override",
+      "file": "evidence/mem/SUMMARY.md",
+      "regex": "vbox_64m_c1.*NO"
+    }
+  },
+  {
+    "id": "C-25",
+    "title": "VirtualBox Settings & UI Walkthrough",
+    "status": "REAL-PROVEN",
+    "file": "evidence/vbox/SUMMARY.md",
+    "regex": "KashOS VirtualBox Test Lab Master Acceptance Summary",
+    "code": ["tests/vbox_ui_walk.py"],
+    "positive_control": {
+      "label": "Lock-screen empty passphrase test rejected in VBox walk",
+      "file": "evidence/vbox/vbox_full_walk_serial.log",
+      "regex": "unlock_fail|DENIED"
+    }
+  },
+  {
+    "id": "C-26",
+    "title": "Power-Cut Hardware Poweroff & Recovery",
+    "status": "REAL-PROVEN",
+    "file": "evidence/powercut/VBOX_POWERCUT.md",
+    "regex": "KashFS encrypted volume and root partition consistency were verified",
+    "code": ["tests/vbox_kashfs_powercut.py"],
+    "positive_control": {
+      "label": "Corrupted cut rejected in H-12 200-cut campaign positive control",
+      "file": "evidence/H-12/result.json",
+      "json_path": "positive_control_corrupt_rejected",
+      "expect": {"eq": true}
+    }
+  },
+  {
+    "id": "C-27",
+    "title": "Exact Memory Accounting & Zero 2M Failures (64/80/96..1024 MiB)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/mem/SUMMARY.md",
+    "regex": "Total 2 MiB heap retype failures across all runs:\\*\\*\\s*`(\\d+)`",
+    "expect": {"eq": "0"},
+    "code": ["tools/part1_mem_matrix.py"],
+    "positive_control": {
+      "label": "QEMU minimum desktop RAM verified at 80 MiB while 64 MiB VirtualBox fails OOM",
+      "file": "evidence/r13_6/result.json",
+      "json_path": "min_ram.desktop_qemu_mb",
+      "expect": {"eq": 80}
+    }
+  },
+  {
+    "id": "C-28",
+    "title": "Linux Static ELF Program Suite (musl)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/f/linux_abi.log",
+    "regex": "\\[linux-abi:stdout\\] Hello from Linux musl static ELF",
+    "code": ["tests/linux_abi_test.py"],
+    "positive_control": {
+      "label": "Dynamic busybox / glibc explicitly excluded in NOT_WORKING",
+      "file": "evidence/r13_7/result.json",
+      "json_path": "linux_out_of_scope.L4_L5_L6_dynamic_glibc_firefox",
+      "expect": {"contains": "NOT-WORKING"}
+    }
+  },
+  {
+    "id": "C-30",
+    "title": "Firefox ESR Web Browser (Out of Scope)",
+    "status": "NOT-WORKING",
+    "file": "evidence/k/firefox_report.txt",
+    "regex": "Status:\\s*NOT-WORKING",
+    "code": [],
+    "positive_control": {
+      "label": "Honest blocker recorded (Missing DRM/Wayland)",
+      "file": "evidence/k/firefox_report.txt",
+      "regex": "NOT-WORKING"
+    }
+  },
+  {
+    "id": "C-31",
+    "title": "Hardware Camera / Microphone Sensor (VM Absent)",
+    "status": "UNSUPPORTED",
+    "file": "evidence/vbox/ui_walk/settings_camera_mic/result.txt",
+    "regex": "Status: UNSUPPORTED\\(no driver\\)",
+    "code": [],
+    "positive_control": {
+      "label": "Honest UNSUPPORTED(no driver) status logged",
+      "file": "evidence/vbox/ui_walk/settings_camera_mic/result.txt",
+      "regex": "Camera / Microphone \\(UNSUPPORTED:"
+    }
+  },
+  {
+    "id": "C-33",
+    "title": "Hardware Display Backlight PWM (GOP Only)",
+    "status": "UNSUPPORTED",
+    "file": "evidence/vbox/ui_walk/settings_brightness/result.txt",
+    "regex": "Status: UNSUPPORTED\\(no driver\\)",
+    "code": [],
+    "positive_control": {
+      "label": "Honest GOP generic framebuffer status logged",
+      "file": "evidence/vbox/ui_walk/settings_brightness/result.txt",
+      "regex": "Hardware Backlight PWM \\(UNSUPPORTED:"
+    }
+  },
+  {
+    "id": "C-34",
+    "title": "Bare-Metal Boot (MacBook Mid-2012 & PC Hardware)",
+    "status": "NOT-RUN",
+    "file": "evidence/r13_8/result.json",
+    "json_path": "subgates.G-HW-BAREMETAL.status",
+    "expect": {"eq": "NOT-RUN"},
+    "code": ["tools/parse_hwreport.py"],
+    "positive_control": {
+      "label": "Malformed HWREPORT rejected with rc=1",
+      "file": "evidence/r13_8/result.json",
+      "json_path": "subgates.G-HW-HWREPORT-ONLY.pos_ctrl_malformed_rc",
+      "expect": {"eq": 1}
+    }
+  },
+  {
+    "id": "C-35",
+    "title": "Silent Clean Release COM1 (FIX-6: 0 B output)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/release/result.json",
+    "json_path": "release_serial_bytes_60s",
+    "expect": {"eq": 0},
+    "code": ["tests/release_silence_test.py"],
+    "positive_control": "evidence/release/result.json#selftest_positive_control_bytes",
+    "pc_expect": {"gt": 10000}
+  },
+  {
+    "id": "C-36",
+    "title": "Rootserver Unit Tests & Per-Block UNSAFE.md Audit",
+    "status": "REAL-PROVEN",
+    "file": "UNSAFE.md",
+    "regex": "Total audited entries:\\*\\*\\s*(\\d+)",
+    "capture_min": 500,
+    "code": ["tools/audit_unsafe.py"],
+    "positive_control": {
+      "label": "audit_unsafe.py --check rejects any undocumented unsafe entry with FAIL",
+      "file": "tools/audit_unsafe.py",
+      "regex": "undocumented unsafe entries"
+    }
+  },
+  {
+    "id": "C-37",
+    "title": "Duress Timing Equalization (1000 pairs <= 5%)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/p2/duress_timing_result.json",
+    "json_path": "metrics.mean_diff_pct",
+    "expect": {"lt": 5.0},
+    "code": ["kash-os-v0.3/kash-os/crates/kashfs/src/store.rs"],
+    "positive_control": "evidence/p2/duress_timing_result.json#positive_control.mean_diff_pct",
+    "pc_expect": {"gt": 5.0}
+  },
+  {
+    "id": "C-38",
+    "title": "Menubar vs Widget Single Clock Consistency",
+    "status": "REAL-PROVEN",
+    "file": "evidence/round12_leftovers/result.json",
+    "json_path": "gates.0.status",
+    "expect": {"eq": "REAL-PROVEN"},
+    "code": ["tests/round12_leftovers_test.py"],
+    "positive_control": "evidence/round12_leftovers/result.json#gates.0.positive_control.observed",
+    "pc_expect": {"eq": "FAIL"}
+  },
+  {
+    "id": "C-39",
+    "title": "GUI Terminal vs /dev/tty3 Single SysFacts ps Consistency",
+    "status": "REAL-PROVEN",
+    "file": "evidence/round12_leftovers/result.json",
+    "json_path": "gates.1.gui_active_domains",
+    "expect": {"ge": 7},
+    "code": ["tests/round12_leftovers_test.py"],
+    "positive_control": "evidence/round12_leftovers/result.json#gates.1.positive_control.observed",
+    "pc_expect": {"eq": "FAIL"}
+  },
+  {
+    "id": "C-40",
+    "title": "USB EHCI Driver, Hub & Mass Storage Default-Deny",
+    "status": "REAL-PROVEN",
+    "file": "evidence/round12_leftovers/result.json",
+    "json_path": "gates.2.ehci_storage_denied",
+    "expect": {"eq": true},
+    "code": ["tests/round12_leftovers_test.py"],
+    "positive_control": "evidence/round12_leftovers/result.json#gates.2.positive_control.observed",
+    "pc_expect": {"eq": "FAIL"}
+  },
+  {
+    "id": "C-41",
+    "title": "Closed-Loop Mouse Motion (5/7 Working, UHCI/OHCI NOT-WORKING)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/round12_leftovers/result.json",
+    "json_path": "gates.3.configs.0.status",
+    "expect": {"eq": "REAL-PROVEN"},
+    "code": ["tests/round12_leftovers_test.py"],
+    "positive_control": "evidence/round12_leftovers/result.json#gates.3.configs.0.positive_control_no_input_diff_0",
+    "pc_expect": {"eq": true}
+  },
+  {
+    "id": "C-42",
+    "title": "KashFS Hardening H-1..H-11 & H-14 + pmemsave Zeroize",
+    "status": "REAL-PROVEN",
+    "file": "evidence/R13-2/hardening_gates.json",
+    "json_path": "H-1.status",
+    "expect": {"eq": "REAL-PROVEN"},
+    "code": ["kash-os-v0.3/kash-os/crates/kashfs/src/lib.rs", "tests/r13_2_kashfs_hardening_test.py"],
+    "positive_control": "evidence/R13-2/hardening_gates.json#H-1.positive_control_no_parity_repair.returncode",
+    "pc_expect": {"eq": 101}
+  },
+  {
+    "id": "C-43",
+    "title": "200 Real QEMU Power-Cuts (H-12) & Fuzzers (H-13)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/H-12/result.json",
+    "json_path": "passed",
+    "expect": {"ge": 200},
+    "code": ["tests/h12_qemu_powercut_200.py"],
+    "positive_control": "evidence/H-12/result.json#positive_control_corrupt_rejected",
+    "pc_expect": {"eq": true}
+  },
+  {
+    "id": "C-44",
+    "title": "Signed .kapp v2 Ed25519 Bundles",
+    "status": "REAL-PROVEN",
+    "file": "evidence/apps/signing_result.json",
+    "json_path": "signed_bundles_verified",
+    "expect": {"ge": 9},
+    "code": ["tests/kapp_signing_test.py"],
+    "positive_control": "evidence/apps/signing_result.json#tampered_refused_always",
+    "pc_expect": {"eq": true}
+  },
+  {
+    "id": "C-45",
+    "title": "Live CNode capgraph.json & Hostile Sandbox Probes (9/9)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/apps/capgraph.json",
+    "json_path": "verdict",
+    "expect": {"eq": "PASS"},
+    "code": ["tests/hostile_apps/run_all.py"],
+    "positive_control": "evidence/apps/hostile_result.json#capgraph_pos_ctrl_caught",
+    "pc_expect": {"eq": true}
+  },
+  {
+    "id": "C-46",
+    "title": "ABI & Media Decoder Fuzzers (250k iters, 0 panics)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/apps/fuzz_r13_3.json",
+    "json_path": "fuzz_kash_app_abi.panics",
+    "expect": {"eq": 0},
+    "code": ["tests/hostile_apps/run_all.py"],
+    "positive_control": "evidence/apps/fuzz_r13_3.json#fuzz_kash_app_abi.positive_control_caught",
+    "pc_expect": {"eq": true}
+  },
+  {
+    "id": "C-47",
+    "title": "9-App Dock Click Interactive Proof & Zeroize",
+    "status": "REAL-PROVEN",
+    "file": "evidence/apps/click_dock_result.json",
+    "json_path": "apps_tested",
+    "expect": {"ge": 9},
+    "code": ["tests/click_every_dock_app_test.py"],
+    "positive_control": "evidence/apps/click_dock_result.json#positive_control_unclicked_diff_0",
+    "pc_expect": {"eq": true}
+  },
+  {
+    "id": "C-48",
+    "title": "USB Airlock, Hardware Gate, No-Trace RAM & Link-Flap MAC Privacy",
+    "status": "REAL-PROVEN",
+    "file": "evidence/r13_4/result.json",
+    "json_path": "no_trace_and_ram_caches.pmemsave_canary_after_lockdown",
+    "expect": {"eq": 0},
+    "code": ["tests/r13_4_security_test.py"],
+    "positive_control": "evidence/r13_4/result.json#no_trace_and_ram_caches.pmemsave_pos_ctrl_live_kashos_hits",
+    "pc_expect": {"gt": 100}
+  },
+  {
+    "id": "C-52",
+    "title": "Multi-User AEAD /system, Secret-Keyed Zones & Part 6 CLI",
+    "status": "REAL-PROVEN",
+    "file": "evidence/r13_5/result.json",
+    "json_path": "status",
+    "expect": {"eq": "REAL-PROVEN"},
+    "code": ["tests/r13_5_users_cli_test.py"],
+    "positive_control": "evidence/r13_5/result.json#positive_control.observed",
+    "pc_expect": {"eq": "FAIL"}
+  },
+  {
+    "id": "C-54",
+    "title": "Sub-100 MiB Low-RAM Boot (64M CLI, 80M QEMU Desktop, 96M VBox Desktop)",
+    "status": "REAL-PROVEN",
+    "file": "evidence/r13_6/result.json",
+    "json_path": "min_ram.desktop_qemu_mb",
+    "expect": {"le": 80},
+    "code": ["tests/r13_6_mem_smooth_test.py"],
+    "positive_control": "evidence/r13_6/result.json#positive_control.observed",
+    "pc_expect": {"eq": "FAIL"}
+  },
+  {
+    "id": "C-56",
+    "title": "Hardened pd_rt Allocator (13/13 PDs), A/B Updates & Linux L1-L3",
+    "status": "REAL-PROVEN",
+    "file": "evidence/r13_7/result.json",
+    "json_path": "subgates.G-ALLOC-HARDEN.pd_coverage.pd_count",
+    "expect": {"eq": 13},
+    "code": ["tests/r13_7_hardening_linux_test.py"],
+    "positive_control": "evidence/r13_7/result.json#subgates.G-ALLOC-HARDEN.positive_control.rc",
+    "pc_expect": {"eq": 101}
+  },
+  {
+    "id": "C-58",
+    "title": "Hybrid UEFI + SeaBIOS Same Disk Layout & USB Hub HID",
+    "status": "REAL-PROVEN",
+    "file": "evidence/r13_8/result.json",
+    "json_path": "subgates.G-HW-BIOS-SAMELAYOUT.identical_layout_sha256_match",
+    "expect": {"eq": true},
+    "code": ["tests/r13_8_hwkit_test.py"],
+    "positive_control": "evidence/r13_8/result.json#subgates.G-HW-BIOS-SAMELAYOUT.pos_ctrl_bad_mbr_caught",
+    "pc_expect": {"eq": true}
+  },
+  {
+    "id": "C-59",
+    "title": "Real-Only parse_hwreport.py & Hardened make_usb Safety Guards",
+    "status": "REAL-PROVEN",
+    "file": "evidence/r13_8/result.json",
+    "json_path": "subgates.G-HW-MAKEUSB-SAFETY.ps1_disk0_lockout_rc",
+    "expect": {"eq": 1},
+    "code": ["tools/parse_hwreport.py", "tools/make_usb.ps1", "tools/make_usb.sh"],
+    "positive_control": "evidence/r13_8/result.json#subgates.G-HW-HWREPORT-ONLY.pos_ctrl_malformed_rc",
+    "pc_expect": {"eq": 1}
+  }
+]

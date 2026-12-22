@@ -5,7 +5,7 @@
     "version": "0.3.0",
     "architecture": "x86_64",
     "kernel": "seL4 17.0.0 + local patches, not the formally verified configuration",
-    "reproducible_timestamp": "2026-12-04T05:58:57.101700+00:00",
+    "reproducible_timestamp": "2026-12-17T07:00:31.358576+00:00",
     "distribution_modes": [
       "LIVE (RAM-only, zero disk writes, completely non-persistent)",
       "INSTALL (Guided encrypted installer, user-typed confirmation)"
@@ -16,7 +16,7 @@
       "file": "dist/kashos.iso",
       "format": "ISO 9660 + El Torito Hybrid ISO (Clean Release)",
       "size_bytes": 73449472,
-      "sha256": "d3bf43b326b8e5bb4e3b9e57440300f6793a9416a28dbb20be674d7c27061c23",
+      "sha256": "328455a040054e80ae8c2d23412bd21628a57e58fae24f79ad8359075b15750a",
       "boot_targets": [
         "UEFI (OVMF / Physical PC / Apple EFI)",
         "BIOS (SeaBIOS / CSM)"
@@ -26,7 +26,7 @@
       "file": "dist/kashos-selftest.iso",
       "format": "ISO 9660 + El Torito Hybrid ISO (CI Selftest Suite)",
       "size_bytes": 73449472,
-      "sha256": "d41629399b3e1632178971f3740a1828057a96ccfd9645799794aca254fb8c94",
+      "sha256": "41fa91e79cab16d7e4a20517840198501d3c19b869989c62735d45d69d625fe3",
       "boot_targets": [
         "UEFI Automated Self-Test CI",
         "BIOS Automated Self-Test CI"
@@ -36,7 +36,7 @@
       "file": "dist/kashos.img",
       "format": "Raw USB Disk Image (GPT + Protective MBR)",
       "size_bytes": 167772160,
-      "sha256": "6ab68e927234dbdbcd5b5c1de80ac40fe85cac20c4ef4e89761d5d1bce644930",
+      "sha256": "a9ffd3d731f0717e43f97173b9d9f35dc3d2edaf0d37c3decd6e288ca6e3fcf4",
       "boot_targets": [
         "Direct USB write (dd) for UEFI and PC/MacBook boot"
       ]
@@ -46,8 +46,8 @@
     {
       "name": "BOOTX64.EFI",
       "role": "High-Assurance UEFI Staged Bootloader (Reclaims BootServices)",
-      "size_bytes": 62976,
-      "sha256": "c122d7d1734124aeb34e4af3f66a936c7d2587e92b4ea0a7cccc3d64ccf9ce3f",
+      "size_bytes": 70656,
+      "sha256": "e90797a223671b30c06d9d7be75bd1318eddf788d59da70e1d0f7fdfb4c93508",
       "license": "MIT/Apache-2.0"
     },
     {
@@ -67,15 +67,15 @@
     {
       "name": "rootserver-release.elf",
       "role": "seL4 Release Root Task (No demo faults, clean user prompt)",
-      "size_bytes": 5305936,
-      "sha256": "5d473547ca4e3edb7c0dd05ae89aba0fd7ffb88c42edb3d1200b8f7306328384",
+      "size_bytes": 5060648,
+      "sha256": "ef686c739fa23df523506ea2260f235b4cae49d60cda17d153fdcadd44a725f2",
       "license": "MIT/Apache-2.0"
     },
     {
       "name": "rootserver-selftest.elf",
       "role": "seL4 Selftest Root Task (Full CI M1..M12 test suite)",
-      "size_bytes": 5625424,
-      "sha256": "d341d5c090f63a85f8edc76ebb8b42a15a2b4403ea8337bf47c064053b49a072",
+      "size_bytes": 5449768,
+      "sha256": "4540d0ba261549c6c27a57bfcf0cd63a82d9dfabbc23e0d35a9da317404f9765",
       "license": "MIT/Apache-2.0"
     }
   ],

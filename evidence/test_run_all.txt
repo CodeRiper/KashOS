@@ -1,50 +1,55 @@
 =================================================================
-  KASHOS MASTER VERIFICATION SUITE REPORT
-  Generated: 2026-12-15T07:19:57.809488+00:00
-  Total Suites: 35 | Passed: 34 | Not-Run: 1 | Failed: 0
+  KASHOS MASTER VERIFICATION SUITE REPORT (--fresh)
+  Start UTC: 2026-12-18T08:08:46.642905+00:00
+  End UTC:   2026-12-18T09:48:03.082612+00:00
+  Total Suites: 39 | Passed: 38 | Not-Run: 1 | Failed: 0
 =================================================================
 
-TEST CATEGORY / SUBSYSTEM                      | STATUS  | EVIDENCE CITATION
----------------------------------------------------------------------------------------------------------
-Boot (UEFI / seL4 17.0.0)                      | PASS    | evidence/pa/timing_run_1_serial.log:782 -> [ROOTSERVER] KashOS Root Task operational. Dropping to event disp
-Bootable Hybrid ISO & Raw USB Image            | PASS    | evidence/iso/iso_report.txt:12 -> PASS: B1: UEFI DVD-ROM release boot dist/kashos.iso (0 userspace 
-Display Adaptive Scaling & Resolutions         | PASS    | evidence/display/display_report.txt:8 -> PASS: C1: GOP mode list enumerated from UEFI GOP (evidence/displa
-Multi-Language Keyboard & Apple Input          | PASS    | evidence/d/input_report.txt:9 -> PASS: D1: Keyboard layout support verified for US, UK, DE, FR, ES
-SMP Dual-Core Multicore Pinning                | PASS    | evidence/d/smp_report.txt:19 -> PASS: D3: seL4_TCB_SetAffinity pins PD to core 1 with real APIC I
-USB Controller (xHCI) & Allowlist              | PASS    | evidence/e/usb_report.txt:8 -> PASS: E1: Real xHCI controller registers read (match: '[xhci] cap
-Storage & Locked-State (Positive Control)      | PASS    | evidence/c/locked_state_proof.txt:17 -> STATUS: PASS
-Panic Lockout & KashFS Device Panic Wipe       | PASS    | evidence/s/panic_wipe_proof.txt:8 -> [PASS] Pass 1: PS/2 F12 panic chord received by input-pd and disp
-UEFI Loader Bounds & Arithmetic Fuzzing        | PASS    | evidence/s/loader_fuzz_report.txt:20 -> Total Fuzz Test Cases: 11
-Malware & Hostile Cell Containment (1..9)      | PASS    | evidence/i/containment_report.txt:26 -> PASS: I1: Hostile probe sequence complete (match: '[hostile-app] 
-Driver Crash & Supervised Restart              | PASS    | evidence/i/containment_report.txt:30 -> PASS: I3: Storage-pd fault caught & restarted (match: '[superviso
-Multi-PD Fault Containment & Latency           | PASS    | evidence/vbox/vbox_full_walk_serial.log:980 -> [fault-containment] 10 cells + 3 system PDs kill verification: PA
-Network (WireGuard & Gateway PD)               | PASS    | evidence/f/linux_abi.log:788 -> [linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0 
-Linux ABI Personality (CPL=3 trap 0f 05)       | PASS    | evidence/f/linux_apps_report.txt:10 -> | **hello** | x86_64 ELF (musl static) | kash-linux-abi | persona
-Signed .kapp Capsules & Crypto-Erase           | PASS    | evidence/g/capsule_report.txt:15 -> [PASS] G1: App capsule (.kapp) signed manifest, scoped storage, a
-Refmon Permission Enforcement                  | PASS    | evidence/vbox/vbox_full_walk_serial.log:399 -> [refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED (l
-Settings Hardware Device Control               | PASS    | evidence/vbox/vbox_full_walk_serial.log:1093 -> [settings-app badge=12] network kill switch asserted -> gateway c
-Hardware Inventory & Assurance Tier            | PASS    | evidence/hw/qemu_hwreport.txt:2 -> KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)
-Zero Untracked UI String Provenance            | PASS    | evidence/pb/provenance.json:5 -> "untracked_strings": 0,
-33-Pane Settings App Real Screendumps          | PASS    | evidence/g/settings_panes.log:815 -> [ui-pd] switched to settings pane: capabilities (22)
-Physical Security & Panic Scrub                | PASS    | evidence/b/physical_security_serial.log:613 -> [bench] scrub_mb_s=253
-Multi-Run Timing Benchmarks (5 Runs)           | PASS    | evidence/pa/timing.json:2 -> "status": "REAL-PROVEN",
-Debian Linux VM Cell (Hardware VT-x)           | NOT-RUN | evidence/k/debian_cell_report.txt:4 -> Hardware virtualization (Intel VT-x / AMD SVM) absent in current QEMU TCG environment
-VirtualBox Hardware Matrix (64M..1024M)        | PASS    | evidence/vbox/MATRIX.md:1 -> # KashOS VirtualBox Hardware Matrix Report
-VirtualBox Settings & UI Walkthrough           | PASS    | evidence/vbox/SUMMARY.md:1 -> # KashOS VirtualBox Test Lab Master Acceptance Summary (Part C & 
-Power-Cut Real Hardware Poweroff & Recovery    | PASS    | evidence/powercut/VBOX_POWERCUT.md:53 -> KashFS encrypted volume and root partition consistency were verif
-Exact Memory Accounting & Zero 2M Failures     | PASS    | evidence/mem/SUMMARY.md:51 -> - **Total 2 MiB heap retype failures across all runs:** `0`
-Linux ABI Static Program Suite                 | PASS    | evidence/f/linux_abi.log:726 -> [linux-abi:stdout] Hello from Linux musl static ELF on KashOS seL
-R13-2 KashFS Hardening (H-1..H-14)             | PASS    | evidence/H-12/result.json:3 -> "status": "REAL-PROVEN",
-R13-3 Sandboxed .kapp Apps & Hostile Tests     | PASS    | evidence/apps/capgraph.json:6 -> "verdict": "PASS",
-R13-4 USB Airlock, HW Gate & MAC Privacy       | PASS    | evidence/r13_4/result.json:3 -> "status": "REAL-PROVEN",
-R13-5 Multi-User Zones & Scripting CLI         | PASS    | evidence/r13_5/result.json:3 -> "status": "REAL-PROVEN",
+TEST CATEGORY / SUBSYSTEM                        | STATUS  | EVIDENCE CITATION
+--------------------------------------------------------------------------------------------------------------
+Boot (UEFI / seL4 17.0.0)                        | PASS    | tests/qemu_serial.log:1578 -> [ROOTSERVER] KashOS Root Task operational. Dropping to event disp
+Bootable Hybrid ISO & Raw USB Image              | PASS    | evidence/iso/iso_report.txt:12 -> PASS: B1: UEFI DVD-ROM release boot dist/kashos.iso (0 userspace 
+Display Adaptive Scaling & Resolutions           | PASS    | evidence/display/display_report.txt:8 -> PASS: C1: GOP mode list enumerated from UEFI GOP (evidence/displa
+Multi-Language Keyboard & Apple Input            | PASS    | evidence/d/input_report.txt:9 -> PASS: D1: Keyboard layout support verified for US, UK, DE, FR, ES
+SMP Dual-Core Multicore Pinning                  | PASS    | evidence/d/smp_report.txt:19 -> PASS: D3: seL4_TCB_SetAffinity pins PD to core 1 with real APIC I
+USB Controller (xHCI) & Allowlist                | PASS    | evidence/e/usb_report.txt:8 -> PASS: E1: Real xHCI controller registers read (match: '[xhci] cap
+Storage & Locked-State (Positive Control)        | PASS    | evidence/c/locked_state_proof.txt:17 -> STATUS: PASS
+Panic Lockout & KashFS Device Panic Wipe         | PASS    | evidence/s/panic_wipe_proof.txt:8 -> [PASS] Pass 1: PS/2 F12 panic chord received by input-pd and disp
+UEFI Loader Bounds & Arithmetic Fuzzing          | PASS    | evidence/s/loader_fuzz_report.txt:20 -> Total Fuzz Test Cases: 11
+Malware & Hostile Cell Containment (1..9)        | PASS    | evidence/i/containment_report.txt:26 -> PASS: I1: Hostile probe sequence complete (match: '[hostile-app] 
+Driver Crash & Supervised Restart                | PASS    | evidence/m9/qemu_serial.log:1174 -> [MILESTONE M9] Driver boxes isolation, recovery, and quarantine: 
+Multi-PD Fault Containment & Latency             | PASS    | evidence/vbox/vbox_full_walk_serial.log:1236 -> [fault-containment] 10 cells + 3 system PDs kill verification: PA
+Network (WireGuard & Gateway PD)                 | PASS    | evidence/m7/qemu_serial.log:559 -> [MILESTONE M7] Network and privacy gateway: SUCCESS
+Linux ABI Personality (CPL=3 trap 0f 05)         | PASS    | evidence/f/linux_apps_report.txt:10 -> | **hello** | x86_64 ELF (musl static) | kash-linux-abi | persona
+Signed .kapp Capsules & Crypto-Erase             | PASS    | evidence/g/capsule_report.txt:15 -> [PASS] G1: App capsule (.kapp) signed manifest, scoped storage, a
+Refmon Permission Enforcement                    | PASS    | evidence/vbox/vbox_full_walk_serial.log:392 -> [refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED (l
+Settings Hardware Device Control                 | PASS    | evidence/vbox/vbox_full_walk_serial.log:1353 -> [settings-app badge=12] network kill switch asserted -> gateway c
+Hardware Inventory & Assurance Tier              | PASS    | evidence/hw/qemu_hwreport.txt:2 -> KASHOS HARDWARE INVENTORY AUDIT REPORT (kash-hwreport)
+Zero Untracked UI String Provenance              | PASS    | evidence/pb/provenance.json:7 -> "untracked_strings": 0,
+Physical Security & Panic Scrub                  | PASS    | evidence/b/physical_security_serial.log:1312 -> [bench] scrub_mb_s=222
+Multi-Run Timing Benchmarks (5 Runs)             | PASS    | evidence/pa/timing.json:2 -> "status": "REAL-PROVEN",
+Debian Linux VM Cell (Hardware VT-x)             | NOT-RUN | evidence/k/debian_cell_report.txt:4 -> Status: NOT-RUN
+VirtualBox Hardware Matrix (64M..1024M)          | PASS    | evidence/vbox/MATRIX.md:1 -> # KashOS VirtualBox Hardware Matrix Report
+VirtualBox Settings & UI Walkthrough             | PASS    | evidence/vbox/SUMMARY.md:1 -> # KashOS VirtualBox Test Lab Master Acceptance Summary (Part C & 
+Power-Cut Real Hardware Poweroff & Recovery      | PASS    | evidence/powercut/VBOX_POWERCUT.md:53 -> KashFS encrypted volume and root partition consistency were verif
+Exact Memory Accounting & Zero 2M Failures       | PASS    | evidence/mem/SUMMARY.md:51 -> - **Total 2 MiB heap retype failures across all runs:** `0`
+Linux ABI Static Program Suite                   | PASS    | evidence/f/linux_abi.log:726 -> [linux-abi:stdout] Hello from Linux musl static ELF on KashOS seL
+R13-2 KashFS Hardening (H-1..H-11, H-14)         | PASS    | evidence/R13-2/hardening_gates.json:4 -> "status": "REAL-PROVEN",
+R13-3 Sandboxed .kapp Apps & Hostile Tests       | PASS    | evidence/apps/capgraph.json:6 -> "verdict": "PASS",
+R13-4 USB Airlock, HW Gate & MAC Privacy         | PASS    | evidence/r13_4/result.json:3 -> "status": "REAL-PROVEN",
+R13-5 Multi-User Zones & Scripting CLI           | PASS    | evidence/r13_5/result.json:3 -> "status": "REAL-PROVEN",
 R13-6 Low-RAM (64/80M) & 600-Frame UI Smoothness | PASS    | evidence/r13_6/result.json:3 -> "status": "REAL-PROVEN",
-R13-7 Hardened Allocator, A/B & Linux L1-L3    | PASS    | evidence/r13_7/result.json:3 -> "status": "REAL-PROVEN",
-R13-8 SeaBIOS Hybrid & USB Hub HW Kit          | PASS    | evidence/r13_8/result.json:3 -> "status": "REAL-PROVEN",
----------------------------------------------------------------------------------------------------------
+R13-7 Hardened Allocator, A/B & Linux L1-L3      | PASS    | evidence/r13_7/result.json:3 -> "status": "REAL-PROVEN",
+R13-8 SeaBIOS Hybrid & USB Hub HW Kit            | PASS    | evidence/r13_8/result.json:3 -> "status": "REAL-PROVEN",
+Silent Release 60s COM1 & Binary Strings (FIX-6) | PASS    | evidence/release/result.json:8 -> "release_serial_bytes_60s": 0,
+Duress Timing Equalization 1000-Run Bench        | PASS    | evidence/p2/duress_timing_result.json:3 -> "status": "REAL-PROVEN",
+Round 12 Leftovers (Clock/PS/USB Hub/Mouse)      | PASS    | evidence/round12_leftovers/result.json:6 -> "gate": "CLOCK-EQUALITY",
+Signed .kapp v2 Ed25519 Verification             | PASS    | evidence/apps/signing_result.json:3 -> "status": "REAL-PROVEN",
+All 9 Dock .kapp Click & Zeroize Regression      | PASS    | evidence/apps/click_dock_result.json:3 -> "status": "REAL-PROVEN",
+--------------------------------------------------------------------------------------------------------------
 
 Accounting Summary:
-  PASS:    34
+  PASS:    38
   NOT-RUN: 1 (Documented hardware requirement: VT-x)
   FAIL:    0
 

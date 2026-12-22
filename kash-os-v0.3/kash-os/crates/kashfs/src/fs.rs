@@ -38,6 +38,8 @@ const BATCH: usize = 64;
 const CHAIN_DATA: usize = BLOCK - 28;
 const NO_NEXT: u64 = u64::MAX;
 const MAGIC: &[u8; 4] = b"KFS1";
+const MAGIC_PAD: &[u8; 4] = b"KFS2";
+const META_PAD_MIN: usize = 512;
 const MAX_NAME: usize = 255;
 /// Marks a chunk slot that was never written: sparse files and volumes read as zeros there.
 const HOLE: u64 = u64::MAX;
@@ -279,7 +281,16 @@ fn components(path: &str) -> Result<Vec<&str>> {
 }
 
 fn decode(blob: &[u8], max_chunk: u64) -> Result<Decoded> {
-    let mut r = Rd { b: blob, p: 0 };
+    let inner: &[u8] = if blob.len() >= 8 && &blob[..4] == MAGIC_PAD.as_slice() {
+        let raw_len = u32::from_le_bytes([blob[4], blob[5], blob[6], blob[7]]) as usize;
+        if 8usize.saturating_add(raw_len) > blob.len() {
+            return Err(Error::Corrupt);
+        }
+        &blob[8..8 + raw_len]
+    } else {
+        blob
+    };
+    let mut r = Rd { b: inner, p: 0 };
     if r.take(4)? != MAGIC.as_slice() {
         return Err(Error::Corrupt);
     }
@@ -356,7 +367,7 @@ fn decode(blob: &[u8], max_chunk: u64) -> Result<Decoded> {
         }
         inodes.insert(ino, Inode { kind, parent, name: String::from(name), size, chunks });
     }
-    if r.p != blob.len() {
+    if r.p != inner.len() {
         return Err(Error::Corrupt);
     }
     match inodes.get(&ROOT) {
@@ -667,6 +678,10 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
                 }
             }
         }
+        #[cfg(not(feature = "no-merkle-verify"))]
+        if eff_opts.merkle && store.layout().total != expected_total {
+            return Err(Error::Tamper);
+        }
         // The passphrase worked but the metadata does not authenticate: someone changed the disk.
         let (blob, chain) = match read_chain(&mut store, &head, n) {
             Ok(x) => x,
@@ -682,9 +697,6 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         // bit-rot from RS parity if needed (H-1). Skipped only with `no-merkle-verify`.
         #[cfg(not(feature = "no-merkle-verify"))]
         if eff_opts.merkle {
-            if store.layout().total != expected_total {
-                return Err(Error::Tamper);
-            }
             let actual_merkle = compute_live_merkle_for(&mut store, generation, &chain, &dec.inodes)?;
             if !bool::from(actual_merkle.ct_eq(&expected_merkle)) {
                 // Attempt RS parity repair across live file chunks before rejecting.
@@ -1087,7 +1099,15 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         let n = self.inodes.remove(&ino).ok_or(Error::Corrupt)?;
         let k = self.key(n.parent, &n.name);
         self.names.remove(&k);
-        self.pending_free.extend(n.chunks.iter().map(|c| c.id).filter(|&id| id != HOLE));
+        let freed_ids: Vec<u64> = n.chunks.iter().map(|c| c.id).filter(|&id| id != HOLE).collect();
+        self.pending_free.extend(freed_ids.iter().copied());
+        // Part C item 1: immediate crypto-shred on delete (zeroize/rotate chunk keys in Key Table
+        // and persist atomically so no reachable key survives even across sudden power cuts).
+        #[cfg(not(feature = "no-immediate-shred"))]
+        if !freed_ids.is_empty() {
+            self.dirty = true;
+            return self.commit_inner(true);
+        }
         self.maybe_commit()
     }
 
@@ -1271,7 +1291,22 @@ impl<D: BlockDev, R: Rng> Fs<D, R> {
         to_erase.extend(old_chain.iter().copied());
 
         let next_gen = self.generation + 1;
-        let blob: Zeroizing<Vec<u8>> = Zeroizing::new(self.encode(next_gen, &to_erase));
+        let raw_blob: Zeroizing<Vec<u8>> = Zeroizing::new(self.encode(next_gen, &to_erase));
+        #[cfg(not(feature = "no-meta-padding"))]
+        let blob: Zeroizing<Vec<u8>> = {
+            let need = 8usize.saturating_add(raw_blob.len());
+            let target = need.max(META_PAD_MIN).next_power_of_two();
+            let mut padded = alloc::vec![0u8; target];
+            padded[..4].copy_from_slice(MAGIC_PAD);
+            padded[4..8].copy_from_slice(&(raw_blob.len() as u32).to_le_bytes());
+            padded[8..8 + raw_blob.len()].copy_from_slice(&raw_blob);
+            if target > need {
+                let _ = self.store.fill_random(&mut padded[need..target]);
+            }
+            Zeroizing::new(padded)
+        };
+        #[cfg(feature = "no-meta-padding")]
+        let blob: Zeroizing<Vec<u8>> = raw_blob;
         let (head, ids) = match self.write_chain(&blob) {
             Ok(x) => x,
             Err(e) => {
@@ -1420,9 +1455,13 @@ mod tests {
         let ino = fs.lookup("/a").unwrap();
         let a_ref = fs.inodes[&ino].chunks[0];
 
-        // Remove the file and commit, but "lose power" before the erase step.
+        // Queue a deferred free (e.g. replaced metadata chain or power cut before erase step)
+        // by unlinking directly and calling commit_inner(false).
         fs.autocommit = false;
-        fs.remove("/a").unwrap();
+        let removed = fs.inodes.remove(&ino).unwrap();
+        let k = fs.key(removed.parent, &removed.name);
+        fs.names.remove(&k);
+        fs.pending_free.push(a_ref.id);
         fs.commit_inner(false).unwrap();
         let Fs { store, .. } = fs;
         let dev = store.into_device().unwrap();
@@ -1911,5 +1950,62 @@ mod tests {
 
         let mut hfs2 = Fs::mount_hidden(dev, OsRng, b"hidden-pass", KDF, Options::new(), true).unwrap();
         assert_eq!(hfs2.read_file("/secret.txt").unwrap().as_slice(), b"hidden-vault-payload");
+    }
+
+    #[test]
+    fn r14_immediate_crypto_shred_on_delete_and_pow2_meta_padding() {
+        let mut fs = Fs::format(
+            MemDev::new(256),
+            OsRng,
+            PASS,
+            KDF,
+            false,
+            Options::new().padding_chunks(0),
+            true,
+        )
+        .unwrap();
+        let secret = b"CANARY-IMMEDIATE-SHRED-9f3a21c7";
+        let mut payload = vec![0u8; BLOCK];
+        payload[..secret.len()].copy_from_slice(secret);
+        fs.write_file("/canary.txt", &payload).unwrap();
+        let ino = fs.lookup("/canary.txt").unwrap();
+        let old_ref = fs.inodes[&ino].chunks[0];
+        // Turn autocommit OFF so the ONLY reason the chunk key is erased immediately inside
+        // remove() is immediate crypto-shred (fails under `--features no-immediate-shred`).
+        fs.autocommit = false;
+        fs.remove("/canary.txt").unwrap();
+        assert!(
+            fs.store.read_chunk_raw(&old_ref, &mut [0u8; BLOCK]).is_err(),
+            "chunk key survived remove() — immediate crypto-shred missing!"
+        );
+        let mut raw_dev = fs.into_device().unwrap();
+        // Header-shape uniformity (Part C item 2): block 0 chi-square uniform, no ASCII magic, no repeated 16B blocks.
+        let mut hdr = [0u8; BLOCK];
+        raw_dev.read_block(0, &mut hdr).unwrap();
+        let mut hist = [0f64; 256];
+        for &b in hdr.iter() {
+            hist[b as usize] += 1.0;
+        }
+        let exp = (BLOCK as f64) / 256.0;
+        let chi2: f64 = hist.iter().map(|c| (c - exp).powi(2) / exp).sum();
+        assert!(chi2 > 180.0 && chi2 < 340.0, "header chi2 out of range: {}", chi2);
+        assert!(!hdr.windows(4).any(|w| w == b"GELI" || w == b"LUKS" || w == b"KFS1" || w == b"KFS2"));
+        let mut blocks16 = alloc::collections::BTreeSet::new();
+        for ch in hdr.chunks_exact(16) {
+            assert!(blocks16.insert(ch), "duplicate 16-byte block in header!");
+        }
+
+        // Check power-of-two padded metadata blob shape & KFS2 marker.
+        let mut fs2 = Fs::mount(raw_dev, OsRng, PASS, KDF, Options::new().padding_chunks(0), true).unwrap();
+        let encoded = fs2.encode(fs2.generation, &[]);
+        let need = 8usize + encoded.len();
+        let padded_len = need.max(META_PAD_MIN).next_power_of_two();
+        assert!(padded_len.is_power_of_two() && padded_len >= META_PAD_MIN);
+        // Part C item 5: storage epoch 4-word fingerprint changes after a new commit.
+        let w_before = merkle::epoch_words(fs2.generation, &fs2.merkle_root);
+        fs2.write_file("/after.txt", b"new epoch").unwrap();
+        fs2.commit().unwrap();
+        let w_after = merkle::epoch_words(fs2.generation, &fs2.merkle_root);
+        assert_ne!(w_before, w_after);
     }
 }

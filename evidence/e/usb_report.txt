@@ -1,6 +1,6 @@
 =================================================================
   KASHOS PART E: USB ALLOWLIST & USB-PD ACCEPTANCE REPORT
-  Generated: 2026-12-09T05:18:27.071069+00:00
+  Generated: 2026-12-18T08:14:19.023377+00:00
   Status: PASS
 =================================================================
 
@@ -9,7 +9,7 @@ PASS: E1: Real xHCI controller registers read (match: '[xhci] cap len=0x40 hcive
 PASS: E1: xHCI reset and run verified (match: '[xhci] reset ok usbsts=0x1')
 PASS: E1: usb-pd online & cap-confined (match: '[usb-pd] online (xHCI host driver active')
 PASS: E2: Default-deny policy active (match: '[usb-pd] default policy: DENY ALL active')
-PASS: E2: Policy allowlist loaded (match: '[usb-policy] allowlist loaded: 7 explicit rules, default-deny enforced')
+PASS: E2: Policy allowlist loaded (match: '[usb-policy] allowlist loaded: 8 explicit rules, default-deny enforced')
 PASS: E3: Port 1 enumerated keyboard from descriptor (match: '[usb] port 1 dev addr=1 vid:pid=0627:0001')
 PASS: E3: Port 2 enumerated tablet from descriptor (match: '[usb] port 2 dev addr=2 vid:pid=0627:0001')
 PASS: E3: Authorized USB keyboard (match: '[usb-policy] device VID:PID=0627:0001 port=1 class=HID (Keyboard): ALLOWED')

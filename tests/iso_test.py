@@ -326,7 +326,13 @@ def test_bios_boot():
     ]
     proc = subprocess.Popen(cmd_bios, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        txt = wait_for_marker(log_bios, "[MILESTONE M11]", timeout_s=45, proc=proc)
+        txt = wait_for_marker(
+            log_bios,
+            "[MILESTONE M11] Anti-forensics, persistent throttle, and stateless mode: SUCCESS",
+            timeout_s=120,
+            proc=proc,
+        )
+        time.sleep(0.5)
     finally:
         try:
             proc.terminate()

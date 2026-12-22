@@ -1,9 +1,15 @@
-[ui-pd] pane blit spans=4773 px=104759
-[ui-pd] key submit blit spans=4773 px=104759
-[sel4-usage] total=172536 calls=0 sends=2 recvs=172534 reply_recvs=0 replies=0
-[ui-pd] key sc=0x9c
-[ui-pd] key sc=0x3d
-[ui-pd] window opened kind=Terminal rect=(72,70,760,480)
-[ui-pd] window opened kind=Settings rect=(42,50,880,608)
-[ui-pd] pane blit spans=88 px=3363
-[ui-pd] key sc=0xbd
+[ui-pd] window opened kind=Terminal rect=(132,70,640,462)
+[ui-pd] window opened kind=Settings rect=(162,96,640,462)
+[ui-pd] requesting .kapp launch badge=12 from rootserver
+[elf-spawn] settings-app ok entry=0x202771 tcb=#3065 caps=6 elf_4k=105 2m=1
+[kapp-sup] launched settings-app badge=12 pid=108 slot=1 tcb=#3065 surf_pa=0x1c000000 dev_mode=false
+[ui-pd] app_launched badge=12 slot=1 early_px=false
+[policy-pd] permission check: app=13 perm=2 -> DENY
+[refmon-pd] app=13 perm=2 -> DENIED (NotPermitted)
+[policy-pd] permission check: app=13 perm=1 -> DENY
+[refmon-pd] app=13 perm=1 -> DENIED (NotPermitted)
+[policy-pd] permission check: app=13 perm=2 -> DENY
+[refmon-pd] app=13 perm=2 -> DENIED (NotPermitted)
+[policy-pd] permission check: app=13 perm=3 -> DENY
+[refmon-pd] app=13 perm=3 -> DENIED (NotPermitted)
+[ui-pd] app_surface_dirty badge=12 slot=1 seq=1 ok=true

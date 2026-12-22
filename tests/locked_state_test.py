@@ -9,6 +9,7 @@ Outputs raw execution trace and audit proof to evidence/c/locked_state_proof.txt
 """
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -16,6 +17,7 @@ import time
 from datetime import datetime, timezone
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
 EVIDENCE_DIR = os.path.join(ROOT_DIR, "evidence", "c")
 os.makedirs(EVIDENCE_DIR, exist_ok=True)
 

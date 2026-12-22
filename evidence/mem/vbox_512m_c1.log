@@ -43,36 +43,31 @@
 [ INFO]:  src\main.rs@162: ==================================================
 [ INFO]:  src\main.rs@163:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
 [ INFO]:  src\main.rs@164: ==================================================
-[ INFO]: src\loader.rs@533: --------------------------------------------------
-[ INFO]: src\loader.rs@534:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
-[ INFO]: src\loader.rs@535: --------------------------------------------------
+[ INFO]: src\loader.rs@624: --------------------------------------------------
+[ INFO]: src\loader.rs@625:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
+[ INFO]: src\loader.rs@626: --------------------------------------------------
 [BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...
-[ INFO]: src\loader.rs@457: [BOOTLOADER] Read 2857568 bytes from EFI volume
-[ INFO]: src\loader.rs@380: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
-[ INFO]: src\loader.rs@550: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
-[ INFO]: src\loader.rs@550: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
-[ INFO]: src\loader.rs@550: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
-[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
-[ INFO]: src\loader.rs@457: [BOOTLOADER] Read 5445672 bytes from EFI volume
-[ INFO]: src\loader.rs@380: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
-[ INFO]: src\loader.rs@526: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001D05B000
+[ INFO]: src\loader.rs@548: [BOOTLOADER] Read 2857568 bytes from EFI volume
+[ INFO]: src\loader.rs@471: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@642: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
+[ INFO]: src\loader.rs@642: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
+[ INFO]: src\loader.rs@642: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
+[ INFO]: src\loader.rs@548: [BOOTLOADER] Read 5449768 bytes from EFI volume
+[ INFO]: src\loader.rs@471: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
+[ INFO]: src\loader.rs@617: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001D050000
 [mmap] --- REAL UEFI MEMORY MAP & RECLAMATION DECISIONS ---
 [mmap] 0x00000000..0x000A0000 (640 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
 [mmap] 0x00100000..0x1BBF4000 (453584 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
 [mmap] 0x1BBF4000..0x1BC14000 (128 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1BC14000..0x1CA93000 (14844 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1CA93000..0x1CFC5000 (5320 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
-[mmap] 0x1CFC5000..0x1CFDB000 (88 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
-[mmap] 0x1CFDB000..0x1CFFC000 (132 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1CFFC000..0x1D011000 (84 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1D011000..0x1D012000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1D012000..0x1D023000 (68 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1D023000..0x1D054000 (196 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1D054000..0x1D057000 (12 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1D057000..0x1D061000 (40 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
-[mmap] 0x1D061000..0x1D062000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1D062000..0x1D063000 (4 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
-[mmap] 0x1D063000..0x1D632000 (5948 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1BC14000..0x1C7CC000 (12000 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1C7CC000..0x1CFB9000 (8116 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x1CFB9000..0x1CFD0000 (92 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
+[mmap] 0x1CFD0000..0x1CFF1000 (132 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1CFF1000..0x1D017000 (152 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1D017000..0x1D049000 (200 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1D049000..0x1D04C000 (12 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1D04C000..0x1D057000 (44 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x1D057000..0x1D632000 (5996 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x1D632000..0x1D63F000 (52 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
 [mmap] 0x1D63F000..0x1D64C000 (52 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x1D64C000..0x1D65D000 (68 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
@@ -170,11 +165,12 @@
 [mmap] 0x1FFEE000..0x1FFEF000 (4 KiB) ty=RUNTIME_SERVICES_DATA -> RESERVED (UEFI RuntimeServicesData)
 [mmap] 0x1FFEF000..0x1FFF0000 (4 KiB) ty=RUNTIME_SERVICES_CODE -> RESERVED (UEFI RuntimeServicesCode)
 [mmap] 0xFFC00000..0x100000000 (4096 KiB) ty=MMIO -> RESERVED (Hardware/Firmware Reserved)
-[ INFO]: src\loader.rs@785: [mmap] conventional=470096 KiB reclaimed_bs=29164 KiB total_usable=499260 KiB
+[ INFO]: src\loader.rs@888: [mmap] conventional=467252 KiB reclaimed_bs=29208 KiB total_usable=496460 KiB
 [mmap] --- END OF UEFI MEMORY MAP ---
-[ INFO]: src\loader.rs@873: [seL4] Multiboot 1 struct active at physical 0x000000001D059000
-[ INFO]: src\loader.rs@874: [seL4] Module 0 (rootserver.elf): 0x1CA93018..0x1CFC4840 (5318 KB)
-[ INFO]: src\loader.rs@876: [seL4] Total Usable RAM: 487 MiB in 18 descriptors
+[ INFO]: src\loader.rs@1074: [seL4] Multiboot 1 struct active at physical 0x000000001D04E000
+[ INFO]: src\loader.rs@1075: [seL4] Module 0 (rootserver.elf): 0x1C7CC018..0x1CCFE840 (5322 KB)
+[ INFO]: src\loader.rs@1077: [seL4] Total Usable RAM: 484 MiB in 16 descriptors
+[BOOTLOADER] seL4 kernel/module placement scheduled for post-ExitBootServices
 [BOOTLOADER] Multiboot 1 struct configured at physical pointer
 [BOOTLOADER] Staging complete. Ready for seL4 entry.
 [ INFO]:  src\main.rs@167: [BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!
@@ -184,20 +180,17 @@
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 1 boot module(s):
-  module #0: start=0x1ca93018 end=0x1cfc4840 size=0x531828 name='rootserver.elf'
+  module #0: start=0x1c7cc018 end=0x1ccfe840 size=0x532828 name='rootserver.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size a0000 type 1
-	Physical Memory Region from 100000 size 1c993000 type 1
-Adding physical memory region 0x100000-0x1ca93000
-	Physical Memory Region from 1ca93000 size 548000 type 2
-	Physical Memory Region from 1cfdb000 size 7c000 type 1
-Adding physical memory region 0x1cfdb000-0x1d057000
-	Physical Memory Region from 1d057000 size a000 type 2
-	Physical Memory Region from 1d061000 size 1000 type 1
-Adding physical memory region 0x1d061000-0x1d062000
-	Physical Memory Region from 1d062000 size 1000 type 2
-	Physical Memory Region from 1d063000 size a40000 type 1
-Adding physical memory region 0x1d063000-0x1daa3000
+	Physical Memory Region from 100000 size 1c6cc000 type 1
+Adding physical memory region 0x100000-0x1c7cc000
+	Physical Memory Region from 1c7cc000 size 804000 type 2
+	Physical Memory Region from 1cfd0000 size 7c000 type 1
+Adding physical memory region 0x1cfd0000-0x1d04c000
+	Physical Memory Region from 1d04c000 size b000 type 2
+	Physical Memory Region from 1d057000 size a4c000 type 1
+Adding physical memory region 0x1d057000-0x1daa3000
 	Physical Memory Region from 1daa3000 size 114000 type 2
 	Physical Memory Region from 1dbb7000 size b36000 type 1
 Adding physical memory region 0x1dbb7000-0x1e6ed000
@@ -230,50 +223,49 @@ ACPI: MADT_APIC apic_id=0x0
 ACPI: MADT_IOAPIC ioapic_id=1 ioapic_addr=0xfec00000 gsib=0
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0x548000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1548000 p_start=0x1cfc5000 p_end=0x1d50d000
-Moving loaded userland images to final location: from=0x1cfc5000 to=0xc12000 size=0x548000
+size=0x549000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1549000 p_start=0x1ccff000 p_end=0x1d248000
+Moving loaded userland images to final location: from=0x1ccff000 to=0xc12000 size=0x549000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 CPU_PROT: cr0=0x80010033 cr4=0x668 efer=0xd01 nx=1 smep=0 smap=0 umip=0 pcid=0 fsgsbase=0
-Available phys memory regions: 7
-  [100000..1ca93000)
-  [1cfdb000..1d057000)
-  [1d061000..1d062000)
-  [1d063000..1daa3000)
+Available phys memory regions: 6
+  [100000..1c7cc000)
+  [1cfd0000..1d04c000)
+  [1d057000..1daa3000)
   [1dbb7000..1e6ed000)
   [1e9ff000..1f135000)
   [1f13b000..1f16e000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff800115a000)
+  [ffffff8000100000..ffffff800115b000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x0000000001549000
+[ROOTSERVER] BootInfo frame virtual address: 0x000000000154a000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x0000000001548000
-[ROOTSERVER] Empty slot region: [1558..4096) (2538 available slots)
-[ROOTSERVER] Userland image frames: [22..1374) (1352 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x0000000001549000
+[ROOTSERVER] Empty slot region: [1550..4096) (2546 available slots)
+[ROOTSERVER] Userland image frames: [22..1375) (1353 frames)
 [ROOTSERVER] Userland paging structures: [16..21)
-[ROOTSERVER] Untyped memory slots: [1374..1558) (184 total regions)
-[ROOTSERVER] Usable Untyped RAM: 477 MiB across 68 regions
-[ROOTSERVER] Device Memory: 3609 MiB across 101 regions
-[kash-meminfo] initialized untyped pool: 40 regions, 477 MiB usable RAM
-[kash-meminfo] ut[0]: cap=0x5de sz=131072 KiB paddr=0x8000000
-[kash-meminfo] ut[1]: cap=0x5df sz=131072 KiB paddr=0x10000000
-[kash-meminfo] ut[2]: cap=0x5dd sz=65536 KiB paddr=0x4000000
-[kash-meminfo] ut[3]: cap=0x5e0 sz=65536 KiB paddr=0x18000000
-[kash-meminfo] ut[4]: cap=0x5dc sz=32768 KiB paddr=0x2000000
-[kash-meminfo] ut[5]: cap=0x5db sz=8192 KiB paddr=0x1800000
-[kash-meminfo] ut[6]: cap=0x5e1 sz=8192 KiB paddr=0x1c000000
-[kash-meminfo] ut[7]: cap=0x5d4 sz=4096 KiB paddr=0x400000
+[ROOTSERVER] Untyped memory slots: [1375..1550) (175 total regions)
+[ROOTSERVER] Usable Untyped RAM: 474 MiB across 64 regions
+[ROOTSERVER] Device Memory: 3611 MiB across 96 regions
+[kash-meminfo] initialized untyped pool: 41 regions, 474 MiB usable RAM
+[kash-meminfo] ut[0]: cap=0x5da sz=131072 KiB paddr=0x8000000
+[kash-meminfo] ut[1]: cap=0x5db sz=131072 KiB paddr=0x10000000
+[kash-meminfo] ut[2]: cap=0x5d9 sz=65536 KiB paddr=0x4000000
+[kash-meminfo] ut[3]: cap=0x5dc sz=65536 KiB paddr=0x18000000
+[kash-meminfo] ut[4]: cap=0x5d8 sz=32768 KiB paddr=0x2000000
+[kash-meminfo] ut[5]: cap=0x5d7 sz=8192 KiB paddr=0x1800000
+[kash-meminfo] ut[6]: cap=0x5d0 sz=4096 KiB paddr=0x400000
+[kash-meminfo] ut[7]: cap=0x5d6 sz=4096 KiB paddr=0x1400000
 [kash-meminfo] active RAM profile: standard (96-512 MiB, double-buffer, 2 cells, Argon2id m=32MiB t=4)
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=0 KiB
-[mem] scratch untyped allocated: cap=0x617 (2048 KiB dedicated ephemeral buffer)
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=0 KiB
+[mem] scratch untyped allocated: cap=0x60f (2048 KiB dedicated ephemeral buffer)
 [ROOTSERVER] Extra BootInfo size: 2140 bytes
 [ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1024x768 stride_px=1024 bpp=32
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'VBOX  ', Rev: 0, RSDT: 0x1e97d000
@@ -289,26 +281,26 @@ Booting all finished, dropped to user space
   KashOS Milestone M2: Hardware Capability Probe & Assurance Tier
 -----------------------------------------------------------------
 [hwprobe] cpu=GenuineIntel fam=6 model=0x9a (Intel Core (Generic)) nx=1 smep=0 smap=0 rdrand=1 vtx=0 svm=0 ept=0
-[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1024x768x32 ram=477MiB
+[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1024x768x32 ram=474MiB
 [tier] DMA unprotected | No hardware root of trust | Hardware entropy | Native cells only
-[boot-guard] software root of trust: boot fingerprint="master-athlete-twin" (sealed under boot secret)
+[boot-guard] software root of trust: boot fingerprint="ordinary-mimic-treat" (sealed under boot secret)
 [boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified
 [sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: single-core mode
 [sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake
-[hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":154,"model_name":"Intel Core (Generic)","nx":true,"smep":false,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1024x768x32","ram_mib":477,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
+[hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":154,"model_name":"Intel Core (Generic)","nx":true,"smep":false,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1024x768x32","ram_mib":474,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
 
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=2072 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=6144 KiB
-[spawn] child-a ok tcb=#1570 vspace=#1571 fault_ep=#1
-[spawn] child-b ok tcb=#1578 vspace=#1579 fault_ep=#2
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=2072 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=6144 KiB
+[spawn] child-a ok tcb=#1562 vspace=#1563 fault_ep=#1
+[spawn] child-b ok tcb=#1570 vspace=#1571 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#1586 vspace=#1587 fault_ep=#1
+[spawn] child-c ok tcb=#1578 vspace=#1579 fault_ep=#1
 <<seL4(CPU 0) [handleInvocation/323 T0xffffff8008018400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
@@ -317,69 +309,69 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M4: Multi-Domain Policy, RefMon & KashFS IPC
 -----------------------------------------------------------------
-[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1609 caps=3 elf_4k=38 2m=0
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=9232 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=12288 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=14336 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=16384 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=18432 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=20480 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=22528 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=24576 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=26624 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=28672 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=30720 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=32768 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=34816 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=36864 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=38912 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=40960 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=43008 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=45056 KiB
-[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1653 caps=7 elf_4k=111 2m=18
-[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1719 caps=5 elf_4k=38 2m=0
-[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1761 caps=4 elf_4k=107 2m=0
-[elf-spawn] work-cell ok entry=0x1000000 tcb=#1877 caps=4 elf_4k=107 2m=0
-[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#1993 caps=4 elf_4k=107 2m=0
-[elf-spawn] ui-control ok entry=0x1000000 tcb=#2109 caps=4 elf_4k=107 2m=0
-[cell-pd] online role=2
-[cell-pd] online role=6
-[cell-pd] online ro[cell-pd] online ro[kashfs-pd] onli[policy-pd] onlinele=4
-le=3
-ne (heap=36MiB, tier m= (EP_POLICY slot=1)
-[policy-pd]32768KiB t=4 reduced=false)
-[kashfs] argo cells initializedn2id profile=standard m=32  in Engine: Personalt=4 p=1
-[kat] chacha, Work, Untrusted -> Running20poly1305 PASS (RFC
-[refmon-pd] online (po 8439 vector match)
-[kat] argon2id Plicy-pd boot ack label=0 mr0=0)
+[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1601 caps=3 elf_4k=38 2m=0
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=9232 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=12288 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=14336 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=16384 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=18432 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=20480 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=22528 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=24576 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=26624 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=28672 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=30720 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=32768 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=34816 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=36864 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=38912 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=40960 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=43008 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=45056 KiB
+[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1645 caps=7 elf_4k=111 2m=18
+[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1711 caps=5 elf_4k=38 2m=0
+[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1753 caps=4 elf_4k=107 2m=0
+[elf-spawn] work-cell ok entry=0x1000000 tcb=#1869 caps=4 elf_4k=107 2m=0
+[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#1985 caps=4 elf_4k=107 2m=0
+[elf-spawn] ui-control ok entry=0x1000000 tcb=#2101 caps=4 elf_4k=107 2m=0
+[cell-pd] online role=2[cell-pd] online role=6
+[cell-pd] online role=4
+[cell-pd] onlin[kashfs-pd] online[policy-pd] online (E
+e role=3
+ (heap=36MiB, tierP_POLICY slot=1)
+[polic m=32768KiB t=4 rey-pd] cells initialized in Enduced=false)
+[kashfs] argongine: Personal, Work2id profile=standard m=32, Untrusted -> Ru t=4 p=1
+[kat] channing
+[refmon-pd] online (pcha20poly1305 PASS olicy-pd boot ack label=0 mr0=0)
 [refmon-ipc] personal-cell (badge=3) ping -> ALLOWED
-[policy-pd] lifecycle Stop target=3 actor=ASS (RFC 9106 vector match)
-[kat] aes256 PASS (FIPS 197 Cell(CellId(6)) -> DENIED (NotPermitted)
+[policy-pd] lifecycle(RFC 8439 vector match)
+[kat] argon2id Stop target=3 ac PASS (RFC 9106 vector mator=Cell(CellIdtch)
+[kat] aes256 PASS (6)) -> DENIED (NotPe(FIPS 197 vector marmitted)
 [refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED (label=2, code=1)
-[rvector match)
-[kashfs-pd] layered keefmon-pd] REJECTED forged UI Gesture from non-UI cell badge=4
+[refmon-pdtch)
+[kashfs-pd] layered keys: L0 volume_master -> L] REJECTED forged UI Gesture from no1 zones (system, app, driver, personal, log) -> L2 cen-UI cell badge=4
 [refmon-ipc] work-cell (badge=4) forged UI Gesture -> DENIED (label=2, code=7)
-[refmoys: L0 volume_master -> L1 zones (system, app, drivn-pd] REJECTED unknown/malformed opcode 0xffff from badge=6
-[refmer, personal, log) -> L2 cells (3, 4, 6) -> on-pd] REJECTED non-canonical frame label=0x1 from badge=6
+[refmon-pd] REJECTElls (3, 4, 6) -> L3 apps -> L4 chunks
+[D unknown/malfokashfs-pd] log-zone: append-onrmed opcode 0xffff from badge=6
+[refmoly for active domains; read requires re-authentication (tn-pd] REJECTED non-canonical frame label=0x1ime-limited session)
+[kashfs-pd] hidden volume: se from badge=6
 [refmon-ipc] malformed frames (0xFFFF & dirty-ping) -> REJECTED (codes=9, 9)
-[policy-pd]L3 apps -> L4 chunks
-[kashfs-pd] log-zone: append-only for  transfer 3->4 (64 B) -> DENIED (NoUserGestuactive domains; read requires re-authentication (time-limre)
+[policy-pd] transfer 3->4 (64 B) -> DENIED (NoUscondary header slot verified at derived offset (plausible deniability active)
+[deadman] erGesture)
 [refmon-ipc] personal->work transfer without UI gesture -> DENIED (code=3)
-[policy-pd] gesture registered 3->4 noncited session)
-[kashfs-pd] hidden volume: secondary he=0x4242
-[policy-pd] transfer 3->4 (64 B) -> ALLOWED
-[refmon-pd] transfeader slot verified at derived offset (plaer staged -> work_mailbox (64 B), bounce scrubbed (nonzero=0)
+[policy-pd] gesture registered 3->4 nonce=0x4242
+[policydeadman switch: armed threshold=30 d-pd] transfer 3->4 (64 B) -> ALLOWED
+[refmon-pd] transfer staged -ays, elapsed=0 days (status: ACTIVE)
+[phys-sec> work_mailbox (64 B), bounce scrubbed (nonzero=0)] triggers configured: unknown_usb=block ac_unplug=ignore lid_close=lock
 [refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
 [entropy] source=RDRAND+RDSEED
-usible deniability active)
-[deadman] deadman switch: armed threshold=30 days, elapsed=0 days (status: ACTIVE)
-[phys-sec] triggers configured: unknown_usb=block ac_unplug=ignore lid_close=lock
+
 [kashfs-pd] TRESOR key-in-debug-registers: UNSUPPORTED (seL4 CPL=3 userland cannot access DR0-DR3 without #GP; volatile in-RAM zeroization + IOMMU active)
 [entropy] source=RDRAND+RDSEED
-[kashfs] calibrate m=32768KiB t=5 1pass=110ms floor=16384KiB/3
-[bench] argon2_ms=550 mem_kib=32768 t=5 p=1
-[bench] unlock_total_ms=562
-[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20+AES-CTR); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
+[kashfs] calibrate m=32768KiB t=4 1pass=142ms floor=16384KiB/3
+[bench] argon2_ms=568 mem_kib=32768 t=4 p=1
+[bench] unlock_total_ms=580
+[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20-Poly1305); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
 [kashfs-pd] encrypted write /personal/vault.bin (24 B) by cell=3
 [kashfs-pd] cell=4 attempt to read zone 0: DENIED (NotPermitted)
 [kashfs-pd] decrypted read /personal/vault.bin (24 B) for cell=3
@@ -388,21 +380,23 @@ usible deniability active)
 [audit-ipc] refmon-pd SHA-256 chain (events=14, head=0x569e855f69256613...)
 [MILESTONE M4] Services reference monitor and verified isolation: SUCCESS
 [manifest] parsed 13 PDs from system/kash.toml (max_pds=16, fault_threshold=5)
-[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 1764):
+[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 1756):
 [pci-probe] 00:00.0 8086:1237 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:01.0 8086:7000 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:01.1 8086:7111 class=01.01 (IDE / ATA PIO Controller) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:02.0 15ad:0405 class=03.00 (VGA Display Controller) BAR0=0x0000c171(sz=16 IO) BAR5=0x00000000(sz=0 MMIO)
-[pci-probe] 00:03.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x88600000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
-[pci-probe] 00:04.0 80ee:cafe class=08.80 (PCI Device) BAR0=0c141(sz=32 IO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:03.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x88e00000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:04.0 80ee:cafe class=08.80 (PCI Device) BAR0=0x0000c141(sz=32 IO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:05.0 8086:2415 class=04.01 (PCI Device) BAR0=0x0000c001(sz=256 IO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:07.0 8086:7113 class=06.80 (Bridge Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
-[pci-probe] 00:0c.0 8086:1e31 class=0c.03 (USB xHCI Host Controller) BAR0=0x88620000(sz=65536 MMIO) BAR5=0x00000000(sz=0 MMIO)
-[xhci-pci] assigned BAR0=0x88620000 readback=0x88620000 cmd=0x100017
-[pci-probe] 00:0d.0 8086:2829 class=01.06 (SATA AHCI Controller) BAR0=0x0000c189(sz=8 IO) BAR5=0x88634000(sz=8192 MMIO)
-[pci] total devices enumerated=9
-[supervisor] discovered net BAR0 paddr=0x88600000
-[elf-spawn] storage-pd ok entry=0x20224b tcb=#1766 caps=15 elf_4k=50 2m=0
-[elf-spawn] installer-pd ok entry=0x202e1b tcb=#1857 caps=5 elf_4k=61 2m=0
+[pci-probe] 00:0c.0 8086:1e31 class=0c.03 (USB xHCI Host Controller) BAR0=0x88e20000(sz=65536 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[xhci-pci] assigned BAR0=0x88e20000 readback=0x88e20000 cmd=0x100017
+[pci-probe] 00:0d.0 8086:2829 class=01.06 (SATA AHCI Controller) BAR0=0x0000c1a1(sz=8 IO) BAR5=0x88e3c000(sz=8192 MMIO)
+[pci-probe] 00:0e.0 80ee:4e56 class=01.08 (NVMe Non-Volatile Memory) BAR0=0x88e30000(sz=32768 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci] total devices enumerated=11
+[supervisor] discovered net BAR0 paddr=0x88e00000
+[elf-spawn] storage-pd ok entry=0x20224b tcb=#1758 caps=15 elf_4k=50 2m=0
+[elf-spawn] installer-pd ok entry=0x202e1b tcb=#1849 caps=5 elf_4k=61 2m=0
 [ahci] HBA detected: version=1.100 ports_impl=0xf active_port=0 dma0=0xae67000 dma1=0xae69000
 [ahci] port 0 detected: SATA SSD/HDD model='VBOX HARDDISK' sectors=327680 (160 MB)
 [storage-pd] started (AHCI SATA mode, MMIO=0x30000000, shared=0x34000000)
@@ -414,50 +408,50 @@ usible deniability active)
 [installer] ATA master (0xA0) detected: hda model='VBOX HARDDISK' sectors=327680 (167772160 B)
 [installer] target disk (ATA 0xB0) not detected -> NOT-RUN
 [MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)
-[mem] free before=444171 KiB after=444171 KiB (installer-pd destroyed and memory reclaimed)
+[mem] free before=441355 KiB after=441355 KiB (installer-pd destroyed and memory reclaimed)
 --- [MILESTONE M6] Isolated Display Compositor & PS/2 Input PDs ---
 [m6-ui] BootInfo GOP framebuffer: phys=0x80000000 1024x768 stride_px=1024 bpp=32 bytes=3145728
-[debug:ui-pd] starting spawn_elf_domain (free=444171 KiB)...
-[debug:ui-pd] elf segments mapped: 1009 pages, free=440075 KiB
-[debug:ui-pd] stack & ipc mapped, free=439935 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=51824 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=55296 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=57344 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=59392 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=61440 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=63488 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=65536 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=67584 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=69632 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=71680 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=73728 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=75776 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=77824 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=79872 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=81920 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=83968 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=86016 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=88064 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=90112 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=92160 KiB
-[debug:ui-pd] heap mapped: 20 2m pages, 0 4k pages, free=398971 KiB
-[debug:ui-pd] fb mapped: 256 4k, 21 2m, free=398967 KiB
-[elf-spawn] ui-pd ok entry=0x1000000 tcb=#1857 caps=290 elf_4k=1298 2m=21
-[m6-ui] spawned ui-pd tcb=#1857 caps=290 (FB 0x80000000 2m=21 4k=1298 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
+[debug:ui-pd] starting spawn_elf_domain (free=441355 KiB)...
+[debug:ui-pd] elf segments mapped: 1010 pages, free=437255 KiB
+[debug:ui-pd] stack & ipc mapped, free=437115 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=51828 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=55296 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=57344 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=59392 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=61440 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=63488 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=65536 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=67584 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=69632 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=71680 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=73728 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=75776 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=77824 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=79872 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=81920 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=83968 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=86016 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=88064 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=90112 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=92160 KiB
+[debug:ui-pd] heap mapped: 20 2m pages, 0 4k pages, free=396151 KiB
+[debug:ui-pd] fb mapped: 256 4k, 21 2m, free=396147 KiB
+[elf-spawn] ui-pd ok entry=0x1000000 tcb=#1849 caps=290 elf_4k=1299 2m=21
+[m6-ui] spawned ui-pd tcb=#1849 caps=290 (FB 0x80000000 2m=21 4k=1299 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
 [ui] desktop 1024x768 == fb 1024x768 (scale=1x)
 [ui] frame_ms=3.6 dirty_px=786432
 [ui-pd] Kash UI compositor online (1024x768, single_buf=false, spans=768, px=786432)
 [ui-pd] dock centers: Terminal=(512,728) Files=(512,728) Settings=(512,728) Browser=(512,728) Notes=(512,728) Calculator=(512,728) Photos=(512,728) ActivityMonitor=(512,728) About=(512,728)
-[rtc] CMOS hardware time synced to ui-pd: unix_secs=1797319006
+[rtc] CMOS hardware time synced to ui-pd: unix_secs=1797585955
 [c2-irq] IRQControl_Get: IRQ 1 (keyboard) -> Ok(()), IRQ 12 (mouse) -> Ok(())
-[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #2232 (acked)
-[elf-spawn] input-pd ok entry=0x1000000 tcb=#2234 caps=7 elf_4k=37 2m=0
-[m6-ui] spawned input-pd tcb=#2234 caps=7 (IOPort 0x60..=0x64 + ep_input Send ONLY)
+[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #2224 (acked)
+[elf-spawn] input-pd ok entry=0x1000000 tcb=#2226 caps=7 elf_4k=37 2m=0
+[m6-ui] spawned input-pd tcb=#2226 caps=7 (IOPort 0x60..=0x64 + ep_input Send ONLY)
 [MILESTONE M6] Unprivileged ui-pd (GOP FB 0x80000000 1024x768) & input-pd (PS/2 0x60..=0x64): SUCCESS
-[elf-spawn] net-pd ok entry=0x20179b tcb=#2278 caps=77 elf_4k=111 2m=0
-[elf-spawn] gateway-pd ok entry=0x213ab3 tcb=#2400 caps=5 elf_4k=152 2m=0
+[elf-spawn] net-pd ok entry=0x20179b tcb=#2270 caps=77 elf_4k=111 2m=0
+[elf-spawn] gateway-pd ok entry=0x213ab3 tcb=#2392 caps=5 elf_4k=152 2m=0
 [net-pd] started (e1000 BAR0 MMIO=0x30000000, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)
-[ui-pd] hardware CMOS RTC clock synced: unix_secs=1797319006
+[ui-pd] hardware CMOS RTC clock synced: unix_secs=1797585955
 [input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)
 [input-pd] PS/2 aux mouse enabled (0xD4/0xF4 ack=0xfa, dev_id=3, wheel=true)
 [gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)
@@ -465,44 +459,44 @@ usible deniability active)
 -----------------------------------------------------------------
   KashOS Milestone M7: Unprivileged gateway-pd -> net-pd IPC
 -----------------------------------------------------------------
-[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0 BAR0=0x88600000 BAR1=0x00000000
+[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0 BAR0=0x88e00000 BAR1=0x00000000
 [entropy] source=RDRAND+RDSEED
-[network] random MAC per boot: 76:09:b3:f0:b8:5f (source=rdrand+rdtsc+jitter)
+[network] random MAC per boot: 66:d4:a7:a4:54:57 (source=rdrand+rdtsc+jitter)
 [network] No peer configured
 [MILESTONE M7] Network and privacy gateway: NOT-RUN (No peer configured)
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=95788 KiB
-[elf-spawn] usb-pd ok entry=0x2083bc tcb=#2449 caps=44 elf_4k=88 2m=1
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=95788 KiB
+[elf-spawn] usb-pd ok entry=0x2083bc tcb=#2441 caps=44 elf_4k=88 2m=1
 
 -----------------------------------------------------------------
   KashOS Phase P1: Unprivileged Drivers & Least-Privilege Audit
 -----------------------------------------------------------------
 [storage-pd] cell-pd(badge=3) raw write lba=0 -> DENIED (policy)
-[spawn] unprivileged-probe ok tcb=#2534 vspace=#2535 fault_ep=#1
+[spawn] unprivileged-probe ok tcb=#2526 vspace=#2527 fault_ep=#1
 [debug] probe fault: fbadge=0xfa01 flbl=3 fip=0x1000005
 [fault] unprivileged-probe inb(0x1F7) -> UserException #GP caught (badge=0xfa01, ip=0x1000005)
 [debug] storage-pd fault: fbadge=0xf101 flbl=3 fip=0x201ce1
-[elf-spawn] storage-pd-v1 ok entry=0x20224b tcb=#2535 caps=14 elf_4k=49 2m=0
+[elf-spawn] storage-pd-v1 ok entry=0x20224b tcb=#2527 caps=14 elf_4k=49 2m=0
 [ahci] HBA detected: version=1.100 ports_impl=0xf active_port=0 dma0=0xe044000 dma1=0xe046000
 [ahci] port 0 detected: SATA SSD/HDD model='VBOX HARDDISK' sectors=327680 (160 MB)
 [storage-pd] restarted (generation=1)
 [supervisor] storage-pd fault caught (label=3, ip=0x201ce1) -> restarted (gen=1) -> block IPC ok
-[bench] storage_pd_restart_us=63500
+[bench] storage_pd_restart_us=85944
 [debug] net-pd fault: fbadge=0xf201 flbl=3 fip=0x2015d7
-[elf-spawn] net-pd-v1 ok entry=0x20179b tcb=#2591 caps=69 elf_4k=103 2m=0
+[elf-spawn] net-pd-v1 ok entry=0x20179b tcb=#2583 caps=69 elf_4k=103 2m=0
 [net-pd] restarted (generation=1)
 [supervisor] net-pd fault caught (label=3, ip=0x2015d7) -> restarted (gen=1) -> frame IPC ok
-[bench] net_pd_restart_us=28593
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1843.>>
+[bench] net_pd_restart_us=46089
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1835.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1925.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1932.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1933.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1940.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1941.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2704.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2705.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2706.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2707.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100b964]: Attempted to invoke a null cap #1764.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100b964]: Attempted to invoke a null cap #2443.>>
-[caps-audit] scanned slots 2708..2708 moved_dev=291 dev_ut=116 leaked_dev=0 leaked_io=0
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2696.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2697.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2698.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2699.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100b964]: Attempted to invoke a null cap #1756.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801f16a400 "rootserver" @100b964]: Attempted to invoke a null cap #2435.>>
+[caps-audit] scanned slots 2700..2700 moved_dev=291 dev_ut=111 leaked_dev=0 leaked_io=0
 [caps] rootserver holds 0 device ioports, 0 device frames after init
 [MILESTONE P1] Unprivileged drivers & rootserver least-privilege: SUCCESS
 [xhci] cap len=0x80 hciver=0x0100 hcsparams1=0x0e000820 (slots=32 ports=14 intrs=8)
@@ -548,35 +542,35 @@ usible deniability active)
 -----------------------------------------------------------------
 [cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB disposable=1024KiB (from system/kash.toml)
 [cellmgr] cpu budget: non-MCS seL4 build (KernelIsMCS=OFF) -> priority scheduling (ui=235 personal=232 work=232 untrusted=226 input=220)
-[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#2721 caps=12 elf_4k=107 2m=0
-[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#2773 caps=12 elf_4k=107 2m=0
-[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#2825 caps=15 elf_4k=107 2m=0
-[cell-pd] online rol[cell-pd] online role=3
-e=4
+[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#2713 caps=12 elf_4k=107 2m=0
+[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#2765 caps=12 elf_4k=107 2m=0
+[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#2817 caps=15 elf_4k=107 2m=0
+[cell-pd] online role=4
+[cell-pd] online role=3
 [cell-pd] online role=6
-[ui] frame_ms=0.0 dirty_px=0
-[bench] frame_ms=0.0
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=100516 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=104448 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=106496 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=108544 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=110592 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=112640 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=114688 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=116736 KiB
+[ui] frame_ms=0.9 dirty_px=0
+[bench] frame_ms=0.9
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=100516 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=104448 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=106496 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=108544 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=110592 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=112640 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=114688 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=116736 KiB
 [cellmgr] concurrent heartbeats during flood: work_ok=true personal_ok=true
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=118784 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=120832 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=122880 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=124928 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=126976 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=129024 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x5df sz=131072 KiB wm=0 KiB
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x5df sz=131072 KiB wm=2048 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=118784 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=120832 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=122880 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=124928 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=126976 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=129024 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x5db sz=131072 KiB wm=0 KiB
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x5db sz=131072 KiB wm=2048 KiB
 [cell untrusted] alloc loop: denied at 32768 KiB (err=10 seL4_NotEnoughMemory from allocator)
-[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#2894 caps=3 elf_4k=107 2m=0
+[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#2886 caps=3 elf_4k=107 2m=0
 [kashfs-pd] disposable RAM zone encrypted write (/disp.bin, 32 B)
 [cell-pd] online role=7
 [kashfs-pd] disposable zone key zeroized (0 nonzero of 32, probe_nz=0); raw scan: 0 plaintext hits
@@ -726,7 +720,7 @@ coreutils: getpid returned cell pid
 [linux-abi:syscall] nr=1 arg0=0x1 ret=1
 [linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
 [linux-abi:syscall] nr=1 arg0=0x1 ret=1
-[linux-abi:stdout] busybox-l2-l3: PASS brk=256 ts=1765058488 rand=59998 wc=2 6 34
+[linux-abi:stdout] busybox-l2-l3: PASS brk=256 ts=1765001087 rand=51849 wc=2 6 34
 [linux-abi] app_id=5 exit_code=0 traces=5
 [linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=15
 [linux-abi:syscall] nr=1 arg0=0x1 ret=15
@@ -797,116 +791,116 @@ coreutils: getpid returned cell pid
 [linux-abi] busybox.elf (L1-L3 multicall): selftest=0 echo=0 uname=0 id=0 cat=0 false=1
 [alloc-harden] pd_rt zero_on_free=1 delayed_reuse=1 overflow_trap=1 double_free_trap=1 uaf_trap=1 live_allocs=0
 [alloc-harden] rootserver verified cell-pd hardened allocator lbl=0 ok=0 traps=3 live_allocs=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[mem] free before=360383 KiB after=360383 KiB delta=0 KiB
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[mem] free before=357563 KiB after=357563 KiB delta=0 KiB
 [leak-test] 50 start/kill cycles completed, free memory delta=0 KiB (threshold <=64 KiB) PASS
 -----------------------------------------------------------------
   KashOS Fault Containment: Kill 10 Cells + 3 System PDs Verification
 -----------------------------------------------------------------
-[elf-spawn] cell-1-work ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-1-work' (tcb=#2895, id=1) free_before=360383 KiB
-[supervisor] cell 'cell-1-work' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-2-personal ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-2-personal' (tcb=#2895, id=2) free_before=360383 KiB
-[supervisor] cell 'cell-2-personal' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-3-untrusted ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-3-untrusted' (tcb=#2895, id=3) free_before=360383 KiB
-[supervisor] cell 'cell-3-untrusted' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-4-crypto ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-4-crypto' (tcb=#2895, id=4) free_before=360383 KiB
-[supervisor] cell 'cell-4-crypto' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-5-media ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-5-media' (tcb=#2895, id=5) free_before=360383 KiB
-[supervisor] cell 'cell-5-media' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-6-browser ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-6-browser' (tcb=#2895, id=6) free_before=360383 KiB
-[supervisor] cell 'cell-6-browser' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-7-network ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-7-network' (tcb=#2895, id=7) free_before=360383 KiB
-[supervisor] cell 'cell-7-network' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-8-storage ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-8-storage' (tcb=#2895, id=8) free_before=360383 KiB
-[supervisor] cell 'cell-8-storage' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-9-compiler ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-9-compiler' (tcb=#2895, id=9) free_before=360383 KiB
-[supervisor] cell 'cell-9-compiler' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-10-editor ok entry=0x1000000 tcb=#2895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-10-editor' (tcb=#2895, id=10) free_before=360383 KiB
-[supervisor] cell 'cell-10-editor' reaped: free_after=360383 KiB delta=0 KiB; peers personal/work/ui operational
-[supervisor] fault injected to system PD 'net-pd': free_before=360383 KiB, isolating fault
-[supervisor] system PD 'net-pd' isolated & state preserved: free_after=360383 KiB delta=0 KiB; peer heartbeats verified
-[supervisor] fault injected to system PD 'usb-pd': free_before=360383 KiB, isolating fault
-[supervisor] system PD 'usb-pd' isolated & state preserved: free_after=360383 KiB delta=0 KiB; peer heartbeats verified
-[supervisor] fault injected to system PD 'ui-pd': free_before=360383 KiB, isolating fault
-[supervisor] system PD 'ui-pd' isolated & state preserved: free_after=360383 KiB delta=0 KiB; peer heartbeats verified
+[elf-spawn] cell-1-work ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-1-work' (tcb=#2887, id=1) free_before=357563 KiB
+[supervisor] cell 'cell-1-work' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-2-personal ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-2-personal' (tcb=#2887, id=2) free_before=357563 KiB
+[supervisor] cell 'cell-2-personal' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-3-untrusted ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-3-untrusted' (tcb=#2887, id=3) free_before=357563 KiB
+[supervisor] cell 'cell-3-untrusted' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-4-crypto ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-4-crypto' (tcb=#2887, id=4) free_before=357563 KiB
+[supervisor] cell 'cell-4-crypto' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-5-media ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-5-media' (tcb=#2887, id=5) free_before=357563 KiB
+[supervisor] cell 'cell-5-media' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-6-browser ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-6-browser' (tcb=#2887, id=6) free_before=357563 KiB
+[supervisor] cell 'cell-6-browser' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-7-network ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-7-network' (tcb=#2887, id=7) free_before=357563 KiB
+[supervisor] cell 'cell-7-network' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-8-storage ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-8-storage' (tcb=#2887, id=8) free_before=357563 KiB
+[supervisor] cell 'cell-8-storage' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-9-compiler ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-9-compiler' (tcb=#2887, id=9) free_before=357563 KiB
+[supervisor] cell 'cell-9-compiler' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-10-editor ok entry=0x1000000 tcb=#2887 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-10-editor' (tcb=#2887, id=10) free_before=357563 KiB
+[supervisor] cell 'cell-10-editor' reaped: free_after=357563 KiB delta=0 KiB; peers personal/work/ui operational
+[supervisor] fault injected to system PD 'net-pd': free_before=357563 KiB, isolating fault
+[supervisor] system PD 'net-pd' isolated & state preserved: free_after=357563 KiB delta=0 KiB; peer heartbeats verified
+[supervisor] fault injected to system PD 'usb-pd': free_before=357563 KiB, isolating fault
+[supervisor] system PD 'usb-pd' isolated & state preserved: free_after=357563 KiB delta=0 KiB; peer heartbeats verified
+[supervisor] fault injected to system PD 'ui-pd': free_before=357563 KiB, isolating fault
+[supervisor] system PD 'ui-pd' isolated & state preserved: free_after=357563 KiB delta=0 KiB; peer heartbeats verified
 [fault-containment] 10 cells + 3 system PDs kill verification: PASS
 
 -----------------------------------------------------------------
   KashOS Phase P4: Real kash-ui-core Desktop & Display-List Apps
 -----------------------------------------------------------------
-[elf-spawn] terminal-app ok entry=0x1000000 tcb=#2898 caps=4 elf_4k=107 2m=0
-[elf-spawn] files-app ok entry=0x1000000 tcb=#3014 caps=4 elf_4k=107 2m=0
-[elf-spawn] settings-app ok entry=0x1000000 tcb=#3130 caps=4 elf_4k=107 2m=0
+[elf-spawn] terminal-app ok entry=0x1000000 tcb=#2890 caps=4 elf_4k=107 2m=0
+[elf-spawn] files-app ok entry=0x1000000 tcb=#3006 caps=4 elf_4k=107 2m=0
+[elf-spawn] settings-app ok entry=0x1000000 tcb=#3122 caps=4 elf_4k=107 2m=0
 [cell-pd] online role=12
 [cell-pd] online role=11
 [cell-pd] online role=10
-[p4-apps] terminal-app(tcb=#2898 caps=4) files-app(tcb=#3014 caps=4) settings-app(tcb=#3130 caps=4): 0 FB caps, display-list IPC ok=true/true/true
+[p4-apps] terminal-app(tcb=#2890 caps=4) files-app(tcb=#3006 caps=4) settings-app(tcb=#3122 caps=4): 0 FB caps, display-list IPC ok=true/true/true
 [MILESTONE P4] kash-ui-core desktop, PS/2 mouse & app display-list IPC: READY
 
 -----------------------------------------------------------------
   KashOS Milestone M9: Real Driver Domain Fault Recovery
 -----------------------------------------------------------------
 [dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists
-[supervisor] domains spawned: storage-peer(tcb=#2895) netvm-driver(tcb=#2903)
+[supervisor] domains spawned: storage-peer(tcb=#2887) netvm-driver(tcb=#2895)
 [peer] storage-peer heartbeat #1
 [supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing
 [peer] storage-peer heartbeat #2 (during recovery)
@@ -922,19 +916,19 @@ coreutils: getpid returned cell pid
 [m10] cr_bits wp=true nx_efer=true smep=false(cpuid=false) smap=false(cpuid=false) umip=false(cpuid=false) pcid=false(cpuid=true) fsgsbase=false(cpuid=true) cet=false
 [m10] acpi_mapped=true tables=4 dmar=false ivrs=false tpm2=false tcpa=false iommu_enforcing=false elf_wx_violations=0
 [m10] IOMMU DMAR/IVRS absent in ACPI, enforcing=no
-[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#2924 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#2916 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=91
 [m10] probe_nx ok=true lbl=5 ip=0x1ffacc0 addr=0x1ffacc0 prefetch=1
-[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#2924 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#2916 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=92
 [m10] probe_guard ok=true lbl=5 ip=0x1001169 addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
-[elf-spawn] m10-probe-heap-guard ok entry=0x1000000 tcb=#2924 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-heap-guard ok entry=0x1000000 tcb=#2916 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=95
 [m10] probe_heap_guard ok=true lbl=5 ip=0x1001169 addr=0x3ffff800 expect_page=0x3ffff000 prefetch=0
-[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#2924 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#2916 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=93
 [m10] probe_wx ok=true lbl=5 ip=0x100024e addr=0x1000000 prefetch=0
-[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#2924 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#2916 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=94
 [entropy] source=RDRAND+RDSEED
 [m10] probe_canary ok=true lbl=3 ip=0x100357d vec=0x1ffa140
@@ -945,7 +939,7 @@ coreutils: getpid returned cell pid
   KashOS Milestone M12: Usable Applications (Terminal, Files, Settings, Browser, Updater)
 -----------------------------------------------------------------
 [ui-pd] updated live HwStatus from rootserver (mask=0x7803 cpuid=0x601)
-[elf-spawn] m12-files ok entry=0x1000000 tcb=#2896 caps=7 elf_4k=107 2m=0
+[elf-spawn] m12-files ok entry=0x1000000 tcb=#2888 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=11
 [kashfs-pd] encrypted write /personal/m12_proof.txt (31 B) by cell=11
 [files-app badge=11] create /personal/m12_proof.txt (31 B) -> ok=true
@@ -956,27 +950,27 @@ coreutils: getpid returned cell pid
 [kashfs-pd] deleted file /personal/test_temp.txt by cell=11
 [files-app badge=11] delete /personal/test_temp.txt -> ok=true
 [m12-files] KashFS zone verified: create=true list_entries=2 read_match=true delete=true -> ok=true
-[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#2896 caps=7 elf_4k=107 2m=0
+[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#2888 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=10
 [terminal-app badge=10] caps: Slot 1=EP_REFMON Slot 2=EP_COORD Slot 3=SLOT_CELL_GW Slot 4=SLOT_CELL_ALLOC Slot 5=SLOT_CELL_UI (total=5 slots enumerated from CNode)
-[terminal-app badge=10] mem: Untyped RAM Total=488576 KiB, Used=128193 KiB, Free=360383 KiB, Strict=true
+[terminal-app badge=10] mem: Untyped RAM Total=485760 KiB, Used=128197 KiB, Free=357563 KiB, Strict=true
 [terminal-app badge=10] ps: active domains=12 (rootserver, storage-pd, net-pd, gateway-pd, ui-pd, input-pd, kashfs-pd, refmon-pd, policy-pd, terminal-app, files-app, settings-app)
 [terminal-app badge=10] net: [UNAVAILABLE: gateway capability revoked by kill switch]
 [kashfs-pd] PANIC LOCK: zones locked via IPC from cell=10
 [terminal-app badge=10] lock: panic lock signal delivered -> kashfs zeroized
 [terminal-app badge=10] shutdown: system poweroff requested
-[m12-terminal] commands verified: caps=5 mem=488576KiB ps=12 net=0 lock=true shutdown=1 -> ok=true
-[elf-spawn] m12-browser ok entry=0x1000000 tcb=#2896 caps=7 elf_4k=107 2m=0
+[m12-terminal] commands verified: caps=5 mem=485760KiB ps=12 net=0 lock=true shutdown=1 -> ok=true
+[elf-spawn] m12-browser ok entry=0x1000000 tcb=#2888 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=13
 [browser badge=13] fetched 0 bytes over WireGuard tunnel -> parsed structured HTML (no JS, ascii=false)
 [m12-browser] Step 1 HTML/CSS viewer: NOT-RUN (fetch=0B, host test peer 10.0.2.2 absent)
 [m12-browser] Step 2 Linux guest browser cell: BLOCKED (No VMX/EPT on current host CPU target, seL4 x86_64 libvmm requires hardware nested VT-x)
-[elf-spawn] m12-settings ok entry=0x1000000 tcb=#2896 caps=7 elf_4k=107 2m=0
+[elf-spawn] m12-settings ok entry=0x1000000 tcb=#2888 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=12
 [settings-app badge=12] hardware query: Camera="No device" Mic="No device" Brightness="No hardware backlight control (GOP frame)" Network="Hardware Enforced CNode slot 3"
 [settings-app badge=12] network kill switch asserted -> gateway cap revoked
 [m12-settings] hardware query: camera=UNSUPPORTED(no device) mic=UNSUPPORTED(no device) brightness=UNSUPPORTED(no backlight ctrl) net_revoke=true -> ok=true
-[elf-spawn] m12-updater ok entry=0x1000000 tcb=#2896 caps=7 elf_4k=107 2m=0
+[elf-spawn] m12-updater ok entry=0x1000000 tcb=#2888 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=14
 [updater-pd] A/B signed update test: good_ok=true tamper_rejected=true rollback_rejected=true fallback_ok=true (active_slot=SlotB v=2)
 [updater-ab] multi-image signed A/B verified: kernel=1 rootserver=1 pd=1 swap_reject=1 rollback_reject=1 tamper_reject=1 fallback_ok=1
@@ -987,7 +981,7 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
   KashOS Phase P7 (M11): Anti-Forensics, Scrub & Stateless OPSEC
 -----------------------------------------------------------------
-[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#2896 caps=3 elf_4k=107 2m=0
+[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#2888 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=80
 [opsec] scrub 2 MiB in 1 ms (2000 MB/s tsc) readback 0 nonzero
 [wipe] scrubbed 2 MB in 1 ms (2000 MB/s), cold-boot window closed
@@ -1003,7 +997,7 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
   KashOS Phase P9: Real PC Hardware Support & Tiered Degradation
 -----------------------------------------------------------------
-[pci] inventory: total_devices=9 ide=false ahci=true nvme=false virtio_blk=false e1000=true rtl8139=false virtio_net=false wifi=false usb(uhci=false,ehci=false,xhci=true)
+[pci] inventory: total_devices=11 ide=true ahci=true nvme=true virtio_blk=false e1000=true rtl8139=false virtio_net=false wifi=false usb(uhci=false,ehci=false,xhci=true)
 [acpi-scan] RSDP rev=0 RSDT=0x1e97d000 XSDT=0x0 tables_scanned=4
 [acpi-scan] MADT(APIC)=true FADT(FACP)=true DMAR=false IVRS=false HPET=false TPM2=false MCFG=false
 [smbios] SMBIOS tables unmapped and isolated from userland cells (0 caps granted)
@@ -1032,13 +1026,13 @@ coreutils: getpid returned cell pid
 [p10] Hardware DMA Remapping: absent (software-bounded DMA buffers enforced)
 [p10] COM1 UART serial driver: active (0x3F8..0x3FF) for release telemetry
 [MILESTONE P10] Kernel variants, release serial driver, and IOMMU DMA isolation: SUCCESS
-[mem] profile=standard total=488576 KiB used=128192 KiB free=360383 KiB
-[mem:breakdown] kernel_objects=5352 KiB pd_images=5932 KiB pd_heaps=116736 KiB shared_frames=172 KiB fb=0 KiB dma=0 KiB page_cache=0 KiB free=360383 KiB
+[mem] profile=standard total=485760 KiB used=128196 KiB free=357563 KiB
+[mem:breakdown] kernel_objects=5352 KiB pd_images=5936 KiB pd_heaps=116736 KiB shared_frames=172 KiB fb=0 KiB dma=0 KiB page_cache=0 KiB free=357563 KiB
 [mem:ro_share] shared_ro_pages=6 saved_kib=24
 
 [meter] ==================== seL4 Syscall & Invocation Meter ====================
 [meter] SYSCALL                 COUNT   STATUS/REASON
-[meter] Call                    91077   ACTIVE
+[meter] Call                    91373   ACTIVE
 [meter] Send                        7   ACTIVE
 [meter] NBSend                      0   UNUSED (synchronous IPC used)
 [meter] Recv                      164   ACTIVE
@@ -1052,7 +1046,7 @@ coreutils: getpid returned cell pid
 [meter] Yield                       0   ACTIVE
 [meter] DebugPutChar                0   UNUSED (COM1 UART IOPort driver used in userspace)
 [meter] INVOCATION              COUNT   STATUS/REASON
-[meter] Untyped_Retype          11963   ACTIVE
+[meter] Untyped_Retype          11964   ACTIVE
 [meter] CNode_Copy                  0   ACTIVE
 [meter] CNode_Mint                  0   ACTIVE
 [meter] CNode_Move                  0   UNUSED (mint preferred for capability delegation)
@@ -1080,14 +1074,14 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
 [kapp-sign] valid_signed=true tampered_rejected=true bad_sig_rejected=true
 [kapp-sup] Developer Mode unsigned .kapp policy: OFF
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x5df sz=131072 KiB wm=4096 KiB
-[elf-spawn] terminal-app ok entry=0x2032b9 tcb=#2898 caps=6 elf_4k=107 2m=1
-[kapp-sup] launched terminal-app badge=10 pid=100 slot=0 tcb=#2898 surf_pa=0x10800000 dev_mode=false
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x5df sz=131072 KiB wm=12288 KiB
-[elf-spawn] calculator-app ok entry=0x202238 tcb=#3043 caps=4 elf_4k=104 2m=1
-[kapp-sup] launched calculator-app badge=16 pid=101 slot=1 tcb=#3043 surf_pa=0x10c00000 dev_mode=false
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x5db sz=131072 KiB wm=4096 KiB
+[elf-spawn] terminal-app ok entry=0x2032c9 tcb=#2890 caps=6 elf_4k=107 2m=1
+[kapp-sup] launched terminal-app badge=10 pid=100 slot=0 tcb=#2890 surf_pa=0x10800000 dev_mode=false
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x5db sz=131072 KiB wm=12288 KiB
+[elf-spawn] calculator-app ok entry=0x202238 tcb=#3035 caps=4 elf_4k=104 2m=1
+[kapp-sup] launched calculator-app badge=16 pid=101 slot=1 tcb=#3035 surf_pa=0x10c00000 dev_mode=false
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
@@ -1130,7 +1124,7 @@ coreutils: getpid returned cell pid
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":false,"active_apps":2,"forbidden_edges":0,"verdict":"PASS","nodes":[{"name":"terminal-app","badge":10,"tcb":2898,"surf_pa":"0x10800000"},{"name":"calculator-app","badge":16,"tcb":3043,"surf_pa":"0x10c00000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true}]}
+[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":false,"active_apps":2,"forbidden_edges":0,"verdict":"PASS","nodes":[{"name":"terminal-app","badge":10,"tcb":2890,"surf_pa":"0x10800000"},{"name":"calculator-app","badge":16,"tcb":3035,"surf_pa":"0x10c00000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true}]}
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
@@ -1172,13 +1166,13 @@ coreutils: getpid returned cell pid
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":true,"active_apps":2,"forbidden_edges":1,"verdict":"FAIL","nodes":[{"name":"terminal-app","badge":10,"tcb":2898,"surf_pa":"0x10800000"},{"name":"calculator-app","badge":16,"tcb":3043,"surf_pa":"0x10c00000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":9,"to":"FORBIDDEN_CAP","allowed":false},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true}]}
+[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":true,"active_apps":2,"forbidden_edges":1,"verdict":"FAIL","nodes":[{"name":"terminal-app","badge":10,"tcb":2890,"surf_pa":"0x10800000"},{"name":"calculator-app","badge":16,"tcb":3035,"surf_pa":"0x10c00000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":9,"to":"FORBIDDEN_CAP","allowed":false},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true}]}
 [capgraph] clean_pass=true clean_forb=0 pos_ctrl_caught=true pos_forb=1
-[alloc_2m] ut[0]: cap=0x5de sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x5df sz=131072 KiB wm=16384 KiB
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3192 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=102 slot=2 tcb=#3192 surf_pa=0x11000000 dev_mode=false
-[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 7 us)
+[alloc_2m] ut[0]: cap=0x5da sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x5db sz=131072 KiB wm=16384 KiB
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3184 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=102 slot=2 tcb=#3184 surf_pa=0x11000000 dev_mode=false
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 3 us)
 [kashfs-pd] crypto-erase: device wipe skipped (unmounted/no device)
 [bench] panic_wipe_ms=0.0
 [ui-pd] volatile RAM caches & clipboard zeroized (nz=0)
@@ -1190,36 +1184,35 @@ coreutils: getpid returned cell pid
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @20165c]: Attempted to invoke a null cap #3.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @202784]: Attempted to invoke a null cap #3.>>
 [ui-pd] app_surface_dirty DROPPED (no bound slot) badge=16
-[terminal-app] _start badge=10 te<<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #3.>>
+[terminal-app] _start badge=<<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #3.>>
 [kapp-sup] granted net:host cap badge=99 ok=true
 [kapp-sup] revoked net:host cap badge=99 (seL4_CNode_Revoke+Delete)
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @20165c]: Attempted to invoke a null cap #3.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @202784]: Attempted to invoke a null cap #3.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #3.>>
-[kashfs-pd] cell=99 attempt to write zone 100: DENIED (NotPermitted)
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @201714]: Attempted to invoke a null cap #80.>>
-l=1
+10 tel=1
 [ui-pd] app_surface_dirty DROPPED (no bound slot) badge=10
-[terminal-app] initial flush done seq=1
+[terminal-a[kashfs-pd] cell=99 attempt to write zone 100: DENIED (NotPermitted)
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @201714]: Attempted to invoke a null cap #80.>>
 [hostile] ping=Ok((20299, 0)) send_other=true read_zone=true net_grant_revoke=(true,true,true) write_sys=true fork_bomb=true
 [hostile] map_device_mmio: caught real seL4 fault lbl=5 ip=0x2015f9 addr=0x80000000
 [kapp-sup] closed hostile-app badge=99 pid=102 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3192 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=103 slot=2 tcb=#3192 surf_pa=0x11000000 dev_mode=false
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3184 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=103 slot=2 tcb=#3184 surf_pa=0x11000000 dev_mode=false
 [hostile] read_other_pixels: caught real seL4 fault lbl=5 ip=0x2015c8 addr=0x3a000000
 [kapp-sup] closed hostile-app badge=99 pid=103 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3192 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=104 slot=2 tcb=#3192 surf_pa=0x11000000 dev_mode=false
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3184 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=104 slot=2 tcb=#3184 surf_pa=0x11000000 dev_mode=false
 [hostile] read_other_keys: caught real seL4 fault lbl=5 ip=0x2015c8 addr=0x35020000
 [kapp-sup] closed hostile-app badge=99 pid=104 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3192 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=105 slot=2 tcb=#3192 surf_pa=0x11000000 dev_mode=false
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3184 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=105 slot=2 tcb=#3184 surf_pa=0x11000000 dev_mode=false
 [hostile] memory_bomb_past_4m_ut: caught real seL4 fault lbl=5 ip=0x201856 addr=0x38400000
 [kapp-sup] closed hostile-app badge=99 pid=105 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3192 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=106 slot=2 tcb=#3192 surf_pa=0x11000000 dev_mode=false
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3184 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=106 slot=2 tcb=#3184 surf_pa=0x11000000 dev_mode=false
 [kapp-sup] closed hostile-app badge=99 pid=106 mem_wiped=4194304 nonzero=0
 [kapp-sup] closed terminal-app badge=10 pid=100 mem_wiped=4194304 nonzero=0
 [kapp-sup] closed calculator-app badge=16 pid=101 mem_wiped=4194304 nonzero=0
-[HOSTILE_SUITE] pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=0.0ms ui_p95=0.0ms wipe_nz=0
+[HOSTILE_SUITE] pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=0.7ms ui_p95=2.0ms wipe_nz=0
 [ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.

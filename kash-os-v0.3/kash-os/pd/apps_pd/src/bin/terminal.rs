@@ -6,7 +6,7 @@ extern crate alloc;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use apps_pd::{init_heap, kfs_list_own_zone, telemetry_if_mapped, AppSurface, EP_UI};
+use apps_pd::{init_heap, kfs_list_own_zone, refmon_check_perm, telemetry_if_mapped, AppSurface, EP_UI};
 use kash_app_abi::{INPUT_KIND_KEY, INPUT_KIND_PASTE};
 use pd_rt::proto::*;
 use pd_rt::syscall::{message_info_new, sel4_send};
@@ -78,14 +78,36 @@ pub extern "C" fn _start(badge: usize, _w: usize, _h: usize, has_tel: usize) -> 
                         "clear" => {
                             lines.clear();
                         }
-                        "id" => lines.push((0x30D158, format!("uid=1000(akash) gid=1000(akash) groups=wheel,users badge={}", badge))),
-                        "whoami" => lines.push((0x30D158, String::from("akash"))),
+                        "id" => {
+                            // SAFETY: `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `policy-pd`.
+                            let (_b, inf, r0, _, _, _) = unsafe {
+                                pd_rt::syscall::sel4_call(
+                                    apps_pd::EP_REFMON,
+                                    message_info_new(OP_POLICY_SUDO_CHECK as usize, 0, 0, 1),
+                                    0,
+                                    0,
+                                    0,
+                                    0,
+                                )
+                            };
+                            let sudo_ok = pd_rt::syscall::message_info_label(inf) == RES_OK as usize && r0 == 1;
+                            lines.push((0x30D158, format!("badge={} sudo_active={} policy=refmon", badge, sudo_ok)));
+                        }
+                        "whoami" => {
+                            let st_perm = refmon_check_perm(badge, PERM_ID_STORAGE).unwrap_or(PERM_STATE_DENY);
+                            lines.push((0x30D158, format!("session_badge={} storage_perm={}", badge, st_perm)));
+                        }
                         "uname" => lines.push((0x30D158, String::from("KashOS 0.3 seL4-17.0.0 x86_64"))),
                         "echo" => {
                             let msg = if c.len() > 5 { &c[5..] } else { "" };
                             lines.push((0xE2E8F0, String::from(msg)));
                         }
-                        "caps" => lines.push((0x38BDF8, format!("badge={} EP_UI EP_REFMON EP_KASHFS=personal EP_GW=0", badge))),
+                        "caps" => {
+                            let st_p = refmon_check_perm(badge, PERM_ID_STORAGE).unwrap_or(PERM_STATE_DENY);
+                            let nw_p = refmon_check_perm(badge, PERM_ID_NETWORK).unwrap_or(PERM_STATE_DENY);
+                            let gw = telemetry_if_mapped(has_tel != 0).map(|t| t.gw_connected).unwrap_or(0);
+                            lines.push((0x38BDF8, format!("badge={} EP_UI EP_REFMON storage_perm={} net_perm={} gw={}", badge, st_p, nw_p, gw)));
+                        }
                         "ls" => match kfs_list_own_zone() {
                             Ok(cnt) => lines.push((0x30D158, format!("/personal: {} entries", cnt))),
                             Err(e) => lines.push((0xFF453A, format!("kashfs list err={}", e))),

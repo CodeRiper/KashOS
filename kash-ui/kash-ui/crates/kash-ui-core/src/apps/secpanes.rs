@@ -522,7 +522,14 @@ impl Settings {
 
         let st = self.rv_begin(f, 2);
         cx.heading(f, "Connected USB & Input Devices");
-        let mut g = cx.group_begin(f, 4, 52.0);
+        let hw_probe = cx.sys.backend.with(|b| b.hardware()).ok();
+        let net_up = cx.sys.backend.with(|b| b.net()).map(|n| n.link_up).unwrap_or(false);
+        let usb_status_sub = if hw_probe.is_some() {
+            "Default-deny non-HID (class 0x08); requires airlock approval"
+        } else {
+            "Backend hardware telemetry unavailable"
+        };
+        let mut g = cx.group_begin(f, 5, 52.0);
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "PS/2 Keyboard & Mouse", 13.0, Weight::Regular, cx.th.label());
@@ -531,9 +538,18 @@ impl Settings {
         }
         {
             let r = cx.group_row(&mut g);
-            cx.text(r.x + 14.0, r.cy() - 2.0, "USB Mass Storage", 13.0, Weight::Regular, cx.th.label());
-            cx.text(r.x + 14.0, r.cy() + 12.0, "QEMU USB Flash — Non-HID class 0x08", 11.0, Weight::Regular, cx.th.label2());
-            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Prompt Required", 12.0, Weight::Medium, Color::hex(0xFF9F0A), Align::Right);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "USB Mass Storage (Airlock)", 13.0, Weight::Regular, cx.th.label());
+            cx.text(r.x + 14.0, r.cy() + 12.0, usb_status_sub, 11.0, Weight::Regular, cx.th.label2());
+            let lbl = if cx.sys.pending_usb_hub_approve.is_some() { "Pending" } else { "Default-deny" };
+            let col = if cx.sys.pending_usb_hub_approve.is_some() { 0xFF9F0A } else { 0x30D158 };
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), lbl, 12.0, Weight::Medium, Color::hex(col), Align::Right);
+        }
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Hardware gate · Network", 13.0, Weight::Regular, cx.th.label());
+            let st_txt = if !cx.sys.kill_switch && net_up { "Active (link up)" } else if cx.sys.kill_switch { "Off (kill-switch)" } else { "Off (capability revoked)" };
+            cx.text(r.x + 14.0, r.cy() + 12.0, "RefMon revokes gateway/NIC capability when disabled", 11.0, Weight::Regular, cx.th.label2());
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), st_txt, 12.0, Weight::Medium, if net_up && !cx.sys.kill_switch { Color::hex(0x30D158) } else { cx.th.label2() }, Align::Right);
         }
         let mut badusb = true;
         tog(cx, &mut g, "h_badusb", "BadUSB guard", "Strict descriptor validation and interface splitting active", &mut badusb);
@@ -543,8 +559,9 @@ impl Settings {
             cx.text(r.x + 14.0, r.cy() + 12.0, "Typing rate limit: 20 chars/sec, burst suppression active", 11.0, Weight::Regular, cx.th.label2());
             cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Active", 12.0, Weight::Medium, Color::hex(0x30D158), Align::Right);
         }
-        if cx.button("pair_usb", Rect::new(f.x + f.w - 160.0, f.y - 8.0, 160.0, 28.0), "Pair new device", false) {
-            cx.cmds.push(Cmd::Toast(String::from("Awaiting USB gesture pairing...")));
+        if cx.button("pair_usb", Rect::new(f.x + f.w - 160.0, f.y - 8.0, 160.0, 28.0), "Approve USB Scratch", false) {
+            cx.sys.pending_usb_hub_approve = Some(0);
+            cx.cmds.push(Cmd::Toast(String::from("USB airlock scratch approval queued for RefMon")));
         }
         f.y += 38.0;
         self.rv_end(cx, f, st);
@@ -645,7 +662,10 @@ impl Settings {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Randomized hardware address", 13.0, Weight::Regular, cx.th.label());
             cx.text(r.x + 14.0, r.cy() + 12.0, &mac_sub, 11.0, Weight::Regular, cx.th.label2());
-            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), mac_badge, 12.0, Weight::Medium, cx.th.accent(), Align::Right);
+            if cx.button("net_rot_mac", Rect::new(r.right() - 14.0 - 110.0, r.cy() - 13.0, 110.0, 26.0), "Rotate MAC", false) {
+                cx.cmds.push(Cmd::Toast(String::from("Per-connection MAC rotation requested (net-pd)")));
+            }
+            cx.text_in(Rect::new(r.x, r.y, r.w - 136.0, r.h), mac_badge, 12.0, Weight::Medium, cx.th.accent(), Align::Right);
         }
         {
             let r = cx.group_row(&mut g);

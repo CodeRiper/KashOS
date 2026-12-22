@@ -1,10 +1,10 @@
 Test: Settings - Logs & Redacted Audit Pane ('2')
 Platform: VirtualBox 7.2.22r175245
-Status: REAL-PROVEN
+Status: FAIL
 Before Behaviour: Physical security pane active
 After Behaviour:  Audit logs pane activated: kernel invocations, domain switches, and capability events
-Serial Byte Offset Range: 48506..48591 (85 bytes)
-Screenshot Hash Before: 455222ea9624332622131670a12fc580f87be1b9b33811fc4b44a3f29895771e
-Screenshot Hash After:  1cc2e4807cc2372bda807fdf47300b100cba0a63dc040bb616c983e142260638
-Screenshot Visual Change: True
-Proof Line in Segment: [ui-pd] key sc=0x83
+Serial Byte Offset Range: 103382..103382 (0 bytes)
+Screenshot Hash Before: c79012db7661803a5784cdf9c42599713b5b159db073f2fcfeae3b5a9decbcbe
+Screenshot Hash After:  c79012db7661803a5784cdf9c42599713b5b159db073f2fcfeae3b5a9decbcbe
+Screenshot Visual Change: False
+Note: Evaluated across segment 103382..103382

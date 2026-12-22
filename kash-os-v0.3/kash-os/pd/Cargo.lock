@@ -25,11 +25,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "app_host"
+version = "0.1.0"
+dependencies = [
+ "kash-abi",
+ "kash-app-abi",
+ "kash-ui-core",
+ "pd_rt",
+]
+
+[[package]]
 name = "apps_pd"
 version = "0.1.0"
 dependencies = [
  "kash-abi",
  "kash-app-abi",
+ "kashfs",
  "pd_rt",
 ]
 

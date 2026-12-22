@@ -3,17 +3,19 @@
 Generated and verified by `tools/audit_unsafe.py` and enforced by `tools/no_fake_check.py` (`UNSAFE-DOC-AUDIT`).
 Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd/` requires BOTH a local `// SAFETY:` (or `/// # Safety`) comment in source AND an exact `file:line` entry below.
 
-- **Total audited entries:** 1080 (`827` blocks, `251` unsafe fns, `2` unsafe impls)
-- **Files with `unsafe`:** 49
+- **Total audited entries:** 1122 (`865` blocks, `255` unsafe fns, `2` unsafe impls)
+- **Files with `unsafe`:** 52
 - **Undocumented `unsafe` entries:** 0
 
 ## Per-File Summary
 
 | File | Blocks | Unsafe Fns | Unsafe Impls | Total |
 |---|---:|---:|---:|---:|
+| `kash-os-v0.3/kash-os/pd/app_host/src/ipc_backend.rs` | 4 | 0 | 0 | 4 |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs` | 6 | 0 | 0 | 6 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs` | 22 | 0 | 0 | 22 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs` | 7 | 0 | 0 | 7 |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs` | 3 | 0 | 0 | 3 |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs` | 4 | 0 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs` | 22 | 0 | 0 | 22 |
 | `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs` | 32 | 0 | 0 | 32 |
 | `kash-os-v0.3/kash-os/pd/cellmgr/src/main.rs` | 3 | 0 | 0 | 3 |
@@ -30,13 +32,14 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs` | 23 | 20 | 0 | 43 |
 | `kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs` | 7 | 0 | 0 | 7 |
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs` | 12 | 0 | 0 | 12 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 49 | 11 | 0 | 60 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 55 | 11 | 0 | 66 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs` | 12 | 3 | 0 | 15 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/bootinfo.rs` | 3 | 1 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs` | 42 | 3 | 0 | 45 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/console.rs` | 3 | 0 | 0 | 3 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/driverbox.rs` | 0 | 2 | 0 | 2 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs` | 4 | 23 | 0 | 27 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs` | 11 | 3 | 0 | 14 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs` | 27 | 1 | 0 | 28 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs` | 4 | 0 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs` | 2 | 3 | 0 | 5 |
@@ -56,7 +59,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/ahci.rs` | 0 | 9 | 0 | 9 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs` | 28 | 1 | 0 | 29 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/virtio.rs` | 0 | 10 | 0 | 10 |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs` | 71 | 5 | 0 | 76 |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs` | 81 | 6 | 0 | 87 |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/ehci.rs` | 0 | 11 | 0 | 11 |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs` | 45 | 2 | 0 | 47 |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs` | 1 | 27 | 0 | 28 |
@@ -65,6 +68,16 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 
 | Location | Kind | Safety Invariant |
 |---|---|---|
+| `kash-os-v0.3/kash-os/pd/app_host/src/ipc_backend.rs:44` | unsafe block | `rootserver` mapped read-only `TELEMETRY_VADDR` when `has_telemetry` is true. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/ipc_backend.rs:131` | unsafe block | `EP_REFMON` holds badged Call cap to `refmon-pd` (authorized only for allowed zones). |
+| `kash-os-v0.3/kash-os/pd/app_host/src/ipc_backend.rs:160` | unsafe block | Live cross-PD query to `refmon-pd -> kashfs-pd`. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/ipc_backend.rs:232` | unsafe block | `EP_REFMON` holds badged Call cap; `refmon-pd` validates `badge == BADGE_APP_SETTINGS`. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:59` | unsafe block | Rootserver mapped `heap_mib` MiB RW NX exclusively for this cell at `CHILD_HEAP_VADDR`. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:71` | unsafe block | `APP_SURFACE_VADDR` maps a 2 MiB RW page shared strictly between this cell and `ui-pd`. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:107` | unsafe block | `APP_SURFACE_VADDR + APP_SURF_PIX_OFFSET` holds `MAX_SURF_PIX_BYTES` writable bytes. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:128` | unsafe block | `dst` is 4096-aligned and holds `w*h*4 <= MAX_SURF_PIX_BYTES`. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:153` | unsafe block | `EP_UI` holds Send-only cap badged with this app's kernel identity. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:520` | unsafe block | Voluntarily yield CPU slice back to scheduler when idle. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:30` | unsafe block | `IPC_BUFFER_VADDR` is mapped RW in child PD. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:35` | unsafe block | `EP_COORD` receives deterministic hostile command opcodes from rootserver selftest. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:39` | unsafe block | Valid `EP_COORD` reply capability. |
@@ -87,16 +100,17 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:118` | unsafe block | Valid `EP_COORD` reply cap. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:121` | unsafe block | `seL4_Yield` wait after completion. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:126` | unsafe block | Valid `EP_COORD` reply cap. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:108` | unsafe block | Settings admin sends hardware gate toggle to ui-pd -> supervisor. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:115` | unsafe block | Settings admin sends USB gate toggle to ui-pd -> supervisor. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:122` | unsafe block | Settings admin sends Timed Log mode change to ui-pd -> refmon-pd -> kashfs-pd. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:129` | unsafe block | `EP_UI` Send cap notifies compositor/supervisor of Developer Mode switch. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:135` | unsafe block | Explicit user approval for USB Mass Storage Airlock scratch transfer. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:141` | unsafe block | Trigger per-connection MAC rotation + DHCP link-flap. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:149` | unsafe block | Emergency Lockdown wipes keys/caches & revokes USB+Net until reboot. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:95` | unsafe block | `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `kashfs-pd`. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:113` | unsafe block | `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `policy-pd`. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:153` | unsafe block | `EP_UI` Send cap signals panic lock to compositor/kashfs. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:123` | unsafe block | Settings admin sends hardware gate toggle to ui-pd -> supervisor. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:130` | unsafe block | Settings admin sends USB gate toggle to ui-pd -> supervisor. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:137` | unsafe block | Settings admin sends Timed Log mode change to ui-pd -> refmon-pd -> kashfs-pd. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:144` | unsafe block | `EP_UI` Send cap notifies compositor/supervisor of Developer Mode switch. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:150` | unsafe block | Explicit user approval for USB Mass Storage Airlock scratch transfer. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:156` | unsafe block | Trigger per-connection MAC rotation + DHCP link-flap. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:164` | unsafe block | Emergency Lockdown wipes keys/caches & revokes USB+Net until reboot. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:83` | unsafe block | `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `policy-pd`. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:117` | unsafe block | `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `kashfs-pd`. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:135` | unsafe block | `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `policy-pd`. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:175` | unsafe block | `EP_UI` Send cap signals panic lock to compositor/kashfs. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs:40` | unsafe block | `APP_HEAP_MEM` is an isolated 256 KiB `.bss` array private to this PD; initialized once. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs:51` | unsafe block | Caller verified `has_telemetry` and rootserver mapped read-only shared telemetry frame at `TELEMETRY_VADDR`. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs:77` | unsafe block | `APP_SURFACE_VADDR` maps a 2 MiB RW page shared exclusively between this cell and `ui-pd`. |
@@ -137,20 +151,20 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:655` | unsafe block | cellmgr mapped RW 2 MiB RAM frame before replying 0. |
 | `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:684` | unsafe block | Surface frame mapped at CELL_SURFACE_VADDR (128x64*4 bytes). |
 | `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:697` | unsafe block | Disposable cell holds 1 MiB RAM mapped RW at 0x4000_0000. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:718` | unsafe block | Slot 5 (`SLOT_CELL_UI`) holds badged Send cap to `EP_UI`. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:752` | unsafe block | Intentionally tests hardware XD/NX enforcement by branching to NX stack memory. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:765` | unsafe block | Intentionally dereferences unmapped guard page to verify seL4 VMFault delivery. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:776` | unsafe block | Intentionally writes to Read-Only .text page to verify seL4 W^X protection. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:790` | unsafe block | Tests stack-slot canary mismatch detection via volatile read/write and traps via ud2. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:810` | unsafe block | Rootserver mapped `pages_2m` x 2 MiB freed RAM frames RW at `OPSEC_READBACK_VADDR` before invoking `CMD_OPSEC_READBACK`. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1159` | unsafe block | Dedicated 16 KiB single-threaded cell test arena zeroed per invocation. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1168` | unsafe block | Valid layout & owned test arena. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1170` | unsafe block | Valid 32-byte write & free inside `talloc`. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1175` | unsafe block | Reading zeroed bytes inside `HARDEN_ARENA`. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1179` | unsafe block | Valid layout & owned test arena. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1184` | unsafe block | Valid pointer from `talloc`. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1189` | unsafe block | Intentionally testing canary overflow, double-free, and quarantined UAF inside local `HARDEN_ARENA`. |
-| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1228` | unsafe block | Slot 2 holds badged `EP_COORD` endpoint cap to rootserver coordinator. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:719` | unsafe block | Slot 5 (`SLOT_CELL_UI`) holds badged Send cap to `EP_UI`. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:753` | unsafe block | Intentionally tests hardware XD/NX enforcement by branching to NX stack memory. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:766` | unsafe block | Intentionally dereferences unmapped guard page to verify seL4 VMFault delivery. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:777` | unsafe block | Intentionally writes to Read-Only .text page to verify seL4 W^X protection. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:791` | unsafe block | Tests stack-slot canary mismatch detection via volatile read/write and traps via ud2. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:811` | unsafe block | Rootserver mapped `pages_2m` x 2 MiB freed RAM frames RW at `OPSEC_READBACK_VADDR` before invoking `CMD_OPSEC_READBACK`. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1160` | unsafe block | Dedicated 16 KiB single-threaded cell test arena zeroed per invocation. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1169` | unsafe block | Valid layout & owned test arena. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1171` | unsafe block | Valid 32-byte write & free inside `talloc`. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1176` | unsafe block | Reading zeroed bytes inside `HARDEN_ARENA`. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1180` | unsafe block | Valid layout & owned test arena. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1185` | unsafe block | Valid pointer from `talloc`. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1190` | unsafe block | Intentionally testing canary overflow, double-free, and quarantined UAF inside local `HARDEN_ARENA`. |
+| `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs:1229` | unsafe block | Slot 2 holds badged `EP_COORD` endpoint cap to rootserver coordinator. |
 | `kash-os-v0.3/kash-os/pd/cellmgr/src/main.rs:53` | unsafe block | Unprivileged x86_64 RDTSC timestamp counter read. |
 | `kash-os-v0.3/kash-os/pd/cellmgr/src/main.rs:164` | unsafe block | Hardware memory fence serializing prior volatile/MMIO writes. |
 | `kash-os-v0.3/kash-os/pd/cellmgr/src/main.rs:227` | unsafe block | Hardware memory fence serializing prior volatile/MMIO writes. |
@@ -225,31 +239,31 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:154` | unsafe block | EP_BLOCK slot 2 holds badged Call capability to storage-pd. |
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:305` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `read_throttle_state`. |
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:344` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `persist_throttle_state`. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:583` | unsafe block | `elf_spawn` mapped RW heap exclusively for `kashfs-pd` at `KASHFS_HEAP_VADDR`. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:682` | unsafe block | `IPC_BUFFER_VADDR` mapped & configured for this PD. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:684` | unsafe block | Slot 1 holds Receive cap for `EP_KASHFS`. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:714` | unsafe block | Reads persisted AEAD state from LBA 2040. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:724` | unsafe block | Valid EP_UI Send cap (badge=5). |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:737` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:743` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:754` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:775` | unsafe block | Owned SecretBufs + mapped 4 KiB shared passphrase frame. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:803` | unsafe block | Valid EP_UI Send cap (badge=5) notifying ui-pd of completed key wipe. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:814` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:835` | unsafe block | SHARED passphrase frame is 4096 bytes mapped RW. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:840` | unsafe block | Valid UI notification EP_UI with badge=5. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:843` | unsafe block | Valid UI notification EP_UI with badge=5. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:898` | unsafe block | Writes initial attempts=0 AEAD PanicState record before unmount. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:959` | unsafe block | Valid EP_UI Send cap (badge=5). |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:972` | unsafe block | Valid EP_UI Send cap (badge=5). |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:982` | unsafe block | Read AEAD-sealed throttle + monotonic rollback state from LBA 2040. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:998` | unsafe block | Writes updated AEAD PanicState block to disk BEFORE Argon2id. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1054` | unsafe block | Writes reset attempts=0 AEAD PanicState record. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1074` | unsafe block | Notify ui-pd via badge=5 (BADGE_KASHFS_TO_UI) to start desktop. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1099` | unsafe block | Valid EP_UI Send cap (badge=5). |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1134` | unsafe block | Notify ui-pd via badge=5 to transition to desktop. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1149` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1525` | unsafe block | Reply to caller on `EP_KASHFS` and wait for next request. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:582` | unsafe block | `elf_spawn` mapped RW heap exclusively for `kashfs-pd` at `KASHFS_HEAP_VADDR`. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:681` | unsafe block | `IPC_BUFFER_VADDR` mapped & configured for this PD. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:683` | unsafe block | Slot 1 holds Receive cap for `EP_KASHFS`. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:713` | unsafe block | Reads persisted AEAD state from LBA 2040. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:723` | unsafe block | Valid EP_UI Send cap (badge=5). |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:736` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:742` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:753` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:774` | unsafe block | Owned SecretBufs + mapped 4 KiB shared passphrase frame. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:802` | unsafe block | Valid EP_UI Send cap (badge=5) notifying ui-pd of completed key wipe. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:813` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:834` | unsafe block | SHARED passphrase frame is 4096 bytes mapped RW. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:839` | unsafe block | Valid UI notification EP_UI with badge=5. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:842` | unsafe block | Valid UI notification EP_UI with badge=5. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:897` | unsafe block | Writes initial attempts=0 AEAD PanicState record before unmount. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:958` | unsafe block | Valid EP_UI Send cap (badge=5). |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:971` | unsafe block | Valid EP_UI Send cap (badge=5). |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:981` | unsafe block | Read AEAD-sealed throttle + monotonic rollback state from LBA 2040. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:997` | unsafe block | Writes updated AEAD PanicState block to disk BEFORE Argon2id. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1053` | unsafe block | Writes reset attempts=0 AEAD PanicState record. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1073` | unsafe block | Notify ui-pd via badge=5 (BADGE_KASHFS_TO_UI) to start desktop. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1098` | unsafe block | Valid EP_UI Send cap (badge=5). |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1133` | unsafe block | Notify ui-pd via badge=5 to transition to desktop. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1148` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1524` | unsafe block | Reply to caller on `EP_KASHFS` and wait for next request. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:92` | unsafe fn | Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_read`. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:94` | unsafe block | MMIO_VADDR holds mapped e1000 BAR0 CacheDisabled frames. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:98` | unsafe fn | MMIO_VADDR holds mapped e1000 BAR0 CacheDisabled frames. |
@@ -431,66 +445,72 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:314` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:349` | unsafe block | seL4 IPC syscall using valid endpoint CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:374` | unsafe block | Reply to caller and receive next client IPC request on `EP_REFMON`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:196` | unsafe block | Single-threaded rootserver initialization/event loop owns `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:206` | unsafe fn | Must be called once after `write_telemetry_snapshot` with valid BootInfo pointer and capability slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:220` | unsafe block | Ensure root scratch high PDPT/PD are allocated BEFORE app slot windows begin. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:224` | unsafe block | Mint badged Send cap to `ep_ui` (`BADGE_ROOT_TO_UI`) for launcher -> `ui-pd` notifications. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:238` | unsafe block | Single-threaded rootserver event loop state initialization. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:257` | unsafe block | Single-threaded rootserver event loop mutates `LAUNCHER.dev_mode`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:266` | unsafe block | Single-threaded rootserver event loop advances `LAUNCHER.dest_slot`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:297` | unsafe fn | Caller must be on the single-threaded rootserver event loop with valid mapped `IpcBuffer`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:299` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:325` | unsafe block | Rootserver updates read-only telemetry shared frame via high scratch mapping. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:338` | unsafe fn | Caller must be on the single-threaded rootserver event loop with valid mapped `IpcBuffer`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:340` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:343` | unsafe block | Propagates updated `base_tel` immediately to `TELEMETRY_VADDR`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:348` | unsafe fn | `frame_2m_cap` must be a valid `OBJ_X86_LARGE_PAGE` cap unmapped from root scratch. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:355` | unsafe block | Initializes root high VSpace PDPT/PD if not yet initialized. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:357` | unsafe block | Maps 2 MiB surface large page temporarily at dedicated root scratch 2 MiB slot. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:369` | unsafe block | Exclusive 2 MiB RW mapping covering `262144 * 8` bytes. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:377` | unsafe block | Volatile read within 2 MiB mapped frame checking zeroization. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:382` | unsafe block | Unmap temporary scratch mapping immediately after zeroization check. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:388` | unsafe fn | Caller must execute from rootserver's main loop with valid `ipc`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:395` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:405` | unsafe block | Notify `ui-pd` that app window slot is active. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:426` | unsafe block | Notify `ui-pd` of refused bundle signature/hash. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:454` | unsafe block | Allocates 4 MiB child untyped from rootserver RAM pool. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:466` | unsafe block | `ut_cap` is a clean 4 MiB untyped; first retype takes [0..2 MiB). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:487` | unsafe block | Maps and clears `surf_cap` before sharing. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:489` | unsafe block | Queries physical address of newly retyped surface frame for capgraph disjointness verification. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:496` | unsafe block | Copies `surf_cap` and maps strictly to trusted compositor `ui-pd`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:519` | unsafe block | Maps `ui_map_cap` into `ui-pd` PML4 at reserved compositor surface slot address. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:578` | unsafe block | Retype EP_COORD inside isolated child untyped for selftest probe coordination. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:607` | unsafe block | `st.bi_addr` holds non-null static BootInfo address for rootserver lifetime. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:629` | unsafe block | Spawns `.kapp` PD strictly inside isolated `ut_cap` (remaining [2..4 MiB)). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:642` | unsafe block | Clean up mapping/untyped on failed spawn. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:692` | unsafe block | Update live telemetry PD table & notify `ui-pd`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:710` | unsafe fn | Single-threaded rootserver loop calls with valid `ipc`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:712` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:718` | unsafe block | Suspend app TCB, unmap compositor view, scrub 2 MiB surface frame + full 4 MiB Untyped, verify 0 nonzero words. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:761` | unsafe block | Sync live telemetry and notify `ui-pd` of closure. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:779` | unsafe fn | Single-threaded rootserver event loop calls with valid `ipc`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:784` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER.slots`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:795` | unsafe block | Calls `close_kapp_by_badge` on each active badge. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:802` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:805` | unsafe block | Single-threaded rootserver event loop inspects `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:815` | unsafe block | Revoke/wipe faulted cell only. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:821` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:823` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:829` | unsafe block | Mint badged `ep_gw_ctl` cap ONLY into `slot.dom.cnode[SLOT_CELL_GW]`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:848` | unsafe block | Immediately revoke & delete `SLOT_CELL_GW` in live child kernel CNode. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:861` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:863` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:872` | unsafe block | Temporarily mint forbidden `ep_ui` edge into slot 9 to verify CNode auditor catches it! |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:935` | unsafe block | Non-destructive kernel probe copying slot `cslot` from live `app.dom.cnode`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:952` | unsafe block | Delete temporary probe copy immediately. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:993` | unsafe block | Clean up injected positive-control test capability. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1016` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1022` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1030` | unsafe block | Suspend, scrub surface, revoke 4 MiB untyped, notify UI. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1035` | unsafe block | Grant/revoke `SLOT_CELL_GW` in live child CNode. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1044` | unsafe block | Walk all live active app CNodes. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1054` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:202` | unsafe block | Single-threaded rootserver initialization/event loop owns `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:212` | unsafe fn | Must be called once after `write_telemetry_snapshot` with valid BootInfo pointer and capability slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:226` | unsafe block | Ensure root scratch high PDPT/PD are allocated BEFORE app slot windows begin. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:230` | unsafe block | Mint badged Send cap to `ep_ui` (`BADGE_ROOT_TO_UI`) for launcher -> `ui-pd` notifications. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:244` | unsafe block | Single-threaded rootserver event loop state initialization. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:263` | unsafe block | Single-threaded rootserver event loop mutates `LAUNCHER.dev_mode`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:272` | unsafe block | Single-threaded rootserver event loop advances `LAUNCHER.dest_slot`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:303` | unsafe fn | Caller must be on the single-threaded rootserver event loop with valid mapped `IpcBuffer`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:305` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:331` | unsafe block | Rootserver updates read-only telemetry shared frame via high scratch mapping. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:344` | unsafe fn | Caller must be on the single-threaded rootserver event loop with valid mapped `IpcBuffer`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:346` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:349` | unsafe block | Propagates updated `base_tel` immediately to `TELEMETRY_VADDR`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:354` | unsafe fn | `frame_2m_cap` must be a valid `OBJ_X86_LARGE_PAGE` cap unmapped from root scratch. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:361` | unsafe block | Initializes root high VSpace PDPT/PD if not yet initialized. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:363` | unsafe block | Maps 2 MiB surface large page temporarily at dedicated root scratch 2 MiB slot. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:375` | unsafe block | Exclusive 2 MiB RW mapping covering `262144 * 8` bytes. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:383` | unsafe block | Volatile read within 2 MiB mapped frame checking zeroization. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:388` | unsafe block | Unmap temporary scratch mapping immediately after zeroization check. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:394` | unsafe fn | Caller must execute from rootserver's main loop with valid `ipc`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:401` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:411` | unsafe block | Notify `ui-pd` that app window slot is active. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:432` | unsafe block | Notify `ui-pd` of refused bundle signature/hash. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:472` | unsafe block | Allocates 4 MiB or 8 MiB child untyped from rootserver RAM pool. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:484` | unsafe block | `ut_cap` is a clean untyped; first retype takes [0..2 MiB). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:505` | unsafe block | Maps and clears `surf_cap` before sharing. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:507` | unsafe block | Queries physical address of newly retyped surface frame for capgraph disjointness verification. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:519` | unsafe block | `ut_cap` is 8 MiB aligned; retyping 2 x 2M large pages immediately after `surf_cap` preserves 2M alignment. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:538` | unsafe block | Zeroes both newly retyped private 2 MiB heap frames before mapping to child cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:540` | unsafe block | Zeroes second newly retyped private 2 MiB heap frame before mapping to child cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:548` | unsafe block | Copies `surf_cap` and maps strictly to trusted compositor `ui-pd`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:571` | unsafe block | Maps `ui_map_cap` into `ui-pd` PML4 at reserved compositor surface slot address. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:630` | unsafe block | Retype EP_COORD inside isolated child untyped for selftest probe coordination. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:675` | unsafe block | `st.bi_addr` holds non-null static BootInfo address for rootserver lifetime. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:712` | unsafe block | Spawns `.kapp` PD strictly inside isolated `ut_cap`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:721` | unsafe block | Retypes per-app font vault CNode & PT from `ut_cap` and maps RO+NX `KFNT` slab into child PML4. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:729` | unsafe block | Unmaps surface and revokes/recycles child untyped after font-mapping failure. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:744` | unsafe block | Shared RO font slab is mapped; safe to resume app cell TCB. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:751` | unsafe block | Clean up mapping/untyped on failed spawn. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:811` | unsafe block | Update live telemetry PD table & notify `ui-pd`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:829` | unsafe fn | Single-threaded rootserver loop calls with valid `ipc`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:831` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:837` | unsafe block | Suspend app TCB, unmap compositor view, scrub 2 MiB surface frame + full 4 MiB Untyped, verify 0 nonzero words. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:881` | unsafe block | Sync live telemetry and notify `ui-pd` of closure. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:899` | unsafe fn | Single-threaded rootserver event loop calls with valid `ipc`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:904` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER.slots`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:915` | unsafe block | Calls `close_kapp_by_badge` on each active badge. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:922` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:925` | unsafe block | Single-threaded rootserver event loop inspects `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:935` | unsafe block | Revoke/wipe faulted cell only. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:941` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:943` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:949` | unsafe block | Mint badged `ep_gw_ctl` cap ONLY into `slot.dom.cnode[SLOT_CELL_GW]`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:968` | unsafe block | Immediately revoke & delete `SLOT_CELL_GW` in live child kernel CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:981` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:983` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:992` | unsafe block | Temporarily mint forbidden `ep_ui` edge into slot 9 to verify CNode auditor catches it! |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1055` | unsafe block | Non-destructive kernel probe copying slot `cslot` from live `app.dom.cnode`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1072` | unsafe block | Delete temporary probe copy immediately. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1115` | unsafe block | Clean up injected positive-control test capability. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1138` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1144` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1152` | unsafe block | Suspend, scrub surface, revoke 4 MiB untyped, notify UI. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1157` | unsafe block | Grant/revoke `SLOT_CELL_GW` in live child CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1166` | unsafe block | Walk all live active app CNodes. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1176` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:15` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_ep`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:42` | unsafe block | ep_coord holds rootserver Receive cap for app cell rendezvous; ipc is root IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:57` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `stop_and_cleanup`. |
@@ -586,7 +606,21 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1124` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_range_into_vspace`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1204` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_2m_ram_page`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1278` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_elf_domain`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1992` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `probe_acpi_tables`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:2025` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `probe_acpi_tables`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:97` | unsafe fn | Single-threaded rootserver initialization with valid untyped & IPC buffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:102` | unsafe block | Single-threaded rootserver initialization with valid untyped & IPC buffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:107` | unsafe block | Single-threaded rootserver init ensures root high VSpace scratch PD/PDPT exists. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:122` | unsafe block | Allocates one 2 MiB frame, maps temporarily at `ROOT_FONT_2M_SCRATCH`, copies font bytes, and unmaps. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:140` | unsafe block | Allocates root-owned 256-slot CNode to vault the 180 tail 4 KiB font frame capabilities. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:146` | unsafe block | Allocates and maps one scratch PageTable at `ROOT_FONT_4K_SCRATCH` for populating tail 4K font frames. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:158` | unsafe block | Allocates 4K font tail frame, populates chunk via temporary scratch mapping, unmaps, and vaults. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:199` | unsafe fn | `init_shared_fonts` must have succeeded; `dst_vault_cnode` must be a valid empty 8-bit CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:207` | unsafe block | Single-threaded rootserver event loop reads initialized `FONT_SLAB` metadata. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:214` | unsafe block | Copies read-only cap for `cap_2m`, maps NX+RO into `pml4`, and vaults copy in root-owned CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:246` | unsafe block | Maps tail PT and read-only copies of all 180 4K font frames into `pml4`, vaulting caps in root CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:283` | unsafe fn | Called once immediately after spawning `ui-pd`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:290` | unsafe block | Ensures single physical shared font slab is initialized before mapping into `ui-pd`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:298` | unsafe block | Allocates permanent vault CNode and PT for `ui-pd` and maps RO+NX font slab. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:35` | unsafe block | Unprivileged x86_64 RDTSC instruction for frame-time distribution measurement. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:40` | unsafe block | `ep_coord` is valid root-owned Endpoint to `hostile_app`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:61` | unsafe block | `ep_ui_ready` receives kernel fault IPCs from child app domains. |
@@ -624,73 +658,73 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs:63` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m4`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs:400` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs:404` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:164` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_child_domain`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:288` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_snapshot`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:414` | unsafe block | bi_addr is passed by seL4 in RDI and points to a mapped 4 KiB frame |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:165` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_child_domain`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:289` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_snapshot`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:415` | unsafe block | bi_addr is passed by seL4 in RDI and points to a mapped 4 KiB frame |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:433` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:508` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:533` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:626` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:737` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:747` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:752` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:766` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:779` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:798` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:817` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:821` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:829` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:833` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:848` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:853` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:860` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:863` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:867` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:873` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:879` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:889` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:897` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:915` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:919` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:926` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:935` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:950` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:954` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:961` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:967` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:976` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:981` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:985` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:995` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:999` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1007` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1048` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1062` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1067` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1071` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1083` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1088` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1092` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1101` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1121` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1125` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1134` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1145` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1149` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1158` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1171` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1175` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1183` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1195` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1207` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1223` | unsafe block | Initialize `.kapp` isolated application launcher with valid BootInfo & P2 handles. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1241` | unsafe block | Run hostile-app containment, live CNode capgraph & 120-frame UI latency suite cleanly. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1249` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1257` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:416` | unsafe block | bi_addr is passed by seL4 in RDI and points to a mapped 4 KiB frame |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:434` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:509` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:534` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:627` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:738` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:748` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:753` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:767` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:780` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:799` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:818` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:822` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:830` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:834` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:849` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:854` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:861` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:864` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:868` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:874` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:880` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:890` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:898` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:916` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:920` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:927` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:936` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:951` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:955` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:962` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:968` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:977` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:982` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:986` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:996` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1000` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1008` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1049` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1063` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1068` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1072` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1084` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1089` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1093` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1102` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1122` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1126` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1135` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1146` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1150` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1159` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1172` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1176` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1184` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1196` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1208` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1224` | unsafe block | Initialize `.kapp` isolated application launcher with valid BootInfo & P2 handles. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1242` | unsafe block | Run hostile-app containment, live CNode capgraph & 120-frame UI latency suite cleanly. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1250` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1258` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1260` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1265` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1259` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1261` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1266` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/meminfo.rs:164` | unsafe block | Single-threaded rootserver BootInfo/Untyped POOL state initialized prior to multi-domain spawn. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/meminfo.rs:233` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `try_alloc_at`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/meminfo.rs:290` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_retype`. |
@@ -905,15 +939,15 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1304` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `mint_device_iospace`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:16` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `read_cmos_unix_secs`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:104` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m6`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:234` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:245` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:281` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:296` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:317` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:330` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:332` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:334` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:336` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:244` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:255` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:291` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:306` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:327` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:340` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:342` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:344` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:346` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs:71` | unsafe block | RDRAND instruction guarded by live CPUID leaf 1 feature check. |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs:89` | unsafe block | RDSEED instruction guarded by live CPUID leaf 7 feature check. |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs:107` | unsafe block | Unprivileged x86_64 RDTSC timestamp counter read. |
@@ -983,82 +1017,93 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/virtio.rs:176` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `exec_request`. |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/virtio.rs:265` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `read_sectors`. |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/virtio.rs:276` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `write_sectors`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:52` | unsafe block | Unprivileged x86_64 RDTSC instruction for frame-pacing and input timestamps. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:68` | unsafe fn | Single-threaded `ui-pd` owns `RAM_CLIPBOARD`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:70` | unsafe block | Volatile zero 240-byte clipboard storage in `.bss` + compiler barrier + readback verify. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:94` | unsafe fn | Single-threaded `ui-pd` owns `RAM_CLIPBOARD` and `comp.desktop.sys` volatile caches. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:115` | unsafe fn | `slot_idx < MAX_ACTIVE_APP_SLOTS` must currently be mapped RW in `ui-pd`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:118` | unsafe block | Header bytes `[0..APP_SURF_PIX_OFFSET]` of mapped `2 MiB` app surface frame. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:133` | unsafe fn | Copies scoped RAM clipboard ONLY to the targeted focused app surface slot. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:136` | unsafe block | Single-threaded `ui-pd` owns `RAM_CLIPBOARD` and mapped `slot_idx` surface header. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:151` | unsafe fn | `slot_idx` must be actively mapped at `UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:154` | unsafe block | Mapped 2 MiB surface header check (`64 B`). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:164` | unsafe block | Validated pixel count <= MAX_SURF_W * MAX_SURF_H fitting inside [4096..2 MiB). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:189` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:197` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:207` | unsafe block | rootserver mapped shared 4 KiB one-shot passphrase frame RW at PASS_FRAME_VADDR. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:262` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:271` | unsafe block | rootserver maps shm_telemetry RO at TELEMETRY_VADDR (slot 22). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:403` | unsafe block | `EP_REFMON` holds badged Call cap to `refmon-pd` (badge=CELL_ID_UI). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:437` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:469` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:477` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:520` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:824` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:849` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:881` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:891` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:921` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:927` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:939` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:945` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:970` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:979` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1044` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1058` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1067` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1086` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1132` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1157` | unsafe block | Slot 3 holds badged EP_KASHFS Send cap. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1169` | unsafe block | Lock wipes in-RAM clipboard bytes & caches immediately and alerts kashfs-pd + usb-pd. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1178` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1185` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1202` | unsafe block | Forwards UI event strictly into the focused app's own mapped InputRing. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1218` | unsafe block | Deliver RAM clipboard bytes strictly on user Paste gesture into focused slot. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1223` | unsafe block | Call refmon-pd with trusted UI badge to update policy-pd decision. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1233` | unsafe block | Trusted UI forwards explicit cross-zone Share Sheet selection to refmon-pd. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1240` | unsafe block | Notify rootserver `.kapp` verifier of Developer Mode switch. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1247` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1254` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1261` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1271` | unsafe block | Forward Hardware Gate revokes to rootserver supervisor. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1285` | unsafe block | Forward explicit unlocked hub approval from `/dev/tty3` or UI to rootserver supervisor. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1486` | unsafe block | Rootserver mapped heap at CHILD_HEAP_VADDR (0x4000_0000). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1494` | unsafe block | IPC buffer mapped RW at IPC_BUFFER_VADDR. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1546` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1552` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1569` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1739` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1804` | unsafe block | Non-blocking receive on EP_UI during compositor animation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1837` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1849` | unsafe block | Single-threaded ui-pd enforces 30s TTL on in-RAM clipboard. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1872` | unsafe block | `slot_idx` is actively mapped at `UI_APP_SURF_BASE + slot_idx * stride`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1891` | unsafe block | Single-threaded `ui-pd` writes `RAM_CLIPBOARD` for TTL window. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1925` | unsafe block | Lockdown wipes RAM caches, storage keys, and revokes USB/Net until reboot. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1935` | unsafe block | Trusted UI calls refmon-pd -> kashfs-pd timed encrypted log control. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1940` | unsafe block | Forward privileged Settings action (`BADGE_APP_SETTINGS`) to rootserver supervisor. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1954` | unsafe block | Pull any early frame painted before UI_CMD_APP_LAUNCHED arrived. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1971` | unsafe block | Zeroize transient clipboard/cache buffers on app close. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1997` | unsafe block | Explicit lock clears volatile caches + notifies supervisor/kashfs. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2015` | unsafe block | Idle lock triggers key & cache scrub cleanly. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2036` | unsafe block | Auto-reboot signals supervisor hardware reset (`TERM_CMD_SHUTDOWN`, 2). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2071` | unsafe block | Notify supervisor USB airlock that user unlocked session. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2127` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2145` | unsafe block | Lock/panic wipes volatile UI clipboard & caches cleanly without AB-BA blocking on EP_UI_READY. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2207` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2256` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2306` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2405` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:56` | unsafe block | Unprivileged x86_64 RDTSC instruction for frame-pacing and input timestamps. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:72` | unsafe fn | Single-threaded `ui-pd` owns `RAM_CLIPBOARD`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:74` | unsafe block | Volatile zero 240-byte clipboard storage in `.bss` + compiler barrier + readback verify. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:98` | unsafe fn | Single-threaded `ui-pd` owns `RAM_CLIPBOARD` and `comp.desktop.sys` volatile caches. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:119` | unsafe fn | `slot_idx < MAX_ACTIVE_APP_SLOTS` must currently be mapped RW in `ui-pd`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:122` | unsafe block | Header bytes `[0..APP_SURF_PIX_OFFSET]` of mapped `2 MiB` app surface frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:137` | unsafe fn | Copies scoped RAM clipboard ONLY to the targeted focused app surface slot. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:140` | unsafe block | Single-threaded `ui-pd` owns `RAM_CLIPBOARD` and mapped `slot_idx` surface header. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:159` | unsafe fn | `slot_idx` must be actively mapped at `UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:163` | unsafe block | Single-threaded `ui-pd` increments sync sequence counter. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:215` | unsafe block | `base + UI_SYNC_OFFSET` lies strictly inside mapped 4 KiB surface header of `slot_idx`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:221` | unsafe fn | `slot_idx` must be actively mapped at `UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:224` | unsafe block | Mapped 2 MiB surface header check (`64 B`). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:235` | unsafe block | Validated `total_px * 3 <= MAX_SURF_PIX_BYTES` inside mapped 2 MiB frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:237` | unsafe block | Single-threaded `ui-pd` owns `APP_PX_SCRATCH` buffer across blits. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:248` | unsafe block | Validated pixel count fitting inside [4096..2 MiB). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:254` | unsafe block | `APP_CMD_OFFSET + APP_CMD_BYTES <= 4096` within mapped surface header. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:257` | unsafe block | Single-threaded `ui-pd` tracks last processed `AppCmdOut` sequence per slot. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:260` | unsafe block | Single-threaded `ui-pd` updates processed `AppCmdOut` sequence number. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:352` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:360` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:370` | unsafe block | rootserver mapped shared 4 KiB one-shot passphrase frame RW at PASS_FRAME_VADDR. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:425` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:434` | unsafe block | rootserver maps shm_telemetry RO at TELEMETRY_VADDR (slot 22). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:566` | unsafe block | `EP_REFMON` holds badged Call cap to `refmon-pd` (badge=CELL_ID_UI). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:600` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:632` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:640` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:683` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:994` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1019` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1051` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1061` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1091` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1097` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1109` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1115` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1140` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1149` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1214` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1228` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1237` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1256` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1302` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1327` | unsafe block | Slot 3 holds badged EP_KASHFS Send cap. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1339` | unsafe block | Lock wipes in-RAM clipboard bytes & caches immediately and alerts kashfs-pd + usb-pd. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1348` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1355` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1372` | unsafe block | Forwards UI event strictly into the focused app's own mapped InputRing. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1388` | unsafe block | Deliver RAM clipboard bytes strictly on user Paste gesture into focused slot. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1393` | unsafe block | Call refmon-pd with trusted UI badge to update policy-pd decision. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1403` | unsafe block | Trusted UI forwards explicit cross-zone Share Sheet selection to refmon-pd. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1410` | unsafe block | Notify rootserver `.kapp` verifier of Developer Mode switch. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1417` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1424` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1431` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1441` | unsafe block | Forward Hardware Gate revokes to rootserver supervisor. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1455` | unsafe block | Forward explicit unlocked hub approval from `/dev/tty3` or UI to rootserver supervisor. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1656` | unsafe block | Rootserver mapped heap at CHILD_HEAP_VADDR (0x4000_0000). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1664` | unsafe block | IPC buffer mapped RW at IPC_BUFFER_VADDR. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1716` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1722` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1739` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1909` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1974` | unsafe block | Non-blocking receive on EP_UI during compositor animation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2007` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2019` | unsafe block | Single-threaded ui-pd enforces 30s TTL on in-RAM clipboard. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2042` | unsafe block | `slot_idx` is actively mapped at `UI_APP_SURF_BASE + slot_idx * stride`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2061` | unsafe block | Single-threaded `ui-pd` writes `RAM_CLIPBOARD` for TTL window. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2096` | unsafe block | Zeroize RAM caches once, run `UiEvent::Locked` (single OP_PANIC_LOCK send), |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2102` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor for `SUP_CMD_LOCKDOWN`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2108` | unsafe block | Trusted UI calls refmon-pd -> kashfs-pd timed encrypted log control. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2113` | unsafe block | Forward privileged Settings action (`BADGE_APP_SETTINGS`) to rootserver supervisor. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2129` | unsafe block | Single-threaded `ui-pd` resets command sequence when slot is freshly bound. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2141` | unsafe block | Slot `mr1` was just mapped by rootserver for newly launched app `mr0`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2143` | unsafe block | Pull any early frame painted before UI_CMD_APP_LAUNCHED arrived. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2160` | unsafe block | Zeroize transient clipboard/cache buffers on app close. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2186` | unsafe block | Explicit lock clears volatile caches + notifies supervisor/kashfs. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2204` | unsafe block | Idle lock triggers key & cache scrub cleanly. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2225` | unsafe block | Auto-reboot signals supervisor hardware reset (`TERM_CMD_SHUTDOWN`, 2). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2260` | unsafe block | Notify supervisor USB airlock without blocking if rootserver is servicing boot/app IPC. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2317` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2335` | unsafe block | Lock/panic wipes volatile UI clipboard & caches cleanly without AB-BA blocking on EP_UI_READY. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2397` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2446` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2496` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2595` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/ehci.rs:94` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `dma_page`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/ehci.rs:102` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `new`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/ehci.rs:243` | unsafe fn | Caller must ensure valid mapped EHCI MMIO window for `read_portsc`. |

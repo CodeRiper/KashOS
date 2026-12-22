@@ -43,19 +43,18 @@
 [ INFO]:  src\main.rs@162: ==================================================
 [ INFO]:  src\main.rs@163:   STAGED seL4 17.0.0 MICROKERNEL BOOTLOADER SETUP 
 [ INFO]:  src\main.rs@164: ==================================================
-[ INFO]: src\loader.rs@533: --------------------------------------------------
-[ INFO]: src\loader.rs@534:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
-[ INFO]: src\loader.rs@535: --------------------------------------------------
+[ INFO]: src\loader.rs@624: --------------------------------------------------
+[ INFO]: src\loader.rs@625:   EXECUTING REAL seL4 17.0.0 MICROKERNEL STAGING  
+[ INFO]: src\loader.rs@626: --------------------------------------------------
 [BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...
-[ INFO]: src\loader.rs@457: [BOOTLOADER] Read 2857568 bytes from EFI volume
-[ INFO]: src\loader.rs@380: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
-[ INFO]: src\loader.rs@550: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
-[ INFO]: src\loader.rs@550: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
-[ INFO]: src\loader.rs@550: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
-[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)
-[ INFO]: src\loader.rs@457: [BOOTLOADER] Read 5383120 bytes from EFI volume
-[ INFO]: src\loader.rs@380: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
-[ INFO]: src\loader.rs@526: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000003FFFA000
+[ INFO]: src\loader.rs@548: [BOOTLOADER] Read 2857568 bytes from EFI volume
+[ INFO]: src\loader.rs@471: [ELF64] Validated 'seL4 17.0.0 Microkernel': entry=0x00000000001002A3, 3 PT_LOAD segments
+[ INFO]: src\loader.rs@642: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
+[ INFO]: src\loader.rs@642: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
+[ INFO]: src\loader.rs@642: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
+[ INFO]: src\loader.rs@548: [BOOTLOADER] Read 5449768 bytes from EFI volume
+[ INFO]: src\loader.rs@471: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
+[ INFO]: src\loader.rs@617: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000003FFFA000
 [mmap] --- REAL UEFI MEMORY MAP & RECLAMATION DECISIONS ---
 [mmap] 0x00000000..0x00087000 (540 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
 [mmap] 0x00087000..0x00088000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
@@ -64,15 +63,15 @@
 [mmap] 0x3FFF8000..0x40000000 (32 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
 [mmap] 0x40000000..0x7BBEC000 (978864 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
 [mmap] 0x7BBEC000..0x7BC0C000 (128 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x7BC0C000..0x7CA9A000 (14904 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x7CA9A000..0x7CFBD000 (5260 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
-[mmap] 0x7CFBD000..0x7CFD3000 (88 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
-[mmap] 0x7CFD3000..0x7CFF4000 (132 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x7CFF4000..0x7D01A000 (152 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x7D01A000..0x7D04C000 (200 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x7D04C000..0x7D057000 (44 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x7D057000..0x7D05A000 (12 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
-[mmap] 0x7D05A000..0x7D621000 (5916 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x7BC0C000..0x7C7C4000 (12000 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x7C7C4000..0x7CFB1000 (8116 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x7CFB1000..0x7CFC8000 (92 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
+[mmap] 0x7CFC8000..0x7CFE9000 (132 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x7CFE9000..0x7D00F000 (152 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x7D00F000..0x7D041000 (200 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x7D041000..0x7D04C000 (44 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x7D04C000..0x7D04F000 (12 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x7D04F000..0x7D621000 (5960 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x7D621000..0x7D62E000 (52 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
 [mmap] 0x7D62E000..0x7D63B000 (52 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x7D63B000..0x7D64F000 (80 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
@@ -174,11 +173,12 @@
 [mmap] 0x7FFEE000..0x7FFEF000 (4 KiB) ty=RUNTIME_SERVICES_DATA -> RESERVED (UEFI RuntimeServicesData)
 [mmap] 0x7FFEF000..0x7FFF0000 (4 KiB) ty=RUNTIME_SERVICES_CODE -> RESERVED (UEFI RuntimeServicesCode)
 [mmap] 0xFFC00000..0x100000000 (4096 KiB) ty=MMIO -> RESERVED (Hardware/Firmware Reserved)
-[ INFO]: src\loader.rs@785: [mmap] conventional=2042952 KiB reclaimed_bs=29232 KiB total_usable=2072184 KiB
+[ INFO]: src\loader.rs@888: [mmap] conventional=2040048 KiB reclaimed_bs=29276 KiB total_usable=2069324 KiB
 [mmap] --- END OF UEFI MEMORY MAP ---
-[ INFO]: src\loader.rs@873: [seL4] Multiboot 1 struct active at physical 0x000000003FFF8000
-[ INFO]: src\loader.rs@874: [seL4] Module 0 (rootserver.elf): 0x7CA9A018..0x7CFBC3E8 (5256 KB)
-[ INFO]: src\loader.rs@876: [seL4] Total Usable RAM: 2023 MiB in 18 descriptors
+[ INFO]: src\loader.rs@1074: [seL4] Multiboot 1 struct active at physical 0x000000003FFF8000
+[ INFO]: src\loader.rs@1075: [seL4] Module 0 (rootserver.elf): 0x7C7C4018..0x7CCF6840 (5322 KB)
+[ INFO]: src\loader.rs@1077: [seL4] Total Usable RAM: 2020 MiB in 18 descriptors
+[BOOTLOADER] seL4 kernel/module placement scheduled for post-ExitBootServices
 [BOOTLOADER] Multiboot 1 struct configured at physical pointer
 [BOOTLOADER] Staging complete. Ready for seL4 entry.
 [ INFO]:  src\main.rs@167: [BOOTLOADER] seL4 17.0.0 microkernel and Root Task staged into memory!
@@ -188,20 +188,20 @@
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 1 boot module(s):
-  module #0: start=0x7ca9a018 end=0x7cfbc3e8 size=0x5223d0 name='rootserver.elf'
+  module #0: start=0x7c7c4018 end=0x7ccf6840 size=0x532828 name='rootserver.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size a0000 type 1
 	Physical Memory Region from 100000 size 3fef8000 type 1
 Adding physical memory region 0x100000-0x3fff8000
 	Physical Memory Region from 3fff8000 size 8000 type 2
-	Physical Memory Region from 40000000 size 3ca9a000 type 1
-Adding physical memory region 0x40000000-0x7ca9a000
-	Physical Memory Region from 7ca9a000 size 539000 type 2
-	Physical Memory Region from 7cfd3000 size 84000 type 1
-Adding physical memory region 0x7cfd3000-0x7d057000
-	Physical Memory Region from 7d057000 size 3000 type 2
-	Physical Memory Region from 7d05a000 size a49000 type 1
-Adding physical memory region 0x7d05a000-0x7daa3000
+	Physical Memory Region from 40000000 size 3c7c4000 type 1
+Adding physical memory region 0x40000000-0x7c7c4000
+	Physical Memory Region from 7c7c4000 size 804000 type 2
+	Physical Memory Region from 7cfc8000 size 84000 type 1
+Adding physical memory region 0x7cfc8000-0x7d04c000
+	Physical Memory Region from 7d04c000 size 3000 type 2
+	Physical Memory Region from 7d04f000 size a54000 type 1
+Adding physical memory region 0x7d04f000-0x7daa3000
 	Physical Memory Region from 7daa3000 size 114000 type 2
 	Physical Memory Region from 7dbb7000 size b36000 type 1
 Adding physical memory region 0x7dbb7000-0x7e6ed000
@@ -236,50 +236,50 @@ ACPI: Not recording this APIC, only support 1
 ACPI: MADT_IOAPIC ioapic_id=2 ioapic_addr=0xfec00000 gsib=0
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0x539000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1539000 p_start=0x7cfbd000 p_end=0x7d4f6000
-Moving loaded userland images to final location: from=0x7cfbd000 to=0xc12000 size=0x539000
+size=0x549000 v_entry=0x1000000 v_start=0x1000000 v_end=0x1549000 p_start=0x7ccf7000 p_end=0x7d240000
+Moving loaded userland images to final location: from=0x7ccf7000 to=0xc12000 size=0x549000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 CPU_PROT: cr0=0x80010033 cr4=0x668 efer=0xd01 nx=1 smep=0 smap=0 umip=0 pcid=0 fsgsbase=0
 Available phys memory regions: 7
   [100000..3fff8000)
-  [40000000..7ca9a000)
-  [7cfd3000..7d057000)
-  [7d05a000..7daa3000)
+  [40000000..7c7c4000)
+  [7cfc8000..7d04c000)
+  [7d04f000..7daa3000)
   [7dbb7000..7e6ed000)
   [7e9ff000..7f12d000)
   [7f133000..7f16e000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff800114b000)
+  [ffffff8000100000..ffffff800115b000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x000000000153a000
+[ROOTSERVER] BootInfo frame virtual address: 0x000000000154a000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x0000000001539000
-[ROOTSERVER] Empty slot region: [1556..4096) (2540 available slots)
-[ROOTSERVER] Userland image frames: [22..1359) (1337 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x0000000001549000
+[ROOTSERVER] Empty slot region: [1566..4096) (2530 available slots)
+[ROOTSERVER] Userland image frames: [22..1375) (1353 frames)
 [ROOTSERVER] Userland paging structures: [16..21)
-[ROOTSERVER] Untyped memory slots: [1359..1556) (197 total regions)
-[ROOTSERVER] Usable Untyped RAM: 2013 MiB across 86 regions
-[ROOTSERVER] Device Memory: 2072 MiB across 96 regions
-[kash-meminfo] initialized untyped pool: 56 regions, 2013 MiB usable RAM
-[kash-meminfo] ut[0]: cap=0x5db sz=524288 KiB paddr=0x40000000
-[kash-meminfo] ut[1]: cap=0x5cc sz=262144 KiB paddr=0x10000000
-[kash-meminfo] ut[2]: cap=0x5cd sz=262144 KiB paddr=0x20000000
-[kash-meminfo] ut[3]: cap=0x5dc sz=262144 KiB paddr=0x60000000
-[kash-meminfo] ut[4]: cap=0x5cb sz=131072 KiB paddr=0x8000000
-[kash-meminfo] ut[5]: cap=0x5ce sz=131072 KiB paddr=0x30000000
-[kash-meminfo] ut[6]: cap=0x5dd sz=131072 KiB paddr=0x70000000
-[kash-meminfo] ut[7]: cap=0x5ca sz=65536 KiB paddr=0x4000000
+[ROOTSERVER] Untyped memory slots: [1375..1566) (191 total regions)
+[ROOTSERVER] Usable Untyped RAM: 2010 MiB across 82 regions
+[ROOTSERVER] Device Memory: 2075 MiB across 94 regions
+[kash-meminfo] initialized untyped pool: 57 regions, 2010 MiB usable RAM
+[kash-meminfo] ut[0]: cap=0x5e8 sz=524288 KiB paddr=0x40000000
+[kash-meminfo] ut[1]: cap=0x5d9 sz=262144 KiB paddr=0x10000000
+[kash-meminfo] ut[2]: cap=0x5da sz=262144 KiB paddr=0x20000000
+[kash-meminfo] ut[3]: cap=0x5e9 sz=262144 KiB paddr=0x60000000
+[kash-meminfo] ut[4]: cap=0x5d8 sz=131072 KiB paddr=0x8000000
+[kash-meminfo] ut[5]: cap=0x5db sz=131072 KiB paddr=0x30000000
+[kash-meminfo] ut[6]: cap=0x5ea sz=131072 KiB paddr=0x70000000
+[kash-meminfo] ut[7]: cap=0x5d7 sz=65536 KiB paddr=0x4000000
 [kash-meminfo] active RAM profile: full (>512 MiB, full compositor, 4 cells, Argon2id m=64MiB t=3)
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=0 KiB
-[mem] scratch untyped allocated: cap=0x615 (2048 KiB dedicated ephemeral buffer)
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=0 KiB
+[mem] scratch untyped allocated: cap=0x61f (2048 KiB dedicated ephemeral buffer)
 [ROOTSERVER] Extra BootInfo size: 2140 bytes
 [ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1024x768 stride_px=1024 bpp=32
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'VBOX  ', Rev: 0, RSDT: 0x7e97d000
@@ -295,28 +295,28 @@ Booting all finished, dropped to user space
   KashOS Milestone M2: Hardware Capability Probe & Assurance Tier
 -----------------------------------------------------------------
 [hwprobe] cpu=GenuineIntel fam=6 model=0x9a (Intel Core (Generic)) nx=1 smep=0 smap=0 rdrand=1 vtx=0 svm=0 ept=0
-[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1024x768x32 ram=2013MiB
+[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1024x768x32 ram=2010MiB
 [tier] DMA unprotected | No hardware root of trust | Hardware entropy | Native cells only
-[boot-guard] software root of trust: boot fingerprint="earth-genius-media" (sealed under boot secret)
+[boot-guard] software root of trust: boot fingerprint="ordinary-mimic-treat" (sealed under boot secret)
 [boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified
 [sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: single-core mode
 [sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake
-[hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":154,"model_name":"Intel Core (Generic)","nx":true,"smep":false,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1024x768x32","ram_mib":2013,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
+[hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":154,"model_name":"Intel Core (Generic)","nx":true,"smep":false,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1024x768x32","ram_mib":2010,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
 
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=2072 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=6144 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=8192 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=10240 KiB
-[spawn] child-a ok tcb=#1570 vspace=#1571 fault_ep=#1
-[spawn] child-b ok tcb=#1578 vspace=#1579 fault_ep=#2
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=2072 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=6144 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=8192 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=10240 KiB
+[spawn] child-a ok tcb=#1580 vspace=#1581 fault_ep=#1
+[spawn] child-b ok tcb=#1588 vspace=#1589 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#1586 vspace=#1587 fault_ep=#1
+[spawn] child-c ok tcb=#1596 vspace=#1597 fault_ep=#1
 <<seL4(CPU 0) [handleInvocation/323 T0xffffff8040018400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
@@ -325,87 +325,87 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M4: Multi-Domain Policy, RefMon & KashFS IPC
 -----------------------------------------------------------------
-[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1609 caps=3 elf_4k=38 2m=0
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=13324 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=16384 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=18432 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=20480 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=22528 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=24576 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=26624 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=28672 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=30720 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=32768 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=34816 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=36864 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=38912 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=40960 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=43008 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=45056 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=47104 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=49152 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=51200 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=53248 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=55296 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=57344 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=59392 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=61440 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=63488 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=65536 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=67584 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=69632 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=71680 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=73728 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=75776 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=77824 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=79872 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=81920 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=83968 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=86016 KiB
-[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1653 caps=7 elf_4k=110 2m=36
-[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1737 caps=5 elf_4k=38 2m=0
-[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1779 caps=4 elf_4k=96 2m=0
-[elf-spawn] work-cell ok entry=0x1000000 tcb=#1884 caps=4 elf_4k=96 2m=0
-[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#1989 caps=4 elf_4k=96 2m=0
-[elf-spawn] ui-control ok entry=0x1000000 tcb=#2094 caps=4 elf_4k=96 2m=0
+[elf-spawn] policy-pd ok entry=0x1000000 tcb=#1619 caps=3 elf_4k=38 2m=0
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=13328 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=16384 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=18432 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=20480 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=22528 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=24576 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=26624 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=28672 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=30720 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=32768 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=34816 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=36864 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=38912 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=40960 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=43008 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=45056 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=47104 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=49152 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=51200 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=53248 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=55296 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=57344 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=59392 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=61440 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=63488 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=65536 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=67584 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=69632 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=71680 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=73728 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=75776 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=77824 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=79872 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=81920 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=83968 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=86016 KiB
+[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#1663 caps=7 elf_4k=111 2m=36
+[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#1747 caps=5 elf_4k=38 2m=0
+[elf-spawn] personal-cell ok entry=0x1000000 tcb=#1789 caps=4 elf_4k=107 2m=0
+[elf-spawn] work-cell ok entry=0x1000000 tcb=#1905 caps=4 elf_4k=107 2m=0
+[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#2021 caps=4 elf_4k=107 2m=0
+[elf-spawn] ui-control ok entry=0x1000000 tcb=#2137 caps=4 elf_4k=107 2m=0
 [cell-pd] online role=2
 [cell-pd] online role=6
 [cell-pd] online role=4
 [cell-pd] online role=3
-[kashfs-pd] online (heap=72MiB[policy-pd] online (EP_POLICY slot=1)
-[policy-pd] cells initia, tier m=65536KiB t=3 reduced=false)
-[kashfs] argon2id profile=flized in Engine: Personal, ull m=64 t=3 p=1
-[kat] chacha20Work, Untrusted -> Runningpoly1305 PASS (RFC 8439 vector m
-[refmon-pd] online (policy-pd atch)
-[kat] argon2id PASS (RFC 9106boot ack label=0 mr0=0)
+[kashfs-pd] online (heap=72MiB, tier m=65536K[policy-pd] online (EP_POLICY slot=1)
+[policy-pd] celliB t=3 reduced=false)
+[kashfs] argon2id profis initialized in Engine: Personal, Work, Untrusted -> Rle=full m=64 t=3 p=1
+[kat] chacha20poly1305 PASS (RFC 8439 vector munning
+[refmon-pd] online (policy-pd boot ack label=0 mr0=0)
 [refmon-ipc] personal-cell (badge=3) ping -> ALLOWED
-[policy-pd] lifecycle Stop target=3 a vector match)
-[kat] aes256 PASS (FIPS 19ctor=Cell(CellId(6)) -> DENIED (NotPermitted)
+[policy-pd] lifecycle Stop target=3 actor=Cell(Catch)
+[kat] argon2id PASS (RFC 9ellId(6)) -> DENIED (NotPermitted)
 [refmon-ipc] untrusted-cell (badge=6) lifecycle stop -> DENIED (label=2, code=1)
-[re7 vector match)
-[kashfs-pd] fmon-pd] REJECTED forged UI Gelayered keys: L0 volume_mastesture from non-UI cell badge=4
+[refmon106 vector match)
+[kat] aes256 PASS -pd] REJECTED forged UI Gesture from non-UI cell(FIPS 197 vector match)
+[kashfs-pd] layer badge=4
 [refmon-ipc] work-cell (badge=4) forged UI Gesture -> DENIED (label=2, code=7)
-[refmon-pdr -> L1 zones (system, app, drive] REJECTED unknown/malformed opcode r, personal, log) -> L2 cells (3, 4, 6) -> L3 app0xffff from badge=6
-[refmon-pd] REJECTED s -> L4 chunks
-[kashfs-pd] lonon-canonical frame label=0x1 from badge=6
+[refmon-pd] REJECTED unknown/malformed opcode ed keys: L0 volume_master -> L1 zones (system, app0xffff from badge=6
+[refmon-pd] REJECT, driver, personal, log) -> L2 cellED non-canonical frame label=0x1 from badge=s (3, 4, 6) -> L3 apps -> L4 chunks
+[kas6
 [refmon-ipc] malformed frames (0xFFFF & dirty-ping) -> REJECTED (codes=9, 9)
-[pog-zone: append-only for active domalicy-pd] transfer 3->4 (64 B) -> ins; read requires re-authenticationDENIED (NoUserGesture)
+[policy-pd] trhfs-pd] log-zone: append-only for active domains; read ansfer 3->4 (64 B) -requires re-authentication (time-limited session)
+[k> DENIED (NoUserGesture)
 [refmon-ipc] personal->work transfer without UI gesture -> DENIED (code=3)
-[policy-p (time-limited session)
-[kashfs-pdd] gesture registered 3->4 nonce=0x4242
-[policy-p] hidden volume: secondary header slot verified ad] transfer 3->4 (64 B) -> At derived offset (plausible deniability active)
-[deadmanLLOWED
-[ref] deadman switch: armed threshold=30 daymon-pd] transfer staged -> work_mailbox (64 B), bouns, elapsed=0 days (status: ACTIVE)ce scrubbed (nonzero=0)
+[policy-ashfs-pd] hidden volume: secondapd] gesture registered 3->4 nry header slot verified at derived offset (plausible deniabilitonce=0x4242
+[policy-pd] transfer 3->4 (64 B) -> ALLOWEDy active)
+[deadman] deadman s
+[refmon-pd] transfer staged -> work_mailbox (64 B), bounce scruwitch: armed threshold=30 days, elapsed=0bbed (nonzero=0)
 [refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
 [entropy] source=RDRAND+RDSEED
-
+ days (status: ACTIVE)
 [phys-sec] triggers configured: unknown_usb=block ac_unplug=ignore lid_close=lock
 [kashfs-pd] TRESOR key-in-debug-registers: UNSUPPORTED (seL4 CPL=3 userland cannot access DR0-DR3 without #GP; volatile in-RAM zeroization + IOMMU active)
 [entropy] source=RDRAND+RDSEED
-[kashfs] calibrate m=65536KiB t=3 1pass=249ms floor=16384KiB/3
-[bench] argon2_ms=747 mem_kib=65536 t=3 p=1
-[bench] unlock_total_ms=759
-[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20+AES-CTR); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
+[kashfs] calibrate m=65536KiB t=3 1pass=325ms floor=16384KiB/3
+[bench] argon2_ms=975 mem_kib=65536 t=3 p=1
+[bench] unlock_total_ms=987
+[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20-Poly1305); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
 [kashfs-pd] encrypted write /personal/vault.bin (24 B) by cell=3
 [kashfs-pd] cell=4 attempt to read zone 0: DENIED (NotPermitted)
 [kashfs-pd] decrypted read /personal/vault.bin (24 B) for cell=3
@@ -414,21 +414,23 @@ Booting all finished, dropped to user space
 [audit-ipc] refmon-pd SHA-256 chain (events=14, head=0x569e855f69256613...)
 [MILESTONE M4] Services reference monitor and verified isolation: SUCCESS
 [manifest] parsed 13 PDs from system/kash.toml (max_pds=16, fault_threshold=5)
-[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 1782):
+[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 1792):
 [pci-probe] 00:00.0 8086:1237 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:01.0 8086:7000 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:01.1 8086:7111 class=01.01 (IDE / ATA PIO Controller) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:02.0 15ad:0405 class=03.00 (VGA Display Controller) BAR0=0x0000c171(sz=16 IO) BAR5=0x00000000(sz=0 MMIO)
-[pci-probe] 00:03.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x88600000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci-probe] 00:03.0 8086:100e class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x88e00000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:04.0 80ee:cafe class=08.80 (PCI Device) BAR0=0x0000c141(sz=32 IO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:05.0 8086:2415 class=04.01 (PCI Device) BAR0=0x0000c001(sz=256 IO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:07.0 8086:7113 class=06.80 (Bridge Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
-[pci-probe] 00:0c.0 8086:1e31 class=0c.03 (USB xHCI Host Controller) BAR0=0x88620000(sz=65536 MMIO) BAR5=0x00000000(sz=0 MMIO)
-[xhci-pci] assigned BAR0=0x88620000 readback=0x88620000 cmd=0x100017
-[pci-probe] 00:0d.0 8086:2829 class=01.06 (SATA AHCI Controller) BAR0=0x0000c189(sz=8 IO) BAR5=0x88634000(sz=8192 MMIO)
-[pci] total devices enumerated=9
-[supervisor] discovered net BAR0 paddr=0x88600000
-[elf-spawn] storage-pd ok entry=0x20226e tcb=#1784 caps=15 elf_4k=50 2m=0
-[elf ok entry=0x202e49 tcb=#1875 caps=5 elf_4k=61 2m=0
+[pci-probe] 00:0c.0 8086:1e31 class=0c.03 (USB xHCI Host Controller) BAR0=0x88e20000(sz=65536 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[xhci-pci] assigned BAR0=0x88e20000 readback=0x88e20000 cmd=0x100017
+[pci-probe] 00:0d.0 8086:2829 class=01.06 (SATA AHCI Controller) BAR0=0x0000c1a1(sz=8 IO) BAR5=0x88e3c000(sz=8192 MMIO)
+[pci-probe] 00:0e.0 80ee:4e56 class=01.08 (NVMe Non-Volatile Memory) BAR0=0x88e30000(sz=32768 MMIO) BAR5=0x00000000(sz=0 MMIO)
+[pci] total devices enumerated=11
+[supervisor] discovered net BAR0 paddr=0x88e00000
+[elf-spawn] storage-pd ok entry=0x20224b tcb=#1794 caps=15 elf_4k=50 2m=0
+[elf-spawn] installer-pd ok entry=0x202e1b tcb=#1885 caps=5 elf_4k=61 2m=0
 [ahci] HBA detected: version=1.100 ports_impl=0xf active_port=0 dma0=0x45667000 dma1=0x45669000
 [ahci] port 0 detected: SATA SSD/HDD model='VBOX HARDDISK' sectors=327680 (160 MB)
 [storage-pd] started (AHCI SATA mode, MMIO=0x30000000, shared=0x34000000)
@@ -440,58 +442,58 @@ Booting all finished, dropped to user space
 [installer] ATA master (0xA0) detected: hda model='VBOX HARDDISK' sectors=327680 (167772160 B)
 [installer] target disk (ATA 0xB0) not detected -> NOT-RUN
 [MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)
-[mem] free before=1976079 KiB after=1976079 KiB (installer-pd destroyed and memory reclaimed)
+[mem] free before=1973195 KiB after=1973195 KiB (installer-pd destroyed and memory reclaimed)
 --- [MILESTONE M6] Isolated Display Compositor & PS/2 Input PDs ---
 [m6-ui] BootInfo GOP framebuffer: phys=0x80000000 1024x768 stride_px=1024 bpp=32 bytes=3145728
-[debug:ui-pd] starting spawn_elf_domain (free=1976079 KiB)...
-[debug:ui-pd] elf segments mapped: 1009 pages, free=1971983 KiB
-[debug:ui-pd] stack & ipc mapped, free=1971843 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=92784 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=96256 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=98304 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=100352 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=102400 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=104448 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=106496 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=108544 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=110592 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=112640 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=114688 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=116736 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=118784 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=120832 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=122880 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=124928 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=126976 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=129024 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=131072 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=133120 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=135168 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=137216 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=139264 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=141312 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=143360 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=145408 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=147456 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=149504 KiB
-[debug:ui-pd] heap mapped: 28 2m pages, 0 4k pages, free=1914495 KiB
-[debug:ui-pd] fb mapped: 256 4k, 29 2m, free=1914491 KiB
-[elf-spawn] ui-pd ok entry=0x1000000 tcb=#1875 caps=290 elf_4k=1298 2m=29
-[m6-ui] spawned ui-pd tcb=#1875 caps=290 (FB 0x80000000 2m=29 4k=1298 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
+[debug:ui-pd] starting spawn_elf_domain (free=1973195 KiB)...
+[debug:ui-pd] elf segments mapped: 1010 pages, free=1969095 KiB
+[debug:ui-pd] stack & ipc mapped, free=1968955 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=92788 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=96256 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=98304 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=100352 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=102400 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=104448 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=106496 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=108544 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=110592 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=112640 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=114688 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=116736 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=118784 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=120832 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=122880 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=124928 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=126976 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=129024 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=131072 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=133120 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=135168 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=137216 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=139264 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=141312 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=143360 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=145408 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=147456 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=149504 KiB
+[debug:ui-pd] heap mapped: 28 2m pages, 0 4k pages, free=1911607 KiB
+[debug:ui-pd] fb mapped: 256 4k, 29 2m, free=1911603 KiB
+[elf-spawn] ui-pd ok entry=0x1000000 tcb=#1885 caps=290 elf_4k=1299 2m=29
+[m6-ui] spawned ui-pd tcb=#1885 caps=290 (FB 0x80000000 2m=29 4k=1299 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
 [ui] desktop 1024x768 == fb 1024x768 (scale=1x)
-[ui] frame_ms=7.2 dirty_px=786432
+[ui] frame_ms=6.9 dirty_px=786432
 [ui-pd] Kash UI compositor online (1024x768, single_buf=false, spans=768, px=786432)
 [ui-pd] dock centers: Terminal=(512,728) Files=(512,728) Settings=(512,728) Browser=(512,728) Notes=(512,728) Calculator=(512,728) Photos=(512,728) ActivityMonitor=(512,728) About=(512,728)
-[rtc] CMOS hardware time synced to ui-pd: unix_secs=1797240093
+[rtc] CMOS hardware time synced to ui-pd: unix_secs=1797586226
 [c2-irq] IRQControl_Get: IRQ 1 (keyboard) -> Ok(()), IRQ 12 (mouse) -> Ok(())
-[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #2258 (acked)
-[elf-spawn] input-pd ok entry=0x1000000 tcb=#2260 caps=7 elf_4k=37 2m=0
-[m6-ui] spawned input-pd tcb=#2260 caps=7 (IOPort 0x60..=0x64 + ep_input Send ONLY)
+[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #2268 (acked)
+[elf-spawn] input-pd ok entry=0x1000000 tcb=#2270 caps=7 elf_4k=37 2m=0
+[m6-ui] spawned input-pd tcb=#2270 caps=7 (IOPort 0x60..=0x64 + ep_input Send ONLY)
 [MILESTONE M6] Unprivileged ui-pd (GOP FB 0x80000000 1024x768) & input-pd (PS/2 0x60..=0x64): SUCCESS
-[elf-spawn] net-pd ok entry=0x2017be tcb=#2304 caps=77 elf_4k=111 2m=0
-[elf-spawn] gateway-pd ok entry=0x2139f3 tcb=#2426 caps=5 elf_4k=151 2m=0
+[elf-spawn] net-pd ok entry=0x20179b tcb=#2314 caps=77 elf_4k=111 2m=0
+[elf-spawn] gateway-pd ok entry=0x213ab3 tcb=#2436 caps=5 elf_4k=152 2m=0
 [net-pd] started (e1000 BAR0 MMIO=0x30000000, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)
-[ui-pd] hardware CMOS RTC clock synced: unix_secs=1797240093
+[ui-pd] hardware CMOS RTC clock synced: unix_secs=1797586226
 [input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)
 [input-pd] PS/2 aux mouse enabled (0xD4/0xF4 ack=0xfa, dev_id=3, wheel=true)
 [gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)
@@ -499,44 +501,44 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M7: Unprivileged gateway-pd -> net-pd IPC
 -----------------------------------------------------------------
-[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0 BAR0=0x88600000 BAR1=0x00000000
+[network] NIC probe: e1000 (8086:100e) detected on PCI 00:03.0 BAR0=0x88e00000 BAR1=0x00000000
 [entropy] source=RDRAND+RDSEED
-[network] random MAC per boot: ea:3c:ad:70:7c:92 (source=rdrand+rdtsc+jitter)
+[network] random MAC per boot: 42:a7:02:59:aa:97 (source=rdrand+rdtsc+jitter)
 [network] No peer configured
 [MILESTONE M7] Network and privacy gateway: NOT-RUN (No peer configured)
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=153124 KiB
-[elf-spawn] usb-pd ok entry=0x205e01 tcb=#2475 caps=44 elf_4k=86 2m=1
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=153132 KiB
+[elf-spawn] usb-pd ok entry=0x2083bc tcb=#2485 caps=44 elf_4k=88 2m=1
 
 -----------------------------------------------------------------
   KashOS Phase P1: Unprivileged Drivers & Least-Privilege Audit
 -----------------------------------------------------------------
 [storage-pd] cell-pd(badge=3) raw write lba=0 -> DENIED (policy)
-[spawn] unprivileged-probe ok tcb=#2560 vspace=#2561 fault_ep=#1
+[spawn] unprivileged-probe ok tcb=#2570 vspace=#2571 fault_ep=#1
 [debug] probe fault: fbadge=0xfa01 flbl=3 fip=0x1000005
 [fault] unprivileged-probe inb(0x1F7) -> UserException #GP caught (badge=0xfa01, ip=0x1000005)
 [debug] storage-pd fault: fbadge=0xf101 flbl=3 fip=0x201ce1
-[elf-spawn] storage-pd-v1 ok entry=0x20226e tcb=#2561 caps=14 elf_4k=49 2m=0
+[elf-spawn] storage-pd-v1 ok entry=0x20224b tcb=#2571 caps=14 elf_4k=49 2m=0
 [ahci] HBA detected: version=1.100 ports_impl=0xf active_port=0 dma0=0x49844000 dma1=0x49846000
 [ahci] port 0 detected: SATA SSD/HDD model='VBOX HARDDISK' sectors=327680 (160 MB)
 [storage-pd] restarted (generation=1)
 [supervisor] storage-pd fault caught (label=3, ip=0x201ce1) -> restarted (gen=1) -> block IPC ok
-[bench] storage_pd_restart_us=88241
-[debug] net-pd fault: fbadge=0xf201 flbl=3 fip=0x2015dd
-[elf-spawn] net-pd-v1 ok entry=0x2017be tcb=#2617 caps=69 elf_4k=103 2m=0
+[bench] storage_pd_restart_us=86894
+[debug] net-pd fault: fbadge=0xf201 flbl=3 fip=0x2015d7
+[elf-spawn] net-pd-v1 ok entry=0x20179b tcb=#2627 caps=69 elf_4k=103 2m=0
 [net-pd] restarted (generation=1)
-[supervisor] net-pd fault caught (label=3, ip=0x2015dd) -> restarted (gen=1) -> frame IPC ok
-[bench] net_pd_restart_us=33561
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1861.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1959.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1966.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1967.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2730.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2731.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2732.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2733.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100b964]: Attempted to invoke a null cap #1782.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100b964]: Attempted to invoke a null cap #2469.>>
-[caps-audit] scanned slots 2734..2734 moved_dev=291 dev_ut=111 leaked_dev=0 leaked_io=0
+[supervisor] net-pd fault caught (label=3, ip=0x2015d7) -> restarted (gen=1) -> frame IPC ok
+[bench] net_pd_restart_us=37830
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1871.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1969.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1976.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #1977.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2740.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2741.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2742.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100bd6d]: Attempted to invoke a null cap #2743.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100b964]: Attempted to invoke a null cap #1792.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff807f16a400 "rootserver" @100b964]: Attempted to invoke a null cap #2479.>>
+[caps-audit] scanned slots 2744..2744 moved_dev=291 dev_ut=109 leaked_dev=0 leaked_io=0
 [caps] rootserver holds 0 device ioports, 0 device frames after init
 [MILESTONE P1] Unprivileged drivers & rootserver least-privilege: SUCCESS
 [xhci] cap len=0x80 hciver=0x0100 hcsparams1=0x0e000820 (slots=32 ports=14 intrs=8)
@@ -546,7 +548,7 @@ Booting all finished, dropped to user space
 [xhci] running usbsts=0x0
 [usb-pd] online (xHCI host driver active, cap-confined)
 [usb-pd] default policy: DENY ALL active
-[usb-policy] allowlist loaded: 7 explicit rules, default-deny enforced
+[usb-policy] allowlist loaded: 8 explicit rules, default-deny enforced
 [xhci] port 1 PORTSC=0x000206a1 CCS=1
 [xhci] port 1 reset complete: ped=true speed=1 (Full (12 Mbps))
 [xhci] port 1 slot allocated slot_id=1
@@ -582,33 +584,33 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
 [cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB disposable=1024KiB (from system/kash.toml)
 [cellmgr] cpu budget: non-MCS seL4 build (KernelIsMCS=OFF) -> priority scheduling (ui=235 personal=232 work=232 untrusted=226 input=220)
-[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#2747 caps=12 elf_4k=96 2m=0
-[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#2799 caps=12 elf_4k=96 2m=0
-[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#2851 caps=15 elf_4k=96 2m=0
+[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#2757 caps=12 elf_4k=107 2m=0
+[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#2809 caps=12 elf_4k=107 2m=0
+[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#2861 caps=15 elf_4k=107 2m=0
 [cell-pd] online role=4
 [cell-pd] online role=3
 [cell-pd] online role=6
-[ui] frame_ms=0.0 dirty_px=0
-[bench] frame_ms=0.0
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=157736 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=161792 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=163840 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=165888 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=167936 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=169984 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=172032 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=174080 KiB
+[ui] frame_ms=0.7 dirty_px=0
+[bench] frame_ms=0.7
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=157860 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=161792 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=163840 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=165888 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=167936 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=169984 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=172032 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=174080 KiB
 [cellmgr] concurrent heartbeats during flood: work_ok=true personal_ok=true
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=176128 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=178176 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=180224 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=182272 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=184320 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=186368 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=188416 KiB
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=190464 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=176128 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=178176 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=180224 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=182272 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=184320 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=186368 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=188416 KiB
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=190464 KiB
 [cell untrusted] alloc loop: denied at 32768 KiB (err=10 seL4_NotEnoughMemory from allocator)
-[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#2920 caps=3 elf_4k=96 2m=0
+[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#2930 caps=3 elf_4k=107 2m=0
 [kashfs-pd] disposable RAM zone encrypted write (/disp.bin, 32 B)
 [cell-pd] online role=7
 [kashfs-pd] disposable zone key zeroized (0 nonzero of 32, probe_nz=0); raw scan: 0 plaintext hits
@@ -620,17 +622,17 @@ Booting all finished, dropped to user space
 [kashfs-pd] cell=6 attempt to read zone 0: DENIED (NotPermitted)
 [hostile-app] attempt to read /personal/vault.bin: DENIED (refmon cross-cell isolation enforced)
 [hostile-app] attempt to read log-zone: DENIED (refmon unauthorized zone access)
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804999a400 "child of: 'rootserver'" @10006be]: Attempted to invoke a null cap #153.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff80499b2400 "child of: 'rootserver'" @1000679]: Attempted to invoke a null cap #153.>>
 [hostile-app] page get_address slot=0x99: DENIED seL4 error=2
 [hostile-app] ioport positive control: SUCCEEDED error=0
-<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff804999a400 "child of: 'rootserver'" @100a98f]: IOPort: Ports 100--100 fall outside permitted range 760--767.>>
-<<seL4(CPU 0) [decodeX86PortInvocation/288 T0xffffff804999a400 "child of: 'rootserver'" @100a9d5]: IOPort: Unknown operation.>>
+<<seL4(CPU 0) [ensurePortOperationAllowed/44 T0xffffff80499b2400 "child of: 'rootserver'" @100d989]: IOPort: Ports 100--100 fall outside permitted range 760--767.>>
+<<seL4(CPU 0) [decodeX86PortInvocation/288 T0xffffff80499b2400 "child of: 'rootserver'" @100d9cf]: IOPort: Unknown operation.>>
 [hostile-app] ioport 0x64 write: DENIED seL4 error=3
 [hostile-app] CNode_Mint positive control: SUCCEEDED error=0
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff804999a400 "child of: 'rootserver'" @100a8be]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff80499b2400 "child of: 'rootserver'" @100d8b8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 [hostile-app] CNode_Mint src_slot=777: DENIED seL4 error=6
 [hostile-app] untyped positive control: SUCCEEDED error=0
-<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff804999a400 "child of: 'rootserver'" @100a925]: Untyped Retype: Insufficient memory (1 * 4096 bytes needed, 0 bytes available).>>
+<<seL4(CPU 0) [decodeUntypedInvocation/208 T0xffffff80499b2400 "child of: 'rootserver'" @100d91f]: Untyped Retype: Insufficient memory (1 * 4096 bytes needed, 0 bytes available).>>
 [hostile-app] untyped retype exhaustion: DENIED count=16 seL4 error=10
 [hostile-app] refmon ping after attack: RESPONSIVE
 [refmon-pd] REJECTED unknown/malformed opcode 0x106 from badge=6
@@ -645,164 +647,300 @@ Booting all finished, dropped to user space
 [hostile-app] Part I hostile probe execution: ok=true
 [linux-abi] Stage 1: executing static x86_64 Linux ELFs via kash-linux-abi
 [linux-abi] app_id=1 exit_code=0 traces=2
-[linux-abi:trap] rip=0x201294 opcode=0f 05 vspace=0x101e000 cpl=3 nr=1 ret=49
+[linux-abi:trap] rip=0x201294 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=49
 [linux-abi:syscall] nr=1 arg0=0x1 ret=49
-[linux-abi:trap] rip=0x2012b4 opcode=0f 05 vspace=0x101e000 cpl=3 nr=60 ret=0
+[linux-abi:trap] rip=0x2012b4 opcode=0f 05 vspace=0x1025000 cpl=3 nr=60 ret=0
 [linux-abi:syscall] nr=60 arg0=0x0 ret=0
 [linux-abi:stdout] Hello from Linux musl static ELF on KashOS seL4!
 [linux-abi] hello.elf (static musl): lbl=0 code=0 traces=2
 [linux-abi] app_id=2 exit_code=0 traces=6
-[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x101e000 cpl=3 nr=63 ret=0
-[linux-abi:syscall] nr=63 arg0=0x20fe62 ret=0
-[linux-abi:trap] rip=0x201374 opcode=0f 05 vspace=0x101e000 cpl=3 nr=1 ret=62
+[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x1025000 cpl=3 nr=63 ret=0
+[linux-abi:syscall] nr=63 arg0=0x20fe32 ret=0
+[linux-abi:trap] rip=0x201374 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=62
 [linux-abi:syscall] nr=1 arg0=0x1 ret=62
-[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x101e000 cpl=3 nr=39 ret=1003
+[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x1025000 cpl=3 nr=39 ret=1003
 [linux-abi:syscall] nr=39 arg0=0x0 ret=1003
-[linux-abi:trap] rip=0x201374 opcode=0f 05 vspace=0x101e000 cpl=3 nr=1 ret=36
+[linux-abi:trap] rip=0x201374 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=36
 [linux-abi:syscall] nr=1 arg0=0x1 ret=36
-[linux-abi:trap] rip=0x20139c opcode=0f 05 vspace=0x101e000 cpl=3 nr=228 ret=0
+[linux-abi:trap] rip=0x20139c opcode=0f 05 vspace=0x1025000 cpl=3 nr=228 ret=0
 [linux-abi:syscall] nr=228 arg0=0x0 ret=0
-[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x101e000 cpl=3 nr=60 ret=0
+[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x1025000 cpl=3 nr=60 ret=0
 [linux-abi:syscall] nr=60 arg0=0x0 ret=0
 [linux-abi:stdout] coreutils: uname -a: Linux kash-cell 6.1.0-kash #1 SMP x86_64
 coreutils: getpid returned cell pid
 [linux-abi] coreutils.elf (static musl): lbl=0 code=0 traces=6
 [linux-abi] app_id=3 exit_code=0 traces=6
-[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x101e000 cpl=3 nr=41 ret=3
+[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x1025000 cpl=3 nr=41 ret=3
 [linux-abi:syscall] nr=41 arg0=0x2 ret=3
-[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x101e000 cpl=3 nr=42 ret=0
+[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x1025000 cpl=3 nr=42 ret=0
 [linux-abi:syscall] nr=42 arg0=0x3 ret=0
-[linux-abi:trap] rip=0x201434 opcode=0f 05 vspace=0x101e000 cpl=3 nr=44 ret=37
+[linux-abi:trap] rip=0x201434 opcode=0f 05 vspace=0x1025000 cpl=3 nr=44 ret=37
 [linux-abi:syscall] nr=44 arg0=0x3 ret=37
-[linux-abi:trap] rip=0x201434 opcode=0f 05 vspace=0x101e000 cpl=3 nr=45 ret=52
+[linux-abi:trap] rip=0x201434 opcode=0f 05 vspace=0x1025000 cpl=3 nr=45 ret=52
 [linux-abi:syscall] nr=45 arg0=0x3 ret=52
-[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x101e000 cpl=3 nr=1 ret=63
+[linux-abi:trap] rip=0x2013d4 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=63
 [linux-abi:syscall] nr=1 arg0=0x1 ret=63
-[linux-abi:trap] rip=0x201454 opcode=0f 05 vspace=0x101e000 cpl=3 nr=60 ret=0
+[linux-abi:trap] rip=0x201454 opcode=0f 05 vspace=0x1025000 cpl=3 nr=60 ret=0
 [linux-abi:syscall] nr=60 arg0=0x0 ret=0
 [linux-abi:stdout] curl: HTTP fetch completed successfully over gateway-pd socket
 [linux-abi] curl_app.elf (static musl over socket): lbl=0 code=0 traces=6
 [linux-abi] app_id=4 exit_code=0 traces=3
-[linux-abi:trap] rip=0x201324 opcode=0f 05 vspace=0x101e000 cpl=3 nr=16 ret=0
+[linux-abi:trap] rip=0x201324 opcode=0f 05 vspace=0x1025000 cpl=3 nr=16 ret=0
 [linux-abi:syscall] nr=16 arg0=0x1 ret=0
-[linux-abi:trap] rip=0x201324 opcode=0f 05 vspace=0x101e000 cpl=3 nr=1 ret=162
+[linux-abi:trap] rip=0x201324 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=162
 [linux-abi:syscall] nr=1 arg0=0x1 ret=162
-[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x101e000 cpl=3 nr=60 ret=0
+[linux-abi:trap] rip=0x201344 opcode=0f 05 vspace=0x1025000 cpl=3 nr=60 ret=0
 [linux-abi:syscall] nr=60 arg0=0x0 ret=0
 [linux-abi:stdout] +---------------------------------------------------+
 | KashOS Linux TTY Window: 80x25 Terminal Surface   |
 +---------------------------------------------------+
 [linux-abi] gui_tty_app.elf (static musl tty surface): lbl=0 code=0 traces=3
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[mem] free before=1876051 KiB after=1876051 KiB delta=0 KiB
+[linux-abi] app_id=5 exit_code=0 traces=32
+[linux-abi:trap] rip=0x40148b opcode=0f 05 vspace=0x1025000 cpl=3 nr=218 ret=1003
+[linux-abi:syscall] nr=218 arg0=0x40ff0c ret=1003
+[linux-abi:trap] rip=0x401497 opcode=0f 05 vspace=0x1025000 cpl=3 nr=12 ret=4206592
+[linux-abi:syscall] nr=12 arg0=0x0 ret=4206592
+[linux-abi:trap] rip=0x4014a6 opcode=0f 05 vspace=0x1025000 cpl=3 nr=12 ret=4206848
+[linux-abi:syscall] nr=12 arg0=0x403100 ret=4206848
+[linux-abi:trap] rip=0x4014d5 opcode=0f 05 vspace=0x1025000 cpl=3 nr=9 ret=-1
+[linux-abi:syscall] nr=9 arg0=0x0 ret=-1
+[linux-abi:trap] rip=0x4014ea opcode=0f 05 vspace=0x1025000 cpl=3 nr=9 ret=4251552
+[linux-abi:syscall] nr=9 arg0=0x0 ret=4251552
+[linux-abi:trap] rip=0x401510 opcode=0f 05 vspace=0x1025000 cpl=3 nr=202 ret=-11
+[linux-abi:syscall] nr=202 arg0=0x40dfa0 ret=-11
+[linux-abi:trap] rip=0x401526 opcode=0f 05 vspace=0x1025000 cpl=3 nr=202 ret=0
+[linux-abi:syscall] nr=202 arg0=0x40dfa0 ret=0
+[linux-abi:trap] rip=0x401541 opcode=0f 05 vspace=0x1025000 cpl=3 nr=202 ret=1
+[linux-abi:syscall] nr=202 arg0=0x40dfa0 ret=1
+[linux-abi:trap] rip=0x40156a opcode=0f 05 vspace=0x1025000 cpl=3 nr=318 ret=8
+[linux-abi:syscall] nr=318 arg0=0x40ff10 ret=8
+[linux-abi:trap] rip=0x401583 opcode=0f 05 vspace=0x1025000 cpl=3 nr=318 ret=8
+[linux-abi:syscall] nr=318 arg0=0x40ff18 ret=8
+[linux-abi:trap] rip=0x4015b6 opcode=0f 05 vspace=0x1025000 cpl=3 nr=228 ret=0
+[linux-abi:syscall] nr=228 arg0=0x0 ret=0
+[linux-abi:trap] rip=0x4015ec opcode=0f 05 vspace=0x1025000 cpl=3 nr=257 ret=-2
+[linux-abi:syscall] nr=257 arg0=0xffffffffffffff9c ret=-2
+[linux-abi:trap] rip=0x401602 opcode=0f 05 vspace=0x1025000 cpl=3 nr=257 ret=-13
+[linux-abi:syscall] nr=257 arg0=0xffffffffffffff9c ret=-13
+[linux-abi:trap] rip=0x401623 opcode=0f 05 vspace=0x1025000 cpl=3 nr=257 ret=3
+[linux-abi:syscall] nr=257 arg0=0xffffffffffffff9c ret=3
+[linux-abi:trap] rip=0x401641 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=34
+[linux-abi:syscall] nr=1 arg0=0x3 ret=34
+[linux-abi:trap] rip=0x401658 opcode=0f 05 vspace=0x1025000 cpl=3 nr=8 ret=0
+[linux-abi:syscall] nr=8 arg0=0x3 ret=0
+[linux-abi:trap] rip=0x401667 opcode=0f 05 vspace=0x1025000 cpl=3 nr=0 ret=34
+[linux-abi:syscall] nr=0 arg0=0x3 ret=34
+[linux-abi:trap] rip=0x401671 opcode=0f 05 vspace=0x1025000 cpl=3 nr=3 ret=0
+[linux-abi:syscall] nr=3 arg0=0x3 ret=0
+[linux-abi:trap] rip=0x4016a4 opcode=0f 05 vspace=0x1025000 cpl=3 nr=11 ret=0
+[linux-abi:syscall] nr=11 arg0=0x40dfa0 ret=0
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=24
+[linux-abi:syscall] nr=1 arg0=0x1 ret=24
+[linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=3
+[linux-abi:syscall] nr=1 arg0=0x1 ret=3
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=4
+[linux-abi:syscall] nr=1 arg0=0x1 ret=4
+[linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=10
+[linux-abi:syscall] nr=1 arg0=0x1 ret=10
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=6
+[linux-abi:syscall] nr=1 arg0=0x1 ret=6
+[linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=5
+[linux-abi:syscall] nr=1 arg0=0x1 ret=5
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=4
+[linux-abi:syscall] nr=1 arg0=0x1 ret=4
+[linux-abi:trap] rip=0x401186 opcode=0f 05 vspace=0x1025000 cpl=3 nr=257 ret=3
+[linux-abi:syscall] nr=257 arg0=0xffffffffffffff9c ret=3
+[linux-abi:trap] rip=0x40119a opcode=0f 05 vspace=0x1025000 cpl=3 nr=0 ret=34
+[linux-abi:syscall] nr=0 arg0=0x3 ret=34
+[linux-abi:trap] rip=0x4011a4 opcode=0f 05 vspace=0x1025000 cpl=3 nr=3 ret=0
+[linux-abi:syscall] nr=3 arg0=0x3 ret=0
+[linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:stdout] busybox-l2-l3: PASS brk=256 ts=1765023828 rand=43968 wc=2 6 34
+[linux-abi] app_id=5 exit_code=0 traces=5
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=15
+[linux-abi:syscall] nr=1 arg0=0x1 ret=15
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=2
+[linux-abi:syscall] nr=1 arg0=0x1 ret=2
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x40101b opcode=0f 05 vspace=0x1025000 cpl=3 nr=231 ret=0
+[linux-abi:syscall] nr=231 arg0=0x0 ret=0
+[linux-abi:stdout] kash-l3-busybox ok
+[linux-abi] app_id=5 exit_code=0 traces=10
+[linux-abi:trap] rip=0x40106d opcode=0f 05 vspace=0x1025000 cpl=3 nr=63 ret=0
+[linux-abi:syscall] nr=63 arg0=0x40fd82 ret=0
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=5
+[linux-abi:syscall] nr=1 arg0=0x1 ret=5
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=9
+[linux-abi:syscall] nr=1 arg0=0x1 ret=9
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=10
+[linux-abi:syscall] nr=1 arg0=0x1 ret=10
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=6
+[linux-abi:syscall] nr=1 arg0=0x1 ret=6
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x40101b opcode=0f 05 vspace=0x1025000 cpl=3 nr=231 ret=0
+[linux-abi:syscall] nr=231 arg0=0x0 ret=0
+[linux-abi:stdout] Linux kash-cell 6.1.0-kash x86_64
+[linux-abi] app_id=5 exit_code=0 traces=8
+[linux-abi:trap] rip=0x401307 opcode=0f 05 vspace=0x1025000 cpl=3 nr=102 ret=1000
+[linux-abi:syscall] nr=102 arg0=0x0 ret=1000
+[linux-abi:trap] rip=0x401311 opcode=0f 05 vspace=0x1025000 cpl=3 nr=104 ret=1000
+[linux-abi:syscall] nr=104 arg0=0x0 ret=1000
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=4
+[linux-abi:syscall] nr=1 arg0=0x1 ret=4
+[linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=4
+[linux-abi:syscall] nr=1 arg0=0x1 ret=4
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=5
+[linux-abi:syscall] nr=1 arg0=0x1 ret=5
+[linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=4
+[linux-abi:syscall] nr=1 arg0=0x1 ret=4
+[linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
+[linux-abi:syscall] nr=1 arg0=0x1 ret=1
+[linux-abi:trap] rip=0x40101b opcode=0f 05 vspace=0x1025000 cpl=3 nr=231 ret=0
+[linux-abi:syscall] nr=231 arg0=0x0 ret=0
+[linux-abi:stdout] uid=1000 gid=1000
+[linux-abi] app_id=5 exit_code=0 traces=5
+[linux-abi:trap] rip=0x401186 opcode=0f 05 vspace=0x1025000 cpl=3 nr=257 ret=3
+[linux-abi:syscall] nr=257 arg0=0xffffffffffffff9c ret=3
+[linux-abi:trap] rip=0x40119a opcode=0f 05 vspace=0x1025000 cpl=3 nr=0 ret=53
+[linux-abi:syscall] nr=0 arg0=0x3 ret=53
+[linux-abi:trap] rip=0x4011a4 opcode=0f 05 vspace=0x1025000 cpl=3 nr=3 ret=0
+[linux-abi:syscall] nr=3 arg0=0x3 ret=0
+[linux-abi:trap] rip=0x401267 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=53
+[linux-abi:syscall] nr=1 arg0=0x1 ret=53
+[linux-abi:trap] rip=0x40101b opcode=0f 05 vspace=0x1025000 cpl=3 nr=231 ret=0
+[linux-abi:syscall] nr=231 arg0=0x0 ret=0
+[linux-abi:stdout] Linux kash-cell 6.1.0-kash #1 SMP KashOS seL4 x86_64
+[linux-abi] app_id=5 exit_code=1 traces=1
+[linux-abi:trap] rip=0x40101b opcode=0f 05 vspace=0x1025000 cpl=3 nr=231 ret=0
+[linux-abi:syscall] nr=231 arg0=0x1 ret=0
+[linux-abi] busybox.elf (L1-L3 multicall): selftest=0 echo=0 uname=0 id=0 cat=0 false=1
+[alloc-harden] pd_rt zero_on_free=1 delayed_reuse=1 overflow_trap=1 double_free_trap=1 uaf_trap=1 live_allocs=0
+[alloc-harden] rootserver verified cell-pd hardened allocator lbl=0 ok=0 traps=3 live_allocs=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[mem] free before=1873019 KiB after=1873019 KiB delta=0 KiB
 [leak-test] 50 start/kill cycles completed, free memory delta=0 KiB (threshold <=64 KiB) PASS
 -----------------------------------------------------------------
   KashOS Fault Containment: Kill 10 Cells + 3 System PDs Verification
 -----------------------------------------------------------------
-[elf-spawn] cell-1-work ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-1-work' (tcb=#2921, id=1) free_before=1876051 KiB
-[supervisor] cell 'cell-1-work' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-2-personal ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-2-personal' (tcb=#2921, id=2) free_before=1876051 KiB
-[supervisor] cell 'cell-2-personal' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-3-untrusted ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-3-untrusted' (tcb=#2921, id=3) free_before=1876051 KiB
-[supervisor] cell 'cell-3-untrusted' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-4-crypto ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-4-crypto' (tcb=#2921, id=4) free_before=1876051 KiB
-[supervisor] cell 'cell-4-crypto' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-5-media ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-5-media' (tcb=#2921, id=5) free_before=1876051 KiB
-[supervisor] cell 'cell-5-media' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-6-browser ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-6-browser' (tcb=#2921, id=6) free_before=1876051 KiB
-[supervisor] cell 'cell-6-browser' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-7-network ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-7-network' (tcb=#2921, id=7) free_before=1876051 KiB
-[supervisor] cell 'cell-7-network' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-8-storage ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-8-storage' (tcb=#2921, id=8) free_before=1876051 KiB
-[supervisor] cell 'cell-8-storage' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-9-compiler ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-9-compiler' (tcb=#2921, id=9) free_before=1876051 KiB
-[supervisor] cell 'cell-9-compiler' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-10-editor ok entry=0x1000000 tcb=#2921 caps=3 elf_4k=96 2m=0
-[supervisor] killing cell 'cell-10-editor' (tcb=#2921, id=10) free_before=1876051 KiB
-[supervisor] cell 'cell-10-editor' reaped: free_after=1876051 KiB delta=0 KiB; peers personal/work/ui operational
-[supervisor] fault injected to system PD 'net-pd': free_before=1876051 KiB, isolating fault
-[supervisor] system PD 'net-pd' isolated & state preserved: free_after=1876051 KiB delta=0 KiB; peer heartbeats verified
-[supervisor] fault injected to system PD 'usb-pd': free_before=1876051 KiB, isolating fault
-[supervisor] system PD 'usb-pd' isolated & state preserved: free_after=1876051 KiB delta=0 KiB; peer heartbeats verified
-[supervisor] fault injected to system PD 'ui-pd': free_before=1876051 KiB, isolating fault
-[supervisor] system PD 'ui-pd' isolated & state preserved: free_after=1876051 KiB delta=0 KiB; peer heartbeats verified
+[elf-spawn] cell-1-work ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-1-work' (tcb=#2931, id=1) free_before=1873019 KiB
+[supervisor] cell 'cell-1-work' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-2-personal ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-2-personal' (tcb=#2931, id=2) free_before=1873019 KiB
+[supervisor] cell 'cell-2-personal' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-3-untrusted ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-3-untrusted' (tcb=#2931, id=3) free_before=1873019 KiB
+[supervisor] cell 'cell-3-untrusted' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-4-crypto ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-4-crypto' (tcb=#2931, id=4) free_before=1873019 KiB
+[supervisor] cell 'cell-4-crypto' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-5-media ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-5-media' (tcb=#2931, id=5) free_before=1873019 KiB
+[supervisor] cell 'cell-5-media' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-6-browser ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-6-browser' (tcb=#2931, id=6) free_before=1873019 KiB
+[supervisor] cell 'cell-6-browser' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-7-network ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-7-network' (tcb=#2931, id=7) free_before=1873019 KiB
+[supervisor] cell 'cell-7-network' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-8-storage ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-8-storage' (tcb=#2931, id=8) free_before=1873019 KiB
+[supervisor] cell 'cell-8-storage' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-9-compiler ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-9-compiler' (tcb=#2931, id=9) free_before=1873019 KiB
+[supervisor] cell 'cell-9-compiler' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-10-editor ok entry=0x1000000 tcb=#2931 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-10-editor' (tcb=#2931, id=10) free_before=1873019 KiB
+[supervisor] cell 'cell-10-editor' reaped: free_after=1873019 KiB delta=0 KiB; peers personal/work/ui operational
+[supervisor] fault injected to system PD 'net-pd': free_before=1873019 KiB, isolating fault
+[supervisor] system PD 'net-pd' isolated & state preserved: free_after=1873019 KiB delta=0 KiB; peer heartbeats verified
+[supervisor] fault injected to system PD 'usb-pd': free_before=1873019 KiB, isolating fault
+[supervisor] system PD 'usb-pd' isolated & state preserved: free_after=1873019 KiB delta=0 KiB; peer heartbeats verified
+[supervisor] fault injected to system PD 'ui-pd': free_before=1873019 KiB, isolating fault
+[supervisor] system PD 'ui-pd' isolated & state preserved: free_after=1873019 KiB delta=0 KiB; peer heartbeats verified
 [fault-containment] 10 cells + 3 system PDs kill verification: PASS
 
 -----------------------------------------------------------------
   KashOS Phase P4: Real kash-ui-core Desktop & Display-List Apps
 -----------------------------------------------------------------
-[elf-spawn] terminal-app okentry=0x1000000 tcb=#2924 caps=4 elf_4k=96 2m=0
-[elf-spawn] files-app ok entry=0x1000000 tcb=#3029 caps=4 elf_4k=96 2m=0
-[elf-spawn] settings-app ok entry=0x1000000 tcb=#3134 caps=4 elf_4k=96 2m=0
-[cell-pd] online[cell-pd] online role=11
+[elf-spawn] terminal-app ok entry=0x1000000 tcb=#2934 caps=4 elf_4k=107 2m=0
+[elf-spawn] files-app ok entry=0x1000000 tcb=#3050 caps=4 elf_4k=107 2m=0
+[elf-spawn] settings-app ok entry=0x1000000 tcb=#3166 caps=4 elf_4k=107 2m=0
+[cell-pd] online role=12
+[cell-pd] online role=11
 [cell-pd] online role=10
- role=12
-[p4-apps] terminal-app(tcb=#2924 caps=4) files-app(tcb=#3029 caps=4) settings-app(tcb=#3134 caps=4): 0 FB caps, display-list IPC ok=true/true/true
+[p4-apps] terminal-app(tcb=#2934 caps=4) files-app(tcb=#3050 caps=4) settings-app(tcb=#3166 caps=4): 0 FB caps, display-list IPC ok=true/true/true
 [MILESTONE P4] kash-ui-core desktop, PS/2 mouse & app display-list IPC: READY
 
 -----------------------------------------------------------------
   KashOS Milestone M9: Real Driver Domain Fault Recovery
 -----------------------------------------------------------------
 [dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists
-[supervisor] domains spawned: storage-peer(tcb=#2921) netvm-driver(tcb=#2929)
+[supervisor] domains spawned: storage-peer(tcb=#2931) netvm-driver(tcb=#2939)
 [peer] storage-peer heartbeat #1
 [supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing
 [peer] storage-peer heartbeat #2 (during recovery)
@@ -818,19 +956,22 @@ coreutils: getpid returned cell pid
 [m10] cr_bits wp=true nx_efer=true smep=false(cpuid=false) smap=false(cpuid=false) umip=false(cpuid=false) pcid=false(cpuid=true) fsgsbase=false(cpuid=true) cet=false
 [m10] acpi_mapped=true tables=4 dmar=false ivrs=false tpm2=false tcpa=false iommu_enforcing=false elf_wx_violations=0
 [m10] IOMMU DMAR/IVRS absent in ACPI, enforcing=no
-[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#2950 caps=3 elf_4k=96 2m=0
+[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#2960 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=91
-[m10] probe_nx ok=true lbl=5 ip=0x1fff410 addr=0x1fff410 prefetch=1
-[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#2950 caps=3 elf_4k=96 2m=0
+[m10] probe_nx ok=true lbl=5 ip=0x1ffacc0 addr=0x1ffacc0 prefetch=1
+[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#2960 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=92
-[m10] probe_guard ok=true lbl=5 ip=0x10001e7 addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
-[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#2950 caps=3 elf_4k=96 2m=0
+[m10] probe_guard ok=true lbl=5 ip=0x1001169 addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
+[elf-spawn] m10-probe-heap-guard ok entry=0x1000000 tcb=#2960 caps=3 elf_4k=107 2m=0
+[cell-pd] online role=95
+[m10] probe_heap_guard ok=true lbl=5 ip=0x1001169 addr=0x3ffff800 expect_page=0x3ffff000 prefetch=0
+[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#2960 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=93
-[m10] probe_wx ok=true lbl=5 ip=0x1000fb8 addr=0x1000000 prefetch=0
-[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#2950 caps=3 elf_4k=96 2m=0
+[m10] probe_wx ok=true lbl=5 ip=0x100024e addr=0x1000000 prefetch=0
+[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#2960 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=94
 [entropy] source=RDRAND+RDSEED
-[m10] probe_canary ok=true lbl=3 ip=0x1003e41 vec=0x1fff070
+[m10] probe_canary ok=true lbl=3 ip=0x100357d vec=0x1ffa140
 [m10] sent measured HwStatus mask=0x7803 cpuid=0x601 to ui-pd (badge=6)
 [MILESTONE M10] Hardware Protections (CR0/CR4/EFER + NX/Guard/WX/Canary faults): MEASURED PASS
 
@@ -838,7 +979,7 @@ coreutils: getpid returned cell pid
   KashOS Milestone M12: Usable Applications (Terminal, Files, Settings, Browser, Updater)
 -----------------------------------------------------------------
 [ui-pd] updated live HwStatus from rootserver (mask=0x7803 cpuid=0x601)
-[elf-spawn] m12-files ok entry=0x1000000 tcb=#2922 caps=7 elf_4k=96 2m=0
+[elf-spawn] m12-files ok entry=0x1000000 tcb=#2932 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=11
 [kashfs-pd] encrypted write /personal/m12_proof.txt (31 B) by cell=11
 [files-app badge=11] create /personal/m12_proof.txt (31 B) -> ok=true
@@ -849,36 +990,38 @@ coreutils: getpid returned cell pid
 [kashfs-pd] deleted file /personal/test_temp.txt by cell=11
 [files-app badge=11] delete /personal/test_temp.txt -> ok=true
 [m12-files] KashFS zone verified: create=true list_entries=2 read_match=true delete=true -> ok=true
-[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#2922 caps=7 elf_4k=96 2m=0
+[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#2932 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=10
 [terminal-app badge=10] caps: Slot 1=EP_REFMON Slot 2=EP_COORD Slot 3=SLOT_CELL_GW Slot 4=SLOT_CELL_ALLOC Slot 5=SLOT_CELL_UI (total=5 slots enumerated from CNode)
-[terminal-app badge=10] mem: Untyped RAM Total=2061440 KiB, Used=185389 KiB, Free=1876051 KiB, Strict=true
+[terminal-app badge=10] mem: Untyped RAM Total=2058560 KiB, Used=185541 KiB, Free=1873019 KiB, Strict=true
 [terminal-app badge=10] ps: active domains=12 (rootserver, storage-pd, net-pd, gateway-pd, ui-pd, input-pd, kashfs-pd, refmon-pd, policy-pd, terminal-app, files-app, settings-app)
 [terminal-app badge=10] net: [UNAVAILABLE: gateway capability revoked by kill switch]
 [kashfs-pd] PANIC LOCK: zones locked via IPC from cell=10
 [terminal-app badge=10] lock: panic lock signal delivered -> kashfs zeroized
 [terminal-app badge=10] shutdown: system poweroff requested
-[m12-terminal] commands verified: caps=5 mem=2061440KiB ps=12 net=0 lock=true shutdown=1 -> ok=true
-[elf-spawn] m12-browser ok entry=0x1000000 tcb=#2922 caps=7 elf_4k=96 2m=0
+[m12-terminal] commands verified: caps=5 mem=2058560KiB ps=12 net=0 lock=true shutdown=1 -> ok=true
+[elf-spawn] m12-browser ok entry=0x1000000 tcb=#2932 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=13
 [browser badge=13] fetched 0 bytes over WireGuard tunnel -> parsed structured HTML (no JS, ascii=false)
 [m12-browser] Step 1 HTML/CSS viewer: NOT-RUN (fetch=0B, host test peer 10.0.2.2 absent)
 [m12-browser] Step 2 Linux guest browser cell: BLOCKED (No VMX/EPT on current host CPU target, seL4 x86_64 libvmm requires hardware nested VT-x)
-[elf-spawn] m12-settings ok entry=0x1000000 tcb=#2922 caps=7 elf_4k=96 2m=0
+[elf-spawn] m12-settings ok entry=0x1000000 tcb=#2932 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=12
 [settings-app badge=12] hardware query: Camera="No device" Mic="No device" Brightness="No hardware backlight control (GOP frame)" Network="Hardware Enforced CNode slot 3"
 [settings-app badge=12] network kill switch asserted -> gateway cap revoked
 [m12-settings] hardware query: camera=UNSUPPORTED(no device) mic=UNSUPPORTED(no device) brightness=UNSUPPORTED(no backlight ctrl) net_revoke=true -> ok=true
-[elf-spawn] m12-updater ok entry=0x1000000 tcb=#2922 caps=7 elf_4k=96 2m=0
+[elf-spawn] m12-updater ok entry=0x1000000 tcb=#2932 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=14
 [updater-pd] A/B signed update test: good_ok=true tamper_rejected=true rollback_rejected=true fallback_ok=true (active_slot=SlotB v=2)
+[updater-ab] multi-image signed A/B verified: kernel=1 rootserver=1 pd=1 swap_reject=1 rollback_reject=1 tamper_reject=1 fallback_ok=1
 [m12-updater] signed A/B updates verified: Ed25519 good_update=1 tamper_reject=1 rollback_reject=1 fallback_ok=1 (active_slot=1 v=2) -> ok=true
+[updater-ab] rootserver verified kernel/rootserver/pd A/B images ok=1 active_slot=1 active_version=2
 [MILESTONE M12] Terminal, Files, Settings killswitches, Browser, and A/B Updater: SUCCESS
 
 -----------------------------------------------------------------
   KashOS Phase P7 (M11): Anti-Forensics, Scrub & Stateless OPSEC
 -----------------------------------------------------------------
-[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#2922 caps=3 elf_4k=96 2m=0
+[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#2932 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=80
 [opsec] scrub 2 MiB in 1 ms (2000 MB/s tsc) readback 0 nonzero
 [wipe] scrubbed 2 MB in 1 ms (2000 MB/s), cold-boot window closed
@@ -894,7 +1037,7 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
   KashOS Phase P9: Real PC Hardware Support & Tiered Degradation
 -----------------------------------------------------------------
-[pci] inventory: total_devices=9 ide=false ahci=true nvme=false virtio_blk=false e1000=true rtl8139=false virtio_net=false wifi=false usb(uhci=false,ehci=false,xhci=true)
+[pci] inventory: total_devices=11 ide=true ahci=true nvme=true virtio_blk=false e1000=true rtl8139=false virtio_net=false wifi=false usb(uhci=false,ehci=false,xhci=true)
 [acpi-scan] RSDP rev=0 RSDT=0x7e97d000 XSDT=0x0 tables_scanned=4
 [acpi-scan] MADT(APIC)=true FADT(FACP)=true DMAR=false IVRS=false HPET=false TPM2=false MCFG=false
 [smbios] SMBIOS tables unmapped and isolated from userland cells (0 caps granted)
@@ -923,18 +1066,18 @@ coreutils: getpid returned cell pid
 [p10] Hardware DMA Remapping: absent (software-bounded DMA buffers enforced)
 [p10] COM1 UART serial driver: active (0x3F8..0x3FF) for release telemetry
 [MILESTONE P10] Kernel variants, release serial driver, and IOMMU DMA isolation: SUCCESS
-[mem] profile=full total=2061440 KiB used=185388 KiB free=1876051 KiB
-[mem:breakdown] kernel_objects=5352 KiB pd_images=5784 KiB pd_heaps=174080 KiB shared_frames=172 KiB fb=0 KiB dma=0 KiB page_cache=0 KiB free=1876051 KiB
+[mem] profile=full total=2058560 KiB used=185540 KiB free=1873019 KiB
+[mem:breakdown] kernel_objects=5352 KiB pd_images=5936 KiB pd_heaps=174080 KiB shared_frames=172 KiB fb=0 KiB dma=0 KiB page_cache=0 KiB free=1873019 KiB
 [mem:ro_share] shared_ro_pages=6 saved_kib=24
 
 [meter] ==================== seL4 Syscall & Invocation Meter ====================
 [meter] SYSCALL                 COUNT   STATUS/REASON
-[meter] Call                    87064   ACTIVE
+[meter] Call                    92964   ACTIVE
 [meter] Send                        7   ACTIVE
 [meter] NBSend                      0   UNUSED (synchronous IPC used)
-[meter] Recv                      148   ACTIVE
+[meter] Recv                      164   ACTIVE
 [meter] NBRecv                      0   UNUSED (blocking event loops used)
-[meter] Reply                      77   ACTIVE
+[meter] Reply                      85   ACTIVE
 [meter] ReplyRecv                   0   ACTIVE
 [meter] Signal                      0   ACTIVE (notifications)
 [meter] Wait                        0   ACTIVE (notifications / IRQ wait)
@@ -943,7 +1086,7 @@ coreutils: getpid returned cell pid
 [meter] Yield                       0   ACTIVE
 [meter] DebugPutChar                0   UNUSED (COM1 UART IOPort driver used in userspace)
 [meter] INVOCATION              COUNT   STATUS/REASON
-[meter] Untyped_Retype          10980   ACTIVE
+[meter] Untyped_Retype          11992   ACTIVE
 [meter] CNode_Copy                  0   ACTIVE
 [meter] CNode_Mint                  0   ACTIVE
 [meter] CNode_Move                  0   UNUSED (mint preferred for capability delegation)
@@ -971,12 +1114,12 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
 [kapp-sign] valid_signed=true tampered_rejected=true bad_sig_rejected=true
 [kapp-sup] Developer Mode unsigned .kapp policy: OFF
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=192512 KiB
-[elf-spawn] terminal-app ok entry=0x203219 tcb=#2924 caps=6 elf_4k=107 2m=1
-[kapp-sup] launched terminal-app badge=10 pid=100 slot=0 tcb=#2924 surf_pa=0x4c000000 dev_mode=false
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=200704 KiB
-[elf-spawn] calculator-app ok entry=0x202188 tcb=#3069 caps=4 elf_4k=104 2m=1
-[kapp-sup] launched calculator-app badge=16 pid=101 slot=1 tcb=#3069 surf_pa=0x4c400000 dev_mode=false
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=192512 KiB
+[elf-spawn] terminal-app ok entry=0x2032c9 tcb=#2934 caps=6 elf_4k=107 2m=1
+[kapp-sup] launched terminal-app badge=10 pid=100 slot=0 tcb=#2934 surf_pa=0x4c000000 dev_mode=false
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=200704 KiB
+[elf-spawn] calculator-app ok entry=0x202238 tcb=#3079 caps=4 elf_4k=104 2m=1
+[kapp-sup] launched calculator-app badge=16 pid=101 slot=1 tcb=#3079 surf_pa=0x4c400000 dev_mode=false
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
@@ -1019,7 +1162,7 @@ coreutils: getpid returned cell pid
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":false,"active_apps":2,"forbidden_edges":0,"verdict":"PASS","nodes":[{"name":"terminal-app","badge":10,"tcb":2924,"surf_pa":"0x4c000000"},{"name":"calculator-app","badge":16,"tcb":3069,"surf_pa":"0x4c400000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true}]}
+[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":false,"active_apps":2,"forbidden_edges":0,"verdict":"PASS","nodes":[{"name":"terminal-app","badge":10,"tcb":2934,"surf_pa":"0x4c000000"},{"name":"calculator-app","badge":16,"tcb":3079,"surf_pa":"0x4c400000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true}]}
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
@@ -1061,282 +1204,282 @@ coreutils: getpid returned cell pid
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
 <<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff807f16a400 "rootserver" @100b577]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":true,"active_apps":2,"forbidden_edges":1,"verdict":"FAIL","nodes":[{"name":"terminal-app","badge":10,"tcb":2924,"surf_pa":"0x4c000000"},{"name":"calculator-app","badge":16,"tcb":3069,"surf_pa":"0x4c400000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":9,"to":"FORBIDDEN_CAP","allowed":false},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true}]}
+[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":true,"active_apps":2,"forbidden_edges":1,"verdict":"FAIL","nodes":[{"name":"terminal-app","badge":10,"tcb":2934,"surf_pa":"0x4c000000"},{"name":"calculator-app","badge":16,"tcb":3079,"surf_pa":"0x4c400000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":9,"to":"FORBIDDEN_CAP","allowed":false},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true}]}
 [capgraph] clean_pass=true clean_forb=0 pos_ctrl_caught=true pos_forb=1
-[alloc_2m] ut[0]: cap=0x5db sz=524288 KiB wm=204800 KiB
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3218 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=102 slot=2 tcb=#3218 surf_pa=0x4c800000 dev_mode=false
-[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 8 us)
+[alloc_2m] ut[0]: cap=0x5e8 sz=524288 KiB wm=204800 KiB
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3228 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=102 slot=2 tcb=#3228 surf_pa=0x4c800000 dev_mode=false
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 5 us)
 [kashfs-pd] crypto-erase: device wipe skipped (unmounted/no device)
 [bench] panic_wipe_ms=0.0
 [ui-pd] volatile RAM caches & clipboard zeroized (nz=0)
 [opsec] panic hotkey -> zone keys zeroized in 0.0 ms (0 nonzero), ui locked
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @201501]: Attempted to invoke a null cap #85.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202754]: Attempted to invoke a null cap #85.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202797]: Attempted to invoke a null cap #85.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @20152d]: Attempted to invoke a null cap #85.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202784]: Attempted to invoke a null cap #85.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #85.>>
 [kashfs-pd] cell=99 attempt to read zone 1: DENIED (NotPermitted)
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @201630]: Attempted to invoke a null cap #3.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @20165c]: Attempted to invoke a null cap #3.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202784]: Attempted to invoke a null cap #3.>>
 [ui-pd] app_surface_dirty DROPPED (no bound slot) badge=16
 [terminal-app] _start badge=10 tel=1
 [ui-pd] app_surface_dirty DROPPED (no bound slot) badge=10
-[terminal-app]<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202754]: Attempted to invoke a null cap #3.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202797]: Attempted to invoke a null cap #3.>>
+[terminal-app] ini<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #3.>>
 [kapp-sup] granted net:host cap badge=99 ok=true
 [kapp-sup] revoked net:host cap badge=99 (seL4_CNode_Revoke+Delete)
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @201630]: Attempted to invoke a null cap #3.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202754]: Attempted to invoke a null cap #3.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202797]: Attempted to invoke a null cap #3.>>
- initial flush done seq=1
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @20165c]: Attempted to invoke a null cap #3.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @202784]: Attempted to invoke a null cap #3.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #3.>>
 [kashfs-pd] cell=99 attempt to write zone 100: DENIED (NotPermitted)
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @2016e8]: Attempted to invoke a null cap #80.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff804ca04400 "child of: 'rootserver'" @201714]: Attempted to invoke a null cap #80.>>
+tial flush done seq=1
 [hostile] ping=Ok((20299, 0)) send_other=true read_zone=true net_grant_revoke=(true,true,true) write_sys=true fork_bomb=true
-[hostile] map_device_mmio: caught real seL4 fault lbl=5 ip=0x2015cd addr=0x80000000
+[hostile] map_device_mmio: caught real seL4 fault lbl=5 ip=0x2015f9 addr=0x80000000
 [kapp-sup] closed hostile-app badge=99 pid=102 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3218 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=103 slot=2 tcb=#3218 surf_pa=0x4c800000 dev_mode=false
-[hostile] read_other_pixels: caught real seL4 fault lbl=5 ip=0x20159c addr=0x3a000000
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3228 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=103 slot=2 tcb=#3228 surf_pa=0x4c800000 dev_mode=false
+[hostile] read_other_pixels: caught real seL4 fault lbl=5 ip=0x2015c8 addr=0x3a000000
 [kapp-sup] closed hostile-app badge=99 pid=103 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3218 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=104 slot=2 tcb=#3218 surf_pa=0x4c800000 dev_mode=false
-[hostile] read_other_keys: caught real seL4 fault lbl=5 ip=0x20159c addr=0x35020000
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3228 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=104 slot=2 tcb=#3228 surf_pa=0x4c800000 dev_mode=false
+[hostile] read_other_keys: caught real seL4 fault lbl=5 ip=0x2015c8 addr=0x35020000
 [kapp-sup] closed hostile-app badge=99 pid=104 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3218 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=105 slot=2 tcb=#3218 surf_pa=0x4c800000 dev_mode=false
-[hostile] memory_bomb_past_4m_ut: caught real seL4 fault lbl=5 ip=0x20182a addr=0x38400000
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3228 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=105 slot=2 tcb=#3228 surf_pa=0x4c800000 dev_mode=false
+[hostile] memory_bomb_past_4m_ut: caught real seL4 fault lbl=5 ip=0x201856 addr=0x38400000
 [kapp-sup] closed hostile-app badge=99 pid=105 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#3218 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=106 slot=2 tcb=#3218 surf_pa=0x4c800000 dev_mode=false
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#3228 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=106 slot=2 tcb=#3228 surf_pa=0x4c800000 dev_mode=false
 [kapp-sup] closed hostile-app badge=99 pid=106 mem_wiped=4194304 nonzero=0
 [kapp-sup] closed terminal-app badge=10 pid=100 mem_wiped=4194304 nonzero=0
 [kapp-sup] closed calculator-app badge=16 pid=101 mem_wiped=4194304 nonzero=0
-[HOSTILE_SUITE] pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=0.0ms ui_p95=0.0ms wipe_nz=0
+[HOSTILE_SUITE] pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=1.1ms ui_p95=5.9ms wipe_nz=0
 [ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.
 [ui-pd] key scancode=0x1c SUBMIT
 [ui-pd] key submit blit spans=62 px=4656
 [ui-pd] lock screen submitted passphrase (len=10), forwarding to kashfs-pd...
 [kashfs-pd] unlock OK -> live RAM session mounted (tier m=65536KiB t=3 reduced=no); passphrase frame readback: 0 nonzero bytes of 4096
-[bench] argon2_ms=36 mem_kib=65536 t=3 p=1
-[bench] unlock_total_ms=40
+[bench] argon2_ms=22 mem_kib=65536 t=3 p=1
+[bench] unlock_total_ms=26
 [ui-pd] desktop start approved by kashfs-pd badge=5 (checked)
-[ui-pd] desktop unlocked and active, dirty-rect blit spans=0 px=0
+[ui-pd] desktop unlocked and active, dirty-rect blit spans=768 px=786432
 [ui-pd] unlocked dock centers: Terminal=(112,723) Files=(174,723) Settings=(236,723) Browser=(298,723) Notes=(360,723) Calculator=(422,723) Photos=(484,723) ActivityMonitor=(546,723) About=(608,723)
 [ui-pd] dock centers active: Terminal=(112,723) Settings=(236,723)
 [bench600:start] tsc_mhz=2500 w=1024 h=768 scale=1
 [ui-pd] window opened kind=Notes rect=(132,70,640,462)
-[bench600:prof] op=window_open f=0 step_us=53701 blit_us=4199 spans=768 px=786432 dprof=(1.6,19.1,12.7,0.0|d=11.1,b=0.6) fast=0
-[bench600:prof] op=window_open f=1 step_us=16612 blit_us=2868 spans=985 px=38960 dprof=(2.5,11.0,3.0,0.0|d=1.7,b=0.0) fast=0
-[bench600:prof] op=window_open f=2 step_us=62515 blit_us=1313 spans=999 px=105952 dprof=(0.9,58.2,3.4,0.0|d=1.6,b=0.0) fast=0
-[bench600:prof] op=window_open f=3 step_us=17961 blit_us=1953 spans=3 px=48 dprof=(0.9,10.0,6.9,0.0|d=5.5,b=0.0) fast=0
-[bench600:prof] op=window_open f=4 step_us=14903 blit_us=505 spans=3 px=48 dprof=(0.6,12.2,2.0,0.0|d=1.2,b=0.2) fast=0
-[bench600] op=window_open base=0 us=57900,19481,63828,19914,15408,7566,3368,10879,15,2,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=20 us=1,1,1,420,3,1,1,1,1,1,1,1,1,1,23,1,1,1,1,1
-[bench600] op=window_open base=40 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=60 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=80 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,8,1,1,1
-[bench600] op=window_open base=100 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=120 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=140 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,7
-[bench600] op=window_open base=160 us=1,1,1,1,1,1,1,49,4,2,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=180 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=200 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=220 us=1,7,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=240 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=260 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=280 us=1,1,1,1,7,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=300 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=320 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=340 us=1,1,1,1,1,1,7,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=360 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=380 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=400 us=1,1,1,1,1,1,1,1,1,53887,19547,4315,17,2,1,1,1,1,1,1
-[bench600] op=window_open base=420 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=440 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=460 us=1,1,1,1,1,1,1,1,1,1,1,30,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=480 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=500 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=520 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,7,1,1,1,1,1
-[bench600] op=window_open base=540 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=window_open base=560 us=1,1,1,1,1,1,1,1,1,1,1,1,1418,12,1,1,1,1,1,1
-[bench600] op=window_open base=580 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,12,1,1,1
-[bench600:summary] op=window_open n=600 p50_us=1 p95_us=2 max_us=63828
-[bench600:prof] op=window_close f=0 step_us=5787 blit_us=1243 spans=0 px=0 dprof=(1.6,1.8,2.3,0.0|d=1.1,b=0.1) fast=0
-[bench600:prof] op=window_close f=1 step_us=12504 blit_us=1491 spans=1163 px=234800 dprof=(1.8,9.2,1.4,0.0|d=0.6,b=0.2) fast=0
-[bench600:prof] op=window_close f=2 step_us=3910 blit_us=937 spans=906 px=59632 dprof=(1.2,1.7,0.9,0.0|d=0.5,b=0.0) fast=0
-[bench600:prof] op=window_close f=3 step_us=10708 blit_us=677 spans=886 px=57024 dprof=(3.2,5.0,2.5,0.0|d=1.9,b=0.0) fast=0
-[bench600:prof] op=window_close f=4 step_us=3517 blit_us=1711 spans=451 px=279184 dprof=(0.7,1.8,1.0,0.0|d=0.4,b=0.0) fast=0
-[bench600] op=window_close base=0 us=7030,13996,4848,11386,5228,5586,13534,4927,12280,12250,16261,6176,8102,8167,6798,7494,5084,9041,14,0
-[bench600] op=window_close base=20 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=40 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,27
-[bench600] op=window_close base=60 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=80 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=100 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=120 us=0,3,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=140 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=160 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=180 us=0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=200 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=220 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=240 us=0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=260 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=280 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=300 us=0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=320 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=340 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=360 us=0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=380 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=400 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=420 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0,0,0
-[bench600] op=window_close base=440 us=0,0,0,0,0,0,0,0,0,0,28,1,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=460 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=480 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2,0,0,0
-[bench600] op=window_close base=500 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=520 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=window_close base=540 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2
-[bench600] op=window_close base=560 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1
-[bench600] op=window_close base=580 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600:summary] op=window_close n=600 p50_us=0 p95_us=1 max_us=16261
-[bench600:prof] op=window_drag f=0 step_us=16937 blit_us=979 spans=50 px=1216 dprof=(2.4,9.8,4.4,0.0|d=4.3,b=0.1) fast=0
-[bench600:prof] op=window_drag f=1 step_us=26307 blit_us=1639 spans=1041 px=131632 dprof=(1.0,24.5,0.8,0.0|d=0.7,b=0.0) fast=0
-[bench600:prof] op=window_drag f=2 step_us=6250 blit_us=1395 spans=1006 px=52592 dprof=(1.2,3.1,1.7,0.0|d=1.6,b=0.0) fast=0
-[bench600:prof] op=window_drag f=3 step_us=6986 blit_us=2796 spans=1011 px=52480 dprof=(2.2,2.7,1.9,0.0|d=1.8,b=0.0) fast=0
-[bench600:prof] op=window_drag f=4 step_us=11824 blit_us=1121 spans=1144 px=150336 dprof=(0.8,0.2,10.7,0.0|d=9.1,b=0.0) fast=0
-[bench600] op=window_drag base=0 us=17917,27946,7645,9782,12945,7197,3132,1226,1277,1044,2782,3694,4605,3177,2472,2338,3423,1579,1314,1924
-[bench600] op=window_drag base=20 us=1464,1726,2498,3303,2423,1366,1440,2666,1859,3415,2500,4542,1677,2009,2440,2820,3003,2602,2386,1942
-[bench600] op=window_drag base=40 us=2904,2647,1791,2022,3972,1701,2061,1503,1347,1982,3043,2075,1277,1131,910,1101,1488,1106,1124,945
-[bench600] op=window_drag base=60 us=1167,1897,1458,1555,3624,1165,1112,1497,971,1749,2359,1867,1715,1898,2943,7167,1447,1530,1324,2923
-[bench600] op=window_drag base=80 us=4975,3831,3204,1328,1760,5215,5450,1409,1241,1271,1239,7805,4560,1009,1263,1460,3283,5155,1330,4306
-[bench600] op=window_drag base=100 us=1710,1381,3184,3607,6162,1125,1313,2055,3498,5228,2909,1219,1493,2033,7712,3729,3589,1190,3034,7854
-[bench600] op=window_drag base=120 us=3043,2583,3729,4807,3760,6145,3206,5289,2910,2095,2955,7527,3239,2919,1387,2170,2050,3576,5043,1302
-[bench600] op=window_drag base=140 us=1811,1370,3362,5002,3375,4902,3112,4546,3492,1249,1653,1157,1395,7035,3545,1932,1202,1037,1633,3345
-[bench600] op=window_drag base=160 us=4511,6412,1601,4915,3843,3840,1210,2274,3372,4955,3811,1898,1247,1334,1087,6370,4083,3436,1516,1803
-[bench600] op=window_drag base=180 us=4672,6704,1347,1126,1394,1802,4855,5440,2297,7234,3642,4733,2403,2003,3248,7483,1731,1045,1704,4300
-[bench600] op=window_drag base=200 us=3686,6683,1994,2645,3703,5327,2100,1671,1066,1510,7221,3095,2800,2048,1117,3560,4347,4765,1509,1454
-[bench600] op=window_drag base=220 us=1895,3690,4957,3292,5660,5072,5361,1161,1270,1003,6114,5222,2046,1029,1293,3408,3199,7247,1260,1069
-[bench600] op=window_drag base=240 us=1245,1855,4833,5172,2615,2906,4469,3426,4744,2027,3546,7702,3181,1096,1325,3099,3850,3711,4552,2045
-[bench600] op=window_drag base=260 us=3446,3634,5126,1800,2534,2443,5060,5062,2080,2131,1358,8635,3619,1248,1066,1325,3075,3193,6840,1109
-[bench600] op=window_drag base=280 us=1246,1058,4117,3957,4945,1051,2385,4029,3622,4770,1350,1029,1241,1002,7182,4720,2438,1447,3487,3697
-[bench600] op=window_drag base=300 us=6502,1284,1455,1066,4509,4861,3393,2221,4100,3770,4875,3466,4308,8339,3771,1950,2353,2732,7960,2370
-[bench600] op=window_drag base=320 us=1977,3128,5262,3723,1561,2236,1423,4214,3113,4651,2623,7756,4091,3765,1575,3335,4837,7060,1147,1987
-[bench600] op=window_drag base=340 us=4686,3685,3311,1069,4036,5433,5308,1211,1054,1180,1204,1505,6403,4529,2568,1391,1612,3371,8079,2717
-[bench600] op=window_drag base=360 us=4590,3829,4672,3480,1488,2215,4613,4199,1554,1246,971,1429,2001,6710,3885,1080,1316,1855,5682,8343
-[bench600] op=window_drag base=380 us=3076,4233,5037,2664,1317,2675,1469,2470,5629,3474,4311,7918,3485,1224,1036,1596,1190,1331,3795,4559
-[bench600] op=window_drag base=400 us=3374,1675,1229,1035,3404,4508,4314,3283,6664,3017,2818,1604,990,1233,1073,2707,7922,2538,1863,1826
-[bench600] op=window_drag base=420 us=4473,7206,4458,3905,5755,2740,1157,2941,1784,4506,4419,2009,1180,1614,1101,5912,4745,1981,1060,1124
-[bench600] op=window_drag base=440 us=2094,1169,4267,6690,1280,1722,1265,2541,5322,3705,2940,1770,7226,3486,3952,1310,1227,6802,3208,2730
-[bench600] op=window_drag base=460 us=1176,1395,1171,1318,6017,3448,7323,5040,4092,4688,6324,4627,2563,2894,1255,2417,7558,4320,1667,2399
-[bench600] op=window_drag base=480 us=4630,4071,3787,1065,1228,2122,5017,2583,4154,2681,6852,3766,2751,1351,1784,1649,7914,4489,2243,2656
-[bench600] op=window_drag base=500 us=5798,5377,1119,1501,1296,3315,3926,4610,2517,6710,2019,4555,2730,2207,4331,7052,1600,1274,1137,1830
-[bench600] op=window_drag base=520 us=3700,5140,1786,2524,1251,1777,3150,5506,3492,1091,1177,4560,5205,3825,1184,1766,1221,1304,2865,7980
-[bench600] op=window_drag base=540 us=1594,1197,1507,1356,1208,4814,6544,1656,1074,1272,2476,4431,3626,2050,1428,1553,4087,5028,3779,1226
-[bench600] op=window_drag base=560 us=1392,1231,1234,3033,7771,2906,1848,1869,6330,3475,3646,1584,3491,4649,3765,3231,1353,3969,5074,3996
-[bench600] op=window_drag base=580 us=1272,987,1201,1331,3390,3799,4785,1527,1399,1365,2602,5107,3396,1383,2771,1351,3599,4889,3300,1501
-[bench600:summary] op=window_drag n=600 p50_us=2730 p95_us=7197 max_us=27946
-[bench600:prof] op=dock_magnify f=0 step_us=2094 blit_us=3715 spans=619 px=413232 dprof=(0.2,0.0,1.6,0.0|d=1.6,b=0.0) fast=0
-[bench600:prof] op=dock_magnify f=1 step_us=724 blit_us=161 spans=238 px=60864 dprof=(0.1,0.0,0.5,0.0|d=0.5,b=0.0) fast=0
-[bench600:prof] op=dock_magnify f=2 step_us=2529 blit_us=530 spans=308 px=67648 dprof=(0.5,0.0,1.4,0.0|d=1.4,b=0.0) fast=0
-[bench600:prof] op=dock_magnify f=3 step_us=2232 blit_us=554 spans=287 px=68080 dprof=(0.2,0.0,1.8,0.0|d=1.8,b=0.0) fast=0
-[bench600:prof] op=dock_magnify f=4 step_us=1158 blit_us=181 spans=287 px=68592 dprof=(0.1,0.0,0.9,0.0|d=0.9,b=0.0) fast=0
-[bench600] op=dock_magnify base=0 us=5809,886,3059,2786,1339,2959,2050,755,2571,4767,2674,4068,1870,721,649,943,1180,2590,2360,7124
-[bench600] op=dock_magnify base=20 us=1192,823,1919,3225,2364,2409,3750,3299,940,794,879,2632,2899,2240,3367,2372,2724,6612,2693,3468
-[bench600] op=dock_magnify base=40 us=736,910,757,851,1074,2373,3632,6405,1677,2492,3916,3194,2685,4146,1123,924,5050,4762,3356,936
-[bench600] op=dock_magnify base=60 us=1568,6666,3583,3900,776,963,858,1202,4653,2898,6597,2275,3675,2610,2609,3824,2926,939,3586,2414
-[bench600] op=dock_magnify base=80 us=3211,3544,995,686,815,702,705,890,6245,3184,2980,1781,758,883,1301,3995,5308,3140,2199,2000
-[bench600] op=dock_magnify base=100 us=3001,2443,2550,2552,2733,964,935,2055,3467,2349,2299,3613,2021,4559,3622,2804,2824,1126,882,747
-[bench600] op=dock_magnify base=120 us=732,984,2197,2503,6717,1716,734,872,634,1109,663,646,2938,3819,2788,4898,1683,2211,4491,2311
-[bench600] op=dock_magnify base=140 us=2090,3071,1665,1995,3137,3794,3010,824,835,1124,804,654,1553,2483,6648,2191,899,1051,845,690
-[bench600] op=dock_magnify base=160 us=653,879,1169,2951,3517,2619,2544,673,1113,743,976,1309,3812,4188,2522,4011,1583,2900,2159,4498
-[bench600] op=dock_magnify base=180 us=2163,2789,734,1065,4742,2433,2491,2007,3804,3166,4210,5253,1671,2212,1518,1465,1527,4037,2994,2504
-[bench600] op=dock_magnify base=200 us=2114,939,834,701,1802,4338,2523,2424,846,714,657,819,769,901,719,5775,3265,1706,902,1280
-[bench600] op=dock_magnify base=220 us=648,763,952,730,1496,4310,5192,1336,880,742,638,653,1068,680,1525,4156,2238,2683,3616,958
-[bench600] op=dock_magnify base=240 us=798,765,2612,4298,2838,1773,2750,812,932,1465,6957,2373,1255,702,631,1096,826,755,893,1509
-[bench600] op=dock_magnify base=260 us=3023,4335,2164,1950,2145,772,720,1520,3320,4393,1808,3445,1246,690,2049,2941,3849,2026,1847,1809
-[bench600] op=dock_magnify base=280 us=874,1148,5369,3426,2394,831,711,653,823,1423,2709,3156,6508,777,940,732,767,930,869,1267
-[bench600] op=dock_magnify base=300 us=3599,4555,2177,3048,1255,1558,3409,2823,4086,1963,1934,1386,772,4935,4973,1588,731,1367,900,723
-[bench600] op=dock_magnify base=320 us=937,1065,3406,6910,1301,886,674,650,871,784,664,1793,4780,2042,3047,2326,966,731,986,3660
-[bench600] op=dock_magnify base=340 us=3258,4025,2473,1656,694,6763,2371,2552,1080,887,634,625,860,848,2065,3948,3887,2049,744,1298
-[bench600] op=dock_magnify base=360 us=724,713,847,741,929,4021,3170,2786,4796,1025,2492,4019,2664,3012,2124,702,1057,6151,2736,2720
-[bench600] op=dock_magnify base=380 us=1140,867,661,851,680,700,819,1180,4194,2708,5090,1526,744,854,699,1365,4894,2377,2090,1741
-[bench600] op=dock_magnify base=400 us=2935,960,2794,3939,2443,1991,3167,677,1268,946,6738,2826,1196,1333,753,756,919,809,1269,4214
-[bench600] op=dock_magnify base=420 us=2681,4037,715,754,1181,930,820,940,1552,4773,2727,1888,739,916,1137,4182,4327,3290,2460,2261
-[bench600] op=dock_magnify base=440 us=1741,692,2344,6237,2612,755,1193,655,674,1073,669,708,4197,2400,2557,3175,767,644,848,725
-[bench600] op=dock_magnify base=460 us=689,955,2041,4167,2378,2701,971,755,646,2317,4648,3030,3817,648,847,743,840,1000,1246,6474
-[bench600] op=dock_magnify base=480 us=3315,2215,1017,797,730,1106,795,909,1523,4957,6067,2304,2271,5019,3114,2302,706,896,743,3676
-[bench600] op=dock_magnify base=500 us=4531,2658,2256,1213,876,710,663,642,953,800,882,7309,3584,2133,1391,720,764,3782,3006,2949
-[bench600] op=dock_magnify base=520 us=3297,900,836,843,682,676,3341,2649,3705,1888,2608,5567,4568,3377,4322,868,1811,6947,2543,980
-[bench600] op=dock_magnify base=540 us=735,912,1375,1127,2386,2914,6306,2073,1535,1255,1800,3372,4320,2186,1886,5724,2920,2422,3914,2101
-[bench600] op=dock_magnify base=560 us=1314,1988,3195,2658,3735,2497,2304,4645,2453,3935,3069,883,1140,852,707,966,796,2816,4773,2507
-[bench600] op=dock_magnify base=580 us=711,891,1150,843,719,2641,4214,3030,2276,3629,695,857,696,7012,2822,2229,2379,904,778,2470
-[bench600:summary] op=dock_magnify n=600 p50_us=1950 p95_us=5090 max_us=7309
-[bench600:prof] op=lock_to_desktop f=0 step_us=3366 blit_us=1690 spans=823 px=783920 dprof=(0.7,0.0,2.6,0.0|d=0.0,b=0.0) fast=0
-[bench600:prof] op=lock_to_desktop f=1 step_us=7556 blit_us=4778 spans=769 px=786416 dprof=(1.4,0.0,3.3,0.0|d=0.0,b=0.0) fast=0
-[bench600:prof] op=lock_to_desktop f=2 step_us=6196 blit_us=6379 spans=774 px=786320 dprof=(0.7,0.0,4.9,0.0|d=0.0,b=0.0) fast=0
-[bench600:prof] op=lock_to_desktop f=3 step_us=4861 blit_us=2793 spans=780 px=786240 dprof=(1.3,0.0,3.6,0.0|d=0.0,b=0.0) fast=0
-[bench600:prof] op=lock_to_desktop f=4 step_us=9179 blit_us=1440 spans=830 px=783472 dprof=(1.1,0.0,8.0,0.0|d=0.0,b=0.0) fast=0
-[bench600] op=lock_to_desktop base=0 us=5056,12335,12575,7655,10619,5793,16440,6582,9203,8330,8629,6316,10147,3056,1471,2688,3212,2075,2047,2754
-[bench600] op=lock_to_desktop base=20 us=905,642,557,1849,1867,3065,2609,2050,907,2245,1806,6425,12,2,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=40 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=60 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=80 us=1,1,1,1,1,1,1,1,1,1,1,27,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=100 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=120 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=140 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,8,1,1,1,1,1
-[bench600] op=lock_to_desktop base=160 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=180 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=200 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,8,1,1,1
-[bench600] op=lock_to_desktop base=220 us=1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0
-[bench600] op=lock_to_desktop base=240 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=lock_to_desktop base=260 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2
-[bench600] op=lock_to_desktop base=280 us=0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=300 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=320 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,74,4,1,1
-[bench600] op=lock_to_desktop base=340 us=1,8,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=360 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=380 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=400 us=1,1,1,1,7,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=420 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=440 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=460 us=1,1,1,1,1,1,7,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=480 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=500 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=520 us=1,1,1,1,1,1,1,1,1,7,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=540 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=560 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=lock_to_desktop base=580 us=1,1,1,1,1,1,1,1,1,1,1,7,1,1,1,1,1,1,1,1
-[bench600:summary] op=lock_to_desktop n=600 p50_us=1 p95_us=905 max_us=16440
-[bench600:prof] op=workspace_switch f=0 step_us=16655 blit_us=190 spans=203 px=94624 dprof=(0.1,0.0,16.4,0.0|d=16.4,b=0.0) fast=0
-[bench600:prof] op=workspace_switch f=1 step_us=1886 blit_us=7161 spans=88 px=15600 dprof=(0.0,0.0,1.8,0.0|d=0.0,b=0.0) fast=0
-[bench600:prof] op=workspace_switch f=2 step_us=1003 blit_us=3091 spans=158 px=31296 dprof=(0.0,0.0,0.4,0.0|d=0.0,b=0.0) fast=0
-[bench600:prof] op=workspace_switch f=3 step_us=3680 blit_us=1491 spans=111 px=17600 dprof=(0.0,0.0,3.4,0.0|d=0.0,b=0.0) fast=0
-[bench600:prof] op=workspace_switch f=4 step_us=293 blit_us=788 spans=112 px=17504 dprof=(0.0,0.0,0.1,0.0|d=0.0,b=0.0) fast=0
-[bench600] op=workspace_switch base=0 us=16845,9047,4095,5172,1082,1274,624,576,1968,1669,2577,4399,3088,1512,1159,617,483,1175,3861,1775
-[bench600] op=workspace_switch base=20 us=3137,1457,2691,1211,1226,1868,1760,1604,2403,1582,1748,1222,1104,1842,788,555,1235,7041,1724,1421
-[bench600] op=workspace_switch base=40 us=2570,1064,746,508,462,712,2963,1756,1854,4458,605,697,654,411,873,685,817,702,570,1008
-[bench600] op=workspace_switch base=60 us=4824,1778,1648,1037,4248,565,490,3541,2429,2332,3335,1658,1596,1006,1856,5285,1547,3341,587,956
-[bench600] op=workspace_switch base=80 us=758,1469,1369,1211,1775,7101,2702,2094,802,640,784,2896,2284,1774,4985,7,0,0,0,0
-[bench600] op=workspace_switch base=100 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,18,0,0,0
-[bench600] op=workspace_switch base=120 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,2912,1
-[bench600] op=workspace_switch base=140 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=workspace_switch base=160 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,17
-[bench600] op=workspace_switch base=180 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=workspace_switch base=200 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,144,4,0,0
-[bench600] op=workspace_switch base=220 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=workspace_switch base=240 us=0,4,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=workspace_switch base=260 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=workspace_switch base=280 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=workspace_switch base=300 us=14915,1724,776,6050,2157,1917,2500,2130,1186,693,531,2363,1824,2763,4170,1308,2014,1058,669,1024
-[bench600] op=workspace_switch base=320 us=2569,3656,1599,1771,1586,572,1517,666,484,681,1125,2708,1840,1596,3264,1226,696,523,451,460
-[bench600] op=workspace_switch base=340 us=598,371,1273,611,713,6123,1718,3237,913,1843,1764,533,916,4030,1289,4183,1115,721,513,944
-[bench600] op=workspace_switch base=360 us=593,396,604,814,607,530,769,3454,1984,1633,1714,1922,3270,566,744,817,2986,1295,2104,1911
-[bench600] op=workspace_switch base=380 us=2798,643,741,707,456,1131,713,834,502,4255,3639,2292,838,5041,7,1,1,1,1,1
-[bench600] op=workspace_switch base=400 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=workspace_switch base=420 us=1,1,1,1,1,1,1,1,1,14,0,0,0,0,0,291,2,0,0,0
-[bench600] op=workspace_switch base=440 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=workspace_switch base=460 us=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-[bench600] op=workspace_switch base=480 us=0,0,0,0,0,0,0,0,0,0,0,4,0,1,1,1,1,1,1,1
-[bench600] op=workspace_switch base=500 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=workspace_switch base=520 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=workspace_switch base=540 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,8,1,1,1,1,1
-[bench600] op=workspace_switch base=560 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600] op=workspace_switch base=580 us=1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
-[bench600:summary] op=workspace_switch n=600 p50_us=1 p95_us=3237 max_us=16845
+[bench600:prof] op=window_open f=0 step_us=54493 blit_us=2652 spans=644 px=402784 dprof=(1.5,16.4,14.4,0.0|d=12.3,b=1.2) fast=0
+[bench600:prof] op=window_open f=1 step_us=16847 blit_us=1675 spans=986 px=38992 dprof=(1.2,13.4,2.1,0.0|d=1.2,b=0.0) fast=0
+[bench600:prof] op=window_open f=2 step_us=66411 blit_us=6542 spans=999 px=105952 dprof=(0.7,62.2,3.3,0.0|d=1.7,b=0.0) fast=0
+[bench600:prof] op=window_open f=3 step_us=30244 blit_us=1369 spans=3 px=48 dprof=(4.8,20.9,4.4,0.0|d=1.7,b=0.0) fast=0
+[bench600:prof] op=window_open f=4 step_us=7188 blit_us=1690 spans=3 px=48 dprof=(1.0,4.7,1.5,0.0|d=0.5,b=0.0) fast=0
+[bench600] op=window_open base=0 us=57145,18523,72953,31614,8878,10026,4808,5710,894,755,2687,665,726,533,761,530,2951,531,459,819
+[bench600] op=window_open base=20 us=915,1691,1000,1338,1586,787,762,462,1698,955,705,589,2172,794,1060,2477,1687,1158,635,901
+[bench600] op=window_open base=40 us=735,480,403,623,1018,690,376,402,763,463,388,685,498,1365,899,709,1040,654,1190,2227
+[bench600] op=window_open base=60 us=533,2072,493,346,279,511,338,783,355,526,333,298,291,475,320,352,396,368,566,351
+[bench600] op=window_open base=80 us=331,292,308,310,910,1042,1180,717,1279,672,459,613,364,327,305,322,677,353,880,569
+[bench600] op=window_open base=100 us=427,328,294,298,1381,396,311,603,413,370,316,292,288,642,592,1430,566,872,916,516
+[bench600] op=window_open base=120 us=337,489,362,314,273,273,285,473,341,295,674,253,231,188,183,402,1552,3367,4627,917
+[bench600] op=window_open base=140 us=475,462,391,694,415,459,345,639,376,400,390,384,2046,1141,766,636,1100,674,891,376
+[bench600] op=window_open base=160 us=2322,4761,7376,3468,2527,9355,689,1205,1489,734,451,621,412,578,787,1055,1150,2191,627,1043
+[bench600] op=window_open base=180 us=638,1112,773,667,2289,1052,642,611,2952,2188,1162,634,1008,684,601,1173,874,2586,1241,898
+[bench600] op=window_open base=200 us=739,424,429,674,1507,2408,3432,829,1307,2357,1278,603,538,385,439,361,340,337,597,384
+[bench600] op=window_open base=220 us=1620,832,1212,711,637,998,646,1086,4643,1037,739,900,2438,1257,644,593,1004,759,1036,2276
+[bench600] op=window_open base=240 us=756,693,1031,625,1240,645,2206,2607,799,1117,2203,682,1026,613,1161,668,1115,696,2092,743
+[bench600] op=window_open base=260 us=745,1285,1353,817,1101,6551,665,1104,635,1090,1937,758,1240,828,1244,1105,2303,711,994,673
+[bench600] op=window_open base=280 us=767,1226,765,1218,3335,1574,901,1162,738,2528,1157,931,1139,1137,559,683,2061,738,466,562
+[bench600] op=window_open base=300 us=1135,988,7462,691,1100,591,1090,1872,634,624,1273,937,1520,943,2588,698,730,1165,647,8655
+[bench600] op=window_open base=320 us=7789,5070,491,390,457,3096,2087,973,884,1065,740,660,1002,562,513,2997,919,1317,1215,871
+[bench600] op=window_open base=340 us=771,2529,3710,1022,3140,938,1381,672,917,797,1037,2585,1506,955,1519,844,1436,4465,907,1065
+[bench600] op=window_open base=360 us=2883,863,1176,689,1118,751,1302,2228,1215,713,905,871,2116,14546,819,483,744,960,655,2319
+[bench600] op=window_open base=380 us=675,602,2553,715,1053,2354,807,913,514,632,718,824,594,712,2379,919,1008,458,437,501
+[bench600] op=window_open base=400 us=1194,1372,4977,613,788,766,3105,940,1160,788,709,994,583,2249,1043,701,1067,841,381,593
+[bench600] op=window_open base=420 us=393,490,776,4104,1376,880,1339,1534,3232,844,945,482,368,340,315,824,2385,1133,842,1140
+[bench600] op=window_open base=440 us=912,4420,1262,787,1360,463,674,403,2259,1210,688,709,1162,699,1132,1634,1307,1298,861,4119
+[bench600] op=window_open base=460 us=1267,908,1496,957,1032,424,1035,756,2251,865,872,1034,1358,1245,701,657,1149,374,480,886
+[bench600] op=window_open base=480 us=3488,837,1194,2480,1544,545,857,701,2352,815,321,264,247,243,566,766,758,1136,576,1025
+[bench600] op=window_open base=500 us=1878,2688,976,1455,1276,2156,738,484,512,260,256,280,602,2651,2467,703,1188,825,1384,992
+[bench600] op=window_open base=520 us=1221,2024,1180,536,634,439,429,524,1437,734,2337,1101,509,1136,52704,18613,4584,5447,767,1138
+[bench600] op=window_open base=540 us=716,1024,1675,539,444,795,2811,784,908,2343,684,1025,416,577,1076,744,799,849,581,814
+[bench600] op=window_open base=560 us=1297,443,378,1101,1308,667,656,1105,598,1107,2292,706,669,1112,700,1113,763,893,411,1430
+[bench600] op=window_open base=580 us=3593,752,657,522,589,2140,782,1106,738,1182,735,1526,743,439,411,1724,1692,1109,747,6747
+[bench600:summary] op=window_open n=600 p50_us=825 p95_us=3710 max_us=72953
+[bench600:prof] op=window_close f=0 step_us=6951 blit_us=1376 spans=0 px=0 dprof=(1.1,0.5,5.2,0.0|d=0.1,b=4.1) fast=0
+[bench600:prof] op=window_close f=1 step_us=22417 blit_us=2432 spans=1163 px=234800 dprof=(0.9,14.4,7.0,0.0|d=1.4,b=3.0) fast=0
+[bench600:prof] op=window_close f=2 step_us=11763 blit_us=2909 spans=906 px=59632 dprof=(0.9,9.0,1.7,0.0|d=0.6,b=0.0) fast=0
+[bench600:prof] op=window_close f=3 step_us=7190 blit_us=1759 spans=886 px=57024 dprof=(1.4,2.0,3.6,0.0|d=1.5,b=0.0) fast=0
+[bench600:prof] op=window_close f=4 step_us=10339 blit_us=6609 spans=451 px=279184 dprof=(1.2,6.9,2.2,0.0|d=1.4,b=0.0) fast=0
+[bench600] op=window_close base=0 us=8327,24849,14673,8949,16948,15604,38690,18036,18689,19204,3820,11834,12444,11933,12047,7992,13033,6842,650,824
+[bench600] op=window_close base=20 us=536,607,773,657,618,432,411,860,310,345,315,1979,1058,653,1230,923,1239,2147,1029,1131
+[bench600] op=window_close base=40 us=603,963,562,425,649,937,375,621,567,536,859,568,495,748,327,372,322,15110,4843,11457
+[bench600] op=window_close base=60 us=31240,6123,926,1025,2346,1043,1151,742,2667,1217,617,746,394,379,359,734,481,1545,964,661
+[bench600] op=window_close base=80 us=763,3907,2156,1273,855,749,917,599,1136,642,660,1453,633,631,873,628,620,911,401,414
+[bench600] op=window_close base=100 us=569,462,674,4935,831,865,1130,602,1946,1129,670,709,1140,2427,841,1173,1538,1792,1149,810
+[bench600] op=window_close base=120 us=6810,799,2880,738,1100,1282,600,337,833,999,1083,793,1045,737,672,946,741,2192,667,3580
+[bench600] op=window_close base=140 us=714,1074,383,2316,1158,672,642,1085,717,1077,2049,1043,724,661,1199,679,1055,1672,666,712
+[bench600] op=window_close base=160 us=1844,547,1190,767,1262,2419,1472,777,1189,762,833,2030,1109,692,733,1076,751,1315,7626,934
+[bench600] op=window_close base=180 us=1492,1452,877,2537,1443,1410,968,1309,679,2247,1119,727,3775,3469,3653,1645,2378,798,1287,720
+[bench600] op=window_close base=200 us=1120,794,402,2262,746,2828,2929,788,1273,1235,903,1245,1961,1177,968,516,473,440,700,546
+[bench600] op=window_close base=220 us=445,520,368,1699,800,751,5714,1174,342,324,522,468,389,358,363,2226,3440,1654,1442,995
+[bench600] op=window_close base=240 us=1502,2592,434,350,3089,3096,610,511,797,536,1105,744,919,1225,2481,977,619,538,842,1610
+[bench600] op=window_close base=260 us=6398,2947,929,1509,1014,1037,1104,2652,1341,672,540,703,691,713,5821,902,992,560,444,1084
+[bench600] op=window_close base=280 us=1330,1284,844,1060,743,1086,2418,1177,695,762,1094,779,749,372,450,407,497,1355,1570,2411
+[bench600] op=window_close base=300 us=734,998,2689,1187,791,1068,743,1025,1272,605,686,843,1584,633,5503,851,1295,737,1130,749
+[bench600] op=window_close base=320 us=1262,547,968,644,1245,2568,690,720,2648,712,3674,737,791,1183,400,436,501,1623,814,1153
+[bench600] op=window_close base=340 us=661,1042,2248,958,661,1012,560,595,1024,2102,380,465,1934,927,1254,466,844,2344,705,1039
+[bench600] op=window_close base=360 us=653,1154,713,752,1238,2034,433,398,648,429,374,409,609,578,4540,742,1043,691,1144,694
+[bench600] op=window_close base=380 us=1147,1936,767,378,380,584,488,467,556,1722,2218,1120,755,1038,772,779,6385,811,531,949
+[bench600] op=window_close base=400 us=1062,1012,631,452,1026,2064,853,1118,882,1340,934,1429,2056,598,369,2459,3384,760,1078,684
+[bench600] op=window_close base=420 us=1036,734,1027,2256,734,640,440,424,533,1064,2443,2067,595,595,1924,771,1196,821,1292,1715
+[bench600] op=window_close base=440 us=595,639,410,356,376,1356,2490,2531,1214,1575,1202,4482,1465,1446,2042,2311,1018,1140,894,1072
+[bench600] op=window_close base=460 us=533,1310,2378,441,655,883,3330,2483,1168,557,1131,658,401,698,391,1120,626,411,355,639
+[bench600] op=window_close base=480 us=489,606,488,816,446,514,1078,3771,806,660,7689,1021,517,677,431,380,1409,1433,645,438
+[bench600] op=window_close base=500 us=1135,709,1134,2289,658,1061,707,699,1023,911,3873,1196,740,1128,843,1211,2440,1301,870,1075
+[bench600] op=window_close base=520 us=938,680,739,505,2369,6855,6576,15337,3826,5372,7184,2976,733,1216,1176,820,996,690,676,734
+[bench600] op=window_close base=540 us=1078,2515,796,369,479,1170,706,481,328,557,413,1000,1149,857,5918,2895,797,1242,766,630
+[bench600] op=window_close base=560 us=529,356,425,412,401,671,938,1375,2107,1283,733,2266,4002,874,624,357,560,412,897,1627
+[bench600] op=window_close base=580 us=1283,690,885,772,1078,2313,776,1069,826,668,1104,832,4340,2263,1241,788,771,2103,732,1172
+[bench600:summary] op=window_close n=600 p50_us=903 p95_us=6123 max_us=38690
+[bench600:prof] op=window_drag f=0 step_us=24917 blit_us=2979 spans=200 px=91776 dprof=(1.1,13.3,10.2,0.0|d=10.1,b=0.0) fast=0
+[bench600:prof] op=window_drag f=1 step_us=54599 blit_us=2076 spans=1038 px=131584 dprof=(1.2,49.3,4.0,0.0|d=0.1,b=0.0) fast=0
+[bench600:prof] op=window_drag f=2 step_us=1967 blit_us=2591 spans=1003 px=52544 dprof=(0.3,1.3,0.0,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=window_drag f=3 step_us=1674 blit_us=743 spans=1008 px=52432 dprof=(0.3,1.3,0.0,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=window_drag f=4 step_us=1734 blit_us=2606 spans=990 px=59744 dprof=(0.3,1.3,0.0,0.0|d=0.0,b=0.0) fast=0
+[bench600] op=window_drag base=0 us=27897,56675,4558,2417,4340,1736,3310,12845,16349,3013,2936,5385,4567,20602,12175,1975,3862,3020,4091,2044
+[bench600] op=window_drag base=20 us=2408,1773,3333,2061,2779,4645,1897,2648,4887,4444,2639,4402,4957,8027,3000,6129,5463,5210,1995,1619
+[bench600] op=window_drag base=40 us=2746,1744,2542,3946,2111,5615,1940,1494,737,528,4125,3744,5363,5462,2044,3912,1967,2148,4027,3158
+[bench600] op=window_drag base=60 us=1531,2951,3747,5099,4221,1501,1770,2226,5647,3659,3214,1858,1475,2887,3714,7318,4443,3359,4792,6095
+[bench600] op=window_drag base=80 us=4415,3192,4559,2529,5028,1276,1012,2886,3538,4101,3341,9112,2171,1488,4690,3374,4664,1919,4371,3731
+[bench600] op=window_drag base=100 us=4391,1761,1531,7975,2579,4226,3356,4840,2838,5679,4782,2833,4432,3143,1280,5912,4123,3082,4405,3354
+[bench600] op=window_drag base=120 us=4226,3076,2858,2121,1433,2977,4192,4741,4098,4659,2790,5023,4817,6691,3186,4791,2229,3168,2849,8600
+[bench600] op=window_drag base=140 us=3237,2784,4763,3448,6645,3691,4894,3242,2100,4356,7781,4158,4774,3865,7277,5718,5261,4277,6872,1423
+[bench600] op=window_drag base=160 us=2743,2878,3922,3113,4242,8024,6288,5863,5981,2921,4346,2486,1522,2314,1418,2101,4325,1606,2106,1526
+[bench600] op=window_drag base=180 us=1733,4557,1997,6329,1981,1646,2020,1448,2302,3402,1908,1849,3099,2409,2825,1815,5244,5558,4124,6869
+[bench600] op=window_drag base=200 us=2968,5410,2790,7556,3583,4774,2683,6638,9824,6449,4918,2293,2706,5981,4548,4900,6300,4838,4456,3929
+[bench600] op=window_drag base=220 us=2860,6677,2554,4732,3909,3318,3982,4029,2882,1618,1866,1793,2464,2149,2386,3177,6814,3389,2315,2944
+[bench600] op=window_drag base=240 us=2743,3972,6315,3444,4688,4915,2714,1327,6795,4287,3094,2724,4021,6435,2110,4305,3685,2302,2008,6228
+[bench600] op=window_drag base=260 us=16911,2013,5136,4135,4513,2911,4529,6593,3819,1942,4406,3736,8254,3839,6161,4775,1859,6758,3026,3039
+[bench600] op=window_drag base=280 us=1794,2154,2904,7653,3770,1587,2321,4524,3042,5730,1618,4334,3041,4538,2337,2404,2798,3792,4482,3015
+[bench600] op=window_drag base=300 us=2400,2783,3105,9758,2582,3836,4509,2902,5600,5223,2820,4681,1566,5424,2744,4777,2580,1447,4053,7353
+[bench600] op=window_drag base=320 us=3057,2140,2547,2868,3900,6120,1650,3490,4466,3304,3830,1759,6681,3311,4529,1440,2622,2933,2969,4350
+[bench600] op=window_drag base=340 us=2124,2362,4672,2921,1936,5736,2172,5005,4436,2836,2198,6805,4793,4138,1414,2895,4823,7329,2610,5123
+[bench600] op=window_drag base=360 us=3280,6523,1353,1429,1270,2835,4526,3902,1351,1307,6703,3275,4208,2831,1965,10495,2695,3928,2140,1880
+[bench600] op=window_drag base=380 us=4360,2988,5034,4916,4706,2972,10013,5324,2080,3373,5218,7311,2286,5123,4539,1516,4891,3557,5170,3194
+[bench600] op=window_drag base=400 us=3856,3578,3430,4589,3086,4706,3931,8829,3619,3597,5158,3231,2076,15580,3941,7862,6128,5566,5316,3222
+[bench600] op=window_drag base=420 us=10687,4701,3300,5087,4124,5108,3514,5345,4453,6384,8294,3507,3317,8076,3363,3956,4088,3112,16584,14873
+[bench600] op=window_drag base=440 us=1935,1856,2511,2344,3018,2703,8324,3402,2496,3348,3393,9213,3510,3037,4582,3151,3079,3310,5259,3258
+[bench600] op=window_drag base=460 us=4298,2294,10211,3700,1736,4928,3551,7384,4556,4939,4502,1083,1048,1597,6680,3005,4462,2211,1353,1327
+[bench600] op=window_drag base=480 us=2487,5359,4509,1169,1591,1876,4867,2905,5207,1415,2378,2337,2899,2025,1993,2511,4617,5079,2892,1906
+[bench600] op=window_drag base=500 us=2996,2363,2924,17748,11999,3476,3301,4040,3010,1510,9047,3724,3015,1500,2155,4273,3029,2963,3788,3127
+[bench600] op=window_drag base=520 us=2887,2621,3759,2505,6736,3112,4424,2454,1480,1160,4648,5779,4246,1623,2173,4333,2085,3353,4661,3133
+[bench600] op=window_drag base=540 us=5024,3001,3585,1968,6712,3019,4492,2801,2727,3831,20570,12237,3189,4536,1712,1668,2583,7136,4556,3537
+[bench600] op=window_drag base=560 us=4045,3292,6335,2937,4536,2291,2108,3507,1324,6649,3321,3949,1952,3421,7574,5669,4477,3253,4758,4201
+[bench600] op=window_drag base=580 us=3323,1884,1798,1685,2487,1794,1683,1818,1746,4969,1661,2124,4583,1598,1980,4725,7564,2051,4582,3742
+[bench600:summary] op=window_drag n=600 p50_us=3421 p95_us=8027 max_us=56675
+[bench600:prof] op=dock_magnify f=0 step_us=2142 blit_us=2352 spans=163 px=92560 dprof=(0.1,0.0,1.0,0.0|d=1.0,b=0.0) fast=0
+[bench600:prof] op=dock_magnify f=1 step_us=4345 blit_us=847 spans=238 px=60864 dprof=(2.3,0.0,1.8,0.0|d=1.8,b=0.0) fast=0
+[bench600:prof] op=dock_magnify f=2 step_us=2133 blit_us=389 spans=308 px=67648 dprof=(0.2,0.0,1.8,0.0|d=1.8,b=0.0) fast=0
+[bench600:prof] op=dock_magnify f=3 step_us=1267 blit_us=185 spans=287 px=68080 dprof=(0.4,0.0,0.7,0.0|d=0.7,b=0.0) fast=0
+[bench600:prof] op=dock_magnify f=4 step_us=1367 blit_us=288 spans=287 px=68592 dprof=(0.1,0.0,1.1,0.0|d=1.1,b=0.0) fast=0
+[bench600] op=dock_magnify base=0 us=4494,5192,2523,1452,1655,1133,4090,2536,3439,2494,4606,5979,2414,2763,3043,3949,2274,3714,3983,3611
+[bench600] op=dock_magnify base=20 us=2445,1450,2024,1345,1311,885,976,716,1220,8942,3775,1749,4749,2853,2274,3466,1353,2030,1105,1105
+[bench600] op=dock_magnify base=40 us=2040,1175,1750,4396,2556,1622,756,937,5182,3433,2188,814,1650,1704,844,6856,14648,5037,2481,5623
+[bench600] op=dock_magnify base=60 us=2446,5145,2330,2615,2433,1164,1708,11710,18423,4319,15931,3992,2610,2852,3206,2246,8279,2492,3751,986
+[bench600] op=dock_magnify base=80 us=826,1965,4094,2177,2150,6492,2908,3914,2040,2934,2976,715,7344,2789,2430,2908,1450,2397,3974,4410
+[bench600] op=dock_magnify base=100 us=3735,881,1489,1073,2347,4265,2414,3623,4871,3864,1753,2468,3923,2492,6345,3030,3967,1744,1263,4088
+[bench600] op=dock_magnify base=120 us=3439,9931,4293,2396,3895,3067,5834,2388,3651,2534,2244,1636,1720,2819,5139,1452,1409,1571,1392,1209
+[bench600] op=dock_magnify base=140 us=2034,732,3340,4199,7867,2656,1586,2226,1982,1405,1029,1359,1920,1781,4426,3816,2438,3474,2707,2273
+[bench600] op=dock_magnify base=160 us=12103,2992,13463,1093,667,1407,1829,2545,4025,2667,2538,4526,3367,4007,1381,2948,1669,2238,1343,2092
+[bench600] op=dock_magnify base=180 us=7449,2361,1837,4043,2779,4605,2500,2915,3718,3135,4356,2716,1777,7550,1932,4127,1911,3569,2520,2696
+[bench600] op=dock_magnify base=200 us=7528,1191,4734,2496,4174,5363,1519,1461,1304,1578,3711,2439,3121,2463,5415,4161,2593,3000,2410,2353
+[bench600] op=dock_magnify base=220 us=3903,7021,1906,2652,2373,4246,1242,3870,26251,4811,2391,1368,3231,2681,3916,5760,2922,2610,4062,3010
+[bench600] op=dock_magnify base=240 us=2404,6582,3957,2591,3051,3460,2376,2117,6373,4282,1082,2778,3650,2158,1121,818,1382,925,812,720
+[bench600] op=dock_magnify base=260 us=856,966,766,1480,693,940,800,1095,928,1464,903,776,943,935,912,1575,808,1025,2393,1465
+[bench600] op=dock_magnify base=280 us=792,1568,973,1741,1004,796,920,784,942,1575,1030,843,1115,1057,855,2551,1080,1027,881,1032
+[bench600] op=dock_magnify base=300 us=882,1529,962,802,1015,758,1181,2400,2248,969,1429,805,24622,1099,834,984,1248,826,773,832
+[bench600] op=dock_magnify base=320 us=747,660,736,879,665,1350,679,670,984,1575,1890,1434,6427,4062,2468,2777,4273,2131,1306,6849
+[bench600] op=dock_magnify base=340 us=1598,1887,3624,2881,3636,7410,4347,2575,4483,2636,3972,4971,4058,2403,1785,4195,2397,2643,6588,3954
+[bench600] op=dock_magnify base=360 us=1632,1981,2435,2307,2324,1909,739,5858,2339,4088,2335,1879,897,995,899,1196,2396,6551,2573,926
+[bench600] op=dock_magnify base=380 us=1341,2109,2249,2252,3775,15716,6545,5079,3870,3283,3234,2042,2876,3636,20501,6061,2891,3830,2198,2230
+[bench600] op=dock_magnify base=400 us=3406,1994,15968,10152,3545,1707,1131,1385,1132,2713,2593,2592,5188,2300,3068,4119,2220,4305,956,758
+[bench600] op=dock_magnify base=420 us=5506,2734,3953,2911,1838,3830,8017,3114,1131,798,1707,4154,2683,3950,21287,22552,27470,2824,2672,3998
+[bench600] op=dock_magnify base=440 us=2575,2573,785,1148,1356,6956,2323,2925,2672,2384,2074,3957,5738,1620,714,2183,2469,3636,2350,2791
+[bench600] op=dock_magnify base=460 us=1723,8000,4359,3040,2597,3451,2369,6178,3112,1021,1529,1336,721,702,3912,2916,6472,3136,4502,3141
+[bench600] op=dock_magnify base=480 us=4426,2779,8246,4077,1549,791,995,1106,3613,2849,1960,5270,2307,2435,3476,2211,2202,3693,820,2611
+[bench600] op=dock_magnify base=500 us=1179,2206,1441,1520,1236,1519,1997,1256,1050,1436,1140,1283,5562,2547,3675,1698,2585,4287,2525,22745
+[bench600] op=dock_magnify base=520 us=7342,2512,2887,3405,670,1013,841,2075,8928,3275,2846,2470,4043,3039,6621,2661,4320,3047,3889,1027
+[bench600] op=dock_magnify base=540 us=995,2250,6335,2529,3696,1884,1930,2361,3939,3128,1154,2020,2499,2716,4665,2805,3913,1846,1385,1305
+[bench600] op=dock_magnify base=560 us=2690,1298,2917,2462,3022,2515,6653,2473,2271,2724,842,727,1895,3880,2287,2321,4402,1518,2657,3931
+[bench600] op=dock_magnify base=580 us=2397,2951,3294,1317,7252,1659,1316,3764,2073,766,649,2219,6635,4376,1782,4190,2395,2370,755,6685
+[bench600:summary] op=dock_magnify n=600 p50_us=2439 p95_us=7342 max_us=27470
+[bench600:prof] op=lock_to_desktop f=0 step_us=7774 blit_us=2852 spans=823 px=783920 dprof=(2.2,0.0,5.4,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=lock_to_desktop f=1 step_us=9462 blit_us=4782 spans=769 px=786416 dprof=(1.5,0.0,7.9,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=lock_to_desktop f=2 step_us=6715 blit_us=3714 spans=774 px=786320 dprof=(0.8,0.0,5.8,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=lock_to_desktop f=3 step_us=6893 blit_us=1382 spans=780 px=786240 dprof=(1.3,0.0,5.6,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=lock_to_desktop f=4 step_us=7046 blit_us=4213 spans=830 px=783472 dprof=(0.6,0.0,6.4,0.0|d=0.0,b=0.0) fast=0
+[bench600] op=lock_to_desktop base=0 us=10626,14244,10429,8276,11260,11279,16250,10400,13401,8925,15039,10532,11769,14379,2361,2409,2652,2518,2234,3321
+[bench600] op=lock_to_desktop base=20 us=4995,1682,767,636,1543,2053,2012,3552,1958,1983,1891,991,3535,1385,2450,1176,925,1260,908,3013
+[bench600] op=lock_to_desktop base=40 us=720,578,506,500,458,624,478,497,424,747,418,1685,764,9723,1235,6432,15158,8539,1956,1053
+[bench600] op=lock_to_desktop base=60 us=5459,668,612,660,1005,2390,1098,759,737,1114,383,473,1201,2306,652,1104,793,1163,729,9656
+[bench600] op=lock_to_desktop base=80 us=15234,1100,676,369,473,537,1143,762,1132,685,1166,2474,1018,705,967,751,1091,1230,1090,763
+[bench600] op=lock_to_desktop base=100 us=1037,776,693,3927,2420,859,1185,1240,658,1038,1204,646,489,1054,866,1049,744,2476,780,1108
+[bench600] op=lock_to_desktop base=120 us=796,5340,1386,1028,399,353,374,912,2417,1245,825,1238,765,1204,2550,961,1380,445,2975,3108
+[bench600] op=lock_to_desktop base=140 us=1298,757,1289,773,1162,1650,519,494,478,778,460,474,452,581,514,439,449,646,421,473
+[bench600] op=lock_to_desktop base=160 us=1962,848,3957,1222,2432,720,1113,858,601,1053,677,2426,714,1048,703,669,1103,645,2035,744
+[bench600] op=lock_to_desktop base=180 us=3848,619,912,2363,792,1217,757,1154,1118,2565,1719,1938,1876,3432,7680,2927,1504,1397,771,3159
+[bench600] op=lock_to_desktop base=200 us=1513,734,585,1318,1378,1905,3822,796,1165,534,1871,1254,763,1154,707,1131,2572,869,1385,973
+[bench600] op=lock_to_desktop base=220 us=1244,1268,3762,944,1653,1595,2789,1562,1519,962,3266,1540,957,1413,931,1428,4431,739,653,1072
+[bench600] op=lock_to_desktop base=240 us=668,1056,974,394,693,487,941,1148,688,1100,597,1118,1920,969,746,1033,738,4026,1133,729
+[bench600] op=lock_to_desktop base=260 us=1191,810,804,1515,2689,663,1027,777,1112,782,1082,888,1644,532,478,714,476,398,366,10304
+[bench600] op=lock_to_desktop base=280 us=5172,3588,8241,708,1862,696,677,782,1125,733,1091,873,765,2442,1221,753,1264,762,1271,905
+[bench600] op=lock_to_desktop base=300 us=6240,833,1200,1740,741,669,1034,710,1123,681,746,2103,370,526,794,1255,880,1087,714,8605
+[bench600] op=lock_to_desktop base=320 us=3056,6997,10167,1875,3431,6630,8238,794,1219,747,2508,1139,610,740,878,751,1064,761,1455,471
+[bench600] op=lock_to_desktop base=340 us=646,539,1058,727,661,961,670,5295,838,1140,689,1160,757,1193,2483,1138,737,652,1119,720
+[bench600] op=lock_to_desktop base=360 us=1100,2331,684,1017,713,2893,1085,702,696,731,1195,1090,698,671,2766,769,1188,757,1348,748
+[bench600] op=lock_to_desktop base=380 us=2170,678,388,354,639,430,661,602,717,722,1095,1187,2272,722,1118,1093,869,1133,2038,487
+[bench600] op=lock_to_desktop base=400 us=544,1113,648,936,734,694,1052,2319,693,3714,1180,2203,450,573,1062,621,631,1061,668,1227
+[bench600] op=lock_to_desktop base=420 us=2627,864,1162,769,1147,834,2446,1748,564,1029,614,1105,851,2672,794,979,687,622,1073,813
+[bench600] op=lock_to_desktop base=440 us=672,2511,793,496,398,434,808,658,697,5220,1295,685,854,682,618,2584,612,463,776,1211
+[bench600] op=lock_to_desktop base=460 us=544,861,805,716,2659,714,977,842,697,3737,1830,555,963,703,800,1030,968,2402,854,1286
+[bench600] op=lock_to_desktop base=480 us=736,1240,713,2469,1333,664,741,859,5043,880,1325,857,1328,2553,1279,761,1252,647,400,447
+[bench600] op=lock_to_desktop base=500 us=748,2107,738,1162,724,5706,1034,1262,758,929,558,1140,2435,847,1256,780,1103,754,1177,2447
+[bench600] op=lock_to_desktop base=520 us=669,4166,13269,2856,921,4922,564,405,670,395,390,323,1129,1026,415,458,994,1210,784,1237
+[bench600] op=lock_to_desktop base=540 us=1290,1225,687,1224,1246,886,1445,7668,9430,21832,7600,6167,806,1244,769,1178,2267,483,1088,854
+[bench600] op=lock_to_desktop base=560 us=799,1117,789,2853,766,1170,738,4465,822,882,541,469,703,743,1082,2281,707,1125,681,1089
+[bench600] op=lock_to_desktop base=580 us=693,655,2881,690,1216,606,457,4060,1257,760,1217,790,1185,912,2497,1287,862,1350,417,1285
+[bench600:summary] op=lock_to_desktop n=600 p50_us=1018 p95_us=7600 max_us=21832
+[bench600:prof] op=workspace_switch f=0 step_us=15368 blit_us=972 spans=203 px=94624 dprof=(1.9,0.0,13.3,0.0|d=13.3,b=0.0) fast=0
+[bench600:prof] op=workspace_switch f=1 step_us=1463 blit_us=1518 spans=88 px=15600 dprof=(0.0,0.0,1.4,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=workspace_switch f=2 step_us=572 blit_us=1135 spans=153 px=31312 dprof=(0.0,0.0,0.4,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=workspace_switch f=3 step_us=600 blit_us=1559 spans=111 px=17600 dprof=(0.0,0.0,0.4,0.0|d=0.0,b=0.0) fast=0
+[bench600:prof] op=workspace_switch f=4 step_us=1022 blit_us=1991 spans=112 px=17504 dprof=(0.0,0.0,0.4,0.0|d=0.0,b=0.0) fast=0
+[bench600] op=workspace_switch base=0 us=16341,2981,1708,2159,3014,8359,2059,1958,1071,1562,880,1800,2246,1773,7818,1204,1320,2631,2143,3382
+[bench600] op=workspace_switch base=20 us=2057,3706,1201,4197,2908,1123,1682,1211,3765,781,1477,2294,1032,3117,2162,1202,1101,984,1361,1926
+[bench600] op=workspace_switch base=40 us=1256,2671,4967,6666,1343,1917,1517,4723,2009,2673,1013,1322,1369,707,564,1136,3521,1031,1059,788
+[bench600] op=workspace_switch base=60 us=1277,2203,2324,1459,723,1948,1492,4559,2757,1678,1674,2641,1392,2109,2166,1612,1518,1199,1691,3432
+[bench600] op=workspace_switch base=80 us=1471,1216,948,4102,1622,2967,2058,4073,1846,1447,1815,2926,3098,1915,7755,2315,1003,1239,920,1199
+[bench600] op=workspace_switch base=100 us=1713,1576,1506,2696,1504,1529,949,1351,3323,2263,907,695,955,1233,832,878,758,557,986,1000
+[bench600] op=workspace_switch base=120 us=659,2193,464,1144,845,1279,865,802,1371,2765,3086,1171,2167,1748,839,1282,630,1319,789,958
+[bench600] op=workspace_switch base=140 us=1352,2791,874,943,1045,1188,1651,621,592,501,1084,1202,1240,3078,1354,6166,2714,1226,785,1158
+[bench600] op=workspace_switch base=160 us=2718,819,1140,759,844,888,1759,646,721,1361,751,578,7803,817,1176,2410,1206,1268,1256,2360
+[bench600] op=workspace_switch base=180 us=1145,1191,2935,1146,679,715,5264,721,1013,1028,714,1004,2242,729,973,649,715,1037,738,671
+[bench600] op=workspace_switch base=200 us=1133,705,2286,705,721,652,645,701,1031,718,1018,657,1014,2229,734,1124,703,1105,685,661
+[bench600] op=workspace_switch base=220 us=2076,998,1038,620,612,664,2211,634,2130,718,2766,719,1089,655,620,1085,625,1067,631,2082
+[bench600] op=workspace_switch base=240 us=272,394,1061,535,641,1127,697,1010,644,442,819,720,677,638,945,1132,1940,1075,464,641
+[bench600] op=workspace_switch base=260 us=486,464,1079,1902,418,444,672,1034,662,1087,671,1041,2134,674,3869,2122,1461,787,1159,679
+[bench600] op=workspace_switch base=280 us=1815,353,680,699,658,870,758,1099,2243,673,715,1169,673,2558,1148,2337,666,2158,3410,723
+[bench600] op=workspace_switch base=300 us=22767,1147,869,1331,1763,1750,5536,1865,1193,831,1197,2718,1531,1543,1143,1366,832,2711,1625,1175
+[bench600] op=workspace_switch base=320 us=4394,1596,1577,1451,758,1333,2427,1414,1490,826,1079,1111,2935,2691,1544,1605,1598,2816,1119,747
+[bench600] op=workspace_switch base=340 us=664,1351,1469,2782,1534,1069,3727,2690,842,1238,943,1460,1461,1155,2756,1542,1348,1083,1472,4667
+[bench600] op=workspace_switch base=360 us=1497,1601,2722,1542,1182,1571,2879,1088,888,1155,1552,4241,3644,1466,1629,1576,886,3637,2061,2052
+[bench600] op=workspace_switch base=380 us=6062,2184,1482,3275,2121,2106,2019,3432,2250,3395,3326,2047,1948,7567,1421,5736,1701,1757,3229,1309
+[bench600] op=workspace_switch base=400 us=723,515,546,961,1063,1838,370,1102,826,1342,1301,5152,888,600,771,1053,720,1232,804,2532
+[bench600] op=workspace_switch base=420 us=1242,874,1188,591,1055,715,2048,1104,535,3949,895,1172,2408,1228,757,1231,752,1180,2373,473
+[bench600] op=workspace_switch base=440 us=1188,763,975,573,625,1106,4989,1259,780,1268,788,1232,1190,881,1205,757,1181,856,1210,2874
+[bench600] op=workspace_switch base=460 us=808,1217,791,4842,1177,650,1115,673,823,1967,1059,804,1178,862,1314,729,1011,1644,377,526
+[bench600] op=workspace_switch base=480 us=377,1099,565,5808,810,1189,775,1195,751,2452,1135,541,652,655,672,998,690,945,2005,964
+[bench600] op=workspace_switch base=500 us=3988,1137,1601,1074,660,853,816,792,733,1182,666,2576,759,1028,676,727,1054,641,649,3442
+[bench600] op=workspace_switch base=520 us=773,433,697,731,1076,2360,1281,602,1113,685,1117,2229,694,1070,588,689,972,347,873,4934
+[bench600] op=workspace_switch base=540 us=867,1100,692,1117,2247,693,1155,601,1065,807,576,591,1535,1038,719,1134,699,1067,771,3902
+[bench600] op=workspace_switch base=560 us=784,658,710,640,1147,704,621,774,604,1992,1046,732,1043,752,666,1048,749,2215,684,1155
+[bench600] op=workspace_switch base=580 us=716,671,8258,8787,7745,767,1120,2229,676,1096,735,1081,679,657,864,729,2532,715,1095,763
+[bench600:summary] op=workspace_switch n=600 p50_us=1135 p95_us=4073 max_us=22767
 [bench600:done] total_frames=3600

@@ -29,6 +29,26 @@ os.makedirs(EVIDENCE_UI, exist_ok=True)
 VDI_PATH = os.path.abspath(os.path.join(ROOT_DIR, "kashos-uefi.vdi"))
 
 
+def safe_write_text(path, text):
+    """Write text atomically with retries to avoid transient Windows file locks."""
+    tmp_path = f"{path}.tmp.{os.getpid()}"
+    for attempt in range(5):
+        try:
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                f.write(text)
+            if os.path.exists(path):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            os.replace(tmp_path, path)
+            return
+        except OSError:
+            time.sleep(0.15)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
 def file_sha256(path):
     if not os.path.exists(path):
         return "none"
@@ -148,9 +168,12 @@ def test_ui_walk():
         vm.configure(memory_mb=1024, cpus=2, firmware="efi", usb_xhci=True)
         vm.attach_storage(controller_type="sata", medium_type="vdi", medium_path=VDI_PATH)
 
+    import atexit
+    atexit.register(lambda: run_vbox_cmd(["controlvm", vm_name, "poweroff"], check=False))
+
     run_vbox_cmd(["controlvm", vm_name, "poweroff"], check=False)
     time.sleep(1.0)
-    run_vbox_cmd(["modifyvm", vm_name, "--memory=1024", "--cpus=2", "--firmware=efi", "--mouse=usbtablet", "--usb-xhci=on", "--uart1=0x3f8", "4", "--uart-mode1=file", master_serial, "--recording=on", f"--recording-file={video_path}"])
+    run_vbox_cmd(["modifyvm", vm_name, "--memory=1024", "--cpus=2", "--firmware=efi", "--mouse=usbtablet", "--usb-xhci=on", "--uart1=0x3f8", "4", "--uart-mode1=file", master_serial, "--recording=off"])
 
     print("[*] Starting VirtualBox KashOS-v0.3...")
     start_res = run_vbox_cmd(["startvm", vm_name, "--type=headless"], check=False)
@@ -483,8 +506,7 @@ def test_ui_walk():
         segment_txt = segment_bytes.decode("utf-8", errors="ignore")
 
         # Save test-specific segment
-        with open(log_snippet, "w", encoding="utf-8") as sf:
-            sf.write(segment_txt)
+        safe_write_text(log_snippet, segment_txt)
 
         # Verify pattern in segment
         matched_line = ""
@@ -512,22 +534,24 @@ def test_ui_walk():
 
         print(f"  [{status_str:18s}] {t['name']:50s} | diff={differs} | bytes={len(segment_bytes)}")
 
-        with open(res_txt, "w", encoding="utf-8") as rf:
-            rf.write(f"Test: {t['name']}\n")
-            rf.write(f"Platform: VirtualBox {vbox_ver}\n")
-            rf.write(f"Status: {status_str}\n")
-            rf.write(f"Before Behaviour: {t['before_desc']}\n")
-            rf.write(f"After Behaviour:  {t['after_desc']}\n")
-            rf.write(f"Serial Byte Offset Range: {start_offset}..{end_offset} ({len(segment_bytes)} bytes)\n")
-            rf.write(f"Screenshot Hash Before: {h_before}\n")
-            rf.write(f"Screenshot Hash After:  {h_after}\n")
-            rf.write(f"Screenshot Visual Change: {differs}\n")
-            if matched_line:
-                rf.write(f"Proof Line in Segment: {matched_line}\n")
-            elif t["unsupported_device"]:
-                rf.write(f"Reason: {t['unsupported_device']}\n")
-            else:
-                rf.write(f"Note: Evaluated across segment {start_offset}..{end_offset}\n")
+        res_lines = [
+            f"Test: {t['name']}\n",
+            f"Platform: VirtualBox {vbox_ver}\n",
+            f"Status: {status_str}\n",
+            f"Before Behaviour: {t['before_desc']}\n",
+            f"After Behaviour:  {t['after_desc']}\n",
+            f"Serial Byte Offset Range: {start_offset}..{end_offset} ({len(segment_bytes)} bytes)\n",
+            f"Screenshot Hash Before: {h_before}\n",
+            f"Screenshot Hash After:  {h_after}\n",
+            f"Screenshot Visual Change: {differs}\n",
+        ]
+        if matched_line:
+            res_lines.append(f"Proof Line in Segment: {matched_line}\n")
+        elif t["unsupported_device"]:
+            res_lines.append(f"Reason: {t['unsupported_device']}\n")
+        else:
+            res_lines.append(f"Note: Evaluated across segment {start_offset}..{end_offset}\n")
+        safe_write_text(res_txt, "".join(res_lines))
 
         results.append({
             "id": t["id"],
@@ -629,8 +653,7 @@ def test_ui_walk():
     ])
 
     summary_path = os.path.join(ROOT_DIR, "evidence", "vbox", "SUMMARY.md")
-    with open(summary_path, "w", encoding="utf-8") as sf:
-        sf.write("\n".join(sum_lines) + "\n")
+    safe_write_text(summary_path, "\n".join(sum_lines) + "\n")
     print(f"\n[+] Wrote complete VirtualBox Summary to {summary_path}")
     return True
 

@@ -209,6 +209,7 @@ pub unsafe fn run_milestone_m6(
         arg_rcx: boot_info_word,
         fault_ep: ep_ui_ready,
         fault_badge: 0xFA01,
+        start_immediately: false,
         ..Default::default()
     };
 
@@ -220,6 +221,15 @@ pub unsafe fn run_milestone_m6(
             return;
         }
     };
+    if let Err(fe) = crate::fonts_slab::map_shared_fonts_into_ui(ui_dom.pml4, untyped_cap, dest_slot, ipc) {
+        println!("[m6-ui] Failed to map shared RO fonts into ui-pd: err={}", fe);
+        println!("[MILESTONE M6] Unprivileged ui-pd & PS/2 input-pd: FAIL");
+        return;
+    }
+    if let Err(re) = crate::syscall::sel4_tcb_resume(ui_dom.tcb) {
+        println!("[m6-ui] Failed to resume ui-pd: err={}", re);
+        return;
+    }
     crate::app_launcher::register_ui_domain(ui_dom.pml4, ui_dom.cnode, ui_dom.cnode_bits);
     println!(
         "[m6-ui] spawned ui-pd tcb=#{} caps={} (FB 0x{:x} 2m={} 4k={} + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)",

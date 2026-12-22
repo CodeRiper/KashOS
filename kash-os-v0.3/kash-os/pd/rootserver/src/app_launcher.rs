@@ -19,14 +19,16 @@ use crate::elf_spawn::{
 };
 use crate::syscall::{
     message_info_new, sel4_cnode_copy, sel4_cnode_delete, sel4_cnode_mint, sel4_cnode_revoke,
-    sel4_send, sel4_tcb_suspend, sel4_untyped_retype, sel4_x86_page_get_address,
+    sel4_send, sel4_tcb_resume, sel4_tcb_suspend, sel4_untyped_retype, sel4_x86_page_get_address,
     sel4_x86_page_map, sel4_x86_page_unmap, CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_VSPACE,
-    OBJ_ENDPOINT, OBJ_X86_LARGE_PAGE,
+    OBJ_CNODE, OBJ_ENDPOINT, OBJ_X86_LARGE_PAGE, OBJ_X86_PAGE_TABLE,
 };
 
 const ROOT_SURFACE_SCRATCH_VADDR: usize = 0x80_0A00_0000;
-const APP_UNTYPED_BITS: usize = 22; // 4 MiB isolated untyped per active app cell
+const APP_UNTYPED_BITS_SMALL: usize = 22; // 4 MiB for minimal probe cells (hostile_app)
+const APP_UNTYPED_BITS_FULL: usize = 23; // 8 MiB for full kash-ui-core app_host PDs (2M surf + 4M heap + 2M ELF/meta)
 const APP_PRIORITY: usize = 224;
+const CHILD_HEAP_VADDR: usize = 0x4000_0000;
 
 #[derive(Clone, Copy)]
 pub struct AppCellInstance {
@@ -37,6 +39,7 @@ pub struct AppCellInstance {
     pub kind: Option<AppIdKind>,
     pub name: &'static str,
     pub ut_cap: usize,
+    pub ut_bits: usize,
     pub surf_frame_cap: usize,
     pub ui_map_cap: usize,
     pub surf_paddr: usize,
@@ -45,6 +48,7 @@ pub struct AppCellInstance {
     pub has_refmon: bool,
     pub has_telem: bool,
     pub has_gw: bool,
+    pub has_heap_2m: bool,
     pub unsigned_dev: bool,
     pub slot_range_start: usize,
     pub slot_range_end: usize,
@@ -60,6 +64,7 @@ impl AppCellInstance {
             kind: None,
             name: "",
             ut_cap: 0,
+            ut_bits: 0,
             surf_frame_cap: 0,
             ui_map_cap: 0,
             surf_paddr: 0,
@@ -79,6 +84,7 @@ impl AppCellInstance {
             has_refmon: false,
             has_telem: false,
             has_gw: false,
+            has_heap_2m: false,
             unsigned_dev: false,
             slot_range_start: 0,
             slot_range_end: 0,
@@ -105,7 +111,7 @@ pub struct LauncherState {
     pub base_pd_count: usize,
     pub next_pid: u16,
     pub slots: [AppCellInstance; MAX_ACTIVE_APP_SLOTS],
-    pub free_ut_pool: [usize; 16],
+    pub free_ut_pool: [(usize, usize); 16],
     pub free_ut_len: usize,
     pub free_slot_ranges: [(usize, usize); 32],
     pub free_slot_ranges_len: usize,
@@ -132,7 +138,7 @@ impl LauncherState {
             base_pd_count: 0,
             next_pid: 100,
             slots: [AppCellInstance::empty(); MAX_ACTIVE_APP_SLOTS],
-            free_ut_pool: [0usize; 16],
+            free_ut_pool: [(0usize, 0usize); 16],
             free_ut_len: 0,
             free_slot_ranges: [(0usize, 0usize); 32],
             free_slot_ranges_len: 0,
@@ -140,7 +146,7 @@ impl LauncherState {
     }
 }
 
-const APP_SLOT_STRIDE: usize = 144;
+const APP_SLOT_STRIDE: usize = 64;
 
 fn pop_slot_range(st: &mut LauncherState) -> (usize, usize, usize) {
     for i in 0..st.free_slot_ranges_len {
@@ -443,26 +449,38 @@ pub unsafe fn launch_kapp_bundle(
         return Err(KappError::Truncated);
     };
 
-    // Acquire 4 MiB child untyped (reuse freed slot first so zero RAM leaks across close/reopen!)
-    let ut_cap = if st.free_ut_len > 0 {
-        st.free_ut_len -= 1;
-        st.free_ut_pool[st.free_ut_len]
+    let is_hostile_early = badge == BADGE_APP_HOSTILE;
+    let want_ut_bits = if is_hostile_early { APP_UNTYPED_BITS_SMALL } else { APP_UNTYPED_BITS_FULL };
+    // Acquire child untyped matching size (reuse freed slot first so zero RAM leaks across close/reopen!)
+    let mut ut_cap_opt: Option<(usize, usize)> = None;
+    for i in 0..st.free_ut_len {
+        let (u, b) = st.free_ut_pool[i];
+        if b == want_ut_bits {
+            st.free_ut_len -= 1;
+            st.free_ut_pool[i] = st.free_ut_pool[st.free_ut_len];
+            st.free_ut_pool[st.free_ut_len] = (0, 0);
+            ut_cap_opt = Some((u, b));
+            break;
+        }
+    }
+    let (ut_cap, ut_bits) = if let Some(pair) = ut_cap_opt {
+        pair
     } else {
         let u = st.dest_slot;
         st.dest_slot += 1;
-        // SAFETY: Allocates 4 MiB child untyped from rootserver RAM pool.
-        if unsafe { crate::meminfo::alloc_untyped(APP_UNTYPED_BITS, u, ipc) }.is_err() {
+        // SAFETY: Allocates 4 MiB or 8 MiB child untyped from rootserver RAM pool.
+        if unsafe { crate::meminfo::alloc_untyped(want_ut_bits, u, ipc) }.is_err() {
             return Err(KappError::Truncated);
         }
-        u
+        (u, want_ut_bits)
     };
 
     let (range_start, range_cap, mut local_slot) = pop_slot_range(st);
 
-    // 1. Retype 2 MiB surface frame FIRST inside fresh 4 MiB untyped (guaranteed 2 MiB aligned!).
+    // 1. Retype 2 MiB surface frame FIRST inside fresh untyped (guaranteed 2 MiB aligned!).
     let surf_cap = local_slot;
     local_slot += 1;
-    // SAFETY: `ut_cap` is a clean 4 MiB untyped; first retype takes [0..2 MiB).
+    // SAFETY: `ut_cap` is a clean untyped; first retype takes [0..2 MiB).
     if unsafe {
         sel4_untyped_retype(
             ut_cap,
@@ -487,6 +505,40 @@ pub unsafe fn launch_kapp_bundle(
     let _ = unsafe { zero_2m_surface_frame(surf_cap, st.root_ut, &mut local_slot, ipc) };
     // SAFETY: Queries physical address of newly retyped surface frame for capgraph disjointness verification.
     let surf_paddr = unsafe { sel4_x86_page_get_address(surf_cap) }.unwrap_or(0);
+
+    // 1b. For full kash-ui-core app_host PDs (8 MiB untyped), retype 2 x 2 MiB private heap pages
+    //     immediately after surface frame ([2..6 MiB)), guaranteeing exact 2 MiB alignment!
+    let mut heap_cap0 = 0usize;
+    let mut heap_cap1 = 0usize;
+    let has_heap_2m = ut_bits == APP_UNTYPED_BITS_FULL;
+    if has_heap_2m {
+        heap_cap0 = local_slot;
+        heap_cap1 = local_slot + 1;
+        local_slot += 2;
+        // SAFETY: `ut_cap` is 8 MiB aligned; retyping 2 x 2M large pages immediately after `surf_cap` preserves 2M alignment.
+        if unsafe {
+            sel4_untyped_retype(
+                ut_cap,
+                OBJ_X86_LARGE_PAGE,
+                0,
+                CAP_INIT_THREAD_CNODE,
+                heap_cap0,
+                2,
+                ipc,
+            )
+        }
+        .is_err()
+        {
+            if range_cap != 0 {
+                return_slot_range(st, range_start, range_cap);
+            }
+            return Err(KappError::Truncated);
+        }
+        // SAFETY: Zeroes both newly retyped private 2 MiB heap frames before mapping to child cell.
+        let _ = unsafe { zero_2m_surface_frame(heap_cap0, st.root_ut, &mut local_slot, ipc) };
+        // SAFETY: Zeroes second newly retyped private 2 MiB heap frame before mapping to child cell.
+        let _ = unsafe { zero_2m_surface_frame(heap_cap1, st.root_ut, &mut local_slot, ipc) };
+    }
 
     // 2. Map 2 MiB surface RW NX into `ui-pd`'s address space at `UI_APP_SURF_BASE + slot_idx * stride`.
     let ui_map_cap = local_slot;
@@ -587,12 +639,28 @@ pub unsafe fn launch_kapp_bundle(
         caps_len += 1;
     }
 
-    let shm_2m = [SharedFrameGrant {
+    let mut shm_2m = [SharedFrameGrant {
         root_frame_cap: surf_cap,
         vaddr: APP_SURFACE_VADDR,
         rights: RIGHTS_RW,
         child_slot: SLOT_APP_SURF,
-    }];
+    }; 3];
+    let mut shm_2m_len = 1usize;
+    if has_heap_2m {
+        shm_2m[1] = SharedFrameGrant {
+            root_frame_cap: heap_cap0,
+            vaddr: CHILD_HEAP_VADDR,
+            rights: RIGHTS_RW,
+            child_slot: 23,
+        };
+        shm_2m[2] = SharedFrameGrant {
+            root_frame_cap: heap_cap1,
+            vaddr: CHILD_HEAP_VADDR + 2 * 1024 * 1024,
+            rights: RIGHTS_RW,
+            child_slot: 24,
+        };
+        shm_2m_len = 3;
+    }
 
     let shm_4k = [SharedFrameGrant {
         root_frame_cap: st.shm_telemetry,
@@ -606,6 +674,19 @@ pub unsafe fn launch_kapp_bundle(
     // SAFETY: `st.bi_addr` holds non-null static BootInfo address for rootserver lifetime.
     let bi = unsafe { &*(st.bi_addr as *const BootInfo) };
 
+    let default_wh: (usize, usize) = match kind {
+        Some(AppIdKind::Terminal) => (760, 480),
+        Some(AppIdKind::Files) => (920, 620),
+        Some(AppIdKind::Settings) => (880, 640),
+        Some(AppIdKind::Browser) => (940, 640),
+        Some(AppIdKind::Notes) => (640, 480),
+        Some(AppIdKind::Calculator) => (330, 504),
+        Some(AppIdKind::Photos) => (860, 580),
+        Some(AppIdKind::ActivityMonitor) => (760, 520),
+        Some(AppIdKind::About) => (520, 440),
+        None => (640, 420),
+    };
+
     let cfg = SpawnConfig {
         name: pd_name,
         elf_bytes: verified.elf_bytes,
@@ -614,28 +695,56 @@ pub unsafe fn launch_kapp_bundle(
         cnode_bits: 8,
         caps: &caps_buf[..caps_len],
         shared_frames: if needs_telem { &shm_4k } else { &[] },
-        shared_2m_frames: &shm_2m,
+        shared_2m_frames: &shm_2m[..shm_2m_len],
         heap_2m_pages: 0,
         heap_4k_pages: 0,
+        alloc_heap_pd: has_heap_2m,
         priority: APP_PRIORITY,
         arg_rdi: badge,
-        arg_rsi: 640,
-        arg_rdx: 420,
-        arg_rcx: if needs_telem { 1 } else { 0 },
+        arg_rsi: default_wh.0,
+        arg_rdx: default_wh.1,
+        arg_rcx: (if needs_telem { 1 } else { 0 }) | (if has_heap_2m { 4usize << 8 } else { 0 }),
+        start_immediately: is_hostile,
         ..Default::default()
     };
 
-    // SAFETY: Spawns `.kapp` PD strictly inside isolated `ut_cap` (remaining [2..4 MiB)).
+    // SAFETY: Spawns `.kapp` PD strictly inside isolated `ut_cap`.
     let spawn_res = unsafe { spawn_elf_domain(bi, &cfg, ut_cap, &mut local_slot, ipc) };
-    let range_end = if range_cap != 0 {
-        range_cap.max(local_slot)
-    } else {
-        let e = local_slot.max(range_start + APP_SLOT_STRIDE);
-        st.dest_slot = e;
-        e
-    };
     let dom = match spawn_res {
-        Ok(d) => d,
+        Ok(d) => {
+            if !is_hostile {
+                let font_vault = local_slot;
+                let font_pt = local_slot + 1;
+                let font_tmp = local_slot + 2;
+                local_slot += 3;
+                // SAFETY: Retypes per-app font vault CNode & PT from `ut_cap` and maps RO+NX `KFNT` slab into child PML4.
+                let mapped = unsafe {
+                    sel4_untyped_retype(ut_cap, OBJ_CNODE, 8, CAP_INIT_THREAD_CNODE, font_vault, 1, ipc)
+                        .and_then(|_| sel4_untyped_retype(ut_cap, OBJ_X86_PAGE_TABLE, 0, CAP_INIT_THREAD_CNODE, font_pt, 1, ipc))
+                        .and_then(|_| crate::fonts_slab::map_shared_fonts_into_pml4(d.pml4, font_vault, font_pt, font_tmp, ipc))
+                };
+                if let Err(fe) = mapped {
+                    crate::println!("[kapp-sup] map_shared_fonts failed badge={} err={}", badge, fe);
+                    // SAFETY: Unmaps surface and revokes/recycles child untyped after font-mapping failure.
+                    unsafe {
+                        let _ = sel4_x86_page_unmap(ui_map_cap);
+                        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ui_map_cap, 64);
+                        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, surf_cap, 64);
+                        let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, ut_cap, 64);
+                        if st.free_ut_len < st.free_ut_pool.len() {
+                            st.free_ut_pool[st.free_ut_len] = (ut_cap, ut_bits);
+                            st.free_ut_len += 1;
+                        }
+                    }
+                    let range_end = if range_cap != 0 { range_cap.max(local_slot) } else { let e = local_slot.max(range_start + APP_SLOT_STRIDE); st.dest_slot = e; e };
+                    return_slot_range(st, range_start, range_end);
+                    return Err(KappError::Truncated);
+                }
+                // SAFETY: Shared RO font slab is mapped; safe to resume app cell TCB.
+                let _ = unsafe { sel4_tcb_resume(d.tcb) };
+            }
+            d
+        }
         Err(err) => {
             crate::println!("[kapp-sup] spawn_elf_domain failed badge={} err={}", badge, err);
             // SAFETY: Clean up mapping/untyped on failed spawn.
@@ -645,13 +754,21 @@ pub unsafe fn launch_kapp_bundle(
                 let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, surf_cap, 64);
                 let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, ut_cap, 64);
                 if st.free_ut_len < st.free_ut_pool.len() {
-                    st.free_ut_pool[st.free_ut_len] = ut_cap;
+                    st.free_ut_pool[st.free_ut_len] = (ut_cap, ut_bits);
                     st.free_ut_len += 1;
                 }
             }
+            let range_end = if range_cap != 0 { range_cap.max(local_slot) } else { let e = local_slot.max(range_start + APP_SLOT_STRIDE); st.dest_slot = e; e };
             return_slot_range(st, range_start, range_end);
             return Err(KappError::Truncated);
         }
+    };
+    let range_end = if range_cap != 0 {
+        range_cap.max(local_slot)
+    } else {
+        let e = local_slot.max(range_start + APP_SLOT_STRIDE);
+        st.dest_slot = e;
+        e
     };
 
     let pid = st.next_pid;
@@ -664,6 +781,7 @@ pub unsafe fn launch_kapp_bundle(
         kind,
         name: pd_name,
         ut_cap,
+        ut_bits,
         surf_frame_cap: surf_cap,
         ui_map_cap,
         surf_paddr,
@@ -672,6 +790,7 @@ pub unsafe fn launch_kapp_bundle(
         has_refmon: needs_refmon,
         has_telem: needs_telem,
         has_gw: false,
+        has_heap_2m,
         unsigned_dev: verified.unsigned_dev_mode,
         slot_range_start: range_start,
         slot_range_end: range_end,
@@ -723,38 +842,39 @@ pub unsafe fn close_kapp_by_badge(badge: usize, notify_ui: bool, ipc: &mut IpcBu
             .unwrap_or(1);
         let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, inst.surf_frame_cap, 64);
         let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, inst.ut_cap, 64);
+        let n_2m = if inst.ut_bits == APP_UNTYPED_BITS_FULL { 4usize } else { 2usize };
         let scrub_base = st.dest_slot;
-        st.dest_slot += 2;
+        st.dest_slot += n_2m;
         if sel4_untyped_retype(
             inst.ut_cap,
             OBJ_X86_LARGE_PAGE,
             0,
             CAP_INIT_THREAD_CNODE,
             scrub_base,
-            2,
+            n_2m,
             ipc,
         )
         .is_ok()
         {
-            nz_words = nz_words
-                .saturating_add(zero_2m_surface_frame(scrub_base, st.root_ut, &mut st.dest_slot, ipc).unwrap_or(1));
-            nz_words = nz_words
-                .saturating_add(zero_2m_surface_frame(scrub_base + 1, st.root_ut, &mut st.dest_slot, ipc).unwrap_or(1));
-            let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, scrub_base, 64);
-            let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, scrub_base + 1, 64);
+            for k in 0..n_2m {
+                nz_words = nz_words
+                    .saturating_add(zero_2m_surface_frame(scrub_base + k, st.root_ut, &mut st.dest_slot, ipc).unwrap_or(1));
+                let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, scrub_base + k, 64);
+            }
             let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, inst.ut_cap, 64);
         }
         if st.free_ut_len < st.free_ut_pool.len() {
-            st.free_ut_pool[st.free_ut_len] = inst.ut_cap;
+            st.free_ut_pool[st.free_ut_len] = (inst.ut_cap, inst.ut_bits);
             st.free_ut_len += 1;
         }
         nz_words
     };
+    let wiped_bytes = (1usize << inst.ut_bits);
     return_slot_range(st, inst.slot_range_start, inst.slot_range_end);
     st.slots[slot_idx] = AppCellInstance::empty();
     crate::println!(
-        "[kapp-sup] closed {} badge={} pid={} mem_wiped=4194304 nonzero={}",
-        inst.name, badge, inst.pid, nz
+        "[kapp-sup] closed {} badge={} pid={} mem_wiped={} nonzero={}",
+        inst.name, badge, inst.pid, wiped_bytes, nz
     );
 
     // SAFETY: Sync live telemetry and notify `ui-pd` of closure.
@@ -959,6 +1079,7 @@ pub unsafe fn audit_live_app_cnodes(inject_forbidden_edge: bool, ipc: &mut IpcBu
                 6 => true, // own surface 2M frame
                 7 => true, // self CNode cap
                 22 => app.has_telem,
+                23 | 24 => app.has_heap_2m,
                 _ => false,
             };
             let target = match cslot {
@@ -969,6 +1090,7 @@ pub unsafe fn audit_live_app_cnodes(inject_forbidden_edge: bool, ipc: &mut IpcBu
                 6 => "own_surface_2m",
                 7 => "self_cnode",
                 22 => "telemetry_ro",
+                23 | 24 => "own_heap_2m",
                 _ => "FORBIDDEN_CAP",
             };
             if !allowed {

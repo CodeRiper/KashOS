@@ -14,7 +14,7 @@
       "seabios_stage2_ok": true,
       "seabios_rootserver_ok": true,
       "pos_ctrl_bad_mbr_caught": true,
-      "seabios_serial_sha256": "19d526536ea32b2890fe12ef51426fb0f6114a243f16aaf8acf4d3112232f56a"
+      "seabios_serial_sha256": "6e9a50b8ca9b85b69a60fbc4ffd5154e09513ff4190c47daf6dcbf54c6b7b6b7"
     },
     "G-HW-USB-HUB-HID": {
       "status": "REAL-PROVEN",
@@ -27,7 +27,7 @@
       "unlocked_hub_approved": true,
       "downstream_hid_attached": true,
       "live_hid_packet_behind_hub": true,
-      "ehci_hub_serial_sha256": "c3d36f95f75518174666e5cd0ee7e949b392fd84f25fc653a0fcc437d31a8f82"
+      "ehci_hub_serial_sha256": "39e2fc57bdd8d6da3df885e587defaadf614570f5b4ecddd6f6e39807865a24c"
     },
     "G-HW-HWREPORT-ONLY": {
       "status": "REAL-PROVEN",
@@ -38,7 +38,7 @@
       },
       "parse_hwreport_rc": 0,
       "pos_ctrl_malformed_rc": 1,
-      "vbox_hwreport_sha256": "03a9677f2360680e37c06b5157bac6263a7d59e61974320ce2a84bd1e510f031"
+      "vbox_hwreport_sha256": "53f60e54443a2c1b76dc2e76b70616ae55a8503f1f43699ae7d21d013673107f"
     },
     "G-HW-MAKEUSB-SAFETY": {
       "status": "REAL-PROVEN",
@@ -66,19 +66,19 @@
   "artifacts": [
     {
       "path": "evidence/r13_8/seabios_hybrid_serial.log",
-      "sha256": "19d526536ea32b2890fe12ef51426fb0f6114a243f16aaf8acf4d3112232f56a"
+      "sha256": "6e9a50b8ca9b85b69a60fbc4ffd5154e09513ff4190c47daf6dcbf54c6b7b6b7"
     },
     {
       "path": "evidence/r13_8/qemu_ehci_hub_serial.log",
-      "sha256": "c3d36f95f75518174666e5cd0ee7e949b392fd84f25fc653a0fcc437d31a8f82"
+      "sha256": "39e2fc57bdd8d6da3df885e587defaadf614570f5b4ecddd6f6e39807865a24c"
     },
     {
       "path": "evidence/r13_8/vbox_hwreport.txt",
-      "sha256": "03a9677f2360680e37c06b5157bac6263a7d59e61974320ce2a84bd1e510f031"
+      "sha256": "53f60e54443a2c1b76dc2e76b70616ae55a8503f1f43699ae7d21d013673107f"
     },
     {
       "path": "HARDWARE_COMPAT.md",
-      "sha256": "1feafc2e4df7080e15708f852f59a1100bae7ed6df7dfd570c838872a7ca426e"
+      "sha256": "275b7e31426fa1c64aa7dd40bcb491fc10f6d800655d8c1415ef8060e6ea8a36"
     }
   ],
   "host": {
@@ -86,5 +86,5 @@
     "hv": "QEMU 9.0 TCG (SeaBIOS + OVMF + EHCI Hub) + VirtualBox 7.2",
     "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration"
   },
-  "timestamp_utc": "2026-12-15T06:35:52Z"
+  "timestamp_utc": "2026-12-18T09:37:36Z"
 }

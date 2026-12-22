@@ -252,6 +252,7 @@ static mut GDTR32: GdtDescriptor = GdtDescriptor {
         uefi::boot::exit_boot_services(None)
     };
     core::mem::forget(mem_map);
+    loader::apply_post_exit_relocations();
 
     unsafe {
         core::arch::asm!(

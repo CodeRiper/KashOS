@@ -2020,8 +2020,8 @@ mod tests {
         assert!(b_sudo[0].0.contains("not in the sudoers"));
 
         // Switch back to admin: even admin CANNOT read alice's zone without alice's secret!
-        let su_adm = sh.exec("su akash admin-pw-99", &mut sys, &mut cmds);
-        assert!(su_adm[0].0.contains("switched session to 'akash'"));
+        let su_adm = sh.exec("su user admin-pw-99", &mut sys, &mut cmds);
+        assert!(su_adm[0].0.contains("switched session to 'user'"));
         let adm_read = sh.exec("cat /Users/alice/note.txt", &mut sys, &mut cmds);
         assert!(adm_read[0].0.contains("Permission denied"));
 

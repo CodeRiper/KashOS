@@ -27,7 +27,9 @@ pub extern "C" fn _start(badge: usize, _w: usize, _h: usize, has_tel: usize) -> 
                 tlog: usize,
                 usb_on: bool,
                 net_on: bool,
-                net_perm: usize| {
+                net_perm: usize,
+                sensors_on: bool,
+                sensor_lbl: &str| {
         s.clear(0x111827);
         s.fill_rect(0, 0, s.w as i32, 38, 0x1F2937);
         s.draw_text(14, 14, "Settings: Hardware Gate, Airlock & No-Trace", 0xF9FAFB, 1);
@@ -50,7 +52,7 @@ pub extern "C" fn _start(badge: usize, _w: usize, _h: usize, has_tel: usize) -> 
         let rows = [
             (92, "Network NIC/Gateway", net_state, if net_on { "Disable" } else { "Enable" }, net_on),
             (132, "USB Host & Airlock", usb_state, if usb_on { "Disable" } else { "Enable" }, usb_on),
-            (172, "Cam / Mic / BT / WiFi / NFC", "Off (no hw / cap revoked)", "Revoked", false),
+            (172, "Cam / Mic / BT / WiFi / NFC", sensor_lbl, if sensors_on { "Allowed" } else { "Revoked" }, sensors_on),
         ];
         for (ry, label, state, btn, on) in rows {
             s.fill_rrect(14, ry, s.w as i32 - 28, 34, 6, 0x1E2538);
@@ -93,8 +95,21 @@ pub extern "C" fn _start(badge: usize, _w: usize, _h: usize, has_tel: usize) -> 
         s.flush();
     };
 
+    let mut query_sensor_state = || -> (bool, String) {
+        let cam = refmon_check_perm(BADGE_APP_BROWSER, PERM_ID_CAMERA).unwrap_or(PERM_STATE_DENY);
+        let mic = refmon_check_perm(BADGE_APP_BROWSER, PERM_ID_MICROPHONE).unwrap_or(PERM_STATE_DENY);
+        let sns = refmon_check_perm(BADGE_APP_BROWSER, PERM_ID_SENSORS).unwrap_or(PERM_STATE_DENY);
+        let any_on = cam == PERM_STATE_ALLOW || mic == PERM_STATE_ALLOW || sns == PERM_STATE_ALLOW;
+        let lbl = if any_on {
+            format!("Allowed (cam={} mic={} sns={})", cam, mic, sns)
+        } else {
+            format!("Off (refmon cap revoked: {}/{}/{})", cam, mic, sns)
+        };
+        (any_on, lbl)
+    };
     let net_st = refmon_check_perm(BADGE_APP_BROWSER, AppPermTag::NetHost as usize).unwrap_or(0);
-    draw(&mut surf, &status, dev_mode, timed_log_mode, usb_hw_on, net_hw_on, net_st);
+    let (sensors_on, sensor_lbl) = query_sensor_state();
+    draw(&mut surf, &status, dev_mode, timed_log_mode, usb_hw_on, net_hw_on, net_st, sensors_on, &sensor_lbl);
 
     loop {
         let mut dirty = false;
@@ -154,7 +169,9 @@ pub extern "C" fn _start(badge: usize, _w: usize, _h: usize, has_tel: usize) -> 
             }
         }
         if dirty {
-            draw(&mut surf, &status, dev_mode, timed_log_mode, usb_hw_on, net_hw_on, net_st);
+            let (s_on, s_lbl) = query_sensor_state();
+            let cur_net_st = refmon_check_perm(BADGE_APP_BROWSER, AppPermTag::NetHost as usize).unwrap_or(0);
+            draw(&mut surf, &status, dev_mode, timed_log_mode, usb_hw_on, net_hw_on, cur_net_st, s_on, &s_lbl);
         }
         AppSurface::idle_pause();
     }

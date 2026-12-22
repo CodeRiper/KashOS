@@ -1,27 +1,10 @@
-[ui-pd] key sc=0x25
-[ui-pd] key sc=0xa5
-[ui-pd] key sc=0x1e
-[ui-pd] pane blit spans=249 px=1349
-[ui-pd] key sc=0x9e
-[ui-pd] key sc=0x1f
-[ui-pd] pane blit spans=9 px=126
-[ui-pd] key sc=0x9f
-[ui-pd] key sc=0x23
-[ui-pd] pane blit spans=11 px=206
-[ui-pd] key sc=0xa3
-[ui-pd] key sc=0x18
-[ui-pd] pane blit spans=13 px=286
-[ui-pd] key sc=0x98
-[ui-pd] key sc=0x1f
-[ui-pd] pane blit spans=15 px=366
-[ui-pd] key sc=0x9f
-[ui-pd] key sc=0x1c
-[ui-pd] pane blit spans=278 px=1838
-[ui-pd] key submit blit spans=278 px=1838
-[sel4-usage] total=172520 calls=0 sends=1 recvs=172519 reply_recvs=0 replies=0
+[ui-pd] key scancode=0x1c SUBMIT
+[ui-pd] key submit blit spans=62 px=4624
 [ui-pd] lock screen submitted passphrase (len=6), forwarding to kashfs-pd...
 [kashfs-pd] unlock OK -> live RAM session mounted (tier m=65536KiB t=3 reduced=no); passphrase frame readback: 0 nonzero bytes of 4096
-[bench] argon2_ms=40 mem_kib=65536 t=3 p=1
-[bench] unlock_total_ms=44
-[ui-pd] key sc=0x9c
+[bench] argon2_ms=26 mem_kib=65536 t=3 p=1
+[bench] unlock_total_ms=30
 [ui-pd] desktop start approved by kashfs-pd badge=5 (checked)
+[ui-pd] desktop unlocked and active, dirty-rect blit spans=768 px=786432
+[ui-pd] unlocked dock centers: Terminal=(112,723) Files=(174,723) Settings=(236,723) Browser=(298,723) Notes=(360,723) Calculator=(422,723) Photos=(484,723) ActivityMonitor=(546,723) About=(608,723)
+[ui-pd] dock centers active: Terminal=(112,723) Settings=(236,723)

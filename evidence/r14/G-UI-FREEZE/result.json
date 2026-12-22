@@ -1,0 +1,49 @@
+{
+  "gate": "G-UI-FREEZE",
+  "status": "REAL-PROVEN",
+  "test": "tests/g_ui_freeze_test.py",
+  "command": "py tests\\g_ui_freeze_test.py",
+  "settings_panes": 33,
+  "dock_icons": 9,
+  "pixel_diff_pct": {
+    "Settings": 0.0,
+    "Files": 0.0,
+    "Terminal": 0.0,
+    "Notes": 0.0,
+    "Browser": 0.0,
+    "Photos": 0.0,
+    "Calculator": 0.0,
+    "ActivityMonitor": 0.0,
+    "About": 0.0
+  },
+  "live_banned_palette_hits": 0,
+  "positive_control": {
+    "settings_32_panes": "FAIL",
+    "dock_8_icons": "FAIL",
+    "expected": "FAIL",
+    "observed": "FAIL"
+  },
+  "artifacts": [
+    {
+      "path": "ui_baseline/baseline.json",
+      "sha256": "9fbf30831ea642a138683356c0ae73ef5ca1982975e132d2e2879612009fe7ce"
+    },
+    {
+      "path": "ui_baseline/settings.png",
+      "sha256": "1f70d1ba94768452e6f1840507e40c630b77ac8c628241dd3a11da2de694c26f"
+    },
+    {
+      "path": "ui_baseline/files.png",
+      "sha256": "7b0757e97c54fe401bdcca3b57509fa5cba31337523b9fe281ce900e6d04c232"
+    },
+    {
+      "path": "ui_baseline/terminal.png",
+      "sha256": "3458fbd06160e30d81cd8616eb4938f9f0d2ba1dffff846ba8555eb627a6c693"
+    },
+    {
+      "path": "ui_baseline/calculator.png",
+      "sha256": "e7885c501eaacabe742b72b646e5ba994880096177a4bedc4f24374188378bde"
+    }
+  ],
+  "timestamp_utc": "2026-12-22T05:24:43.869625+00:00"
+}

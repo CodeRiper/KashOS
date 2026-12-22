@@ -2,7 +2,7 @@
   "release": {
     "bootx64_release": {
       "path": "build-sel4-test/BOOTX64-release.efi",
-      "size_bytes": 40960,
+      "size_bytes": 46592,
       "hits": {
         "[BOOTLOADER]": 0,
         "[ROOTSERVER]": 0,
@@ -34,7 +34,7 @@
     },
     "rootserver_release": {
       "path": "build-sel4-test/rootserver-release.elf",
-      "size_bytes": 5305936,
+      "size_bytes": 5060648,
       "hits": {
         "[BOOTLOADER]": 0,
         "[ROOTSERVER]": 0,
@@ -52,13 +52,13 @@
   "selftest_positive_control": {
     "bootx64_selftest": {
       "path": "esp/EFI/BOOT/BOOTX64.EFI",
-      "size_bytes": 62976,
+      "size_bytes": 70656,
       "total_hits": 13
     },
     "rootserver_selftest": {
       "path": "build-sel4-test/rootserver-selftest.elf",
-      "size_bytes": 5625424,
-      "total_hits": 148
+      "size_bytes": 5449768,
+      "total_hits": 177
     }
   }
 }

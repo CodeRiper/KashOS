@@ -38,8 +38,7 @@ def main():
     rel_dir = os.path.join(pd_dir, "target", "x86_64-unknown-none", "release")
     out_elf = os.path.join(root_dir, "build-sel4-test", "rootserver.elf")
     sys.path.insert(0, os.path.join(root_dir, "tools"))
-    from kash_env import get_llvm_tool
-    strip_bin = get_llvm_tool("llvm-strip")
+    from kash_env import strip_elf
 
     os.makedirs(os.path.dirname(out_elf), exist_ok=True)
 
@@ -67,7 +66,7 @@ def main():
     for pd in CHILD_PDS:
         src = os.path.join(rel_dir, pd)
         dst = os.path.join(rel_dir, f"{pd}.stripped")
-        res_s = subprocess.run([strip_bin, "--strip-all", "-o", dst, src], capture_output=True, text=True)
+        res_s = strip_elf(src, dst)
         if res_s.returncode != 0:
             print(f"ERROR: llvm-strip failed for {pd}:\n", res_s.stderr)
             return False
@@ -85,7 +84,7 @@ def main():
 
     root_bin = os.path.join(rel_dir, "kash-rootserver")
     out_selftest = os.path.join(root_dir, "build-sel4-test", "rootserver-selftest.elf")
-    res_strip = subprocess.run([strip_bin, "--strip-all", "-o", out_selftest, root_bin], capture_output=True, text=True)
+    res_strip = strip_elf(root_bin, out_selftest)
     if res_strip.returncode != 0:
         print("ERROR: llvm-strip failed for selftest rootserver:\n", res_strip.stderr)
         return False
@@ -109,7 +108,7 @@ def main():
     for pd in CHILD_PDS:
         src = os.path.join(rel_dir, pd)
         dst = os.path.join(rel_dir, f"{pd}.stripped")
-        res_s = subprocess.run([strip_bin, "--strip-all", "-o", dst, src], capture_output=True, text=True)
+        res_s = strip_elf(src, dst)
         if res_s.returncode != 0:
             print(f"ERROR: llvm-strip failed for {pd} (release):\n", res_s.stderr)
             return False
@@ -126,7 +125,7 @@ def main():
         return False
 
     out_release = os.path.join(root_dir, "build-sel4-test", "rootserver-release.elf")
-    res_strip_rel = subprocess.run([strip_bin, "--strip-all", "-o", out_release, root_bin], capture_output=True, text=True)
+    res_strip_rel = strip_elf(root_bin, out_release)
     if res_strip_rel.returncode != 0:
         print("ERROR: llvm-strip failed for release rootserver:\n", res_strip_rel.stderr)
         return False

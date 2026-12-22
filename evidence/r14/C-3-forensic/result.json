@@ -1,0 +1,86 @@
+{
+  "gate": "C-3-FORENSIC-CARVE",
+  "status": "REAL-PROVEN",
+  "test": "tests/forensic_carve_test.py",
+  "command": "py tests\\forensic_carve_test.py",
+  "kashfs": {
+    "size_bytes": 1048576,
+    "entropy_bpb": 7.999833,
+    "chi_square": 242.31,
+    "canary_hits_total": 0,
+    "magic_hits_total": 0,
+    "canary_hits": {
+      "CANARY-9f3a21c7-kashos-s": 0,
+      "CANARY-deadbeef-deleted-": 0,
+      "%PDF-1.7\n% KashOS forens": 0,
+      "\u0089PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR": 0
+    },
+    "magic_hits": {
+      "GELI": 0,
+      "LUKS": 0,
+      "KFS1": 0,
+      "KFS2": 0,
+      "%PDF-": 0,
+      "\u0089PNG\r\n\u001a\n": 0,
+      "PK\u0003\u0004": 0
+    }
+  },
+  "positive_control_plain_volume": {
+    "size_bytes": 1048576,
+    "entropy_bpb": 0.002491,
+    "chi_square": 267318788.46,
+    "canary_hits_total": 4,
+    "magic_hits_total": 2,
+    "canary_hits": {
+      "CANARY-9f3a21c7-kashos-s": 1,
+      "CANARY-deadbeef-deleted-": 1,
+      "%PDF-1.7\n% KashOS forens": 1,
+      "\u0089PNG\r\n\u001a\n\u0000\u0000\u0000\rIHDR": 1
+    },
+    "magic_hits": {
+      "GELI": 0,
+      "LUKS": 0,
+      "KFS1": 0,
+      "KFS2": 0,
+      "%PDF-": 1,
+      "\u0089PNG\r\n\u001a\n": 1,
+      "PK\u0003\u0004": 0
+    }
+  },
+  "positive_control": {
+    "expected": "FAIL",
+    "observed": "FAIL"
+  },
+  "external_tools": {
+    "strings": {
+      "status": "REAL-PROVEN",
+      "canary_hits": 0
+    },
+    "photorec": {
+      "status": "NOT-RUN",
+      "reason": "not installed on host"
+    },
+    "foremost": {
+      "status": "NOT-RUN",
+      "reason": "not installed on host"
+    },
+    "scalpel": {
+      "status": "NOT-RUN",
+      "reason": "not installed on host"
+    },
+    "binwalk": {
+      "status": "NOT-RUN",
+      "reason": "not installed on host"
+    },
+    "bulk_extractor": {
+      "status": "NOT-RUN",
+      "reason": "not installed on host"
+    },
+    "ent": {
+      "status": "NOT-RUN",
+      "reason": "not installed on host"
+    }
+  },
+  "note": "research-grade, unaudited; uninstalled external carving tools marked NOT-RUN honestly.",
+  "timestamp_utc": "2026-12-22T04:59:30.089777+00:00"
+}

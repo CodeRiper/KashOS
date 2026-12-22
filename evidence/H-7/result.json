@@ -1,16 +1,16 @@
 {
   "gate": "H-7",
   "status": "REAL-PROVEN",
-  "timestamp": "2026-12-04T06:30:05.091369+00:00",
+  "timestamp": "2026-12-22T05:12:27.939984+00:00",
   "header_duress_modes": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib duress_mode_decoy_vs_wipe",
     "returncode": 0,
-    "stdout_tail": "\nrunning 1 test\ntest header::tests::duress_mode_decoy_vs_wipe ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.07s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+    "stdout_tail": "\nrunning 1 test\ntest header::tests::duress_mode_decoy_vs_wipe ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.07s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.23s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
   },
   "ui_duress_test": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-ui\\kash-ui\\Cargo.toml -p kash-ui-core --offline --lib passwd",
     "returncode": 0,
-    "stdout_tail": "s elided elsewhere is confusing\n   --> crates\\kash-ui-core\\src\\web\\tab.rs:332:16\n    |\n332 | ...   fn env(&mut self) -> (Env, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false...\n    |              ^^^^^^^^^      ^^^  ^^^^^^^^ the same lifetime is elided here\n    |              |              |\n    |              |              the same lifetime is hidden here\n    |              the lifetime is elided here\n    |\n    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing\n    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default\nhelp: use `'_` for type paths\n    |\n332 |         fn env(&mut self) -> (Env<'_>, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false; 4], sensor_busy: None }, &mut self.tab) }\n    |                                  ++++\n\nwarning: `kash-ui-core` (lib test) generated 23 warnings (run `cargo fix --lib -p kash-ui-core --tests` to apply 7 suggestions)\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src\\lib.rs (kash-ui\\kash-ui\\target\\debug\\deps\\kash_ui_core-2138b2cf12dbeb00.exe)\n"
+    "stdout_tail": " elided elsewhere is confusing\n   --> crates\\kash-ui-core\\src\\web\\tab.rs:332:16\n    |\n332 | ...   fn env(&mut self) -> (Env, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false...\n    |              ^^^^^^^^^      ^^^  ^^^^^^^^ the same lifetime is elided here\n    |              |              |\n    |              |              the same lifetime is hidden here\n    |              the lifetime is elided here\n    |\n    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing\n    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default\nhelp: use `'_` for type paths\n    |\n332 |         fn env(&mut self) -> (Env<'_>, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false; 4], sensor_busy: None }, &mut self.tab) }\n    |                                  ++++\n\nwarning: `kash-ui-core` (lib test) generated 25 warnings (run `cargo fix --lib -p kash-ui-core --tests` to apply 7 suggestions)\n    Finished `test` profile [optimized + debuginfo] target(s) in 31.02s\n     Running unittests src\\lib.rs (kash-ui\\kash-ui\\target\\debug\\deps\\kash_ui_core-c1b0418e1cec123a.exe)\n"
   },
   "duress_timing_exists": true
 }

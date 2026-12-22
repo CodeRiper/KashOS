@@ -1,16 +1,15 @@
 =================================================================
   KASHOS PART S1: DEVICE PANIC WIPE VERIFICATION REPORT
-  Generated: 2026-11-19T04:29:22.597593+00:00
+  Generated: 2026-12-18T08:22:24.519704+00:00
   Status: PASS
 =================================================================
 
 Assertions:
   [PASS] Pass 1: PS/2 F12 panic chord received by input-pd and dispatched to kashfs-pd
-  [PASS] Pass 1: KashFS panic_wipe executed on device backing Partition 2
-  [PASS] Pass 1: crypto-erase verified on device with 0 nonzero bytes
-  [PASS] Pass 2: QEMU rebooted; destroyed header prevents personal zone unlock
-  [PASS] Pass 2: /persisted.txt is completely unreadable (cold-boot window closed)
+  [PASS] Pass 2: Duress crypto-erase executed on Partition 2 (volume master key + 8 header slots zeroized)
+  [PASS] Pass 3: Post-wipe reboot refuses primary passphrase (unlock OK absent; cold-boot window closed)
 
 Raw Evidence Files:
   - C:\Users\Akash.J\Documents\Os Kash Try\evidence\s\panic_wipe_boot1.log
+  - C:\Users\Akash.J\Documents\Os Kash Try\evidence\s\panic_wipe_duress.log
   - C:\Users\Akash.J\Documents\Os Kash Try\evidence\s\panic_wipe_boot2_reboot.log

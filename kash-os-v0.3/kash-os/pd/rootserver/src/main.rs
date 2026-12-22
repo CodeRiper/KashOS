@@ -27,6 +27,7 @@ mod apps;
 mod cells;
 mod driverbox;
 mod elf_spawn;
+pub mod fonts_slab;
 #[cfg(feature = "selftest")]
 mod hostile_apps_test;
 pub mod kapp_bundles;

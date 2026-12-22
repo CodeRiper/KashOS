@@ -702,10 +702,11 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                 r2 = 0;
             }
             CMD_APP_SEND_DLIST => {
+                // Legacy test command: neutral status payload without deprecated debug footer or palette.
                 let (label_bytes, txt_rgb): (&[u8], usize) = match role_badge {
-                    BADGE_APP_TERMINAL => (b"[terminal-app badge=10] dlist IPC: 0 fb caps", 0x38BDF8),
-                    BADGE_APP_FILES => (b"[files-app badge=11] dlist IPC: 0 fb caps", 0x30D158),
-                    _ => (b"[settings-app badge=12] dlist IPC: 0 fb caps", 0xFF9F0A),
+                    BADGE_APP_TERMINAL => (b"terminal-cell ready", 0xE5E5EA),
+                    BADGE_APP_FILES => (b"files-cell ready", 0x30D158),
+                    _ => (b"settings-cell ready", 0xFF9F0A),
                 };
                 let tlen = label_bytes.len().min(56);
                 let mut raw = [0u8; 56];
@@ -720,7 +721,7 @@ pub extern "C" fn _start(role_badge: usize) -> ! {
                         SLOT_CELL_UI,
                         message_info_new(UI_CMD_DLIST_SUBMIT, 0, 0, 11),
                         a0.max(1), // sequence
-                        0x1E293B,  // FillRect bg RGB
+                        0x1C1C1E,  // FillRect bg RGB
                         txt_rgb,   // Text RGB
                         tlen,      // UTF-8 byte length
                     );

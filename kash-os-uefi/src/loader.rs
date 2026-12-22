@@ -199,6 +199,97 @@ pub struct StageResult {
     pub mbi_paddr: u64,
 }
 
+#[derive(Clone, Copy)]
+struct DeferredKSeg {
+    off: usize,
+    filesz: usize,
+    memsz: usize,
+    paddr: u64,
+}
+
+struct PostExitPlan {
+    active: bool,
+    k_ptr: usize,
+    k_len: usize,
+    k_end_aligned: usize,
+    k_seg_cnt: usize,
+    k_segs: [DeferredKSeg; 8],
+    mod0_need_reloc: bool,
+    mod0_src: usize,
+    mod0_len: usize,
+    mod0_dst: usize,
+    mod0_tmp: usize,
+    modules_ptr_addr: usize,
+}
+
+static mut POST_EXIT_PLAN: PostExitPlan = PostExitPlan {
+    active: false,
+    k_ptr: 0,
+    k_len: 0,
+    k_end_aligned: 0,
+    k_seg_cnt: 0,
+    k_segs: [DeferredKSeg { off: 0, filesz: 0, memsz: 0, paddr: 0 }; 8],
+    mod0_need_reloc: false,
+    mod0_src: 0,
+    mod0_len: 0,
+    mod0_dst: 0,
+    mod0_tmp: 0,
+    modules_ptr_addr: 0,
+};
+
+/// Execute deferred module relocation & kernel segment copy immediately after ExitBootServices(),
+/// when all BootServicesData regions have become free usable RAM.
+pub fn apply_post_exit_relocations() {
+    // SAFETY: Called once right after ExitBootServices while still executing in 64-bit long mode
+    // with interrupts masked and identity-mapped page tables active.
+    unsafe {
+        let plan = &*core::ptr::addr_of!(POST_EXIT_PLAN);
+        if !plan.active {
+            return;
+        }
+        let copy_kernel = || {
+            let k_base = plan.k_ptr as *const u8;
+            for i in 0..plan.k_seg_cnt {
+                let s = plan.k_segs[i];
+                let dest = s.paddr as *mut u8;
+                core::ptr::copy(k_base.add(s.off), dest, s.filesz);
+            }
+            for i in 0..plan.k_seg_cnt {
+                let s = plan.k_segs[i];
+                if s.memsz > s.filesz {
+                    let dest = s.paddr as *mut u8;
+                    core::ptr::write_bytes(dest.add(s.filesz), 0, s.memsz - s.filesz);
+                }
+            }
+        };
+
+        if plan.mod0_need_reloc && plan.mod0_dst != 0 {
+            let k_start = plan.k_ptr;
+            let k_end = plan.k_ptr + plan.k_len;
+            let dst_end = plan.mod0_dst + plan.mod0_len;
+            let dst_overlaps_k = dst_end > k_start && plan.mod0_dst < k_end;
+            if !dst_overlaps_k {
+                core::ptr::copy(plan.mod0_src as *const u8, plan.mod0_dst as *mut u8, plan.mod0_len);
+                copy_kernel();
+            } else if plan.mod0_tmp != 0 {
+                core::ptr::copy(plan.mod0_src as *const u8, plan.mod0_tmp as *mut u8, plan.mod0_len);
+                copy_kernel();
+                core::ptr::copy(plan.mod0_tmp as *const u8, plan.mod0_dst as *mut u8, plan.mod0_len);
+            } else {
+                copy_kernel();
+            }
+            let m0 = plan.modules_ptr_addr as *mut MultibootModule;
+            (*m0).start = plan.mod0_dst as u32;
+            (*m0).end = (plan.mod0_dst + plan.mod0_len) as u32;
+            BOOT_MODULES[0].start = plan.mod0_dst as u32;
+            BOOT_MODULES[0].end = (plan.mod0_dst + plan.mod0_len) as u32;
+        } else {
+            copy_kernel();
+        }
+        POST_EXIT_PLAN.active = false;
+    }
+}
+
 /// Global live telemetry of the loaded seL4 microkernel and protection domains.
 pub struct KashBootTelemetry {
     pub kernel_loaded: bool,
@@ -458,6 +549,112 @@ pub fn read_boot_file(filename: &uefi::CStr16) -> Result<Vec<u8>, &'static str> 
     Ok(data)
 }
 
+/// Stream a boot file directly into UEFI `LOADER_DATA` pages in `[min_addr, max_addr]`,
+/// avoiding `AllocatePool` fragmentation and double-copying on low-RAM (64 MiB) machines.
+fn read_boot_file_to_pages(
+    path: &uefi::CStr16,
+    min_addr: usize,
+    max_addr: u64,
+) -> Result<(*mut u8, usize), &'static str> {
+    let mut fs = match uefi::boot::get_image_file_system(uefi::boot::image_handle()) {
+        Ok(fs) => fs,
+        Err(_) => return Err("Failed to open image filesystem"),
+    };
+    let mut root = match fs.open_volume() {
+        Ok(r) => r,
+        Err(_) => return Err("Failed to open root volume"),
+    };
+    let handle = match root.open(path, FileMode::Read, FileAttribute::empty()) {
+        Ok(h) => h,
+        Err(_) => {
+            let s = alloc::string::ToString::to_string(path);
+            if s.starts_with('\\') {
+                match uefi::CString16::try_from(&s[1..]) {
+                    Ok(cs) => match root.open(&cs, FileMode::Read, FileAttribute::empty()) {
+                        Ok(h) => h,
+                        Err(_) => return Err("Failed to open file on EFI volume (stripped)"),
+                    },
+                    Err(_) => return Err("Failed to strip leading slash"),
+                }
+            } else {
+                return Err("Failed to open file on EFI volume");
+            }
+        }
+    };
+    let mut file = match handle.into_regular_file() {
+        Some(f) => f,
+        None => return Err("Opened handle is not a regular file"),
+    };
+    let mut info_buf = [0u8; 256];
+    let exact_len = match file.get_info::<FileInfo>(&mut info_buf) {
+        Ok(fi) => fi.file_size() as usize,
+        Err(_) => return Err("Failed to query file size"),
+    };
+    if exact_len == 0 {
+        return Err("Boot file is empty");
+    }
+    let pages = (exact_len + 4095) / 4096;
+    let mut holds: [Option<core::ptr::NonNull<u8>>; 8] = [None; 8];
+    let mut chosen: Option<core::ptr::NonNull<u8>> = None;
+    for slot in holds.iter_mut() {
+        match uefi::boot::allocate_pages(
+            uefi::boot::AllocateType::MaxAddress(max_addr),
+            uefi::boot::MemoryType::LOADER_DATA,
+            pages,
+        ) {
+            Ok(p) => {
+                if (p.as_ptr() as usize) >= min_addr {
+                    chosen = Some(p);
+                    break;
+                }
+                *slot = Some(p);
+            }
+            Err(_) => break,
+        }
+    }
+    for h in holds.into_iter().flatten() {
+        unsafe {
+            let _ = uefi::boot::free_pages(h, pages);
+        }
+    }
+    let dst = match chosen {
+        Some(p) => p.as_ptr(),
+        None => {
+            // Fallback: accept any page allocation below max_addr if min_addr had no hole.
+            match uefi::boot::allocate_pages(
+                uefi::boot::AllocateType::MaxAddress(max_addr),
+                uefi::boot::MemoryType::LOADER_DATA,
+                pages,
+            ) {
+                Ok(p) => p.as_ptr(),
+                Err(_) => return Err("Insufficient physical pages for boot module"),
+            }
+        }
+    };
+    let mut off = 0usize;
+    let mut chunk = [0u8; 65536];
+    while off < exact_len {
+        let want = (exact_len - off).min(chunk.len());
+        match file.read(&mut chunk[..want]) {
+            Ok(0) => break,
+            Ok(n) => {
+                unsafe {
+                    core::ptr::copy_nonoverlapping(chunk.as_ptr(), dst.add(off), n);
+                }
+                off += n;
+            }
+            Err(_) => {
+                unsafe {
+                    let _ = uefi::boot::free_pages(core::ptr::NonNull::new_unchecked(dst), pages);
+                }
+                return Err("Error reading boot module into pages");
+            }
+        }
+    }
+    klog!("[BOOTLOADER] Streamed {} bytes directly to 0x{:08X}", off, dst as usize);
+    Ok((dst, off))
+}
+
 /// Set up real 4-level x86_64 page tables for seL4.
 /// Identity maps physical 0..2 GiB and maps higher-half 0xFFFFFFFF80000000 to physical 0..1 GiB.
 /// Guaranteed to allocate tables in low physical memory (< 1 GiB) so they remain accessible in 32-bit handoff.
@@ -535,7 +732,8 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
     klog!("--------------------------------------------------");
     klog_serial!("[BOOTLOADER] Reading KERNEL.ELF and ROOTSERVER.ELF from EFI partition...\n");
 
-    // 1. Read KERNEL.ELF from EFI volume
+    // 1. Read KERNEL.ELF, ROOTSERVER.ELF, and optional STORAGE.ELF BEFORE copying kernel segments to physical RAM
+    //    so UEFI pool allocations cannot collide with `0x100000..k_max_paddr` or place boot modules inside kernel RAM.
     let kernel_bytes = read_boot_file(cstr16!("\\EFI\\BOOT\\KERNEL.ELF"))
         .or_else(|_| read_boot_file(cstr16!("EFI\\BOOT\\kernel.elf")))
         .map_err(|_| "Failed to load /EFI/BOOT/kernel.elf from boot volume")?;
@@ -564,29 +762,20 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         if filesz > memsz {
             return Err("seL4 segment filesz exceeds memsz");
         }
-
-        // Copy segment directly to target physical memory address
-        let dest = ph.p_paddr as *mut u8;
-        unsafe {
-            core::ptr::copy_nonoverlapping(kernel_bytes.as_ptr().add(offset), dest, filesz);
-            if memsz > filesz {
-                core::ptr::write_bytes(dest.add(filesz), 0, memsz - filesz);
-            }
-        }
     }
-    let kernel_len = kernel_bytes.len();
-    drop(kernel_bytes);
-    klog_serial!("[BOOTLOADER] seL4 kernel segments copied to physical memory (0x100000)\n");
+    let k_end_aligned = ((k_max_paddr as usize) + 4095) & !4095;
 
-    // 2. Read Root Task: ROOTSERVER.ELF (Module 0)
-    let rootserver_bytes = read_boot_file(cstr16!("\\EFI\\BOOT\\ROOTSERVER.ELF"))
-        .or_else(|_| read_boot_file(cstr16!("EFI\\BOOT\\rootserver.elf")))
-        .or_else(|_| read_boot_file(cstr16!("\\EFI\\BOOT\\ROOTSRV.ELF")))
-        .or_else(|_| read_boot_file(cstr16!("EFI\\BOOT\\rootsrv.elf")))
-        .or_else(|_| read_boot_file(cstr16!("\\EFI\\BOOT\\CELLMGR.ELF")))
+    // 2. Stream Root Task: ROOTSERVER.ELF (Module 0) directly into physical pages above `k_end_aligned`
+    //    so UEFI AllocatePool never needs an 8+ MiB contiguous heap buffer on 64 MiB VMs.
+    let (rs_raw_ptr, rootserver_len) = read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\ROOTSERVER.ELF"), k_end_aligned, 0x7FFF_FFFF)
+        .or_else(|_| read_boot_file_to_pages(cstr16!("EFI\\BOOT\\rootserver.elf"), k_end_aligned, 0x7FFF_FFFF))
+        .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\ROOTSRV.ELF"), k_end_aligned, 0x7FFF_FFFF))
+        .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\rootsrv.elf"), k_end_aligned, 0x7FFF_FFFF))
+        .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\CELLMGR.ELF"), k_end_aligned, 0x7FFF_FFFF))
         .map_err(|_| "Failed to load /EFI/BOOT/rootserver.elf from boot volume")?;
+    let rootserver_slice = unsafe { core::slice::from_raw_parts(rs_raw_ptr, rootserver_len) };
 
-    let (r_hdr, _r_phdrs) = parse_elf64(&rootserver_bytes, "seL4 Root Server (Initial Task)")?;
+    let (r_hdr, _r_phdrs) = parse_elf64(rootserver_slice, "seL4 Root Server (Initial Task)")?;
 
     // 3. Optionally read STORAGE.ELF (Module 1) if present on EFI partition
     let opt_storage = read_boot_file(cstr16!("\\EFI\\BOOT\\STORAGE.ELF"))
@@ -600,6 +789,34 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         None => None,
     };
 
+    // Helper: allocate pages strictly in [min_addr, max_addr] so modules/MBI never collide with kernel [0x100000, k_end_aligned)
+    let alloc_pages_safe = |pages: usize, min_addr: usize, max_addr: u64| -> Option<core::ptr::NonNull<u8>> {
+        let mut holds: [Option<core::ptr::NonNull<u8>>; 8] = [None; 8];
+        let mut chosen: Option<core::ptr::NonNull<u8>> = None;
+        for slot in holds.iter_mut() {
+            match uefi::boot::allocate_pages(
+                uefi::boot::AllocateType::MaxAddress(max_addr),
+                uefi::boot::MemoryType::LOADER_DATA,
+                pages,
+            ) {
+                Ok(p) => {
+                    if (p.as_ptr() as usize) >= min_addr {
+                        chosen = Some(p);
+                        break;
+                    }
+                    *slot = Some(p);
+                }
+                Err(_) => break,
+            }
+        }
+        for h in holds.into_iter().flatten() {
+            unsafe {
+                let _ = uefi::boot::free_pages(h, pages);
+            }
+        }
+        chosen
+    };
+
     // 4. Setup 4-Level Page Tables (PML4, PDPT, PD)
     let pml4_phys = setup_4level_page_tables();
 
@@ -611,34 +828,30 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
 
     let mbi_paddr: u64;
     unsafe {
-        // Module 0: rootserver.elf
-        let rootserver_len = rootserver_bytes.len();
+        // Module 0: rootserver.elf — must sit strictly at [k_end_aligned, 0x7FFF_0000) so seL4
+        // `boot_sys.c` assert(mods_end_paddr > ki_p_reg.end) holds and kernel RAM is never overlapped.
+        let mut rootserver_ptr = rs_raw_ptr as usize;
 
-        let rootserver_slice = rootserver_bytes.leak();
-        let mut rootserver_ptr = rootserver_slice.as_ptr() as usize;
-
-        // If rootserver is loaded above 2GB, copy it into physical memory below 2GB
-        if rootserver_ptr >= 0x7FFF_0000 {
+        if rootserver_ptr < k_end_aligned || rootserver_ptr >= 0x7FFF_0000 {
             let pages = (rootserver_len + 4095) / 4096;
-            if let Ok(p) = uefi::boot::allocate_pages(
-                uefi::boot::AllocateType::MaxAddress(0x7FFF_FFFF),
-                uefi::boot::MemoryType::LOADER_DATA,
-                pages,
-            ) {
+            if let Some(p) = alloc_pages_safe(pages, k_end_aligned, 0x7FFF_FFFF) {
                 let dst = p.as_ptr();
-                core::ptr::copy_nonoverlapping(rootserver_slice.as_ptr(), dst, rootserver_len);
+                core::ptr::copy_nonoverlapping(rs_raw_ptr, dst, rootserver_len);
                 rootserver_ptr = dst as usize;
             }
         }
 
-        // Allocate a dedicated 2-page low-memory block (< 1 GiB) for Multiboot 1 struct and data
-        let mbi_block = match uefi::boot::allocate_pages(
-            uefi::boot::AllocateType::MaxAddress(0x3FFF_FFFF),
-            uefi::boot::MemoryType::LOADER_DATA,
-            2,
-        ) {
-            Ok(p) => p.as_ptr(),
-            Err(_) => core::ptr::addr_of_mut!(BOOT_MULTIBOOT_INFO) as *mut u8,
+        // Allocate a dedicated 2-page low-memory block ([k_end_aligned, 0x3FFF_FFFF]) for Multiboot 1 struct and data
+        let mbi_block = match alloc_pages_safe(2, k_end_aligned, 0x3FFF_FFFF) {
+            Some(p) => p.as_ptr(),
+            None => match uefi::boot::allocate_pages(
+                uefi::boot::AllocateType::MaxAddress(0x3FFF_FFFF),
+                uefi::boot::MemoryType::LOADER_DATA,
+                2,
+            ) {
+                Ok(p) => p.as_ptr(),
+                Err(_) => core::ptr::addr_of_mut!(BOOT_MULTIBOOT_INFO) as *mut u8,
+            },
         };
         core::ptr::write_bytes(mbi_block, 0, 8192);
 
@@ -672,13 +885,9 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
             let storage_slice = storage_bytes.leak();
             let mut storage_ptr = storage_slice.as_ptr() as usize;
 
-            if storage_ptr >= 0x7FFF_0000 {
+            if storage_ptr < k_end_aligned || storage_ptr >= 0x7FFF_0000 {
                 let pages = (storage_len + 4095) / 4096;
-                if let Ok(p) = uefi::boot::allocate_pages(
-                    uefi::boot::AllocateType::MaxAddress(0x7FFF_FFFF),
-                    uefi::boot::MemoryType::LOADER_DATA,
-                    pages,
-                ) {
+                if let Some(p) = alloc_pages_safe(pages, k_end_aligned, 0x7FFF_FFFF) {
                     let dst = p.as_ptr();
                     core::ptr::copy_nonoverlapping(storage_slice.as_ptr(), dst, storage_len);
                     storage_ptr = dst as usize;
@@ -851,6 +1060,104 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
         mbi_paddr = mbi_ptr as u64;
 
         // Record live telemetry
+        let kernel_len = kernel_bytes.len();
+        let k_leak = kernel_bytes.leak();
+        let mut k_ptr_val = k_leak.as_ptr() as usize;
+        if k_ptr_val < k_end_aligned || k_ptr_val >= 0x7FFF_0000 {
+            let k_pages = (kernel_len + 4095) / 4096;
+            if let Some(kp) = alloc_pages_safe(k_pages, k_end_aligned, 0x7FFF_FFFF) {
+                core::ptr::copy_nonoverlapping(k_leak.as_ptr(), kp.as_ptr(), kernel_len);
+                k_ptr_val = kp.as_ptr() as usize;
+            }
+        }
+
+        let mut mod0_need_reloc = false;
+        let mut mod0_dst = 0usize;
+        let mut mod0_tmp = 0usize;
+        if rootserver_ptr < k_end_aligned || rootserver_ptr >= 0x7FFF_0000 {
+            mod0_need_reloc = true;
+            let mbi_lo = mbi_block as u64;
+            let mbi_hi = mbi_lo + 8192;
+            let need_with_scratch = (rootserver_len as u64) + (rootserver_len as u64) + 0x8_0000;
+            let min_u = k_end_aligned as u64;
+            let max_u = 0x7FFF_0000u64;
+            // Find coalesced USABLE region >= k_end_aligned large enough for rootserver.elf + seL4 unpack buffer
+            for idx in 0..mmap_count {
+                let e = BOOT_MMAP_ENTRIES[idx];
+                if e.r#type != 1 {
+                    continue;
+                }
+                let lo = e.base_addr.max(min_u);
+                let hi = e.base_addr.saturating_add(e.length).min(max_u);
+                if hi <= lo {
+                    continue;
+                }
+                let spans = if mbi_lo < hi && mbi_hi > lo {
+                    [(lo, mbi_lo), (mbi_hi, hi)]
+                } else {
+                    [(lo, hi), (0, 0)]
+                };
+                for (sa, sb) in spans {
+                    let s_aligned = (sa + 4095) & !4095;
+                    if sb > s_aligned && (sb - s_aligned) >= need_with_scratch {
+                        mod0_dst = s_aligned as usize;
+                        break;
+                    }
+                }
+                if mod0_dst != 0 {
+                    break;
+                }
+            }
+            // Also find a disjoint temporary region in case mod0_dst overlaps kernel_bytes staging buffer
+            let k_lo = k_ptr_val as u64;
+            let k_hi = (k_ptr_val + kernel_len) as u64;
+            for idx in (0..mmap_count).rev() {
+                let e = BOOT_MMAP_ENTRIES[idx];
+                if e.r#type != 1 {
+                    continue;
+                }
+                let lo = e.base_addr.max(min_u);
+                let hi = e.base_addr.saturating_add(e.length).min(max_u);
+                if hi <= lo {
+                    continue;
+                }
+                let s_aligned = (lo + 4095) & !4095;
+                if hi <= s_aligned || (hi - s_aligned) < (rootserver_len as u64) + 4096 {
+                    continue;
+                }
+                // Pick highest sub-slice not overlapping kernel buffer or mbi_block
+                let cand = (hi - (rootserver_len as u64)) & !4095;
+                let cand_end = cand + (rootserver_len as u64);
+                let ov_k = cand_end > k_lo && cand < k_hi;
+                let ov_mbi = cand_end > mbi_lo && cand < mbi_hi;
+                if cand >= min_u && !ov_k && !ov_mbi {
+                    mod0_tmp = cand as usize;
+                    break;
+                }
+            }
+        }
+
+        let plan = &mut *core::ptr::addr_of_mut!(POST_EXIT_PLAN);
+        plan.k_ptr = k_ptr_val;
+        plan.k_len = kernel_len;
+        plan.k_end_aligned = k_end_aligned;
+        plan.k_seg_cnt = k_phdrs.len().min(8);
+        for (i, ph) in k_phdrs.iter().take(8).enumerate() {
+            plan.k_segs[i] = DeferredKSeg {
+                off: ph.p_offset as usize,
+                filesz: ph.p_filesz as usize,
+                memsz: ph.p_memsz as usize,
+                paddr: ph.p_paddr,
+            };
+        }
+        plan.mod0_need_reloc = mod0_need_reloc;
+        plan.mod0_src = rootserver_ptr;
+        plan.mod0_len = rootserver_len;
+        plan.mod0_dst = mod0_dst;
+        plan.mod0_tmp = mod0_tmp;
+        plan.modules_ptr_addr = modules_ptr as usize;
+        plan.active = true;
+
         BOOT_TELEMETRY.kernel_loaded = true;
         BOOT_TELEMETRY.kernel_entry = k_hdr.e_entry;
         BOOT_TELEMETRY.kernel_phys_start = k_min_paddr;
@@ -859,22 +1166,23 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
 
         BOOT_TELEMETRY.cellmgr_loaded = true;
         BOOT_TELEMETRY.cellmgr_entry = r_hdr.e_entry;
-        BOOT_TELEMETRY.cellmgr_phys_start = rootserver_ptr as u64;
-        BOOT_TELEMETRY.cellmgr_phys_end = (rootserver_ptr as u64) + (rootserver_len as u64);
+        BOOT_TELEMETRY.cellmgr_phys_start = (if mod0_dst != 0 { mod0_dst } else { rootserver_ptr }) as u64;
+        BOOT_TELEMETRY.cellmgr_phys_end = BOOT_TELEMETRY.cellmgr_phys_start + (rootserver_len as u64);
 
         BOOT_TELEMETRY.mmap_entries_count = mmap_count;
         BOOT_TELEMETRY.total_usable_ram_bytes = total_usable;
         BOOT_TELEMETRY.pml4_phys_addr = pml4_phys;
         BOOT_TELEMETRY.multiboot_info_paddr = mbi_paddr;
 
-        let _mod0_start = BOOT_MODULES[0].start;
-        let _mod0_end = BOOT_MODULES[0].end;
+        let _mod0_start = if mod0_dst != 0 { mod0_dst } else { rootserver_ptr };
+        let _mod0_end = _mod0_start + rootserver_len;
 
         klog!("[seL4] Multiboot 1 struct active at physical 0x{:016X}", mbi_paddr);
         klog!("[seL4] Module 0 (rootserver.elf): 0x{:08X}..0x{:08X} ({} KB)",
             _mod0_start, _mod0_end, rootserver_len / 1024);
         klog!("[seL4] Total Usable RAM: {} MiB in {} descriptors", total_usable / (1024 * 1024), mmap_count);
 
+        klog_serial!("[BOOTLOADER] seL4 kernel/module placement scheduled for post-ExitBootServices\n");
         klog_serial!("[BOOTLOADER] Multiboot 1 struct configured at physical pointer\n");
         klog_serial!("[BOOTLOADER] Staging complete. Ready for seL4 entry.\n");
     }

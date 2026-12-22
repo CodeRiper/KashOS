@@ -1,10 +1,10 @@
 Test: Settings - Physical Security Pane ('1')
 Platform: VirtualBox 7.2.22r175245
-Status: REAL-PROVEN
+Status: FAIL
 Before Behaviour: Settings general overview active
 After Behaviour:  Physical security pane activated: IOMMU DMA status, TPM root of trust, and panic policy
-Serial Byte Offset Range: 48421..48506 (85 bytes)
-Screenshot Hash Before: 9a7842c17bfebdedd402555d7d43a73bd970038514e4080cf6fb8c79cb2ff2c2
-Screenshot Hash After:  06932c0ccce4aa750b1a6d769ab5a484d5c447318470a4c7547b934cfc2c781a
-Screenshot Visual Change: True
-Proof Line in Segment: [ui-pd] key sc=0x82
+Serial Byte Offset Range: 103382..103382 (0 bytes)
+Screenshot Hash Before: c79012db7661803a5784cdf9c42599713b5b159db073f2fcfeae3b5a9decbcbe
+Screenshot Hash After:  c79012db7661803a5784cdf9c42599713b5b159db073f2fcfeae3b5a9decbcbe
+Screenshot Visual Change: False
+Note: Evaluated across segment 103382..103382

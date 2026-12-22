@@ -7,14 +7,16 @@ use kashfs::crypto::{KdfParams, OsRng};
 use kashfs::fs::Fs;
 use kashfs::store::Options;
 use kashfs::{Error, Result, BLOCK};
+use std::cell::RefCell;
 use std::env;
 use std::fs::{File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 struct FileBlockDev {
-    file: File,
+    file: Rc<RefCell<File>>,
     blocks: u64,
 }
 
@@ -29,16 +31,11 @@ impl FileBlockDev {
             .expect("open temp disk");
         file.set_len(blocks * BLOCK as u64).expect("set_len");
         file.flush().expect("flush");
-        Self { file, blocks }
+        Self { file: Rc::new(RefCell::new(file)), blocks }
     }
 
-    fn reopen(path: &PathBuf, blocks: u64) -> Self {
-        let file = OpenOptions::new()
-            .read(true)
-            .write(true)
-            .open(path)
-            .expect("reopen temp disk");
-        Self { file, blocks }
+    fn share(&self) -> Self {
+        Self { file: Rc::clone(&self.file), blocks: self.blocks }
     }
 }
 
@@ -48,21 +45,24 @@ impl BlockDev for FileBlockDev {
     }
 
     fn read_block(&mut self, lba: u64, buf: &mut [u8; BLOCK]) -> Result<()> {
-        self.file.seek(SeekFrom::Start(lba * BLOCK as u64)).map_err(|_| Error::Io)?;
-        self.file.read_exact(buf).map_err(|_| Error::Io)
+        let mut f = self.file.borrow_mut();
+        f.seek(SeekFrom::Start(lba * BLOCK as u64)).map_err(|_| Error::Io)?;
+        f.read_exact(buf).map_err(|_| Error::Io)
     }
 
     fn write_block(&mut self, lba: u64, buf: &[u8; BLOCK]) -> Result<()> {
-        self.file.seek(SeekFrom::Start(lba * BLOCK as u64)).map_err(|_| Error::Io)?;
-        self.file.write_all(buf).map_err(|_| Error::Io)
+        let mut f = self.file.borrow_mut();
+        f.seek(SeekFrom::Start(lba * BLOCK as u64)).map_err(|_| Error::Io)?;
+        f.write_all(buf).map_err(|_| Error::Io)
     }
 
     fn flush(&mut self) -> Result<()> {
-        self.file.flush().map_err(|_| Error::Io)?;
+        let mut f = self.file.borrow_mut();
+        f.flush().map_err(|_| Error::Io)?;
         // Note: fs.sync_data() provides real OS flush overhead when block writes occur;
         // on Windows NTFS wait time per flush dominates if unbuffered, showing clear
         // divergence when no-duress-equalize skips write_block + flush on wrong pass.
-        self.file.sync_data().map_err(|_| Error::Io)
+        f.sync_data().map_err(|_| Error::Io)
     }
 }
 
@@ -95,13 +95,14 @@ fn main() {
     let mut hdr_backup = [0u8; BLOCK];
     let tmp_dir = env::temp_dir();
     let disk_path = tmp_dir.join(format!("kashfs_duress_bench_{}.img", std::process::id()));
+    let base_dev = FileBlockDev::create(&disk_path, 96);
     {
-        let dev = FileBlockDev::create(&disk_path, 96);
-        let mut fs = Fs::format_with_duress(dev, OsRng, pass, Some(duress), kdf, false, Options::new(), true).expect("format");
+        let mut fs = Fs::format_with_duress(base_dev.share(), OsRng, pass, Some(duress), kdf, false, Options::new(), true).expect("format");
         fs.commit().expect("commit");
         drop(fs);
-        let mut rf = File::open(&disk_path).expect("open");
-        rf.read_exact(&mut hdr_backup).expect("read hdr");
+        let mut f = base_dev.file.borrow_mut();
+        f.seek(SeekFrom::Start(0)).unwrap();
+        f.read_exact(&mut hdr_backup).expect("read hdr");
     }
 
     // Calibrate 16 warmup runs of wrong-passphrase mount + flush to set fixed deadline floor.
@@ -109,7 +110,7 @@ fn main() {
     for _ in 0..16 {
         let s = clock();
         let res = Fs::mount_with_deadline(
-            FileBlockDev::reopen(&disk_path, 96),
+            base_dev.share(),
             OsRng,
             wrong,
             kdf,
@@ -122,7 +123,7 @@ fn main() {
         cal_samples.push(clock().saturating_sub(s));
     }
     cal_samples.sort_unstable();
-    let deadline_ns = (cal_samples[cal_samples.len() - 1] * 3) / 2;
+    let deadline_ns = ((cal_samples[cal_samples.len() - 1] * 5) / 2).max(25_000_000);
 
     let mut wrong_ns = Vec::with_capacity(runs);
     let mut duress_ns = Vec::with_capacity(runs);
@@ -131,7 +132,7 @@ fn main() {
         // Run wrong-passphrase unlock attempt on intact volume.
         let ws = clock();
         let wres = Fs::mount_with_deadline(
-            FileBlockDev::reopen(&disk_path, 96),
+            base_dev.share(),
             OsRng,
             wrong,
             kdf,
@@ -147,7 +148,7 @@ fn main() {
         // Run duress-passphrase unlock attempt (destroys header block 0 + flush).
         let ds = clock();
         let dres = Fs::mount_with_deadline(
-            FileBlockDev::reopen(&disk_path, 96),
+            base_dev.share(),
             OsRng,
             duress,
             kdf,
@@ -161,16 +162,19 @@ fn main() {
         duress_ns.push(d_elapsed);
 
         // Restore valid block 0 header cleanly for next iteration.
-        let mut f = OpenOptions::new().write(true).open(&disk_path).expect("restore");
-        f.seek(SeekFrom::Start(0)).unwrap();
-        f.write_all(&hdr_backup).unwrap();
-        f.sync_data().unwrap();
+        {
+            let mut f = base_dev.file.borrow_mut();
+            f.seek(SeekFrom::Start(0)).unwrap();
+            f.write_all(&hdr_backup).unwrap();
+            f.sync_data().unwrap();
+        }
 
         if (i + 1) % 250 == 0 {
             eprintln!("completed {}/{} pairs...", i + 1, runs);
         }
     }
 
+    drop(base_dev);
     let _ = std::fs::remove_file(&disk_path);
 
     let mut csv = File::create(&out_csv).expect("create csv");

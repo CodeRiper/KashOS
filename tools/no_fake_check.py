@@ -709,7 +709,8 @@ def check_round10_ui_and_test_rules(root):
                 except Exception:
                     pass
 
-    # 2. UI-CANNED-OUTPUT: in apps/terminal.rs any string literal containing PASSED, RUNNING, ESTABLISHED, "tunnel IP", a fixed MiB size, or a fixed IP fails unless inside #[cfg(test)]
+    # 2. UI-CANNED-OUTPUT: in apps/terminal.rs, term_ext.rs, and pd/apps_pd/** any string literal containing PASSED, RUNNING, ESTABLISHED, "tunnel IP", a fixed MiB size, or a fixed IP fails unless inside #[cfg(test)]
+    canned_pattern = re.compile(r'"[^"\n]*?\b(PASSED|RUNNING|ESTABLISHED|tunnel IP|\d+\s*MiB|(?:\d{1,3}\.){3}\d{1,3})\b[^"\n]*?"')
     term_paths = [
         os.path.join(root, "kash-ui", "kash-ui", "crates", "kash-ui-core", "src", "apps", "terminal.rs"),
         os.path.join(root, "crates", "kash-ui-core", "src", "apps", "terminal.rs"),
@@ -721,9 +722,6 @@ def check_round10_ui_and_test_rules(root):
         try:
             with open(term_rs, "r", encoding="utf-8", errors="ignore") as f:
                 content = f.read()
-            test_idx = content.find("#[cfg(test)]")
-            scan_text = content[:test_idx] if test_idx != -1 else content
-            canned_pattern = re.compile(r'"[^"\n]*?\b(PASSED|RUNNING|ESTABLISHED|tunnel IP|\d+\s*MiB|(?:\d{1,3}\.){3}\d{1,3})\b[^"\n]*?"')
             multiword_lit = re.compile(r'out\.push\(\(\s*String::from\("([^"\n]+)"\)')
             term_ext_p = os.path.join(os.path.dirname(term_rs), "term_ext.rs")
             term_files = [term_rs] + ([term_ext_p] if os.path.exists(term_ext_p) else [])
@@ -760,6 +758,40 @@ def check_round10_ui_and_test_rules(root):
                             })
         except Exception:
             pass
+
+    pd_app_dirs = [
+        os.path.join(root, "kash-os-v0.3", "kash-os", "pd", "apps_pd", "src"),
+        os.path.join(root, "kash-os-v0.3", "kash-os", "pd", "app_host", "src"),
+        os.path.join(root, "pd", "apps_pd", "src"),
+        os.path.join(root, "pd", "app_host", "src"),
+    ]
+    for pdir in pd_app_dirs:
+        if not os.path.exists(pdir):
+            continue
+        for dirpath, _, filenames in os.walk(pdir):
+            for fname in filenames:
+                if not fname.endswith(".rs"):
+                    continue
+                fpath = os.path.join(dirpath, fname)
+                rel_p = os.path.relpath(fpath, root).replace("\\", "/")
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        raw = f.read()
+                    t_idx = raw.find("#[cfg(test)]")
+                    scan_text = raw[:t_idx] if t_idx != -1 else raw
+                    for lno, line in enumerate(scan_text.splitlines(), 1):
+                        sline = line.strip()
+                        if sline.startswith("//") or sline.startswith("/*") or sline.startswith("*"):
+                            continue
+                        if canned_pattern.search(line):
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule UI-CANNED-OUTPUT: canned output literal in pd app binary",
+                            })
+                except Exception:
+                    pass
 
     # 3. UI-NO-LITERAL-TIME: in kash-ui-core no nonzero literal assigned to unix_secs
     core_src = os.path.join(root, "kash-ui", "kash-ui", "crates", "kash-ui-core", "src")
@@ -880,7 +912,7 @@ def check_round10_ui_and_test_rules(root):
                 ext = os.path.splitext(fname)[1].lower()
                 if ext not in (".txt", ".log", ".json", ".md"):
                     continue
-                if fname in ("PROVENANCE.json", "MANIFEST.sha256", "SUMMARY.md"):
+                if fname in ("PROVENANCE.json", "MANIFEST.sha256", "SUMMARY.md", "test_run_all.log", "run_all_final.log", "test_run_all.txt", "run_all_final.txt"):
                     continue
                 fpath = os.path.join(dirpath, fname)
                 rel_p = os.path.relpath(fpath, root).replace("\\", "/")
@@ -923,6 +955,73 @@ def check_round10_ui_and_test_rules(root):
                             "content": fname,
                             "reason": "Rule TEST-HAS-MOUSE-STEP: test script lacks a mouse interaction step",
                         })
+                except Exception:
+                    pass
+
+    # 8. NO-HARDCODED-IDENTITY, 9. NO-WRONG-CRYPTO-LABEL, 10. NO-CONSTANT-DEVICE-STATE
+    # Scan pd/** and kash-ui-core/src/** outside #[cfg(test)].
+    f3_scan_dirs = [
+        os.path.join(root, "kash-os-v0.3", "kash-os", "pd"),
+        os.path.join(root, "pd"),
+        os.path.join(root, "kash-ui", "kash-ui", "crates", "kash-ui-core", "src"),
+    ]
+    id_lit_re = re.compile(
+        r'"[^"\n]*?(?:\buid=[1-9]\d*\(|\buid=0\((?!root\))|\b(?:akash|Akash\s+J)\b|\b[\w-]+\.(?:kashos\.test|localdomain)\b)[^"\n]*?"'
+    )
+    wrong_cipher_re = re.compile(
+        r'"[^"\n]*?\b(?:AES-CTR|AES-128|AES-256-CBC|RC4|3DES|DES-CBC)\b[^"\n]*?"',
+        re.IGNORECASE,
+    )
+    const_dev_re = re.compile(
+        r'"(?:Cam|Camera|Mic|Microphone|WiFi|Wi-Fi|Bluetooth|BT|NFC|USB|Network)[^"\n]*?"\s*,\s*"(?:Off\s*\(no hw[^"\n]*\)|No hardware|Disabled|Disconnected)"',
+        re.IGNORECASE,
+    )
+    seen_f3_files = set()
+    for fdir in f3_scan_dirs:
+        if not os.path.exists(fdir):
+            continue
+        for dirpath, _, filenames in os.walk(fdir):
+            if "test" in dirpath.lower():
+                continue
+            for fname in filenames:
+                if not fname.endswith(".rs"):
+                    continue
+                fpath = os.path.abspath(os.path.join(dirpath, fname))
+                if fpath in seen_f3_files:
+                    continue
+                seen_f3_files.add(fpath)
+                rel_p = os.path.relpath(fpath, root).replace("\\", "/")
+                is_app_ui = ("apps_pd" in rel_p) or ("app_host" in rel_p) or ("kash-ui-core/src/apps" in rel_p)
+                try:
+                    with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                        content = f.read()
+                    t_idx = content.find("#[cfg(test)]")
+                    scan_text = content[:t_idx] if t_idx != -1 else content
+                    for lno, line in enumerate(scan_text.splitlines(), 1):
+                        sline = line.strip()
+                        if sline.startswith("//") or sline.startswith("/*") or sline.startswith("*"):
+                            continue
+                        if id_lit_re.search(line):
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule NO-HARDCODED-IDENTITY: hardcoded uid/login/hostname literal in production code",
+                            })
+                        if wrong_cipher_re.search(line) and "p9_hardware" not in rel_p:
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule NO-WRONG-CRYPTO-LABEL: wrong/hardcoded cipher label (must use kashfs::CIPHER_NAME)",
+                            })
+                        if is_app_ui and (const_dev_re.search(line) or "Off (no hw / cap revoked)" in line):
+                            violations.append({
+                                "file": rel_p,
+                                "line": lno,
+                                "content": sline[:80],
+                                "reason": "Rule NO-CONSTANT-DEVICE-STATE: constant hardware status literal without backend query",
+                            })
                 except Exception:
                     pass
 

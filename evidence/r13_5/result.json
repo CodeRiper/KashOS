@@ -12,35 +12,35 @@
   },
   "checks": {
     "host_tests_pass": true,
-    "qemu_tty3_diff_px": 1023919,
-    "qemu_terminal_app_diff_px": 988396,
+    "qemu_tty3_diff_px": 1021317,
+    "qemu_terminal_app_diff_px": 388995,
     "qemu_multiuser_pd_ipc_selftest": true,
     "vbox_multiuser_pd_ipc_selftest": true
   },
   "artifacts": [
     {
       "path": "evidence/r13_5/qemu_desktop.png",
-      "sha256": "1aadec379ab8d42984bdcefb5a5f762141ffba12ec8127cf5e6b4d3d5680f815"
+      "sha256": "fee7effaf5d59f694e0610005442b9c9b345ce2751a418e71f1f0af6feb6594a"
     },
     {
       "path": "evidence/r13_5/tty3_users_cli.png",
-      "sha256": "340e136a1572182a84c118333631b12d30c1d3a82d887a653eca927b314d332e"
+      "sha256": "8ea5b1fabaa2b435c6e97a3d458c0d808de24a0d78975e1cf7b0508b7c7f6a4e"
     },
     {
       "path": "evidence/r13_5/terminal_app.png",
-      "sha256": "ecc6ce855c7928ddf871f08c013b4c3fe6149cf8f82e383e38f58b886c9057ef"
+      "sha256": "20ec9fdbc873e5ae6787f0708e5049267c7c90d458725eec253b12107ae0710b"
     },
     {
       "path": "evidence/r13_5/qemu_serial.log",
-      "sha256": "268e98e386127dae133a594d53aa63b3755e487bb08bb3a06387e76ef706af16"
+      "sha256": "ba16df7f3c9f8e65caafe364a4ed00e73fd45e5e6192159f621f3078e236d416"
     },
     {
       "path": "evidence/r13_5/vbox_users_cli.png",
-      "sha256": "ce7c638f10c178a20ec61319d9e5ee0dd3b1ea52f1a6684efbf6a6c46a6bdc40"
+      "sha256": "3345af903da9a60f33115b5e15d16f9bdd421c73228b7bf314e2198c6ba4ba02"
     },
     {
       "path": "evidence/r13_5/vbox_serial.log",
-      "sha256": "3f7257f46fdac5dc1898ab1f3dd6ba7df144c1b65876cb776d96f164609ff957"
+      "sha256": "99dbf7619ce5a04dfa512d105c5527a5673b8928a5db516d81b73ba0fd3d1f03"
     }
   ],
   "host": {
@@ -48,5 +48,5 @@
     "hv": "QEMU TCG + VirtualBox 7.2",
     "cfg": "512M-1024M EFI xHCI usbtablet"
   },
-  "timestamp_utc": "2026-12-09T06:44:14.950095+00:00"
+  "timestamp_utc": "2026-12-18T09:09:00.393344+00:00"
 }

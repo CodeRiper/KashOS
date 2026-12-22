@@ -510,7 +510,7 @@ def main():
         f"- **Measured Minimum QEMU TCG RAM reaching CLI-only (`tty3`):** `{min_qemu_cli} MiB`",
         f"- **Measured Minimum VirtualBox 7.2 RAM reaching Desktop:** `{min_vbox_gui} MiB`",
         f"- **Total 2 MiB heap retype failures across all runs:** `{sum(r['insufficient_2m'] for r in results)}`",
-        "- **Optimizations active in this build:** UEFI exact-capacity ELF loading & `BootServicesCode|Data` reclaim measurement, `Minimal` threshold (`<=104 MiB` untyped -> covers up to 128 MiB guest), synced `ui_heap_pages` (`3 MiB` `4K` pages at `<=128 MiB`), `kashfs-pd` `4K`-page 16.25 MiB heap at `<=72 MiB` (Argon2id `m=16 MiB` floor preserved), lazy deferral of `net-pd`/`gateway-pd`/`usb-pd` on low RAM, RO ELF code page deduplication (`RO_SHARE_CACHE`), and 16-bit RGB565 compositor backbuffer.",
+        "- **Optimizations active in this build:** UEFI exact-capacity ELF loading & `BootServicesCode|Data` reclaim measurement, `Minimal` threshold (`<=104 MiB` untyped -> covers up to 128 MiB guest), synced `ui_heap_pages` (`5 MiB` `4K` pages at `<=128 MiB`), `kashfs-pd` `4K`-page 16.25 MiB heap at `<=72 MiB` (Argon2id `m=16 MiB` floor preserved), lazy deferral of `net-pd`/`gateway-pd`/`usb-pd` on low RAM, RO ELF code page deduplication (`RO_SHARE_CACHE`), and 16-bit RGB565 compositor backbuffer.",
     ])
 
     summary_file = os.path.join(EVIDENCE_DIR, "SUMMARY.md")

@@ -32,7 +32,7 @@ QEMU_BIN = get_qemu_bin()
 OVMF_CODE = get_ovmf_code()
 
 DIST_DIR = os.path.join(ROOT_DIR, "dist")
-ISO_PATH = os.path.join(DIST_DIR, "kashos.iso")
+ISO_PATH = os.path.join(DIST_DIR, "kashos-selftest.iso")
 
 EVIDENCE_DISPLAY = os.path.join(ROOT_DIR, "evidence", "display")
 EVIDENCE_INPUT = os.path.join(ROOT_DIR, "evidence", "d")

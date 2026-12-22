@@ -1,20 +1,20 @@
 {
   "gate": "H-2",
   "status": "REAL-PROVEN",
-  "timestamp": "2026-12-04T06:29:49.588373+00:00",
+  "timestamp": "2026-12-22T05:11:37.069226+00:00",
   "fs_scrubber": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h2_background_ram_scrubber",
     "returncode": 0,
-    "stdout_tail": "\nrunning 1 test\ntest fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.54s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+    "stdout_tail": "\nrunning 1 test\ntest fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.54s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.33s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
   },
   "unit_scrubber": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib scrub::tests",
     "returncode": 0,
-    "stdout_tail": "\nrunning 1 test\ntest scrub::tests::repairs_flipped_ciphertext_without_keys ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.01s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+    "stdout_tail": "\nrunning 1 test\ntest scrub::tests::repairs_flipped_ciphertext_without_keys ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.01s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
   },
   "positive_control_no_scrubber": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features no-scrubber h2_background_ram_scrubber",
     "returncode": 101,
-    "stdout_tail": "\nrunning 1 test\ntest fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs ... FAILED\n\nfailures:\n\n---- fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs stdout ----\n\nthread 'fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs' (14852) panicked at crates\\kashfs\\src\\fs.rs:1755:21:\ncalled `Result::unwrap()` on an `Err` value: Tamper\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.47s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-9b01dad25d322244.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+    "stdout_tail": "\nrunning 1 test\ntest fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs ... FAILED\n\nfailures:\n\n---- fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs stdout ----\n\nthread 'fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs' (8584) panicked at crates\\kashfs\\src\\fs.rs:1794:21:\ncalled `Result::unwrap()` on an `Err` value: Tamper\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.60s\n\n\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\crates\\kashfs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.67s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-9b01dad25d322244.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
   }
 }

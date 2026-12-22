@@ -1,0 +1,35 @@
+{
+"baseline_commit": "f1f4007",
+"pre_r13_reference": "27f8095",
+"apps": {
+"Settings": {
+"panes": 33,
+"pane_names": ["Wi-Fi","Bluetooth","Network","Battery","General","Appearance","Accessibility","Control Center","Desktop & Dock","Displays","Wallpaper","Notifications","Sound","Focus","Privacy & Security","Keyboard","Mouse","Users & Groups","Lock Screen","Software Update","Storage","Date & Time","About","Security Center","Exploit Protection","Device Unlock","Hardware & Ports","Network Privacy","Data & Sensors","Desktop Style","Windows & Workspaces","Sensor Kill Switches","Widgets"],
+"pane_names_sha256": "e0665bea6ace0bbcc0c2fdb46a9aae1839fa2f2eb1d960155b46f966056c4357",
+"png": "ui_baseline/settings_pane_00.png",
+"window_png": "ui_baseline/settings.png",
+"live_exclude_rects": [[246, 0, 634, 640]]
+},
+"Files": {
+"sidebar_items": ["Applications", "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "Kash HD", "CLI Applications", "Drivers", "All Files"],
+"png": "ui_baseline/files.png",
+"live_exclude_rects": [[0, 600, 920, 20]]
+},
+"Terminal": {
+"builtins_sha256": "add6e464299a2b10e029fee0f5f21baeb5109c96aa4a59c31ff6f19cee77a2f2",
+"png": "ui_baseline/terminal.png",
+"live_exclude_rects": [[12, 46, 736, 420]]
+},
+"Notes": { "toolbar": ["Title Bar"], "png": "ui_baseline/notes.png", "live_exclude_rects": [] },
+"Browser": { "toolbar": ["Back", "Forward", "Reload", "Omnibox", "Bookmark", "New Tab"], "png": "ui_baseline/browser.png", "live_exclude_rects": [] },
+"Photos": { "toolbar": ["Library", "Slideshow", "Rotate", "Zoom", "Info"], "png": "ui_baseline/photos.png", "live_exclude_rects": [] },
+"Calculator": { "png": "ui_baseline/calculator.png", "live_exclude_rects": [] },
+"ActivityMonitor": { "png": "ui_baseline/monitor.png", "live_exclude_rects": [[0, 60, 760, 460]] },
+"About": { "png": "ui_baseline/about.png", "live_exclude_rects": [[100, 40, 320, 140], [200, 260, 300, 120]] }
+},
+"desktop": {
+"dock_icons": 9,
+"widgets": ["clock", "security", "privacy", "notifications"],
+"png": "ui_baseline/desktop.png"
+}
+}

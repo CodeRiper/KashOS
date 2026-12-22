@@ -1,11 +1,11 @@
 {
   "gate": "H-11",
   "status": "REAL-PROVEN",
-  "timestamp": "2026-12-04T06:41:03.415346+00:00",
+  "timestamp": "2026-12-22T05:22:58.364887+00:00",
   "host_trim_sanitize": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h11_crypto_erase_wipes_keys_and_invokes_trim_sanitize",
     "returncode": 0,
-    "stdout_tail": "\nrunning 1 test\ntest store::tests::h11_crypto_erase_wipes_keys_and_invokes_trim_sanitize ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.06s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+    "stdout_tail": "\nrunning 1 test\ntest store::tests::h11_crypto_erase_wipes_keys_and_invokes_trim_sanitize ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.06s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
   },
   "vm_carve": {
     "disk_plaintext_hits_after_erase": 0,

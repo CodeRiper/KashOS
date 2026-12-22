@@ -9,9 +9,21 @@ pub const APP_SURF_VERSION: u32 = 1;
 /// Offset in bytes from the start of the `2 MiB` frame where ARGB pixels begin.
 pub const APP_SURF_PIX_OFFSET: usize = 4096;
 /// Maximum supported pixel width of an app cell surface.
-pub const MAX_SURF_W: usize = 880;
+pub const MAX_SURF_W: usize = 1024;
 /// Maximum supported pixel height of an app cell surface.
-pub const MAX_SURF_H: usize = 560;
+pub const MAX_SURF_H: usize = 680;
+/// Pixel format: 32-bit `0x00RRGGBB` / `0xAARRGGBB` (`4` bytes/pixel).
+pub const PIX_FMT_ARGB32: u8 = 0;
+/// Pixel format: 24-bit packed BGR (`3` bytes/pixel) allowing full `940x640` within `2 MiB`.
+pub const PIX_FMT_RGB24: u8 = 1;
+/// Offset of pixel format byte (`PIX_FMT_*`) inside the 64-byte surface header.
+pub const SURF_HDR_PIX_FMT_OFF: usize = 48;
+/// Offset of `over_widget` hint byte inside the 64-byte surface header.
+pub const SURF_HDR_OVER_WIDGET_OFF: usize = 49;
+/// Byte offset of `UiSyncHeader` inside the 4 KiB surface header (`2560..2816`).
+pub const UI_SYNC_OFFSET: usize = 2560;
+/// Byte offset of `AppCmdOut` ring/slot inside the 4 KiB surface header (`3584..3840`).
+pub const APP_CMD_OFFSET: usize = 3584;
 /// Total `2 MiB` shared surface frame bytes.
 pub const APP_SURF_FRAME_BYTES: usize = 2 * 1024 * 1024;
 /// Maximum usable pixel bytes inside a `2 MiB` frame (`2,093,056` B).
@@ -54,6 +66,8 @@ pub struct ValidSurfaceMeta {
     pub dirty_y: usize,
     pub dirty_w: usize,
     pub dirty_h: usize,
+    pub pix_fmt: u8,
+    pub over_widget: bool,
 }
 
 fn rd_u16(b: &[u8], off: usize) -> Result<u16, AbiErr> {
@@ -104,12 +118,19 @@ pub fn validate_surface_header(hdr: &[u8]) -> Result<ValidSurfaceMeta, AbiErr> {
     let dw = rd_u16(hdr, 32)? as usize;
     let dh = rd_u16(hdr, 34)? as usize;
 
+    let pix_fmt = hdr[SURF_HDR_PIX_FMT_OFF];
+    if pix_fmt != PIX_FMT_ARGB32 && pix_fmt != PIX_FMT_RGB24 {
+        return Err(AbiErr::UnknownTag);
+    }
+    let over_widget = hdr[SURF_HDR_OVER_WIDGET_OFF] != 0;
+    let bpp = if pix_fmt == PIX_FMT_RGB24 { 3 } else { 4 };
+
     if w == 0 || h == 0 || w > MAX_SURF_W || h > MAX_SURF_H || stride_px < w || stride_px > MAX_SURF_W {
         return Err(AbiErr::OutOfBounds);
     }
     let pix_bytes = stride_px
         .checked_mul(h)
-        .and_then(|p| p.checked_mul(4))
+        .and_then(|p| p.checked_mul(bpp))
         .ok_or(AbiErr::Overflow)?;
     if pix_bytes > MAX_SURF_PIX_BYTES {
         return Err(AbiErr::OutOfBounds);
@@ -130,7 +151,49 @@ pub fn validate_surface_header(hdr: &[u8]) -> Result<ValidSurfaceMeta, AbiErr> {
         dirty_y: dy,
         dirty_w: dw,
         dirty_h: dh,
+        pix_fmt,
+        over_widget,
     })
+}
+
+/// Encode surface header fields including pixel format (`PIX_FMT_*`) into `hdr`.
+pub fn write_surface_header_fmt(
+    hdr: &mut [u8],
+    badge: u32,
+    w: u32,
+    h: u32,
+    dirty_seq: u32,
+    dirty_rect: (u16, u16, u16, u16),
+    pix_fmt: u8,
+) -> Result<(), AbiErr> {
+    if hdr.len() < 64 {
+        return Err(AbiErr::Truncated);
+    }
+    let bpp = match pix_fmt {
+        PIX_FMT_ARGB32 => 4usize,
+        PIX_FMT_RGB24 => 3usize,
+        _ => return Err(AbiErr::UnknownTag),
+    };
+    let wb = (w as usize)
+        .checked_mul(h as usize)
+        .and_then(|p| p.checked_mul(bpp))
+        .ok_or(AbiErr::Overflow)?;
+    if w == 0 || h == 0 || w as usize > MAX_SURF_W || h as usize > MAX_SURF_H || wb > MAX_SURF_PIX_BYTES {
+        return Err(AbiErr::OutOfBounds);
+    }
+    hdr[0..4].copy_from_slice(&APP_SURF_MAGIC.to_le_bytes());
+    hdr[4..8].copy_from_slice(&APP_SURF_VERSION.to_le_bytes());
+    hdr[8..12].copy_from_slice(&badge.to_le_bytes());
+    hdr[12..16].copy_from_slice(&w.to_le_bytes());
+    hdr[16..20].copy_from_slice(&h.to_le_bytes());
+    hdr[20..24].copy_from_slice(&w.to_le_bytes());
+    hdr[24..28].copy_from_slice(&dirty_seq.to_le_bytes());
+    hdr[28..30].copy_from_slice(&dirty_rect.0.to_le_bytes());
+    hdr[30..32].copy_from_slice(&dirty_rect.1.to_le_bytes());
+    hdr[32..34].copy_from_slice(&dirty_rect.2.to_le_bytes());
+    hdr[34..36].copy_from_slice(&dirty_rect.3.to_le_bytes());
+    hdr[SURF_HDR_PIX_FMT_OFF] = pix_fmt;
+    Ok(())
 }
 
 /// Encode surface header fields into the first 36 bytes of a surface page.
@@ -204,10 +267,401 @@ mod tests {
         let mut hdr = [0u8; 64];
         write_surface_header(&mut hdr, 14, 600, 400, 3, (0, 0, 600, 400)).unwrap();
         let m = validate_surface_header(&hdr).unwrap();
-        assert_eq!((m.badge, m.w, m.h, m.dirty_seq), (14, 600, 400, 3));
+        assert_eq!((m.badge, m.w, m.h, m.dirty_seq, m.pix_fmt), (14, 600, 400, 3, PIX_FMT_ARGB32));
+
+        // RGB24 allows full 940x640 (1,804,800 B <= 2,093,056 B) inside a single 2 MiB frame.
+        write_surface_header_fmt(&mut hdr, 13, 940, 640, 4, (0, 0, 940, 640), PIX_FMT_RGB24).unwrap();
+        let m24 = validate_surface_header(&hdr).unwrap();
+        assert_eq!((m24.w, m24.h, m24.pix_fmt), (940, 640, PIX_FMT_RGB24));
+
+        // Same dimensions in ARGB32 exceed 2 MiB pixel region and must fail closed.
+        assert_eq!(
+            write_surface_header_fmt(&mut hdr, 13, 940, 640, 5, (0, 0, 940, 640), PIX_FMT_ARGB32),
+            Err(AbiErr::OutOfBounds)
+        );
 
         // Malicious spoofed oversized width inside header
         hdr[12..16].copy_from_slice(&100_000u32.to_le_bytes());
         assert_eq!(validate_surface_header(&hdr), Err(AbiErr::OutOfBounds));
     }
+
+    #[test]
+    fn ui_sync_and_app_cmd_roundtrip() {
+        let mut s = UiSyncState::default();
+        s.sync_seq = 7;
+        s.unix_secs = 1_760_000_000;
+        s.tz_offset_min = 330;
+        s.clock24 = 1;
+        s.appearance = 2;
+        s.accent = 4;
+        s.win_w = 880;
+        s.win_h = 640;
+        s.set_user_login("alice");
+        s.set_user_name("Alice");
+        let mut buf = [0u8; UI_SYNC_BYTES];
+        encode_ui_sync(&s, &mut buf).unwrap();
+        let d = decode_ui_sync(&buf).unwrap();
+        assert_eq!(d.sync_seq, 7);
+        assert_eq!(d.unix_secs, 1_760_000_000);
+        assert_eq!(d.tz_offset_min, 330);
+        assert_eq!((d.win_w, d.win_h), (880, 640));
+        assert_eq!(d.user_login_str(), "alice");
+        assert_eq!(d.user_name_str(), "Alice");
+
+        let mut cbuf = [0u8; APP_CMD_BYTES];
+        let mut cmd = AppCmdOut::empty(11, APP_CMD_TOAST);
+        cmd.set_str("hello");
+        encode_app_cmd(&cmd, &mut cbuf).unwrap();
+        let dc = decode_app_cmd(&cbuf).unwrap();
+        assert_eq!((dc.seq, dc.cmd_kind, dc.as_str()), (11, APP_CMD_TOAST, "hello"));
+    }
+}
+
+/// Magic for `UiSyncState` block (`"KUSY"`).
+pub const UI_SYNC_MAGIC: u32 = 0x5953_554B;
+/// Byte length of serialized `UiSyncState` region inside surface header (`2560..2816`).
+pub const UI_SYNC_BYTES: usize = 256;
+/// Magic for `AppCmdOut` block (`"KACD"`).
+pub const APP_CMD_MAGIC: u32 = 0x4443_414B;
+/// Byte length of serialized `AppCmdOut` region inside surface header (`3584..3840`).
+pub const APP_CMD_BYTES: usize = 256;
+
+/// `AppCmdOut` command kinds validated by `ui-pd` against the sender's kernel badge.
+pub const APP_CMD_NONE: u16 = 0;
+pub const APP_CMD_TOAST: u16 = 1;
+pub const APP_CMD_OPEN_APP: u16 = 2;
+pub const APP_CMD_OPEN_SETTINGS_PANE: u16 = 3;
+pub const APP_CMD_CLOSE_WINDOW: u16 = 4;
+pub const APP_CMD_LOCK: u16 = 5;
+pub const APP_CMD_SHUTDOWN: u16 = 6;
+pub const APP_CMD_RESTART: u16 = 7;
+pub const APP_CMD_SETTINGS_SYNC: u16 = 10;
+pub const APP_CMD_SET_TZ: u16 = 11;
+pub const APP_CMD_HW_GATE: u16 = 12;
+pub const APP_CMD_LOCKDOWN: u16 = 13;
+pub const APP_CMD_USB_APPROVE: u16 = 14;
+pub const APP_CMD_LINK_FLAP: u16 = 15;
+pub const APP_CMD_TIMED_LOG: u16 = 16;
+pub const APP_CMD_DEV_MODE: u16 = 17;
+
+/// Non-secret compositor-to-app display/clock/theme/identity snapshot (no passphrases or keys).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct UiSyncState {
+    pub sync_seq: u32,
+    pub unix_secs: i64,
+    pub tz_offset_min: i32,
+    pub clock24: u8,
+    pub appearance: u8,
+    pub accent: u8,
+    pub reduce_transparency: u8,
+    pub bold_text: u8,
+    pub reduce_motion: u8,
+    pub mem_tier: u8,
+    pub dev_mode: u8,
+    pub hw_revoked_mask: u32,
+    pub net_up: u8,
+    pub wifi: u8,
+    pub bluetooth: u8,
+    pub anon_gateway: u8,
+    pub kill_switch: u8,
+    pub packet_filter: u8,
+    pub user_admin: u8,
+    pub duress_active: u8,
+    pub duress_decoy_mode: u8,
+    pub wallpaper: u8,
+    pub dock_size_bits: u32,
+    pub dock_magnify_bits: u32,
+    pub dock_magnify_on: u8,
+    pub dock_autohide: u8,
+    pub dock_icon_style: u8,
+    pub clarity_bits: u32,
+    pub glass_blur_bits: u32,
+    pub lock_idle: u8,
+    pub lock_clock: u8,
+    pub lock_user: u8,
+    pub lock_buttons: u8,
+    pub lock_gateway: u8,
+    pub bios_on_boot: u8,
+    pub timed_log_mode: u8,
+    pub mac_rand: u8,
+    pub block_inbound: u8,
+    pub secure_paste: u8,
+    pub usb_unlocked: u8,
+    pub usb_scratch_avail: u8,
+    pub req_pane: u16,
+    pub win_w: u16,
+    pub win_h: u16,
+    pub user_login: [u8; 32],
+    pub user_name: [u8; 32],
+}
+
+impl Default for UiSyncState {
+    fn default() -> Self {
+        Self {
+            sync_seq: 0,
+            unix_secs: 0,
+            tz_offset_min: 0,
+            clock24: 0,
+            appearance: 0,
+            accent: 0,
+            reduce_transparency: 0,
+            bold_text: 0,
+            reduce_motion: 0,
+            mem_tier: 1,
+            dev_mode: 0,
+            hw_revoked_mask: 0,
+            net_up: 0,
+            wifi: 0,
+            bluetooth: 0,
+            anon_gateway: 0,
+            kill_switch: 1,
+            packet_filter: 1,
+            user_admin: 0,
+            duress_active: 0,
+            duress_decoy_mode: 1,
+            wallpaper: 0,
+            dock_size_bits: 0.45f32.to_bits(),
+            dock_magnify_bits: 0.44f32.to_bits(),
+            dock_magnify_on: 1,
+            dock_autohide: 0,
+            dock_icon_style: 1,
+            clarity_bits: 0.55f32.to_bits(),
+            glass_blur_bits: 0.5f32.to_bits(),
+            lock_idle: 0,
+            lock_clock: 1,
+            lock_user: 1,
+            lock_buttons: 1,
+            lock_gateway: 1,
+            bios_on_boot: 0,
+            timed_log_mode: 0,
+            mac_rand: 2,
+            block_inbound: 1,
+            secure_paste: 1,
+            usb_unlocked: 0,
+            usb_scratch_avail: 0,
+            req_pane: 0xFFFF,
+            win_w: 0,
+            win_h: 0,
+            user_login: [0; 32],
+            user_name: [0; 32],
+        }
+    }
+}
+
+impl UiSyncState {
+    /// Copy up to 32 UTF-8 bytes into `user_login`.
+    pub fn set_user_login(&mut self, s: &str) {
+        self.user_login = [0; 32];
+        let b = s.as_bytes();
+        let n = b.len().min(32);
+        self.user_login[..n].copy_from_slice(&b[..n]);
+    }
+    /// Copy up to 32 UTF-8 bytes into `user_name`.
+    pub fn set_user_name(&mut self, s: &str) {
+        self.user_name = [0; 32];
+        let b = s.as_bytes();
+        let n = b.len().min(32);
+        self.user_name[..n].copy_from_slice(&b[..n]);
+    }
+    /// View `user_login` as a NUL-trimmed UTF-8 string.
+    pub fn user_login_str(&self) -> &str {
+        let len = self.user_login.iter().position(|&b| b == 0).unwrap_or(32);
+        core::str::from_utf8(&self.user_login[..len]).unwrap_or("")
+    }
+    /// View `user_name` as a NUL-trimmed UTF-8 string.
+    pub fn user_name_str(&self) -> &str {
+        let len = self.user_name.iter().position(|&b| b == 0).unwrap_or(32);
+        core::str::from_utf8(&self.user_name[..len]).unwrap_or("")
+    }
+}
+
+fn rd_u64(b: &[u8], off: usize) -> Result<u64, AbiErr> {
+    let s = b.get(off..off + 8).ok_or(AbiErr::Truncated)?;
+    Ok(u64::from_le_bytes([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7]]))
+}
+
+/// Encode `UiSyncState` into a 256-byte header slice.
+pub fn encode_ui_sync(st: &UiSyncState, out: &mut [u8]) -> Result<(), AbiErr> {
+    if out.len() < UI_SYNC_BYTES {
+        return Err(AbiErr::Truncated);
+    }
+    out[..UI_SYNC_BYTES].fill(0);
+    out[0..4].copy_from_slice(&UI_SYNC_MAGIC.to_le_bytes());
+    out[4..8].copy_from_slice(&st.sync_seq.to_le_bytes());
+    out[8..16].copy_from_slice(&st.unix_secs.to_le_bytes());
+    out[16..20].copy_from_slice(&st.tz_offset_min.to_le_bytes());
+    out[20] = st.clock24;
+    out[21] = st.appearance;
+    out[22] = st.accent;
+    out[23] = st.reduce_transparency;
+    out[24] = st.bold_text;
+    out[25] = st.reduce_motion;
+    out[26] = st.mem_tier;
+    out[27] = st.dev_mode;
+    out[28..32].copy_from_slice(&st.hw_revoked_mask.to_le_bytes());
+    out[32] = st.net_up;
+    out[33] = st.wifi;
+    out[34] = st.bluetooth;
+    out[35] = st.anon_gateway;
+    out[36] = st.kill_switch;
+    out[37] = st.packet_filter;
+    out[38] = st.user_admin;
+    out[39] = st.duress_active;
+    out[40] = st.duress_decoy_mode;
+    out[41] = st.wallpaper;
+    out[42] = st.dock_magnify_on;
+    out[43] = st.dock_autohide;
+    out[44] = st.dock_icon_style;
+    out[45] = st.lock_idle;
+    out[46] = st.lock_clock;
+    out[47] = st.lock_user;
+    out[48..52].copy_from_slice(&st.dock_size_bits.to_le_bytes());
+    out[52..56].copy_from_slice(&st.dock_magnify_bits.to_le_bytes());
+    out[56..60].copy_from_slice(&st.clarity_bits.to_le_bytes());
+    out[60..64].copy_from_slice(&st.glass_blur_bits.to_le_bytes());
+    out[64] = st.lock_buttons;
+    out[65] = st.lock_gateway;
+    out[66] = st.bios_on_boot;
+    out[67] = st.timed_log_mode;
+    out[68] = st.mac_rand;
+    out[69] = st.block_inbound;
+    out[70] = st.secure_paste;
+    out[71] = st.usb_unlocked;
+    out[72] = st.usb_scratch_avail;
+    out[74..76].copy_from_slice(&st.req_pane.to_le_bytes());
+    out[76..78].copy_from_slice(&st.win_w.to_le_bytes());
+    out[78..80].copy_from_slice(&st.win_h.to_le_bytes());
+    out[80..112].copy_from_slice(&st.user_login);
+    out[112..144].copy_from_slice(&st.user_name);
+    Ok(())
+}
+
+/// Decode `UiSyncState` from a 256-byte header slice.
+pub fn decode_ui_sync(inp: &[u8]) -> Result<UiSyncState, AbiErr> {
+    if inp.len() < UI_SYNC_BYTES {
+        return Err(AbiErr::Truncated);
+    }
+    if rd_u32(inp, 0)? != UI_SYNC_MAGIC {
+        return Err(AbiErr::BadMagic);
+    }
+    let mut user_login = [0u8; 32];
+    let mut user_name = [0u8; 32];
+    user_login.copy_from_slice(&inp[80..112]);
+    user_name.copy_from_slice(&inp[112..144]);
+    Ok(UiSyncState {
+        sync_seq: rd_u32(inp, 4)?,
+        unix_secs: rd_u64(inp, 8)? as i64,
+        tz_offset_min: rd_u32(inp, 16)? as i32,
+        clock24: inp[20],
+        appearance: inp[21],
+        accent: inp[22],
+        reduce_transparency: inp[23],
+        bold_text: inp[24],
+        reduce_motion: inp[25],
+        mem_tier: inp[26],
+        dev_mode: inp[27],
+        hw_revoked_mask: rd_u32(inp, 28)?,
+        net_up: inp[32],
+        wifi: inp[33],
+        bluetooth: inp[34],
+        anon_gateway: inp[35],
+        kill_switch: inp[36],
+        packet_filter: inp[37],
+        user_admin: inp[38],
+        duress_active: inp[39],
+        duress_decoy_mode: inp[40],
+        wallpaper: inp[41],
+        dock_magnify_on: inp[42],
+        dock_autohide: inp[43],
+        dock_icon_style: inp[44],
+        lock_idle: inp[45],
+        lock_clock: inp[46],
+        lock_user: inp[47],
+        dock_size_bits: rd_u32(inp, 48)?,
+        dock_magnify_bits: rd_u32(inp, 52)?,
+        clarity_bits: rd_u32(inp, 56)?,
+        glass_blur_bits: rd_u32(inp, 60)?,
+        lock_buttons: inp[64],
+        lock_gateway: inp[65],
+        bios_on_boot: inp[66],
+        timed_log_mode: inp[67],
+        mac_rand: inp[68],
+        block_inbound: inp[69],
+        secure_paste: inp[70],
+        usb_unlocked: inp[71],
+        usb_scratch_avail: inp[72],
+        req_pane: rd_u16(inp, 74)?,
+        win_w: rd_u16(inp, 76)?,
+        win_h: rd_u16(inp, 78)?,
+        user_login,
+        user_name,
+    })
+}
+
+/// Outbound UI/compositor command written by an isolated app cell and validated by `ui-pd`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct AppCmdOut {
+    pub seq: u32,
+    pub cmd_kind: u16,
+    pub arg_u32: u32,
+    pub arg2_u32: u32,
+    pub str_len: u16,
+    pub data: [u8; 160],
+}
+
+impl AppCmdOut {
+    /// Construct an empty `AppCmdOut`.
+    pub const fn empty(seq: u32, cmd_kind: u16) -> Self {
+        Self { seq, cmd_kind, arg_u32: 0, arg2_u32: 0, str_len: 0, data: [0; 160] }
+    }
+    /// Copy up to 160 bytes of UTF-8 text payload.
+    pub fn set_str(&mut self, s: &str) {
+        self.data = [0; 160];
+        let b = s.as_bytes();
+        let n = b.len().min(160);
+        self.data[..n].copy_from_slice(&b[..n]);
+        self.str_len = n as u16;
+    }
+    /// Interpret payload bytes as UTF-8 text.
+    pub fn as_str(&self) -> &str {
+        let n = (self.str_len as usize).min(160);
+        core::str::from_utf8(&self.data[..n]).unwrap_or("")
+    }
+}
+
+/// Encode `AppCmdOut` into a 256-byte header slice.
+pub fn encode_app_cmd(cmd: &AppCmdOut, out: &mut [u8]) -> Result<(), AbiErr> {
+    if out.len() < APP_CMD_BYTES {
+        return Err(AbiErr::Truncated);
+    }
+    out[..APP_CMD_BYTES].fill(0);
+    out[0..4].copy_from_slice(&APP_CMD_MAGIC.to_le_bytes());
+    out[4..8].copy_from_slice(&cmd.seq.to_le_bytes());
+    out[8..10].copy_from_slice(&cmd.cmd_kind.to_le_bytes());
+    out[10..12].copy_from_slice(&cmd.str_len.min(160).to_le_bytes());
+    out[12..16].copy_from_slice(&cmd.arg_u32.to_le_bytes());
+    out[16..20].copy_from_slice(&cmd.arg2_u32.to_le_bytes());
+    out[20..180].copy_from_slice(&cmd.data);
+    Ok(())
+}
+
+/// Decode `AppCmdOut` from a 256-byte header slice.
+pub fn decode_app_cmd(inp: &[u8]) -> Result<AppCmdOut, AbiErr> {
+    if inp.len() < APP_CMD_BYTES {
+        return Err(AbiErr::Truncated);
+    }
+    if rd_u32(inp, 0)? != APP_CMD_MAGIC {
+        return Err(AbiErr::BadMagic);
+    }
+    let str_len = rd_u16(inp, 10)?.min(160);
+    let mut data = [0u8; 160];
+    data.copy_from_slice(&inp[20..180]);
+    Ok(AppCmdOut {
+        seq: rd_u32(inp, 4)?,
+        cmd_kind: rd_u16(inp, 8)?,
+        arg_u32: rd_u32(inp, 12)?,
+        arg2_u32: rd_u32(inp, 16)?,
+        str_len,
+        data,
+    })
 }

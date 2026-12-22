@@ -391,6 +391,33 @@ impl Settings {
         }
         f.y += 38.0;
 
+        cx.heading(f, "KashFS Health & Anti-Forensics");
+        let mut g = cx.group_begin(f, 4, 48.0);
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Cipher & integrity", 13.0, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "XChaCha20-Poly1305 per 4 KiB chunk · BLAKE3 Merkle + RS parity", 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), if vault_ok { "Active" } else { "Sealed" }, 12.0, Weight::Medium, Color::hex(if vault_ok { 0x30D158 } else { 0xFF9F0A }), Align::Right);
+        }
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Rollback epoch", 13.0, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Monotonic HMAC record (LBA 2040); offline full-disk rollback needs TPM2", 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), if st.as_ref().map(|s| s.disk_present).unwrap_or(false) { "Anchored (SW)" } else { "RAM only" }, 12.0, Weight::Medium, l2, Align::Right);
+        }
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "TRIM / SSD sanitize", 13.0, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "SSD wear-leveling can retain old ciphertext; crypto-shred destroys keys", 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Best effort", 12.0, Weight::Medium, l2, Align::Right);
+        }
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Snapshots", 13.0, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Snapshots keep old data readable until they expire", 11.0, Weight::Regular, l2);
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Off (ret=0)", 12.0, Weight::Medium, Color::hex(0x30D158), Align::Right);
+        }
+
         cx.heading(f, "Recommendations");
         let mut g = cx.group_begin(f, 2, 54.0);
         self.opt(cx, &mut g, 60, "Empty Trash automatically", "Remove items after 30 days");

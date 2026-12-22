@@ -1,11 +1,11 @@
 {
   "gate": "H-8",
   "status": "REAL-PROVEN",
-  "timestamp": "2026-12-04T06:30:19.528604+00:00",
+  "timestamp": "2026-12-22T05:12:53.090513+00:00",
   "panic_state_aead": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib aead_panic_state_fails_closed",
     "returncode": 0,
-    "stdout_tail": "\nrunning 1 test\ntest panic_state::tests::aead_panic_state_fails_closed_on_tamper ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+    "stdout_tail": "\nrunning 1 test\ntest panic_state::tests::aead_panic_state_fails_closed_on_tamper ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.37s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
   },
   "linter_clean": true,
   "positive_control_xor_caught": true

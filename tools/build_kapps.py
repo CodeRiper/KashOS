@@ -13,25 +13,23 @@ import subprocess
 import sys
 
 APPS = [
-    ("terminal_app", "com.kashos.terminal", "0.3.0", "0x1000000", 4096, 100, "kashfs:own_zone,sys:facts", ""),
-    ("files_app", "com.kashos.files", "0.3.0", "0x1000000", 4096, 100, "kashfs:own_zone", "storage_picker"),
-    ("settings_app", "com.kashos.settings", "0.3.0", "0x1000000", 4096, 100, "sys:facts", ""),
-    ("browser_app", "com.kashos.browser", "0.3.0", "0x1000000", 4096, 100, "", "net:host"),
-    ("notes_app", "com.kashos.notes", "0.3.0", "0x1000000", 4096, 100, "kashfs:own_zone", ""),
-    ("calculator_app", "com.kashos.calculator", "0.3.0", "0x1000000", 4096, 100, "", ""),
-    ("photos_app", "com.kashos.photos", "0.3.0", "0x1000000", 4096, 100, "kashfs:own_zone", "camera,storage_picker"),
-    ("monitor_app", "com.kashos.monitor", "0.3.0", "0x1000000", 4096, 100, "sys:facts", ""),
-    ("about_app", "com.kashos.about", "0.3.0", "0x1000000", 4096, 100, "sys:facts", ""),
-    ("hostile_app", "com.kashos.hostile", "0.3.0", "0x1000000", 4096, 100, "", "net:host"),
+    ("terminal_app", "app_host", "com.kashos.terminal", "0.3.0", "0x1000000", 8192, 100, "kashfs:own_zone,sys:facts", ""),
+    ("files_app", "app_host", "com.kashos.files", "0.3.0", "0x1000000", 8192, 100, "kashfs:own_zone", "storage_picker"),
+    ("settings_app", "app_host", "com.kashos.settings", "0.3.0", "0x1000000", 8192, 100, "sys:facts", ""),
+    ("browser_app", "app_host", "com.kashos.browser", "0.3.0", "0x1000000", 8192, 100, "", "net:host,storage_picker"),
+    ("notes_app", "app_host", "com.kashos.notes", "0.3.0", "0x1000000", 8192, 100, "kashfs:own_zone", ""),
+    ("calculator_app", "app_host", "com.kashos.calculator", "0.3.0", "0x1000000", 8192, 100, "", ""),
+    ("photos_app", "app_host", "com.kashos.photos", "0.3.0", "0x1000000", 8192, 100, "kashfs:own_zone", "camera,storage_picker"),
+    ("monitor_app", "app_host", "com.kashos.monitor", "0.3.0", "0x1000000", 8192, 100, "sys:facts", ""),
+    ("about_app", "app_host", "com.kashos.about", "0.3.0", "0x1000000", 8192, 100, "sys:facts", ""),
+    ("hostile_app", "apps_pd", "com.kashos.hostile", "0.3.0", "0x1000000", 4096, 100, "", "net:host"),
 ]
 
 
 def main(selftest: bool = False) -> bool:
     root_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
     sys.path.insert(0, os.path.join(root_dir, "tools"))
-    from kash_env import get_llvm_tool
-
-    strip_bin = get_llvm_tool("llvm-strip")
+    from kash_env import strip_elf
     kapp_tool_dir = os.path.join(root_dir, "tools", "kapp_tool")
     kapp_tool_exe = os.path.join(
         kapp_tool_dir, "target", "release", "kapp-tool.exe" if os.name == "nt" else "kapp-tool"
@@ -51,34 +49,37 @@ def main(selftest: bool = False) -> bool:
     pd_dir = os.path.join(root_dir, "kash-os-v0.3", "kash-os", "pd")
     rel_dir = os.path.join(pd_dir, "target", "x86_64-unknown-none", "release")
 
-    build_args = [
-        "cargo",
-        "build",
-        "--release",
-        "--target",
-        "x86_64-unknown-none",
-        "--offline",
-        "-p",
-        "apps_pd",
-    ]
-    if selftest:
-        build_args.extend(["--features", "apps_pd/selftest"])
-    else:
-        build_args.append("--no-default-features")
+    for pkg, bin_filter in [("app_host", None), ("apps_pd", "hostile_app")]:
+        build_args = [
+            "cargo",
+            "build",
+            "--release",
+            "--target",
+            "x86_64-unknown-none",
+            "--offline",
+            "-p",
+            pkg,
+        ]
+        if bin_filter:
+            build_args.extend(["--bin", bin_filter])
+        if selftest:
+            build_args.extend(["--features", f"{pkg}/selftest"])
+        else:
+            build_args.append("--no-default-features")
 
-    res_apps = subprocess.run(build_args, cwd=pd_dir, capture_output=True, text=True)
-    if res_apps.returncode != 0:
-        print("ERROR building apps_pd:", res_apps.stdout, res_apps.stderr)
-        return False
+        res_apps = subprocess.run(build_args, cwd=pd_dir, capture_output=True, text=True)
+        if res_apps.returncode != 0:
+            print(f"ERROR building {pkg}:", res_apps.stdout, res_apps.stderr)
+            return False
 
     dist_apps = os.path.join(root_dir, "dist", "apps")
     os.makedirs(dist_apps, exist_ok=True)
 
     total_kapp_bytes = 0
-    for bin_name, app_id, ver, entry, quota, cpu, req_csv, opt_csv in APPS:
+    for bin_name, _pkg, app_id, ver, entry, quota, cpu, req_csv, opt_csv in APPS:
         src = os.path.join(rel_dir, bin_name)
         stripped = os.path.join(rel_dir, f"{bin_name}.stripped")
-        res_s = subprocess.run([strip_bin, "--strip-all", "-o", stripped, src], capture_output=True, text=True)
+        res_s = strip_elf(src, stripped)
         if res_s.returncode != 0:
             print(f"ERROR stripping {bin_name}:", res_s.stderr)
             return False

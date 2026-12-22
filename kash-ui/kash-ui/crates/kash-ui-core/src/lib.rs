@@ -25,9 +25,11 @@ pub mod web;
 pub mod app;
 pub mod apps;
 pub mod cursor;
+#[cfg(any(feature = "desktop", test))]
 pub mod pointer;
 pub mod wm;
 pub mod shell;
+#[cfg(any(feature = "desktop", test))]
 pub mod desktop;
 pub mod dlist;
 pub mod backend;

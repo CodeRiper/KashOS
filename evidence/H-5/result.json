@@ -1,10 +1,10 @@
 {
   "gate": "H-5",
   "status": "REAL-PROVEN",
-  "timestamp": "2026-12-04T06:30:00.613272+00:00",
+  "timestamp": "2026-12-22T05:11:54.983323+00:00",
   "chi_square_uniformity_test": {
     "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h5_randomized_allocation",
     "returncode": 0,
-    "stdout_tail": "\nrunning 1 test\ntest fs::tests::h5_randomized_allocation_has_no_sequential_runs_and_passes_chi_square ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 3.65s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+    "stdout_tail": "\nrunning 1 test\ntest fs::tests::h5_randomized_allocation_has_no_sequential_runs_and_passes_chi_square ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 3.24s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
   }
 }

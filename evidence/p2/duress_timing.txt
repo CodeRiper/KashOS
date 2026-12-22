@@ -1,4 +1,10 @@
-wrong_cycles=12975485841
-duress_cycles=12975170757
-diff_cycles=315084
-diff_pct=0.002%
+runs=1000
+deadline_ns=25000000
+wrong_mean_ns=25039216.4
+duress_mean_ns=25081674.2
+mean_diff_pct=0.170%
+wrong_p95_ns=25036800
+duress_p95_ns=25023900
+p95_diff_pct=0.051%
+pos_ctrl_no_duress_equalize_mean_diff_pct=197.779%
+pos_ctrl_no_duress_equalize_p95_diff_pct=145.498%

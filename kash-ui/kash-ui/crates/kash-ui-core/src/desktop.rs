@@ -46,6 +46,8 @@ pub struct RemoteSurface {
     pub surf_w: usize,
     pub surf_h: usize,
     pub px: Vec<u32>,
+    pub over_widget: bool,
+    pub last_mouse_i: (i32, i32),
     pub deny_reason: Option<String>,
 }
 
@@ -53,9 +55,16 @@ impl RemoteSurface {
     pub fn for_kind(k: AppKind) -> Self {
         let badge = k.badge().unwrap_or(0);
         let (dw, dh) = match k {
-            AppKind::Calculator => (320.0, 442.0),
-            AppKind::About => (520.0, 382.0),
-            _ => (640.0, 462.0),
+            AppKind::Terminal => (760.0, 480.0),
+            AppKind::Files => (920.0, 620.0),
+            AppKind::Settings => (880.0, 640.0),
+            AppKind::Browser => (940.0, 640.0),
+            AppKind::Notes => (640.0, 480.0),
+            AppKind::Calculator => (330.0, 504.0),
+            AppKind::Photos => (860.0, 580.0),
+            AppKind::ActivityMonitor => (760.0, 520.0),
+            AppKind::About => (520.0, 440.0),
+            _ => (640.0, 480.0),
         };
         Self {
             badge,
@@ -68,6 +77,8 @@ impl RemoteSurface {
             surf_w: 0,
             surf_h: 0,
             px: Vec::new(),
+            over_widget: false,
+            last_mouse_i: (-1, -1),
             deny_reason: None,
         }
     }
@@ -77,52 +88,40 @@ pub const WIN_TITLE_H: f32 = 42.0;
 
 fn draw_remote_window(cx: &mut Ctx, remote: &RemoteSurface, area: Rect) {
     let th = *cx.th;
-    let title_bg = Rect::new(area.x, area.y, area.w, WIN_TITLE_H);
-    let st = th.glass(GlassKind::Sidebar, 16.0);
-    cx.glass_style(title_bg, &st);
-    // Title bar divider
-    cx.cv.fill_rect(
-        Rect::new(area.x, area.y + WIN_TITLE_H - 1.0, area.w, 1.0),
-        th.pick(Color::rgba(0, 0, 0, 22), Color::rgba(255, 255, 255, 24)),
-    );
-    let title_r = Rect::new(area.x + 12.0, area.y, (area.w - CAPTION_RESERVE - 16.0).max(60.0), WIN_TITLE_H);
-    cx.text_in(title_r, &remote.title, 13.5, Weight::Semibold, th.label(), Align::Left);
+    cx.cv.fill_rect(area, th.window_bg());
+
+    if !remote.px.is_empty() && remote.surf_w > 0 && remote.surf_h > 0 {
+        let cw = (area.w as i32).max(1).min(remote.surf_w as i32).min(cx.cv.w);
+        let ch = (area.h as i32).max(1).min(remote.surf_h as i32).min(cx.cv.h);
+        for y in 0..ch.max(0) {
+            let dst_off = (y * cx.cv.w) as usize;
+            let src_off = (y as usize) * remote.surf_w;
+            if src_off + (cw as usize) <= remote.px.len() && dst_off + (cw as usize) <= cx.cv.px.len() {
+                for x in 0..(cw as usize) {
+                    cx.cv.px[dst_off + x] = 0xFF00_0000 | remote.px[src_off + x];
+                }
+            }
+        }
+    } else {
+        let title_bg = Rect::new(area.x, area.y, area.w, WIN_TITLE_H);
+        let st = th.glass(GlassKind::Sidebar, 0.0);
+        cx.glass_style(title_bg, &st);
+        cx.cv.fill_rect(Rect::new(area.x, area.y + WIN_TITLE_H - 1.0, area.w, 1.0), th.separator());
+        let title_r = Rect::new(area.x + 14.0, area.y, (area.w - CAPTION_RESERVE - 18.0).max(60.0), WIN_TITLE_H);
+        cx.text_in(title_r, &remote.title, 13.5, Weight::Semibold, th.label(), Align::Left);
+        let client_r = Rect::new(area.x, area.y + WIN_TITLE_H, area.w, (area.h - WIN_TITLE_H).max(1.0));
+        if let Some(ref err) = remote.deny_reason {
+            cx.text_in(client_r, err, 14.0, Weight::Medium, Color::hex(0xFF453A), Align::Center);
+        } else {
+            cx.text_in(client_r, "Starting isolated .kapp cell…", 13.5, Weight::Medium, th.label2(), Align::Center);
+        }
+    }
+
     if remote.unsigned_dev {
         let tag_w = 52.0;
         let tag_r = Rect::new((area.right() - CAPTION_RESERVE - tag_w - 8.0).max(area.x + 120.0), area.y + 11.0, tag_w, 20.0);
         cx.cv.fill_rrect(tag_r, 6.0, Color::hex(0xFF9F0A).fade(0.25));
         cx.text_in(tag_r, "DEV", 10.5, Weight::Bold, Color::hex(0xFF9F0A), Align::Center);
-    }
-
-    let cy0 = (area.y + WIN_TITLE_H) as i32;
-    let cw = (area.w as i32).max(1);
-    let ch = (area.h as i32 - cy0).max(1);
-    let client_r = Rect::new(area.x, cy0 as f32, cw as f32, ch as f32);
-    cx.cv.fill_rect(client_r, Color::rgb(15, 23, 42));
-
-    if !remote.px.is_empty() && remote.surf_w > 0 && remote.surf_h > 0 {
-        let copy_w = cw.min(remote.surf_w as i32).min(cx.cv.w);
-        let copy_h = ch.min(remote.surf_h as i32).min(cx.cv.h - cy0);
-        for y in 0..copy_h.max(0) {
-            let dst_off = ((cy0 + y) * cx.cv.w) as usize;
-            let src_off = (y as usize) * remote.surf_w;
-            if src_off + (copy_w as usize) <= remote.px.len() && dst_off + (copy_w as usize) <= cx.cv.px.len() {
-                for x in 0..(copy_w as usize) {
-                    cx.cv.px[dst_off + x] = 0xFF00_0000 | remote.px[src_off + x];
-                }
-            }
-        }
-    } else if let Some(ref err) = remote.deny_reason {
-        cx.text_in(client_r, err, 14.0, Weight::Medium, Color::hex(0xFF453A), Align::Center);
-    } else {
-        cx.text_in(
-            client_r,
-            "Starting isolated .kapp cell…",
-            13.5,
-            Weight::Medium,
-            Color::rgba(226, 232, 240, 210),
-            Align::Center,
-        );
     }
 }
 
@@ -191,12 +190,12 @@ enum Drag { None, Move { id: u32, off: Pt, r0: Rect }, Resize { id: u32, edge: u
 
 /// Draw a window's caption buttons in layer-local coordinates; returns which one was clicked (0 close · 1 minimise · 2 maximise).
 /// Hit rectangles come from `wm::caption_rects` so the Snap Layouts flyout can find the maximise button.
-fn draw_caption(cx: &mut Ctx, style: CaptionStyle, lw: f32, zoomed: bool, hot: bool, light_down: &mut Option<usize>) -> Option<usize> {
+fn draw_caption(cx: &mut Ctx, style: CaptionStyle, lw: f32, zoomed: bool, hot: bool, light_down: &mut Option<usize>, force_dark_bg: bool) -> Option<usize> {
     let th = *cx.th;
     let io = cx.io.clone();
     let rects = crate::wm::caption_rects(style, lw);
-    let dark = th.is_dark();
-    let ink = th.label().fade(0.80); // static: the cached layer must not depend on the focus fade
+    let dark = th.is_dark() || force_dark_bg;
+    let ink = if force_dark_bg { Color::rgba(255, 255, 255, 224) } else { th.label().fade(0.80) }; // static: the cached layer must not depend on the focus fade
     let mut clicked = None;
     // slot order matches caption_rects: [minimise, maximise, close] → idx 1, 2, 0
     let idxs = [1usize, 2, 0];
@@ -455,7 +454,8 @@ pub fn compute_dpi_scale(px_w: u32, mm_w: u32) -> (f32, f32) {
         w if w <= 1440 => 1.0, // Mac-class 1280x800 and 1440x900 correct without scaling
         w if w <= 1680 => 1.25,
         w if w <= 2000 => 1.5,
-        _ => 2.0,
+        w if w <= 2880 => 2.0,
+        _ => 3.0,
     };
     (dpi, scale)
 }
@@ -477,7 +477,7 @@ impl Desktop {
             tty_lines: alloc::vec![
                 String::from("KashOS 0.3.0 (x86_64 seL4-17.0.0 microkernel) — /dev/tty3 [Hardware CLI Console]"),
                 String::from("Type 'help' for commands. Press Ctrl+Alt+F1 (or type 'desktop') to switch to GUI."),
-                String::from("Logged in as kash (uid 1000, principal 0x0001, OPSEC & Anti-Forensics active)."),
+                String::from("Signed in to /personal (OPSEC & Anti-Forensics active)."),
                 String::from(""),
             ],
             tty_input: String::new(),
@@ -900,12 +900,13 @@ impl Desktop {
     }
 
     /// Update pixels copied from `[UI_APP_SURF_BASE + slot * 0x20_0000]` for a running `.kapp` window.
-    pub fn update_remote_surface_pixels(&mut self, badge: usize, seq: u32, sw: usize, sh: usize, pixels: &[u32]) {
+    pub fn update_remote_surface_pixels(&mut self, badge: usize, seq: u32, sw: usize, sh: usize, over_widget: bool, pixels: &[u32]) {
         for w in self.windows.iter_mut() {
             if w.remote.badge == badge && !w.closing {
                 w.remote.dirty_seq = seq;
                 w.remote.surf_w = sw;
                 w.remote.surf_h = sh;
+                w.remote.over_widget = over_widget;
                 w.remote.px.clear();
                 w.remote.px.extend_from_slice(pixels);
                 w.remote_dirty = true;
@@ -1330,6 +1331,7 @@ impl Desktop {
         self.lock.first_run_pending = req;
         if req {
             self.sys.users = crate::users::Users::empty();
+            self.sys.fs.sync_users(&self.sys.users);
             self.lock.phase = Phase::Locked;
             self.lock.snap_settled();
         }
@@ -1347,6 +1349,13 @@ impl Desktop {
         }
         self.lock.phase = Phase::Run;
         self.lock.show.set(0.0);
+        let cur = self.sys.users.cur();
+        if self.tty_lines.len() >= 3 {
+            self.tty_lines[2] = alloc::format!(
+                "Signed in as {} (uid={}, OPSEC & Anti-Forensics active).",
+                cur.login, cur.id
+            );
+        }
     }
     /// Kernel verdict for lock screen authentication.
     pub fn lock_result(&mut self, res: crate::shell::lock::LockResult) {
@@ -1384,7 +1393,12 @@ impl Desktop {
     /// Verify with the kernel instead of the UI's demo check.
     pub fn set_all_files_kernel_verify(&mut self, on: bool) { self.sys.access.kernel_verify = on; }
     /// Replace the account list with the kernel's (call at boot, before the first frame). `signed_in` is the login that is using the desktop.
-    pub fn load_users(&mut self, list: Vec<crate::users::User>, signed_in: &str) { if !list.is_empty() { self.sys.users = crate::users::Users::from_records(list, signed_in); } }
+    pub fn load_users(&mut self, list: Vec<crate::users::User>, signed_in: &str) {
+        if !list.is_empty() {
+            self.sys.users = crate::users::Users::from_records(list, signed_in);
+            self.sys.fs.sync_users(&self.sys.users);
+        }
+    }
 
     /// Give the browser a network. The kernel implements `web::net::NetBackend` over its network stack + TLS.
     /// Give the Photos and Videos apps their files and codecs. The kernel implements `media::MediaBackend` over its VFS (+ any codecs it has).
@@ -2575,14 +2589,20 @@ impl Desktop {
                                 Key::Enter => 13,
                                 Key::Escape => 27,
                                 Key::Space => 32,
+                                Key::Delete => 127,
                                 Key::Up => 0x100,
                                 Key::Down => 0x101,
                                 Key::Left => 0x102,
                                 Key::Right => 0x103,
+                                Key::Home => 0x104,
+                                Key::End => 0x105,
+                                Key::PageUp => 0x106,
+                                Key::PageDown => 0x107,
                                 _ => 0,
                             };
+                            let kflags = (kev.ctrl as u8) | ((kev.shift as u8) << 1) | ((kev.alt as u8) << 2);
                             let uch = if kev.key == Key::Space { ' ' as u32 } else { kev.ch as u32 };
-                            this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 5, x: 0, y: 0, key_code: kc, ch: uch });
+                            this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 5, flags: kflags, x: 0, y: 0, key_code: kc, ch: uch });
                         }
                     }
                 }
@@ -2660,19 +2680,30 @@ impl Desktop {
                 w.remote_dirty = false;
                 w.blinks = cx.sys.blink_req;
                 // ── window controls (style from Settings → Desktop Style) ──
-                if let Some(idx) = draw_caption(&mut cx, caption_style, lw as f32, w.zoomed, hot, &mut w.light_down) { match idx { 0 => close_req = Some(i), 1 => min_req = Some(i), _ => zoom_req = Some(w.id) } }
+                let dark_win = matches!(w.kind, AppKind::Terminal | AppKind::Calculator);
+                if let Some(idx) = draw_caption(&mut cx, caption_style, lw as f32, w.zoomed, hot, &mut w.light_down, dark_win) { match idx { 0 => close_req = Some(i), 1 => min_req = Some(i), _ => zoom_req = Some(w.id) } }
             }
-            // Forward pointer clicks ONLY to this hot sandboxed `.kapp` slot (keys forwarded above).
+            // Forward pointer move / click / release / scroll directly in full-window coords (0..w, 0..h).
             if let Some(slot_idx) = w.remote.slot_idx {
                 let bdg = w.remote.badge;
-                if io.hot && io.mouse.y >= WIN_TITLE_H {
+                if io.hot {
                     let cx_px = io.mouse.x as i32;
-                    let cy_px = (io.mouse.y - WIN_TITLE_H) as i32;
-                    if io.pressed {
-                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
-                    } else if io.released {
-                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 3, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                    let cy_px = io.mouse.y as i32;
+                    if w.remote.last_mouse_i != (cx_px, cy_px) {
+                        w.remote.last_mouse_i = (cx_px, cy_px);
+                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 1, flags: 0, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
                     }
+                    if io.pressed && w.light_down.is_none() {
+                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 0, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                    } else if io.right_pressed {
+                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 1, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                    } else if io.released {
+                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 3, flags: 0, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                    }
+                    if io.wheel.x.abs() > 0.001 || io.wheel.y.abs() > 0.001 {
+                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 4, flags: 0, x: (io.wheel.x * 100.0) as i32, y: (io.wheel.y * 100.0) as i32, key_code: 0, ch: 0 });
+                    }
+                    if w.remote.over_widget { over_widget = true; }
                 }
             }
             if hot { want_cursor = Some(cursor); w.last_cursor = cursor; }

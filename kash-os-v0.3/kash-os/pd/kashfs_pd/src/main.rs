@@ -510,7 +510,6 @@ fn zone_for_caller(caller: u8) -> Option<(usize, &'static str)> {
         x if x == BADGE_APP_NOTES => Some((2, "/notes")),
         x if x == BADGE_APP_PHOTOS => Some((3, "/photos")),
         x if x == BADGE_APP_BROWSER => Some((4, "/browser")),
-        x if x == BADGE_APP_SETTINGS => Some((5, "/settings")),
         _ => None,
     }
 }
@@ -1191,8 +1190,8 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                                     .err();
                                     let ro_err = kash.write_file("/system/blocked.txt", b"denied").err();
                                     println!(
-                                        "[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20+AES-CTR); wrong-pass={:?}, ro-zone={:?}",
-                                        wrong_err, ro_err
+                                        "[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+{}); wrong-pass={:?}, ro-zone={:?}",
+                                        kashfs::CIPHER_NAME, wrong_err, ro_err
                                     );
                                     backing_dev = Some(dev);
                                     if matches!(wrong_err, Some(KfsError::Auth)) {

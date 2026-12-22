@@ -18,7 +18,9 @@
 extern crate alloc;
 
 pub mod error;
+pub mod backup;
 pub mod blockdev;
+pub mod btree_meta;
 pub mod crypto;
 pub mod fs;
 pub mod header;
@@ -30,12 +32,16 @@ pub mod parity;
 pub mod scrub;
 #[cfg(feature = "std")]
 pub mod sim;
+pub mod snapshot;
 pub mod store;
 pub mod timed_log;
 pub mod users;
 pub mod zone;
 
 pub use error::{Error, Result};
+
+/// Primary authenticated encryption cipher used for every KashFS chunk and metadata block.
+pub const CIPHER_NAME: &str = "XChaCha20-Poly1305";
 
 /// Every chunk is exactly one 4 KiB block: same size as a disk sector / memory page,
 /// so I/O stays aligned and simple.

@@ -155,7 +155,7 @@ pub const KASHFS_PART_START_LBA: u64 = 262144;
 /// Pack boot telemetry word into `ui-pd` / `kashfs-pd` startup registers (`arg_rcx` / `arg_rsi`).
 pub const fn ui_heap_pages(ram_mib: usize) -> (usize, usize) {
     if ram_mib <= 128 {
-        (0, 768) // 3.0 MiB 4K pages (2x scale + 16-bit backbuffer + window layers)
+        (0, 1280) // 5.0 MiB 4K pages (2x scale + 16-bit backbuffer + Dock glass & window layers)
     } else if ram_mib <= 256 {
         (6, 0) // 12 MiB 2M pages
     } else if ram_mib <= 512 {

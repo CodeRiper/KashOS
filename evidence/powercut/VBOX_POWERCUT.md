@@ -1,5 +1,5 @@
 # KASHOS REAL VIRTUALBOX POWERCUT RESILIENCE REPORT
-- Generated: 2026-11-20T08:54:17Z
+- Generated: 2026-12-18T08:39:02Z
 - Platform: VirtualBox 7.2.22r175245
 - Overall Status: **REAL-PROVEN**
 
@@ -22,20 +22,19 @@
 
 ### Raw Recovery Milestone Logs:
 ```
-[kashfs-pd] online (heap=72MiB, tier m=65536KiB t=3 reduced=false)
-[kashfs-pd] layered ENIED (NotPermitted)
-[kashfs-pd] log-zone: append-only for active domains; read requirenon-canonical frame label=0x1 from badge=6
-[kashfs-pd] hiddensfer 3->4 (64 B) -> DENIED (NoUserGesture)
+[kashfs-pd] online (heap=72MiB, t[policy-pd] online (EP_POLICY slot=ier m=65536KiB t=3 reduced=fals1)
+[kashfs-pd] log-zone: append-onff from badge=6
+[kashfs-pd] hidden volume: secondary header esture)
 [kashfs-pd] TRESOR key-in-debug-registers: UNSUPPORTED (seL4 CPL=3 userland cannot access DR0-DR3 without #GP; volatile in-RAM zeroization + IOMMU active)
-[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20+AES-CTR); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
+[kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20-Poly1305); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
 [kashfs-pd] encrypted write /personal/vault.bin (24 B) by cell=3
-[kashfs-pd] cell=4 attempt to read /personal: DENIED (badged capability check failed, key isolation enforced)
+[kashfs-pd] cell=4 attempt to read zone 0: DENIED (NotPermitted)
 [kashfs-pd] decrypted read /personal/vault.bin (24 B) for cell=3
 [kashfs-pd] raw backing blocks scan (512 KiB ciphertext): 0 plaintext hits
-[kashfs-pd] disposable RAM zone encrypted write (/disp.bin, 33 B)
-[kashfs-pd] disposable zone key zeroized (0 nonzero of 32); raw scan: 0 plaintext hits
-[kashfs-pd] cell=6 attempt to read /personal: DENIED (badged capability check failed, key isolation enforced)
-[kashfs-pd] cell=6 attempt to write /personal: DENIED (badged capability check failed, key isolation enforced)
+[kashfs-pd] disposable RAM zone encrypted write (/disp.bin, 32 B)
+[kashfs-pd] disposable zone key zeroized (0 nonzero of 32, probe_nz=0); raw scan: 0 plaintext hits
+[kashfs-pd] cell=6 attempt to read zone 0: DENIED (NotPermitted)
+[kashfs-pd] cell=6 attempt to write zone 0: DENIED (NotPermitted)
 [kashfs-pd] encrypted write /personal/m12_proof.txt (31 B) by cell=11
 [files-app badge=11] create /personal/m12_proof.txt (31 B) -> ok=true
 [kashfs-pd] list /personal: 2 entries found for cell=11
@@ -45,8 +44,9 @@
 [kashfs-pd] deleted file /personal/test_temp.txt by cell=11
 [files-app badge=11] delete /personal/test_temp.txt -> ok=true
 [kashfs-pd] PANIC LOCK: zones locked via IPC from cell=10
-[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 3009 us)
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 5 us)
 [kashfs-pd] crypto-erase: device wipe skipped (unmounted/no device)
+[kashfs-pd] cell=99 attempt to read zone 1: DENIED (NotPermitted)
 ```
 
 ## 4. Verification Statement

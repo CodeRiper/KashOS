@@ -12,6 +12,7 @@ selftest = ["pd_rt/selftest"]
 pd_rt = { path = "../pd_rt" }
 kash-abi = { path = "../../crates/kash-abi" }
 kash-app-abi = { path = "../../crates/kash-app-abi" }
+kashfs = { path = "../../crates/kashfs", default-features = false }
 
 [[bin]]
 name = "terminal_app"

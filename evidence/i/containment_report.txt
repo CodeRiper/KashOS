@@ -1,12 +1,12 @@
 =================================================================
   KASHOS PART I: MALWARE, SPYWARE & CRASH CONTAINMENT REPORT
-  Generated: 2026-11-19T04:27:59.531879+00:00
+  Generated: 2026-12-18T08:22:57.998927+00:00
   Status: PASS
 =================================================================
 
 Measured Supervisor Recovery Latencies:
-  storage-pd restart latency: 22123 us
-  net-pd restart latency:     16892 us
+  storage-pd restart latency: 21153 us
+  net-pd restart latency:     23828 us
 
 Assertions Summary:
 PASS: I1: Hostile probe started in untrusted cell (match: '[hostile-app] starting deliberate hostile containment probe (untrusted cell badge=6)')
@@ -27,10 +27,10 @@ PASS: I1: Hostile probe sequence complete (match: '[hostile-app] Part I hostile 
 PASS: I2: Background cell input polling contained (match: '[spyware-guard] background untrusted cell input poll: 0 events')
 PASS: I2: Screen capture attempt denied (0 FB caps) (match: '[spyware-guard] background cell screen capture attempt: DENIED')
 PASS: I2: Unprompted clipboard snooping denied (match: '[spyware-guard] unprompted clipboard snoop attempt: DENIED (requires explicit user F10 gesture)')
-PASS: I3: Storage-pd fault caught & restarted (match: '[supervisor] storage-pd fault caught (label=3, ip=0x201bf7) -> restarted (gen=1) -> block IPC ok')
-PASS: I3: Storage-pd restart latency measured (match: '[bench] storage_pd_restart_us=22123')
+PASS: I3: Storage-pd fault caught & restarted (match: '[supervisor] storage-pd fault caught (label=3, ip=0x201ce1) -> restarted (gen=1) -> block IPC ok')
+PASS: I3: Storage-pd restart latency measured (match: '[bench] storage_pd_restart_us=21153')
 PASS: I3: Net-pd fault caught & restarted (match: '[supervisor] net-pd fault caught (label=3, ip=0x2015d7) -> restarted (gen=1) -> frame IPC ok')
-PASS: I3: Net-pd restart latency measured (match: '[bench] net_pd_restart_us=16892')
+PASS: I3: Net-pd restart latency measured (match: '[bench] net_pd_restart_us=23828')
 PASS: I3: Managed driver fault scrubbing (match: '[supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing')
 PASS: I3: Disposable cell scrub on destruction (match: '[disposable] destroyed: scrub readback 0 nonzero of 1048576; zone key zeroized')
 

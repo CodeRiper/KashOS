@@ -1,10 +1,10 @@
 Test: Settings - Storage & Capsule Zones Pane ('5')
 Platform: VirtualBox 7.2.22r175245
-Status: REAL-PROVEN
+Status: REAL-UNPROVEN
 Before Behaviour: Capabilities pane active
 After Behaviour:  Storage zones pane activated: KashFS personal/work/browser encrypted capsules
-Serial Byte Offset Range: 48761..48846 (85 bytes)
-Screenshot Hash Before: b8212ebf1c5ef93df55e72573176ba5fa0b5b0624667a5f619a39bcd19052697
-Screenshot Hash After:  d87a9fe51021147760086bef2f2a03dd2960ad1663c7f17120dc38cf01092acd
+Serial Byte Offset Range: 103382..103382 (0 bytes)
+Screenshot Hash Before: c79012db7661803a5784cdf9c42599713b5b159db073f2fcfeae3b5a9decbcbe
+Screenshot Hash After:  d6a42ee4630a67cfc21bbbe7c7965c0a6f442808d99ae1b74df68749b9372646
 Screenshot Visual Change: True
-Proof Line in Segment: [ui-pd] key sc=0x86
+Note: Evaluated across segment 103382..103382

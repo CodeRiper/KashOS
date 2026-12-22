@@ -15,6 +15,7 @@ members = [
     "gateway_pd",
     "usb_pd",
     "apps_pd",
+    "app_host",
 ]
 
 [profile.dev]

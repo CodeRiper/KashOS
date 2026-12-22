@@ -97,6 +97,8 @@ pub struct Cfg {
     pub sensors_default: usize, pub scopes_default: bool, pub clip_clear: usize, pub secure_paste: bool, pub exif_strip: bool, pub capture_block: bool, pub secure_kb: bool,
     // sessions
     pub guest: bool, pub guest_wipe: bool, pub block_install: bool,
+    // timed encrypted log (0 = Off, 1 = 5 h TTL, 2 = In-RAM only)
+    pub timed_log_mode: usize,
 }
 
 /// What the kernel must physically/logically cut, derived from the kill-switch settings (`Cfg::kill_state`).
@@ -123,7 +125,7 @@ impl Cfg {
             sensors_lock: false, radios_lock: false, loc_off: false, motion_off: false,
             mac_rand: 1, dns: 1, conn_check: 1, time_sync: 1, ipv6_priv: true, block_inbound: true, generic_host: false,
             sensors_default: 1, scopes_default: true, clip_clear: 3, secure_paste: false, exif_strip: true, capture_block: false, secure_kb: false,
-            guest: false, guest_wipe: true, block_install: false,
+            guest: false, guest_wipe: true, block_install: false, timed_log_mode: 0,
         }
     }
     pub fn hardened() -> Cfg {

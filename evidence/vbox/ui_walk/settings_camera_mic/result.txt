@@ -3,8 +3,8 @@ Platform: VirtualBox 7.2.22r175245
 Status: UNSUPPORTED(no driver)
 Before Behaviour: Hardware inventory inspection initiated
 After Behaviour:  Honest UNSUPPORTED(no driver) reported: no physical or virtual camera/mic in VM
-Serial Byte Offset Range: 48931..48931 (0 bytes)
-Screenshot Hash Before: 4312cf60478b8182cd83ace0adb315c85ac4ed053fe61924a84f6a983315cae9
-Screenshot Hash After:  fba9c01566e32ece5506195032bea1273e42a14b4f75baecf57b909b7920fb5c
-Screenshot Visual Change: True
+Serial Byte Offset Range: 103382..103382 (0 bytes)
+Screenshot Hash Before: d6a42ee4630a67cfc21bbbe7c7965c0a6f442808d99ae1b74df68749b9372646
+Screenshot Hash After:  d6a42ee4630a67cfc21bbbe7c7965c0a6f442808d99ae1b74df68749b9372646
+Screenshot Visual Change: False
 Reason: Camera / Microphone (UNSUPPORTED: No physical or virtual device driver)

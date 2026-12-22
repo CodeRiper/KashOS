@@ -32,6 +32,8 @@ source.zip
 evidence.zip
 REPORT_PACKAGE/
 scratch/
+tmp/
+logs/
 tests/qemu_debug.log
 evidence/**/qemu_debug.log
 evidence/**/*.pcap

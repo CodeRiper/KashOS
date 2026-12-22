@@ -1,29 +1,29 @@
 {
   "suite": "tests/round12_leftovers_test.py",
-  "timestamp_utc": "2026-12-04T06:18:07.434073+00:00",
+  "timestamp_utc": "2026-12-18T09:46:59.117409+00:00",
   "gates": [
     {
       "gate": "CLOCK-EQUALITY",
       "status": "REAL-PROVEN",
-      "menubar_time": "6:07",
-      "widget_time": "6:07",
+      "menubar_time": "9:41",
+      "widget_time": "9:41",
       "positive_control": {
-        "fake_ist": "11:37",
+        "fake_ist": "3:11",
         "expected": "FAIL",
         "observed": "FAIL"
       },
       "artifacts": [
         {
           "path": "evidence/round12_leftovers/desktop_clock.png",
-          "sha256": "f012ff3e9a7c62038aee4a0bf7876d2fedf3a1f46cc4ab9b5e2d14052bd9372b"
+          "sha256": "eeb701765e55be58fd56f10ecb4247ba030e36d037388018f2f48066c89c10fa"
         }
       ]
     },
     {
       "gate": "PS-EQUALITY",
       "status": "REAL-PROVEN",
-      "gui_active_domains": 11,
-      "tty3_active_domains": 11,
+      "gui_active_domains": 12,
+      "tty3_active_domains": 12,
       "matched_pds": [
         "rootserver",
         "storage-pd",
@@ -41,11 +41,11 @@
       "artifacts": [
         {
           "path": "evidence/round12_leftovers/gui_terminal_ps.png",
-          "sha256": "c0b3ce557177debe016abd6df2a5e60302815b165e8488a4cb3e56ff9be6a2ad"
+          "sha256": "f9f12fa0bf07f9aa877591ee9e195b13fa27213dc31203fbe75142541a1745f6"
         },
         {
           "path": "evidence/round12_leftovers/tty3_ps.png",
-          "sha256": "d16d46027764813301e7183bb63103e3c720bcb298dde85b451a31b4c86ec58f"
+          "sha256": "6e01b157526f2942f70a0442b3ae383381f63ee8375deef2bd6cda9e246ff8e7"
         }
       ]
     },
@@ -71,17 +71,17 @@
           "config": "qemu_ps2",
           "status": "REAL-PROVEN",
           "expected_telemetry": "[ui-pd] ps2_mouse",
-          "pixel_diff": 72785,
+          "pixel_diff": 87563,
           "telemetry_seen": true,
           "positive_control_no_input_diff_0": true,
           "artifacts": [
             {
               "path": "evidence/round12_leftovers/mouse_qemu_ps2_before.png",
-              "sha256": "d4dca85bf43bab1e200e8606e0c19440576f48e59b953258817eafc2fffbff9f"
+              "sha256": "752ce4f4b66552a5c4821523daf460a3bc3b77afd37a551c384e3424c28da730"
             },
             {
               "path": "evidence/round12_leftovers/mouse_qemu_ps2_after.png",
-              "sha256": "d77905915042e7667f7fe8b6bbebaff3564500d714ed151868559574f2de323a"
+              "sha256": "acb74734b0bc39f57e0c6473fcf8ab88fb09ee73e8249bc9af327313369041cd"
             }
           ]
         },
@@ -89,17 +89,17 @@
           "config": "qemu_usb_mouse",
           "status": "REAL-PROVEN",
           "expected_telemetry": "[ui-pd] usb_rel",
-          "pixel_diff": 888,
+          "pixel_diff": 442,
           "telemetry_seen": true,
           "positive_control_no_input_diff_0": true,
           "artifacts": [
             {
               "path": "evidence/round12_leftovers/mouse_qemu_usb_mouse_before.png",
-              "sha256": "c7f2d02a864fc57029b412157796cdc12dc3f4dcbbf700218bc8aa8fd587178c"
+              "sha256": "c83939328958277af655cc7be08d6d107a66188e7250eaba0e02b615ec218292"
             },
             {
               "path": "evidence/round12_leftovers/mouse_qemu_usb_mouse_after.png",
-              "sha256": "e0abb9be4f92db819aead6046e04c82cf2016af6d2844dae0b2da066a0c07274"
+              "sha256": "d9355912f4f460d93216ab34c8e5981e626479c8861e8d54d704e79fea320940"
             }
           ]
         },
@@ -107,17 +107,17 @@
           "config": "qemu_usb_tablet",
           "status": "NOT-WORKING",
           "expected_telemetry": "[ui-pd] usb_abs",
-          "pixel_diff": 0,
+          "pixel_diff": 442,
           "telemetry_seen": false,
           "positive_control_no_input_diff_0": true,
           "artifacts": [
             {
               "path": "evidence/round12_leftovers/mouse_qemu_usb_tablet_before.png",
-              "sha256": "8019f5e5f620d2e8cdfe2b289413749233012a69c421b145a09c5eb937d5ba12"
+              "sha256": "c83939328958277af655cc7be08d6d107a66188e7250eaba0e02b615ec218292"
             },
             {
               "path": "evidence/round12_leftovers/mouse_qemu_usb_tablet_after.png",
-              "sha256": "8019f5e5f620d2e8cdfe2b289413749233012a69c421b145a09c5eb937d5ba12"
+              "sha256": "ab56b3fbf7c5ad0f22ec5daafb2780e6bcace34844d9de1d387c857b4cf3be98"
             }
           ]
         },
@@ -125,17 +125,17 @@
           "config": "qemu_xhci_tablet",
           "status": "REAL-PROVEN",
           "expected_telemetry": "[ui-pd] usb_abs",
-          "pixel_diff": 73465,
+          "pixel_diff": 87628,
           "telemetry_seen": true,
           "positive_control_no_input_diff_0": true,
           "artifacts": [
             {
               "path": "evidence/round12_leftovers/mouse_qemu_xhci_tablet_before.png",
-              "sha256": "480a34f1334645fbcbc288d346f0dece2c00cb2f30203830935b320b3bdd5280"
+              "sha256": "71cef2fec1f5589b4d1a76c77cb853ae92db53ebb121d6919b0ac663230804b9"
             },
             {
               "path": "evidence/round12_leftovers/mouse_qemu_xhci_tablet_after.png",
-              "sha256": "2fddfadac6bb05f913616d3d9b650d079b0c2ce0871e27429968e56b3f8c51d1"
+              "sha256": "7b63822441d94e6b7c4bfaa3975f1b25c2e01483392108a752793226f2fa19d7"
             }
           ]
         },
@@ -143,17 +143,17 @@
           "config": "vbox_ps2",
           "status": "REAL-PROVEN",
           "expected_telemetry": "[ui-pd] ps2_mouse",
-          "pixel_diff": 1419,
+          "pixel_diff": 440,
           "telemetry_seen": true,
           "positive_control_no_input_diff_0": true,
           "artifacts": [
             {
               "path": "evidence/round12_leftovers/mouse_vbox_ps2_before.png",
-              "sha256": "beb6595e84a59ab43aa4ae3475104f56645293c5df706aad658c19c7183004df"
+              "sha256": "716ae721a49238f9c579636fe37bbe40801104f0e42634bb905eae95bcac6bbe"
             },
             {
               "path": "evidence/round12_leftovers/mouse_vbox_ps2_after.png",
-              "sha256": "ca3c585e037b943f1d1e766b7e3b0144c94bc1f04ebae12c5678a9bcbe1c0cbd"
+              "sha256": "3eb4171f1681e1a98146634e300268278479c997eb5130e558b8e1d70d472baa"
             }
           ]
         },
@@ -167,11 +167,11 @@
           "artifacts": [
             {
               "path": "evidence/round12_leftovers/mouse_vbox_usbtablet_before.png",
-              "sha256": "7c847f37638b02a7aa0ab69ae684fe773d4d77f5c6a5343fb5d7f0ccbd064102"
+              "sha256": "716ae721a49238f9c579636fe37bbe40801104f0e42634bb905eae95bcac6bbe"
             },
             {
               "path": "evidence/round12_leftovers/mouse_vbox_usbtablet_after.png",
-              "sha256": "7c847f37638b02a7aa0ab69ae684fe773d4d77f5c6a5343fb5d7f0ccbd064102"
+              "sha256": "716ae721a49238f9c579636fe37bbe40801104f0e42634bb905eae95bcac6bbe"
             }
           ]
         },
@@ -179,17 +179,17 @@
           "config": "vbox_xhci",
           "status": "REAL-PROVEN",
           "expected_telemetry": "[ui-pd] usb_abs",
-          "pixel_diff": 72018,
+          "pixel_diff": 80508,
           "telemetry_seen": true,
           "positive_control_no_input_diff_0": true,
           "artifacts": [
             {
               "path": "evidence/round12_leftovers/mouse_vbox_xhci_before.png",
-              "sha256": "81490d5d0382b363866737cdebe2c83641d1e9f34c3e330f732d9f7afdc8305e"
+              "sha256": "07a57d42fee1efc70f0812a09bdd4923d3e753498dcd0c6594034abd97e6ed20"
             },
             {
               "path": "evidence/round12_leftovers/mouse_vbox_xhci_after.png",
-              "sha256": "99a0cc5639ca9947757ec00ff3d67571a0cac9a4739fcb9974b822af819fb5dd"
+              "sha256": "a39640cc0f7e1623e724a5ba6caba7579829cb34f38ed7b58eb6b885daa775c1"
             }
           ]
         }

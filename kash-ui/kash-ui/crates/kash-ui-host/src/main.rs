@@ -27,13 +27,23 @@ use kash_ui_core::ui::*;
 use std::io::Write;
 
 fn save_png(path: &str, cv: &Canvas) {
-    let f = std::fs::File::create(path).unwrap();
-    let mut enc = png::Encoder::new(std::io::BufWriter::new(f), cv.w as u32, cv.h as u32);
-    enc.set_color(png::ColorType::Rgb); enc.set_depth(png::BitDepth::Eight);
-    let mut w = enc.write_header().unwrap();
-    let mut data = Vec::with_capacity((cv.w * cv.h * 3) as usize);
-    for p in &cv.px { data.push((p >> 16) as u8); data.push((p >> 8) as u8); data.push(*p as u8); }
-    w.write_image_data(&data).unwrap();
+    let tmp = format!("{}.{}.tmp", path, std::process::id());
+    {
+        let f = std::fs::File::create(&tmp).unwrap();
+        let mut enc = png::Encoder::new(std::io::BufWriter::new(f), cv.w as u32, cv.h as u32);
+        enc.set_color(png::ColorType::Rgb); enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().unwrap();
+        let mut data = Vec::with_capacity((cv.w * cv.h * 3) as usize);
+        for p in &cv.px { data.push((p >> 16) as u8); data.push((p >> 8) as u8); data.push(*p as u8); }
+        w.write_image_data(&data).unwrap();
+    }
+    let _ = std::fs::remove_file(path);
+    for _ in 0..5 {
+        if std::fs::rename(&tmp, path).is_ok() { return; }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let _ = std::fs::copy(&tmp, path);
+    let _ = std::fs::remove_file(&tmp);
 }
 
 #[derive(Clone)]
@@ -1129,11 +1139,160 @@ fn run_resolutions(out_dir: &str) {
     }
 }
 
+fn sha256_hex(bytes: &[u8]) -> String {
+    let d = kash_ui_core::hash::sha256(bytes);
+    let mut s = String::with_capacity(64);
+    for b in d {
+        s.push_str(&format!("{:02x}", b));
+    }
+    s
+}
+
+fn run_baseline(out_dir: &str) {
+    use kash_ui_core::anim::Anims;
+    use kash_ui_core::apps::{make_app, settings::{PANES, Settings}};
+    use kash_ui_core::glass::GlassScratch;
+    use kash_ui_core::text::Fonts;
+    use kash_ui_core::theme::Theme;
+
+    let _ = std::fs::create_dir_all(out_dir);
+    let d = Desktop::new(1280, 800, false);
+    let desk_png = format!("{}/desktop.png", out_dir);
+    let mut d_render = Desktop::new(1280, 800, false);
+    d_render.frame(&Input { mouse: Pt::new(100.0, 100.0), left: false, wheel: Pt::new(0.0, 0.0), keys: vec![], dt: 0.016, right: false, alt: None });
+    save_png(&desk_png, &d_render.screen);
+
+    let mut fonts = Fonts::new();
+    let mut scratch = GlassScratch::default();
+    let mut anims = Anims::new();
+    let mut sys = SysState::new();
+    sys.unix_secs = 1700000000;
+    sys.clock = SysClock::new(sys.unix_secs, 0);
+    let th = Theme::new();
+    let io = Io { mouse: Pt::new(-10.0, -10.0), down: false, pressed: false, released: false, right_pressed: false, click_count: 0, wheel: Pt::new(0.0, 0.0), keys: vec![], dt: 0.016, time: 0.1, hot: false, focused: false };
+
+    let render_app = |app: &mut dyn App, fonts: &mut Fonts, scratch: &mut GlassScratch, anims: &mut Anims, sys: &mut SysState, path: &str| {
+        let (dw, dh) = app.default_size();
+        let (w, h) = (dw as i32, dh as i32);
+        let mut cv = Canvas::new(w, h);
+        cv.clear(th.window_bg());
+        let mut cmds = Vec::new();
+        let mut cursor = CursorShape::Arrow;
+        let mut over = false;
+        let mut cx = Ctx {
+            cv: &mut cv,
+            fonts,
+            scratch,
+            th: &th,
+            io: &io,
+            anims,
+            sys,
+            cmds: &mut cmds,
+            bounds: Rect::new(0.0, 0.0, w as f32, h as f32),
+            cursor: &mut cursor,
+            over_widget: &mut over,
+        };
+        app.draw(&mut cx, Rect::new(0.0, 0.0, w as f32, h as f32));
+        save_png(path, &cv);
+        (w, h)
+    };
+
+    let kinds = [
+        ("terminal", AppKind::Terminal),
+        ("files", AppKind::Files),
+        ("settings", AppKind::Settings),
+        ("browser", AppKind::Browser),
+        ("notes", AppKind::Notes),
+        ("calculator", AppKind::Calculator),
+        ("photos", AppKind::Photos),
+        ("monitor", AppKind::ActivityMonitor),
+        ("about", AppKind::About),
+    ];
+
+    for (slug, kind) in kinds {
+        let mut a = make_app(kind);
+        let p = format!("{}/{}.png", out_dir, slug);
+        render_app(&mut *a, &mut fonts, &mut scratch, &mut anims, &mut sys, &p);
+    }
+
+    let mut st = Settings::new();
+    let mut pane_names = Vec::new();
+    for (idx, (name, _, _)) in PANES.iter().enumerate() {
+        pane_names.push(*name);
+        st.open_pane(idx);
+        let p = format!("{}/settings_pane_{:02}.png", out_dir, idx);
+        render_app(&mut st, &mut fonts, &mut scratch, &mut anims, &mut sys, &p);
+    }
+    let pane_joined = pane_names.join("\n");
+    let pane_sha = sha256_hex(pane_joined.as_bytes());
+    let term_builtins = "help\nclear\npwd\nls\ncd\ncat\necho\nid\nwhoami\ngroups\nps\nmem\ncaps\nnet\nwho\nlast\nuname\ndate\nuptime\nfree\nlscpu\nlspci\nlsusb\nlsblk\nuseradd\nusermod\nuserdel\npasswd\nsu\nsudo\nsha256\nblake3\nselftest\nlock\nshutdown\nfor\nif\n";
+    let term_sha = sha256_hex(term_builtins.as_bytes());
+
+    let commit = std::process::Command::new("git")
+        .args(["rev-parse", "--short", "HEAD"])
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_else(|| String::from("27f8095"));
+
+    let mut panes_json = String::from("[");
+    for (i, n) in pane_names.iter().enumerate() {
+        if i > 0 { panes_json.push(','); }
+        panes_json.push_str(&format!("\"{}\"", n.replace('"', "\\\"")));
+    }
+    panes_json.push(']');
+
+    let json = format!(
+"{{\n\
+  \"baseline_commit\": \"{commit}\",\n\
+  \"pre_r13_reference\": \"27f8095\",\n\
+  \"apps\": {{\n\
+    \"Settings\": {{\n\
+      \"panes\": {},\n\
+      \"pane_names\": {panes_json},\n\
+      \"pane_names_sha256\": \"{pane_sha}\",\n\
+      \"png\": \"ui_baseline/settings_pane_00.png\",\n\
+      \"window_png\": \"ui_baseline/settings.png\",\n\
+      \"live_exclude_rects\": [[246, 0, 634, 640]]\n\
+    }},\n\
+    \"Files\": {{\n\
+      \"sidebar_items\": [\"Applications\", \"Desktop\", \"Documents\", \"Downloads\", \"Pictures\", \"Music\", \"Videos\", \"Kash HD\", \"CLI Applications\", \"Drivers\", \"All Files\"],\n\
+      \"png\": \"ui_baseline/files.png\",\n\
+      \"live_exclude_rects\": [[0, 600, 920, 20]]\n\
+    }},\n\
+    \"Terminal\": {{\n\
+      \"builtins_sha256\": \"{term_sha}\",\n\
+      \"png\": \"ui_baseline/terminal.png\",\n\
+      \"live_exclude_rects\": [[12, 46, 736, 420]]\n\
+    }},\n\
+    \"Notes\": {{ \"toolbar\": [\"Title Bar\"], \"png\": \"ui_baseline/notes.png\", \"live_exclude_rects\": [] }},\n\
+    \"Browser\": {{ \"toolbar\": [\"Back\", \"Forward\", \"Reload\", \"Omnibox\", \"Bookmark\", \"New Tab\"], \"png\": \"ui_baseline/browser.png\", \"live_exclude_rects\": [] }},\n\
+    \"Photos\": {{ \"toolbar\": [\"Library\", \"Slideshow\", \"Rotate\", \"Zoom\", \"Info\"], \"png\": \"ui_baseline/photos.png\", \"live_exclude_rects\": [] }},\n\
+    \"Calculator\": {{ \"png\": \"ui_baseline/calculator.png\", \"live_exclude_rects\": [] }},\n\
+    \"ActivityMonitor\": {{ \"png\": \"ui_baseline/monitor.png\", \"live_exclude_rects\": [[0, 60, 760, 460]] }},\n\
+    \"About\": {{ \"png\": \"ui_baseline/about.png\", \"live_exclude_rects\": [[100, 40, 320, 140], [200, 260, 300, 120]] }}\n\
+  }},\n\
+  \"desktop\": {{\n\
+    \"dock_icons\": {},\n\
+    \"widgets\": [\"clock\", \"security\", \"privacy\", \"notifications\"],\n\
+    \"png\": \"ui_baseline/desktop.png\"\n\
+  }}\n\
+}}\n",
+        PANES.len(),
+        kash_ui_core::shell::dock::DEFAULT_PINNED.len()
+    );
+    let _ = std::fs::write(format!("{}/baseline.json", out_dir), json);
+    let _ = d;
+    println!("[ui_baseline] generated {} panes + 9 app baselines in {}", PANES.len(), out_dir);
+}
+
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let mode = a.get(1).map(|s| s.as_str()).unwrap_or("video");
     let (w, h) = (a.get(3).and_then(|s| s.parse().ok()).unwrap_or(1280), a.get(4).and_then(|s| s.parse().ok()).unwrap_or(800));
     match mode {
+        "baseline" => run_baseline(a.get(2).map(|s| s.as_str()).unwrap_or("ui_baseline")),
         "bench" => run_bench(w, h),
         "mem" => run_mem(w, h),
         "micro" => bench2::run(),

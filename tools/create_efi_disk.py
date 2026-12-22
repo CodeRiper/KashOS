@@ -350,14 +350,19 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
         llvm_bin = r"C:\Users\Akash.J\llvm-mingw\llvm-mingw-20260908-ucrt-x86_64\bin"
         clang_exe = os.path.join(llvm_bin, "clang.exe")
         lld_exe = os.path.join(llvm_bin, "ld.lld.exe")
-        if os.path.exists(clang_exe) and os.path.exists(lld_exe):
-            def _asm16(src_s, out_bin, addr):
-                obj = src_s.replace(".s", ".o")
+        def _asm16(src_s, out_bin, addr):
+            if os.path.exists(out_bin) and os.path.getmtime(out_bin) >= os.path.getmtime(src_s):
+                return
+            obj = src_s.replace(".s", ".o")
+            if os.path.exists(clang_exe) and os.path.exists(lld_exe):
                 subprocess.run([clang_exe, "-target", "i386-unknown-none-code16", "-c", src_s, "-o", obj], check=True)
                 subprocess.run([lld_exe, "-m", "elf_i386", "--oformat=binary", "--image-base=0", f"-Ttext={addr}", obj, "-o", out_bin], check=True)
+            else:
+                raise FileNotFoundError(f"Missing assembler/linker for {src_s} -> {out_bin}")
 
-            mbr_bin = "boot/bios/mbr.bin"
-            stage2_bin = "boot/bios/stage2.bin"
+        mbr_bin = "boot/bios/mbr.bin"
+        stage2_bin = "boot/bios/stage2.bin"
+        if (os.path.exists(mbr_bin) and os.path.exists(stage2_bin)) or (os.path.exists(clang_exe) and os.path.exists(lld_exe)):
             _asm16("boot/bios/mbr.s", mbr_bin, "0x7c00")
             _asm16("boot/bios/stage2.s", stage2_bin, "0x8000")
             mbr_code = open(mbr_bin, "rb").read()

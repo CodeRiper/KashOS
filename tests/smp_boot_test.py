@@ -7,6 +7,7 @@ Outputs report to evidence/d/smp_report.txt.
 """
 
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -91,7 +92,7 @@ def main():
     create_fat32_esp_image(
         BOOTX64,
         SMP_DISK,
-        total_size_mb=128,
+        total_size_mb=160,
         kernel_path=SMP_KERNEL,
         rootsrv_path=ROOTSRV,
     )

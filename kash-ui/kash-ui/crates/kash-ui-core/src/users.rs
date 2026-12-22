@@ -22,9 +22,9 @@ pub const AVATARS: [(u32, u32); 8] = [(0x62CBFF, 0x5A2BD2), (0xFFB340, 0xFF453A)
 #[derive(Clone, Debug)]
 pub struct User {
     pub id: u32,
-    /// short account name (`akash`) — becomes the home folder name
+    /// short account name (`alice`) — becomes the home folder name
     pub login: String,
-    /// display name (`Akash J`)
+    /// display name (`Alice`)
     pub name: String,
     pub admin: bool,
     pub pass: String,
@@ -121,8 +121,8 @@ impl Users {
     pub fn new() -> Users {
         let me = User {
             id: 1,
-            login: String::from("akash"),
-            name: String::from("Akash J"),
+            login: String::from("user"),
+            name: String::from("Primary User"),
             admin: true,
             pass: String::new(),
             hint: String::new(),
@@ -434,7 +434,7 @@ mod tests {
     #[test]
     fn rejects_bad_account_names() {
         let u = Users::new();
-        for bad in ["a", "Akash", "1abc", "has space", "root", "akash", "x".repeat(30).as_str(), "naïve"] { assert!(u.check_login(bad).is_err(), "{}", bad); }
+        for bad in ["a", "User", "1abc", "has space", "root", "user", "x".repeat(30).as_str(), "naïve"] { assert!(u.check_login(bad).is_err(), "{}", bad); }
         for good in ["bob", "bob_2", "a-b", "zz"] { assert!(u.check_login(good).is_ok(), "{}", good); }
     }
     #[test]

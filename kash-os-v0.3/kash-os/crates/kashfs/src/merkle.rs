@@ -106,6 +106,34 @@ pub fn verify_dev<D: BlockDev + ?Sized>(
     }
 }
 
+/// Human-readable 4-word storage epoch fingerprint (Part C item 5).
+/// Derived from `(generation, merkle_root)` via BLAKE3 so restoring an older disk
+/// snapshot visibly changes the 4 words on the lock screen and Settings > Storage.
+pub fn epoch_words(generation: u64, merkle_root: &[u8; 32]) -> [&'static str; 4] {
+    const WORDS: [&str; 64] = [
+        "amber", "anchor", "arch", "ash", "atlas", "bark", "basin", "beacon",
+        "birch", "blade", "bloom", "bolt", "briar", "brook", "cairn", "cedar",
+        "chalk", "cinder", "cliff", "cloud", "cobalt", "coral", "crane", "crest",
+        "drift", "dune", "ember", "fern", "flint", "forge", "frost", "gale",
+        "glass", "grove", "harbor", "haven", "heath", "iron", "ivory", "jade",
+        "kelp", "lantern", "larch", "ledge", "linen", "lotus", "maple", "marsh",
+        "moss", "nexus", "oat", "onyx", "orchid", "pebble", "pine", "plume",
+        "quartz", "quill", "reed", "ridge", "river", "sage", "slate", "spruce",
+    ];
+    let mut h = blake3::Hasher::new();
+    h.update(b"kashfs/v1/storage-epoch-words");
+    h.update(&generation.to_le_bytes());
+    h.update(merkle_root);
+    let digest = h.finalize();
+    let b = digest.as_bytes();
+    [
+        WORDS[(b[0] as usize) & 63],
+        WORDS[(b[1] as usize) & 63],
+        WORDS[(b[2] as usize) & 63],
+        WORDS[(b[3] as usize) & 63],
+    ]
+}
+
 /// Inclusion proof node.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ProofStep {

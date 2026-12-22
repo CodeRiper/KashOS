@@ -22,6 +22,15 @@ os.makedirs(EV_DIR, exist_ok=True)
 
 
 def main():
+    # 0. Ensure kapp-tool host signer/verifier binary is built cleanly
+    res_kt = subprocess.run(
+        ["cargo", "build", "--release", "--offline"],
+        cwd=os.path.join(ROOT, "tools", "kapp_tool"),
+        capture_output=True,
+        text=True,
+    )
+    assert res_kt.returncode == 0, f"kapp-tool build failed:\n{res_kt.stdout}\n{res_kt.stderr}"
+
     # 1. Host unit tests for kash-kapp & kash-app-abi
     res_u = subprocess.run(
         ["cargo", "test", "--manifest-path", os.path.join(ROOT, "kash-os-v0.3", "kash-os", "Cargo.toml"), "-p", "kash-kapp", "-p", "kash-app-abi", "--offline", "--quiet"],

@@ -1375,7 +1375,15 @@ pub unsafe fn spawn_elf_domain(
         ELF_VAULT_CNODE = vc;
         ELF_VAULT_NEXT = 0;
     }
-    let vault_cnode = ELF_VAULT_CNODE;
+    let (active_vault, active_vault_bits) = if use_dedicated_ut {
+        let vc = *dest_slot;
+        *dest_slot += 1;
+        sel4_untyped_retype(untyped_cap, OBJ_CNODE, 9, CAP_INIT_THREAD_CNODE, vc, 1, ipc)?;
+        (vc, 9usize)
+    } else {
+        (ELF_VAULT_CNODE, 12usize)
+    };
+    let mut app_vault_next = 0usize;
     let scratch_retype_slot = *dest_slot;
     *dest_slot += 1;
 
@@ -1477,11 +1485,22 @@ pub unsafe fn spawn_elf_domain(
                             64,
                             ipc,
                         )?;
+                    } else if app_vault_next < 512 {
+                        sel4_cnode_move(
+                            active_vault,
+                            app_vault_next,
+                            active_vault_bits,
+                            CAP_INIT_THREAD_CNODE,
+                            frame_slot,
+                            64,
+                            ipc,
+                        )?;
+                        app_vault_next += 1;
                     }
                 }
             } else {
                 let shared_later = page_shared_later(i, page)?;
-                let target_slot = if shared_later || use_dedicated_ut {
+                let target_slot = if shared_later {
                     let f = *dest_slot;
                     *dest_slot += 1;
                     f
@@ -1588,6 +1607,20 @@ pub unsafe fn spawn_elf_domain(
                             if is_ro_candidate {
                                 ro_cache_insert(ro_hash.0, ro_hash.1, ELF_VAULT_CNODE, v_idx);
                             }
+                        } else {
+                            if app_vault_next >= 512 {
+                                return Err(129);
+                            }
+                            sel4_cnode_move(
+                                active_vault,
+                                app_vault_next,
+                                active_vault_bits,
+                                CAP_INIT_THREAD_CNODE,
+                                target_slot,
+                                64,
+                                ipc,
+                            )?;
+                            app_vault_next += 1;
                         }
                     }
                 }
@@ -1596,7 +1629,7 @@ pub unsafe fn spawn_elf_domain(
         }
     }
     let num_elf_pages = mapped_vpages.len();
-    let _ = vault_cnode;
+    let _ = (active_vault, active_vault_bits);
     if is_dbg {
         println!("[debug:ui-pd] elf segments mapped: {} pages, free={} KiB", num_elf_pages, crate::meminfo::get_free_bytes() / 1024);
     }

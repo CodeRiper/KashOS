@@ -110,7 +110,7 @@ pub fn demo_tree() -> Node {
             f("ctf-finals.mkv", FileKind::Video, 612_000_000, "Sep 14"),
         ]),
         // ── behind the All Files gate ──
-        d("Users", "Today", alloc::vec![ d("akash", "Today", alloc::vec![]), d("Shared", "Oct 1", alloc::vec![]) ]),
+        d("Users", "Today", alloc::vec![ d("Shared", "Oct 1", alloc::vec![]) ]),
         d("System", "Today", alloc::vec![
             f("phantom-kernel", FileKind::App, 2_400_000, "Today"), f("kcore.cap", FileKind::Doc, 80_000, "Today"), f("kvault.img", FileKind::Archive, 536_870_912, "Today"),
         ]),
@@ -125,6 +125,19 @@ pub struct Vfs { pub root: Node, pub rev: u32 }
 impl Vfs {
     pub fn demo() -> Vfs { Vfs { root: demo_tree(), rev: 1 } }
     pub fn set_root(&mut self, root: Node) { self.root = root; self.rev = self.rev.wrapping_add(1); }
+    /// Populate `/Users/<login>` directories dynamically from `Users` (`UserAccountStore`).
+    pub fn sync_users(&mut self, users: &crate::users::Users) {
+        let shared = d("Shared", "Oct 1", alloc::vec![]);
+        let mut children = alloc::vec![];
+        for u in users.list.iter() {
+            children.push(d(&u.login, "Today", alloc::vec![]));
+        }
+        children.push(shared);
+        if let Some(users_node) = self.root.children.iter_mut().find(|c| c.name == "Users") {
+            users_node.children = children;
+            self.rev = self.rev.wrapping_add(1);
+        }
+    }
     /// Walk `path` from the root; stops at the deepest folder that exists.
     pub fn node<'a>(&'a self, path: &[String]) -> &'a Node {
         let mut n = &self.root;

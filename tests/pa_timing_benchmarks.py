@@ -25,6 +25,7 @@ import statistics
 from datetime import datetime, timezone
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT_DIR, "tools"))
 from kash_env import get_qemu_bin, get_ovmf_code
 
 QEMU_PATH = get_qemu_bin()

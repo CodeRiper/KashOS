@@ -153,16 +153,35 @@ def ensure_vdi_updated():
     if not os.path.exists(img_abs):
         img_abs = os.path.abspath(IMG_PATH)
 
-    # Detach from KashOS-v0.3 if attached
-    run_vbox_cmd(["storageattach", "KashOS-v0.3", "--storagectl=SATA", "--port=0", "--device=0", "--type=hdd", "--medium=none"], check=False)
+    # Power off VM if still running from a previous interrupted test so VDI is unlocked
+    run_vbox_cmd(["controlvm", "KashOS-v0.3", "poweroff"], check=False)
+    for _ in range(30):
+        st = run_vbox_cmd(["showvminfo", "KashOS-v0.3", "--machinereadable"], check=False)
+        if 'VMState="poweroff"' in st.stdout or st.returncode != 0:
+            break
+        time.sleep(0.5)
+    time.sleep(0.5)
+
+    # Detach from all controllers on KashOS-v0.3 before closing medium
+    for ctl in ("SATA", "IDE", "NVMe"):
+        run_vbox_cmd(["storageattach", "KashOS-v0.3", f"--storagectl={ctl}", "--port=0", "--device=0", "--type=hdd", "--medium=none"], check=False)
     run_vbox_cmd(["closemedium", "disk", vdi_abs], check=False)
-    if os.path.exists(vdi_abs):
+    for _ in range(10):
+        if not os.path.exists(vdi_abs):
+            break
         try:
             os.remove(vdi_abs)
-        except Exception:
-            pass
+            break
+        except OSError:
+            run_vbox_cmd(["closemedium", "disk", vdi_abs], check=False)
+            time.sleep(0.5)
+    if os.path.exists(vdi_abs):
+        run_vbox_cmd(["closemedium", "disk", vdi_abs, "--delete"], check=False)
+        if os.path.exists(vdi_abs):
+            os.remove(vdi_abs)
 
     run_vbox_cmd(["convertfromraw", img_abs, vdi_abs, "--format", "VDI"])
+    run_vbox_cmd(["storagectl", "KashOS-v0.3", "--name=SATA", "--add=sata", "--controller=IntelAhci", "--portcount=4"], check=False)
     run_vbox_cmd(["storageattach", "KashOS-v0.3", "--storagectl=SATA", "--port=0", "--device=0", "--type=hdd", f"--medium={vdi_abs}"], check=False)
     return vdi_abs
 

@@ -2,113 +2,113 @@
   "H-1": {
     "gate": "H-1",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:29:44.655130+00:00",
+    "timestamp": "2026-12-22T05:11:28.957960+00:00",
     "normal_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h1_",
       "returncode": 0,
-      "stdout_tail": "\nrunning 2 tests\ntest fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks ... ok\ntest store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 71 filtered out; finished in 0.98s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.41s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 2 tests\ntest fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks ... ok\ntest store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 81 filtered out; finished in 0.87s\n\n\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\crates\\kashfs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.61s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "positive_control_no_parity_repair": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features no-parity-repair h1_",
       "returncode": 101,
-      "stdout_tail": "silently_repair_flipped_ciphertext_blocks ... FAILED\n\nfailures:\n\n---- store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity stdout ----\n\nthread 'store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity' (24676) panicked at crates\\kashfs\\src\\store.rs:1830:9:\nassertion failed: res1.is_ok()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks stdout ----\n\nthread 'fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks' (9540) panicked at crates\\kashfs\\src\\fs.rs:1728:31:\ncalled `Result::unwrap()` on an `Err` value: Tamper\n\n\nfailures:\n    fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks\n    store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity\n\ntest result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 71 filtered out; finished in 0.64s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-4a3484e96d9663a1.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+      "stdout_tail": "_and_2_corrupted_blocks_and_fails_beyond_capacity stdout ----\n\nthread 'store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity' (24412) panicked at crates\\kashfs\\src\\store.rs:1830:9:\nassertion failed: res1.is_ok()\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n---- fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks stdout ----\n\nthread 'fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks' (1208) panicked at crates\\kashfs\\src\\fs.rs:1767:31:\ncalled `Result::unwrap()` on an `Err` value: Tamper\n\n\nfailures:\n    fs::tests::h1_mount_and_read_silently_repair_flipped_ciphertext_blocks\n    store::tests::h1_parity_repairs_1_and_2_corrupted_blocks_and_fails_beyond_capacity\n\ntest result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 81 filtered out; finished in 0.55s\n\n\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\crates\\kashfs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.21s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-4a3484e96d9663a1.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
     }
   },
   "H-2": {
     "gate": "H-2",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:29:49.588373+00:00",
+    "timestamp": "2026-12-22T05:11:37.069226+00:00",
     "fs_scrubber": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h2_background_ram_scrubber",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.54s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.54s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.33s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "unit_scrubber": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib scrub::tests",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest scrub::tests::repairs_flipped_ciphertext_without_keys ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.01s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest scrub::tests::repairs_flipped_ciphertext_without_keys ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.01s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.28s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "positive_control_no_scrubber": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features no-scrubber h2_background_ram_scrubber",
       "returncode": 101,
-      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs ... FAILED\n\nfailures:\n\n---- fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs stdout ----\n\nthread 'fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs' (14852) panicked at crates\\kashfs\\src\\fs.rs:1755:21:\ncalled `Result::unwrap()` on an `Err` value: Tamper\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.47s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.15s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-9b01dad25d322244.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs ... FAILED\n\nfailures:\n\n---- fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs stdout ----\n\nthread 'fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs' (8584) panicked at crates\\kashfs\\src\\fs.rs:1794:21:\ncalled `Result::unwrap()` on an `Err` value: Tamper\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h2_background_ram_scrubber_repairs_without_keys_or_disk_logs\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.60s\n\n\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\crates\\kashfs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.67s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-9b01dad25d322244.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
     }
   },
   "H-3": {
     "gate": "H-3",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:29:52.066153+00:00",
+    "timestamp": "2026-12-22T05:11:43.516148+00:00",
     "merkle_fs_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h3_merkle_catches",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h3_merkle_catches_modify_reorder_truncate_and_block_injection ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.05s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h3_merkle_catches_modify_reorder_truncate_and_block_injection ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.06s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.25s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "positive_control_no_merkle_verify": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features no-merkle-verify h3_merkle_catches",
       "returncode": 101,
-      "stdout_tail": "y_reorder_truncate_and_block_injection ... FAILED\n\nfailures:\n\n---- fs::tests::h3_merkle_catches_modify_reorder_truncate_and_block_injection stdout ----\n\nthread 'fs::tests::h3_merkle_catches_modify_reorder_truncate_and_block_injection' (15412) panicked at crates\\kashfs\\src\\fs.rs:1788:9:\nassertion `left == right` failed\n  left: None\n right: Some(Tamper)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h3_merkle_catches_modify_reorder_truncate_and_block_injection\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.04s\n\n\nwarning: unused import: `subtle::ConstantTimeEq`\n --> crates\\kashfs\\src\\merkle.rs:8:5\n  |\n8 | use subtle::ConstantTimeEq;\n  |     ^^^^^^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default\n\nwarning: `kashfs` (lib test) generated 1 warning (run `cargo fix --lib -p kashfs --tests` to apply 1 suggestion)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-0ddc54c34bb0b81d.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+      "stdout_tail": "reorder_truncate_and_block_injection stdout ----\n\nthread 'fs::tests::h3_merkle_catches_modify_reorder_truncate_and_block_injection' (14488) panicked at crates\\kashfs\\src\\fs.rs:1827:9:\nassertion `left == right` failed\n  left: None\n right: Some(Tamper)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h3_merkle_catches_modify_reorder_truncate_and_block_injection\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.06s\n\n\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\crates\\kashfs)\nwarning: unused import: `subtle::ConstantTimeEq`\n --> crates\\kashfs\\src\\merkle.rs:8:5\n  |\n8 | use subtle::ConstantTimeEq;\n  |     ^^^^^^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default\n\nwarning: `kashfs` (lib test) generated 1 warning (run `cargo fix --lib -p kashfs --tests` to apply 1 suggestion)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.48s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-0ddc54c34bb0b81d.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
     }
   },
   "H-4": {
     "gate": "H-4",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:29:55.967505+00:00",
+    "timestamp": "2026-12-22T05:11:51.208083+00:00",
     "rollback_epoch_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h4_min_rollback_epoch",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h4_min_rollback_epoch_rejects_old_snapshot ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.68s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h4_min_rollback_epoch_rejects_old_snapshot ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.81s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.27s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "positive_control_no_rollback_check": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features no-rollback-check h4_min_rollback_epoch",
       "returncode": 101,
-      "stdout_tail": "lback_epoch_rejects_old_snapshot ... FAILED\n\nfailures:\n\n---- fs::tests::h4_min_rollback_epoch_rejects_old_snapshot stdout ----\n\nthread 'fs::tests::h4_min_rollback_epoch_rejects_old_snapshot' (20140) panicked at crates\\kashfs\\src\\fs.rs:1826:9:\nassertion `left == right` failed\n  left: None\n right: Some(Rollback)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h4_min_rollback_epoch_rejects_old_snapshot\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.54s\n\n\nwarning: unused variable: `anchor`\n   --> crates\\kashfs\\src\\fs.rs:647:9\n    |\n647 |         anchor: Option<&Anchor>,\n    |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_anchor`\n    |\n    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: `kashfs` (lib test) generated 1 warning (run `cargo fix --lib -p kashfs --tests` to apply 1 suggestion)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-78f529e4bd8fbfc2.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+      "stdout_tail": "ld_snapshot stdout ----\n\nthread 'fs::tests::h4_min_rollback_epoch_rejects_old_snapshot' (28776) panicked at crates\\kashfs\\src\\fs.rs:1865:9:\nassertion `left == right` failed\n  left: None\n right: Some(Rollback)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    fs::tests::h4_min_rollback_epoch_rejects_old_snapshot\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.69s\n\n\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\crates\\kashfs)\nwarning: unused variable: `anchor`\n   --> crates\\kashfs\\src\\fs.rs:658:9\n    |\n658 |         anchor: Option<&Anchor>,\n    |         ^^^^^^ help: if this is intentional, prefix it with an underscore: `_anchor`\n    |\n    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: `kashfs` (lib test) generated 1 warning (run `cargo fix --lib -p kashfs --tests` to apply 1 suggestion)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.40s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-78f529e4bd8fbfc2.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
     }
   },
   "H-5": {
     "gate": "H-5",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:30:00.613272+00:00",
+    "timestamp": "2026-12-22T05:11:54.983323+00:00",
     "chi_square_uniformity_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h5_randomized_allocation",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h5_randomized_allocation_has_no_sequential_runs_and_passes_chi_square ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 3.65s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h5_randomized_allocation_has_no_sequential_runs_and_passes_chi_square ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 3.24s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.31s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     }
   },
   "H-6": {
     "gate": "H-6",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:30:02.103116+00:00",
+    "timestamp": "2026-12-22T05:11:56.078432+00:00",
     "hidden_volume_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h6_hidden_volume",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h6_hidden_volume_lives_in_upper_slice_with_zero_outer_metadata ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.52s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest fs::tests::h6_hidden_volume_lives_in_upper_slice_with_zero_outer_metadata ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.67s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.29s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "threat_model_updated": true
   },
   "H-7": {
     "gate": "H-7",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:30:05.091369+00:00",
+    "timestamp": "2026-12-22T05:12:27.939984+00:00",
     "header_duress_modes": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib duress_mode_decoy_vs_wipe",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest header::tests::duress_mode_decoy_vs_wipe ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.07s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest header::tests::duress_mode_decoy_vs_wipe ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.07s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.23s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "ui_duress_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-ui\\kash-ui\\Cargo.toml -p kash-ui-core --offline --lib passwd",
       "returncode": 0,
-      "stdout_tail": "s elided elsewhere is confusing\n   --> crates\\kash-ui-core\\src\\web\\tab.rs:332:16\n    |\n332 | ...   fn env(&mut self) -> (Env, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false...\n    |              ^^^^^^^^^      ^^^  ^^^^^^^^ the same lifetime is elided here\n    |              |              |\n    |              |              the same lifetime is hidden here\n    |              the lifetime is elided here\n    |\n    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing\n    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default\nhelp: use `'_` for type paths\n    |\n332 |         fn env(&mut self) -> (Env<'_>, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false; 4], sensor_busy: None }, &mut self.tab) }\n    |                                  ++++\n\nwarning: `kash-ui-core` (lib test) generated 23 warnings (run `cargo fix --lib -p kash-ui-core --tests` to apply 7 suggestions)\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.22s\n     Running unittests src\\lib.rs (kash-ui\\kash-ui\\target\\debug\\deps\\kash_ui_core-2138b2cf12dbeb00.exe)\n"
+      "stdout_tail": " elided elsewhere is confusing\n   --> crates\\kash-ui-core\\src\\web\\tab.rs:332:16\n    |\n332 | ...   fn env(&mut self) -> (Env, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false...\n    |              ^^^^^^^^^      ^^^  ^^^^^^^^ the same lifetime is elided here\n    |              |              |\n    |              |              the same lifetime is hidden here\n    |              the lifetime is elided here\n    |\n    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing\n    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default\nhelp: use `'_` for type paths\n    |\n332 |         fn env(&mut self) -> (Env<'_>, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false; 4], sensor_busy: None }, &mut self.tab) }\n    |                                  ++++\n\nwarning: `kash-ui-core` (lib test) generated 25 warnings (run `cargo fix --lib -p kash-ui-core --tests` to apply 7 suggestions)\n    Finished `test` profile [optimized + debuginfo] target(s) in 31.02s\n     Running unittests src\\lib.rs (kash-ui\\kash-ui\\target\\debug\\deps\\kash_ui_core-c1b0418e1cec123a.exe)\n"
     },
     "duress_timing_exists": true
   },
   "H-8": {
     "gate": "H-8",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:30:19.528604+00:00",
+    "timestamp": "2026-12-22T05:12:53.090513+00:00",
     "panic_state_aead": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib aead_panic_state_fails_closed",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest panic_state::tests::aead_panic_state_fails_closed_on_tamper ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest panic_state::tests::aead_panic_state_fails_closed_on_tamper ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.37s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "linter_clean": true,
     "positive_control_xor_caught": true
@@ -116,16 +116,16 @@
   "H-9": {
     "gate": "H-9",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:31:50.273412+00:00",
+    "timestamp": "2026-12-22T05:14:09.552106+00:00",
     "host_floor_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib kdf_params_round_trip",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest header::tests::kdf_params_round_trip_and_downgrade_rejected ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.01s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest header::tests::kdf_params_round_trip_and_downgrade_rejected ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.01s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "allow_weak_kdf_branch_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib --features allow-weak-kdf kdf_params_round_trip",
       "returncode": 101,
-      "stdout_tail": "\nrunning 1 test\ntest header::tests::kdf_params_round_trip_and_downgrade_rejected ... FAILED\n\nfailures:\n\n---- header::tests::kdf_params_round_trip_and_downgrade_rejected stdout ----\n\nthread 'header::tests::kdf_params_round_trip_and_downgrade_rejected' (9012) panicked at crates\\kashfs\\src\\header.rs:360:9:\nassertion failed: matches!(res, Err(Error::Auth))\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    header::tests::kdf_params_round_trip_and_downgrade_rejected\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.02s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.10s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-574d94281e00109e.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
+      "stdout_tail": "\nrunning 1 test\ntest header::tests::kdf_params_round_trip_and_downgrade_rejected ... FAILED\n\nfailures:\n\n---- header::tests::kdf_params_round_trip_and_downgrade_rejected stdout ----\n\nthread 'header::tests::kdf_params_round_trip_and_downgrade_rejected' (18288) panicked at crates\\kashfs\\src\\header.rs:360:9:\nassertion failed: matches!(res, Err(Error::Auth))\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    header::tests::kdf_params_round_trip_and_downgrade_rejected\n\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.03s\n\n\n   Compiling kashfs v0.2.0 (C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\crates\\kashfs)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 5.54s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-574d94281e00109e.exe)\nerror: test failed, to rerun pass `-p kashfs --lib`\n"
     },
     "vm_tiers": [
       {
@@ -133,7 +133,7 @@
         "found_log": true,
         "mem_kib": 16384,
         "iters": 4,
-        "one_pass_ms": 643,
+        "one_pass_ms": 0,
         "floor_kib": 16384,
         "floor_iters": 3
       },
@@ -142,7 +142,7 @@
         "found_log": true,
         "mem_kib": 16384,
         "iters": 4,
-        "one_pass_ms": 962,
+        "one_pass_ms": 923,
         "floor_kib": 16384,
         "floor_iters": 3
       },
@@ -151,7 +151,7 @@
         "found_log": true,
         "mem_kib": 16384,
         "iters": 4,
-        "one_pass_ms": 823,
+        "one_pass_ms": 785,
         "floor_kib": 16384,
         "floor_iters": 3
       },
@@ -160,7 +160,7 @@
         "found_log": true,
         "mem_kib": 32768,
         "iters": 4,
-        "one_pass_ms": 917,
+        "one_pass_ms": 853,
         "floor_kib": 16384,
         "floor_iters": 3
       }
@@ -169,11 +169,11 @@
   "H-10": {
     "gate": "H-10",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:41:03.411087+00:00",
+    "timestamp": "2026-12-22T05:22:58.345966+00:00",
     "host_secret_buf": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib secret_buf_zeroizes_cleanly",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest panic_state::tests::secret_buf_zeroizes_cleanly ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.18s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest panic_state::tests::secret_buf_zeroizes_cleanly ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.00s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.33s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "vm_pmemsave": {
       "ram_before_bytes": 520093696,
@@ -185,11 +185,11 @@
   "H-11": {
     "gate": "H-11",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:41:03.415346+00:00",
+    "timestamp": "2026-12-22T05:22:58.364887+00:00",
     "host_trim_sanitize": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-os-v0.3\\kash-os\\Cargo.toml -p kashfs --offline --lib h11_crypto_erase_wipes_keys_and_invokes_trim_sanitize",
       "returncode": 0,
-      "stdout_tail": "\nrunning 1 test\ntest store::tests::h11_crypto_erase_wipes_keys_and_invokes_trim_sanitize ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 72 filtered out; finished in 0.06s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.12s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
+      "stdout_tail": "\nrunning 1 test\ntest store::tests::h11_crypto_erase_wipes_keys_and_invokes_trim_sanitize ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 82 filtered out; finished in 0.06s\n\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.19s\n     Running unittests src\\lib.rs (kash-os-v0.3\\kash-os\\target\\debug\\deps\\kashfs-2a47f31da078a5ff.exe)\n"
     },
     "vm_carve": {
       "disk_plaintext_hits_after_erase": 0,
@@ -200,11 +200,11 @@
   "H-14": {
     "gate": "H-14",
     "status": "REAL-PROVEN",
-    "timestamp": "2026-12-04T06:41:05.331871+00:00",
+    "timestamp": "2026-12-22T05:22:59.144787+00:00",
     "ui_vault_test": {
       "cmd": "cargo test --manifest-path C:\\Users\\Akash.J\\Documents\\Os Kash Try\\kash-ui\\kash-ui\\Cargo.toml -p kash-ui-core --offline --lib h14_private_vault",
       "returncode": 0,
-      "stdout_tail": "s elided elsewhere is confusing\n   --> crates\\kash-ui-core\\src\\web\\tab.rs:332:16\n    |\n332 | ...   fn env(&mut self) -> (Env, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false...\n    |              ^^^^^^^^^      ^^^  ^^^^^^^^ the same lifetime is elided here\n    |              |              |\n    |              |              the same lifetime is hidden here\n    |              the lifetime is elided here\n    |\n    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing\n    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default\nhelp: use `'_` for type paths\n    |\n332 |         fn env(&mut self) -> (Env<'_>, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false; 4], sensor_busy: None }, &mut self.tab) }\n    |                                  ++++\n\nwarning: `kash-ui-core` (lib test) generated 23 warnings (run `cargo fix --lib -p kash-ui-core --tests` to apply 7 suggestions)\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.24s\n     Running unittests src\\lib.rs (kash-ui\\kash-ui\\target\\debug\\deps\\kash_ui_core-2138b2cf12dbeb00.exe)\n"
+      "stdout_tail": "s elided elsewhere is confusing\n   --> crates\\kash-ui-core\\src\\web\\tab.rs:332:16\n    |\n332 | ...   fn env(&mut self) -> (Env, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false...\n    |              ^^^^^^^^^      ^^^  ^^^^^^^^ the same lifetime is elided here\n    |              |              |\n    |              |              the same lifetime is hidden here\n    |              the lifetime is elided here\n    |\n    = help: the same lifetime is referred to in inconsistent ways, making the signature confusing\n    = note: `#[warn(mismatched_lifetime_syntaxes)]` on by default\nhelp: use `'_` for type paths\n    |\n332 |         fn env(&mut self) -> (Env<'_>, &mut Tab) { (Env { web: &mut self.web, net: &self.net, now: 1_791_786_000, tier: 1, killed: [false; 4], sensor_busy: None }, &mut self.tab) }\n    |                                  ++++\n\nwarning: `kash-ui-core` (lib test) generated 25 warnings (run `cargo fix --lib -p kash-ui-core --tests` to apply 7 suggestions)\n    Finished `test` profile [optimized + debuginfo] target(s) in 0.48s\n     Running unittests src\\lib.rs (kash-ui\\kash-ui\\target\\debug\\deps\\kash_ui_core-c1b0418e1cec123a.exe)\n"
     }
   }
 }

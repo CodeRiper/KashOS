@@ -1,0 +1,523 @@
+//! Isolated Per-App Host Runtime (`app_host`) for legacy `kash_ui_core::app::App` windows.
+//!
+//! Runs the exact original `kash-ui-core` apps (Settings 33 panes, Files, Terminal, Browser,
+//! Notes, Photos, Activity Monitor, Calculator, About) inside their own seL4 protection domain,
+//! using the shared read-only `KFNT` font slab (`0x3C00_0000`), `IpcBackend` (`EP_REFMON`),
+//! and one private 2 MiB `APP_SURFACE_VADDR` frame shared strictly with `ui-pd`.
+
+#![no_std]
+
+extern crate alloc;
+
+pub mod ipc_backend;
+
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec::Vec;
+use core::panic::PanicInfo;
+use core::sync::atomic::{compiler_fence, Ordering};
+use kash_app_abi::{
+    decode_input_slot, decode_ui_sync, encode_app_cmd, write_surface_header_fmt, AppCmdOut,
+    InputSlot, UiSyncState, APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET,
+    APP_CMD_OPEN_APP, APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC,
+    APP_CMD_SHUTDOWN, APP_CMD_TOAST, APP_SURFACE_VADDR, APP_SURF_PIX_OFFSET, INPUT_KIND_DOWN,
+    INPUT_KIND_KEY, INPUT_KIND_MOVE, INPUT_KIND_PASTE, INPUT_KIND_UP, INPUT_KIND_WHEEL,
+    INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_SURF_H, MAX_SURF_PIX_BYTES, MAX_SURF_W, PIX_FMT_ARGB32,
+    PIX_FMT_RGB24, SURF_HDR_OVER_WIDGET_OFF, UI_SYNC_BYTES, UI_SYNC_OFFSET,
+};
+use kash_ui_core::anim::Anims;
+use kash_ui_core::app::App;
+use kash_ui_core::geom::{Pt, Rect};
+use kash_ui_core::gfx::Canvas;
+use kash_ui_core::glass::GlassScratch;
+use kash_ui_core::text::Fonts;
+use kash_ui_core::theme::{Theme, ACCENTS};
+use kash_ui_core::ui::{Appearance, Cmd, Ctx, CursorShape, Io, Key, KeyEv, SysClock, SysState};
+use pd_rt::heap::FreeListAllocator;
+use pd_rt::proto::*;
+use pd_rt::syscall::{message_info_new, sel4_send, sel4_yield};
+
+pub const EP_REFMON: usize = SLOT_APP_REFMON; // 1
+pub const EP_GW: usize = SLOT_CELL_GW; // 3
+pub const EP_UI: usize = SLOT_CELL_UI; // 5
+const CHILD_HEAP_VADDR: usize = 0x4000_0000;
+
+#[global_allocator]
+static HEAP: FreeListAllocator = FreeListAllocator::new();
+
+static mut FALLBACK_HEAP: [u8; 256 * 1024] = [0u8; 256 * 1024];
+
+#[panic_handler]
+fn panic(info: &PanicInfo<'_>) -> ! {
+    pd_rt::panic_halt("app-host", info)
+}
+
+/// Initialize the app cell heap (`4 MiB` private 2M pages mapped at `0x4000_0000`, or `256 KiB` fallback).
+pub fn init_heap(flags_word: usize) {
+    let heap_mib = (flags_word >> 8) & 0xFF;
+    // SAFETY: Rootserver mapped `heap_mib` MiB RW NX exclusively for this cell at `CHILD_HEAP_VADDR`.
+    unsafe {
+        if heap_mib > 0 {
+            HEAP.init(CHILD_HEAP_VADDR, heap_mib * 1024 * 1024);
+        } else {
+            HEAP.init(core::ptr::addr_of_mut!(FALLBACK_HEAP) as usize, 256 * 1024);
+        }
+    }
+}
+
+#[inline]
+fn surf_hdr_mut() -> &'static mut [u8] {
+    // SAFETY: `APP_SURFACE_VADDR` maps a 2 MiB RW page shared strictly between this cell and `ui-pd`.
+    unsafe { core::slice::from_raw_parts_mut(APP_SURFACE_VADDR as *mut u8, APP_SURF_PIX_OFFSET) }
+}
+
+fn poll_input() -> Option<InputSlot> {
+    let hdr = surf_hdr_mut();
+    let head = u32::from_le_bytes([hdr[36], hdr[37], hdr[38], hdr[39]]);
+    let tail = u32::from_le_bytes([hdr[40], hdr[41], hdr[42], hdr[43]]);
+    if head == tail {
+        return None;
+    }
+    let idx = (tail as usize) % INPUT_RING_CAP;
+    let off = INPUT_RING_OFFSET + idx * 16;
+    let slot = decode_input_slot(&hdr[off..off + 16]).ok()?;
+    hdr[40..44].copy_from_slice(&tail.wrapping_add(1).to_le_bytes());
+    compiler_fence(Ordering::SeqCst);
+    Some(slot)
+}
+
+fn read_ui_sync() -> Option<UiSyncState> {
+    let hdr = surf_hdr_mut();
+    decode_ui_sync(&hdr[UI_SYNC_OFFSET..UI_SYNC_OFFSET + UI_SYNC_BYTES]).ok()
+}
+
+fn write_app_cmd(cmd: &AppCmdOut) {
+    let hdr = surf_hdr_mut();
+    let _ = encode_app_cmd(cmd, &mut hdr[APP_CMD_OFFSET..APP_CMD_OFFSET + APP_CMD_BYTES]);
+    compiler_fence(Ordering::SeqCst);
+}
+
+fn flush_canvas(badge: usize, cv: &Canvas, seq: &mut u32, over_widget: bool) {
+    let w = (cv.w.max(1) as usize).min(MAX_SURF_W);
+    let h = (cv.h.max(1) as usize).min(MAX_SURF_H);
+    let use_rgb24 = w.saturating_mul(h).saturating_mul(4) > MAX_SURF_PIX_BYTES;
+    let pix_fmt = if use_rgb24 { PIX_FMT_RGB24 } else { PIX_FMT_ARGB32 };
+
+    // SAFETY: `APP_SURFACE_VADDR + APP_SURF_PIX_OFFSET` holds `MAX_SURF_PIX_BYTES` writable bytes.
+    let dst = unsafe {
+        core::slice::from_raw_parts_mut(
+            (APP_SURFACE_VADDR + APP_SURF_PIX_OFFSET) as *mut u8,
+            MAX_SURF_PIX_BYTES,
+        )
+    };
+    let cw = cv.w as usize;
+    if use_rgb24 {
+        let mut o = 0usize;
+        for y in 0..h {
+            let row = y * cw;
+            for x in 0..w {
+                let p = cv.px[row + x];
+                dst[o] = p as u8;
+                dst[o + 1] = (p >> 8) as u8;
+                dst[o + 2] = (p >> 16) as u8;
+                o += 3;
+            }
+        }
+    } else {
+        // SAFETY: `dst` is 4096-aligned and holds `w*h*4 <= MAX_SURF_PIX_BYTES`.
+        let dst32 = unsafe { core::slice::from_raw_parts_mut(dst.as_mut_ptr() as *mut u32, w * h) };
+        for y in 0..h {
+            let src_row = y * cw;
+            let dst_row = y * w;
+            for x in 0..w {
+                dst32[dst_row + x] = 0xFF00_0000 | cv.px[src_row + x];
+            }
+        }
+    }
+
+    *seq = seq.wrapping_add(1).max(1);
+    let hdr = surf_hdr_mut();
+    let _ = write_surface_header_fmt(
+        hdr,
+        badge as u32,
+        w as u32,
+        h as u32,
+        *seq,
+        (0, 0, w as u16, h as u16),
+        pix_fmt,
+    );
+    hdr[SURF_HDR_OVER_WIDGET_OFF] = if over_widget { 1 } else { 0 };
+    compiler_fence(Ordering::SeqCst);
+
+    // SAFETY: `EP_UI` holds Send-only cap badged with this app's kernel identity.
+    unsafe {
+        sel4_send(EP_UI, message_info_new(UI_CMD_APP_SURFACE_DIRTY, 0, 0, 1), *seq as usize, 0, 0, 0);
+    }
+}
+
+fn apply_sync_to_sys(sys: &mut SysState, st: &UiSyncState) {
+    sys.unix_secs = st.unix_secs;
+    sys.clock = SysClock::new(st.unix_secs, st.tz_offset_min);
+    sys.clock24 = st.clock24 != 0;
+    sys.appearance = match st.appearance {
+        1 => Appearance::Dark,
+        2 => Appearance::Auto,
+        _ => Appearance::Light,
+    };
+    sys.accent = (st.accent as usize).min(ACCENTS.len() - 1);
+    sys.reduce_transparency = st.reduce_transparency != 0;
+    sys.bold_text = st.bold_text != 0;
+    sys.reduce_motion = st.reduce_motion != 0;
+    sys.mem_tier = st.mem_tier;
+    sys.dev_mode = st.dev_mode != 0;
+    sys.wifi = st.wifi != 0;
+    sys.bluetooth = st.bluetooth != 0;
+    sys.anon_gateway = st.anon_gateway != 0;
+    sys.kill_switch = st.kill_switch != 0;
+    sys.packet_filter = st.packet_filter != 0;
+    sys.duress_active = st.duress_active != 0;
+    sys.duress_decoy_mode = st.duress_decoy_mode != 0;
+    sys.wallpaper = st.wallpaper as usize;
+    sys.dock_size = f32::from_bits(st.dock_size_bits).clamp(0.0, 1.0);
+    sys.dock_magnify = f32::from_bits(st.dock_magnify_bits).clamp(0.0, 1.0);
+    sys.dock_magnify_on = st.dock_magnify_on != 0;
+    sys.dock_autohide = st.dock_autohide != 0;
+    sys.dock_icon_style = st.dock_icon_style.min(2);
+    sys.clarity = f32::from_bits(st.clarity_bits).clamp(0.0, 1.0);
+    sys.glass_blur = f32::from_bits(st.glass_blur_bits).clamp(0.0, 1.0);
+    sys.lock_idle = st.lock_idle as usize;
+    sys.lock_clock = st.lock_clock != 0;
+    sys.lock_user = st.lock_user != 0;
+    sys.lock_buttons = st.lock_buttons != 0;
+    sys.lock_gateway = st.lock_gateway != 0;
+    sys.bios_on_boot = st.bios_on_boot != 0;
+    sys.sec.cfg.mac_rand = st.mac_rand as usize;
+    sys.sec.cfg.block_inbound = st.block_inbound != 0;
+    sys.sec.cfg.secure_paste = st.secure_paste != 0;
+    let login = st.user_login_str();
+    let name = st.user_name_str();
+    if !login.is_empty() {
+        let u = &mut sys.users.list[sys.users.cur];
+        u.login = String::from(login);
+        if !name.is_empty() {
+            u.name = String::from(name);
+        }
+        u.admin = st.user_admin != 0;
+    }
+    if st.req_pane != 0xFFFF {
+        sys.settings_pane_request = Some(st.req_pane as usize);
+    }
+}
+
+fn theme_from_sys(sys: &SysState) -> Theme {
+    let mut th = Theme::new();
+    let dark = match sys.appearance {
+        Appearance::Dark => 1.0,
+        Appearance::Light => 0.0,
+        Appearance::Auto => {
+            let (_, _, _, hr, _, _) = sys.clock.local_civil();
+            if hr < 6 || hr >= 19 { 1.0 } else { 0.0 }
+        }
+    };
+    th.dark_t = dark;
+    let acc = ACCENTS[sys.accent.min(ACCENTS.len() - 1)];
+    th.accent_light = acc.1;
+    th.accent_dark = acc.2;
+    th.clarity = sys.clarity;
+    th.blur_k = sys.glass_blur;
+    th.reduce_transparency = sys.reduce_transparency;
+    th
+}
+
+fn settings_sig(sys: &SysState) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut mix = |v: u64| { h ^= v; h = h.wrapping_mul(0x100_0000_01b3); };
+    mix(sys.appearance as u64);
+    mix(sys.accent as u64);
+    mix(sys.wallpaper as u64);
+    mix(sys.clock24 as u64);
+    mix(sys.reduce_transparency as u64);
+    mix(sys.bold_text as u64);
+    mix(sys.reduce_motion as u64);
+    mix(sys.clarity.to_bits() as u64);
+    mix(sys.dock_size.to_bits() as u64);
+    mix(sys.dock_magnify_on as u64);
+    mix(sys.dock_autohide as u64);
+    mix(sys.wifi as u64);
+    mix(sys.bluetooth as u64);
+    mix(sys.anon_gateway as u64);
+    mix(sys.kill_switch as u64);
+    mix(sys.packet_filter as u64);
+    mix(sys.lock_idle as u64);
+    mix(sys.lock_clock as u64);
+    mix(sys.lock_user as u64);
+    mix(sys.lock_buttons as u64);
+    mix(sys.lock_gateway as u64);
+    h
+}
+
+fn encode_settings_sync_payload(sys: &SysState, out: &mut [u8; 160]) {
+    out[0] = match sys.appearance { Appearance::Light => 0, Appearance::Dark => 1, Appearance::Auto => 2 };
+    out[1] = sys.accent as u8;
+    out[2] = sys.wallpaper as u8;
+    out[3] = sys.clock24 as u8;
+    out[4] = sys.reduce_transparency as u8;
+    out[5] = sys.bold_text as u8;
+    out[6] = sys.reduce_motion as u8;
+    out[7] = sys.dock_magnify_on as u8;
+    out[8] = sys.dock_autohide as u8;
+    out[9] = sys.wifi as u8;
+    out[10] = sys.bluetooth as u8;
+    out[11] = sys.anon_gateway as u8;
+    out[12] = sys.kill_switch as u8;
+    out[13] = sys.packet_filter as u8;
+    out[14] = sys.lock_idle as u8;
+    out[15] = sys.lock_clock as u8;
+    out[16] = sys.lock_user as u8;
+    out[17] = sys.lock_buttons as u8;
+    out[18] = sys.lock_gateway as u8;
+    out[20..24].copy_from_slice(&sys.clarity.to_bits().to_le_bytes());
+    out[24..28].copy_from_slice(&sys.dock_size.to_bits().to_le_bytes());
+}
+
+fn decode_key_ev(ev: &InputSlot) -> Option<KeyEv> {
+    let ctrl = (ev.flags & 1) != 0;
+    let shift = (ev.flags & 2) != 0;
+    let alt = (ev.flags & 4) != 0;
+    let ch = char::from_u32(ev.x_or_ch as u32).unwrap_or('\0');
+    let key = match ev.key_code {
+        8 => Key::Backspace,
+        9 => Key::Tab,
+        13 => Key::Enter,
+        27 => Key::Escape,
+        32 => Key::Space,
+        127 => Key::Delete,
+        0x100 => Key::Up,
+        0x101 => Key::Down,
+        0x102 => Key::Left,
+        0x103 => Key::Right,
+        0x104 => Key::Home,
+        0x105 => Key::End,
+        0x106 => Key::PageUp,
+        0x107 => Key::PageDown,
+        _ if ch != '\0' => Key::Char,
+        _ => return None,
+    };
+    Some(KeyEv { key, ch, ctrl, shift, alt })
+}
+
+/// Initialize heap FIRST from `flags_word`, then construct `A` via `make` and run the event loop.
+pub fn run_app_fn<A: App, F: FnOnce() -> A>(badge: usize, init_w: usize, init_h: usize, flags_word: usize, make: F) -> ! {
+    init_heap(flags_word);
+    let app = make();
+    run_app_with_heap(badge, init_w, init_h, flags_word, app)
+}
+
+/// Main event loop for an isolated legacy `kash_ui_core::app::App` running inside a `.kapp` PD.
+pub fn run_app<A: App>(badge: usize, init_w: usize, init_h: usize, flags_word: usize, app: A) -> ! {
+    init_heap(flags_word);
+    run_app_with_heap(badge, init_w, init_h, flags_word, app)
+}
+
+fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_word: usize, mut app: A) -> ! {
+    let has_tel = (flags_word & 1) != 0;
+    #[cfg(feature = "selftest")]
+    pd_rt::println!("[app-host] _start badge={} {}x{} tel={} heap_mib={}", badge, init_w, init_h, has_tel, (flags_word >> 8) & 0xFF);
+
+    let (dw, dh) = app.default_size();
+    let mut w = (if init_w > 0 { init_w } else { dw as usize }).clamp(160, MAX_SURF_W);
+    let mut h = (if init_h > 0 { init_h } else { dh as usize }).clamp(120, MAX_SURF_H);
+
+    let mut fonts = Fonts::new();
+    let mut scratch = GlassScratch::default();
+    let mut anims = Anims::new();
+    let mut sys = SysState::new();
+    sys.backend.set(Box::new(ipc_backend::IpcBackend::new(badge, has_tel)));
+
+    let mut last_sync_seq = u32::MAX;
+    if let Some(st) = read_ui_sync() {
+        apply_sync_to_sys(&mut sys, &st);
+        if st.win_w >= 160 && st.win_h >= 120 {
+            w = (st.win_w as usize).min(MAX_SURF_W);
+            h = (st.win_h as usize).min(MAX_SURF_H);
+        }
+        last_sync_seq = st.sync_seq;
+    }
+
+    let mut cv = Canvas::new(w as i32, h as i32);
+    let mut surf_seq = 0u32;
+    let mut cmd_seq = 0u32;
+    let mut last_set_sig = settings_sig(&sys);
+    let mut mouse = Pt::new(-10.0, -10.0);
+    let mut mouse_down = false;
+    let mut time_s = 0.0f32;
+    let mut idle_spins = 0u32;
+
+    let draw_once = |app: &mut A,
+                     cv: &mut Canvas,
+                     fonts: &mut Fonts,
+                     scratch: &mut GlassScratch,
+                     anims: &mut Anims,
+                     sys: &mut SysState,
+                     io: &Io,
+                     surf_seq: &mut u32,
+                     cmd_seq: &mut u32,
+                     last_set_sig: &mut u64| {
+        let th = theme_from_sys(sys);
+        fonts.bold = sys.bold_text;
+        cv.clear(th.window_bg());
+        let mut cmds = Vec::new();
+        let mut cursor = CursorShape::Arrow;
+        let mut over = false;
+        let area = Rect::new(0.0, 0.0, cv.w as f32, cv.h as f32);
+        {
+            let mut cx = Ctx {
+                cv,
+                fonts,
+                scratch,
+                th: &th,
+                io,
+                anims,
+                sys,
+                cmds: &mut cmds,
+                bounds: area,
+                cursor: &mut cursor,
+                over_widget: &mut over,
+            };
+            app.draw(&mut cx, area);
+        }
+        flush_canvas(badge, cv, surf_seq, over);
+
+        for c in cmds {
+            *cmd_seq = cmd_seq.wrapping_add(1).max(1);
+            let mut out = AppCmdOut::empty(*cmd_seq, 0);
+            match c {
+                Cmd::Toast(s) => { out.cmd_kind = APP_CMD_TOAST; out.set_str(&s); write_app_cmd(&out); }
+                Cmd::Open(k) => { out.cmd_kind = APP_CMD_OPEN_APP; out.arg_u32 = k as u32; write_app_cmd(&out); }
+                Cmd::OpenSettingsPane(p) => { out.cmd_kind = APP_CMD_OPEN_SETTINGS_PANE; out.arg_u32 = p as u32; write_app_cmd(&out); }
+                Cmd::CloseWindow => { out.cmd_kind = APP_CMD_CLOSE_WINDOW; write_app_cmd(&out); }
+                Cmd::Lock => { out.cmd_kind = APP_CMD_LOCK; write_app_cmd(&out); }
+                Cmd::Shutdown => { out.cmd_kind = APP_CMD_SHUTDOWN; write_app_cmd(&out); }
+                Cmd::Restart => { out.cmd_kind = APP_CMD_RESTART; write_app_cmd(&out); }
+                _ => {}
+            }
+        }
+        if badge == BADGE_APP_SETTINGS {
+            let ns = settings_sig(sys);
+            if ns != *last_set_sig {
+                *last_set_sig = ns;
+                *cmd_seq = cmd_seq.wrapping_add(1).max(1);
+                let mut out = AppCmdOut::empty(*cmd_seq, APP_CMD_SETTINGS_SYNC);
+                encode_settings_sync_payload(sys, &mut out.data);
+                out.str_len = 28;
+                write_app_cmd(&out);
+            }
+        }
+    };
+
+    // Initial full frame immediately on launch.
+    let init_io = Io { mouse, down: false, pressed: false, released: false, right_pressed: false, click_count: 0, wheel: Pt::new(0.0, 0.0), keys: Vec::new(), dt: 0.016, time: 0.0, hot: true, focused: true };
+    draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &init_io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig);
+    #[cfg(feature = "selftest")]
+    pd_rt::println!("[app-host] initial flush badge={} {}x{} seq={}", badge, w, h, surf_seq);
+
+    loop {
+        let mut dirty = false;
+        let mut pressed = false;
+        let mut released = false;
+        let mut right_pressed = false;
+        let mut wheel = Pt::new(0.0, 0.0);
+        let mut keys = Vec::new();
+
+        if let Some(st) = read_ui_sync() {
+            if st.sync_seq != last_sync_seq {
+                last_sync_seq = st.sync_seq;
+                apply_sync_to_sys(&mut sys, &st);
+                last_set_sig = settings_sig(&sys);
+                if st.win_w >= 160 && st.win_h >= 120 {
+                    let nw = (st.win_w as usize).min(MAX_SURF_W);
+                    let nh = (st.win_h as usize).min(MAX_SURF_H);
+                    if nw != w || nh != h {
+                        w = nw;
+                        h = nh;
+                        cv.resize(w as i32, h as i32);
+                    }
+                }
+                dirty = true;
+            }
+        }
+
+        while let Some(ev) = poll_input() {
+            dirty = true;
+            match ev.kind {
+                INPUT_KIND_MOVE => {
+                    mouse = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
+                }
+                INPUT_KIND_DOWN => {
+                    mouse = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
+                    if ev.flags == 1 {
+                        right_pressed = true;
+                    } else {
+                        mouse_down = true;
+                        pressed = true;
+                    }
+                }
+                INPUT_KIND_UP => {
+                    mouse = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
+                    mouse_down = false;
+                    released = true;
+                }
+                INPUT_KIND_WHEEL => {
+                    wheel = Pt::new(ev.x_or_ch as f32 / 100.0, ev.y_or_dy as f32 / 100.0);
+                }
+                INPUT_KIND_KEY => {
+                    if let Some(k) = decode_key_ev(&ev) {
+                        keys.push(k);
+                    }
+                }
+                INPUT_KIND_PASTE => {
+                    let hdr = surf_hdr_mut();
+                    let clen = u32::from_le_bytes([hdr[260], hdr[261], hdr[262], hdr[263]]) as usize;
+                    let n = clen.min(240);
+                    if let Ok(s) = core::str::from_utf8(&hdr[264..264 + n]) {
+                        for ch in s.chars() {
+                            if ch == '\n' {
+                                keys.push(KeyEv { key: Key::Enter, ch: '\n', ctrl: false, shift: false, alt: false });
+                            } else if ch == ' ' {
+                                keys.push(KeyEv { key: Key::Space, ch: ' ', ctrl: false, shift: false, alt: false });
+                            } else {
+                                keys.push(KeyEv { key: Key::Char, ch, ctrl: false, shift: false, alt: false });
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if dirty || (app.animating() && idle_spins >= 2) {
+            idle_spins = 0;
+            time_s += 0.016;
+            anims.step(0.016);
+            let io = Io {
+                mouse,
+                down: mouse_down,
+                pressed,
+                released,
+                right_pressed,
+                click_count: if pressed { 1 } else { 0 },
+                wheel,
+                keys,
+                dt: 0.016,
+                time: time_s,
+                hot: true,
+                focused: true,
+            };
+            draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig);
+        } else {
+            idle_spins = idle_spins.saturating_add(1);
+            // SAFETY: Voluntarily yield CPU slice back to scheduler when idle.
+            unsafe { sel4_yield(); }
+        }
+    }
+}

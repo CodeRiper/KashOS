@@ -13,7 +13,7 @@ use kash_app_abi::{INPUT_KIND_DOWN, MAX_SURF_W};
 pub extern "C" fn _start(badge: usize) -> ! {
     init_heap();
     let mut surf = AppSurface::new(badge as u32, 640, 420);
-    let mut status = String::from("Zone: /personal (encrypted AES-CTR + XChaCha20)");
+    let mut status = format!("Zone: /personal (encrypted {})", kashfs::CIPHER_NAME);
     let mut count = kfs_list_own_zone().unwrap_or(0);
     let mut preview = String::from("Click Refresh, Write, Read, or Share Sheet");
 

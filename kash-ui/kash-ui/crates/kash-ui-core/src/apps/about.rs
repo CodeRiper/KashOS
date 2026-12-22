@@ -24,11 +24,16 @@ impl App for About {
         cx.app_icon(AppKind::About, big.offset(0.0, bob));
         cx.text_in(Rect::new(0.0, 190.0, area.w, 34.0), "KashOS", 28.0, Weight::Bold, th.label(), Align::Center);
         cx.text_in(Rect::new(0.0, 222.0, area.w, 20.0), "v0.3.0 · seL4 Microkernel", 13.0, Weight::Regular, th.label2(), Align::Center);
+        let build_mode = if cfg!(feature = "inproc-apps") {
+            "apps not isolated (debug)"
+        } else {
+            "isolated .kapp v2 PDs"
+        };
         let rows = [
             ("Kernel", "seL4 17.0.0 + local patches (not the verified configuration)"),
             ("Architecture", "x86_64 pc99"),
-            ("Assurance", "Tier 1 (DMA unprotected, Native Cells)"),
-            ("Build", "git: 4fc3bef · release"),
+            ("Assurance", "Tier 1 (research-grade, unaudited)"),
+            ("Mode", build_mode),
         ];
         for (i, (k, v)) in rows.iter().enumerate() {
             let y = 268.0 + i as f32 * 26.0;

@@ -20,6 +20,10 @@ no-rollback-check = []
 allow-weak-kdf = []
 no-log-key-destroy = []
 no-user-zone-isolation = []
+# R14 positive-control / engine selection features
+no-immediate-shred = []
+no-meta-padding = []
+legacy-meta = []
 
 [dependencies]
 # Audited RustCrypto / BLAKE3 crates only. No home-made crypto anywhere in this project.

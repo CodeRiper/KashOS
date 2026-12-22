@@ -26,22 +26,58 @@ pub struct Fonts {
     pub bold: bool,
 }
 
+#[cfg(not(feature = "shared-fonts"))]
 static REGULAR: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.otf");
+#[cfg(not(feature = "shared-fonts"))]
 static MEDIUM: &[u8] = include_bytes!("../assets/fonts/Inter-Medium.otf");
+#[cfg(not(feature = "shared-fonts"))]
 static SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Inter-SemiBold.otf");
+#[cfg(not(feature = "shared-fonts"))]
 static BOLD: &[u8] = include_bytes!("../assets/fonts/Inter-Bold.otf");
+#[cfg(not(feature = "shared-fonts"))]
 static MONO: &[u8] = include_bytes!("../assets/fonts/DejaVuSansMono.ttf");
+
+/// Shared read-only virtual address mapped by `rootserver` (`1 x 2 MiB + 194 x 4 KiB`) into `ui-pd` and `app_host` PDs.
+pub const SHARED_FONTS_VADDR: usize = 0x3C00_0000;
+pub const SHARED_FONTS_MAGIC: u32 = 0x544E_464B; // "KFNT"
+pub const SHARED_FONTS_MAX_BYTES: usize = 2 * 1024 * 1024 + 200 * 4096;
+
+#[cfg(feature = "shared-fonts")]
+unsafe fn shared_font_slice(idx: usize) -> &'static [u8] {
+    let base = SHARED_FONTS_VADDR as *const u8;
+    let magic = core::ptr::read_unaligned(base as *const u32);
+    let count = core::ptr::read_unaligned(base.add(4) as *const u32);
+    assert!(magic == SHARED_FONTS_MAGIC && count == 5 && idx < 5, "shared font slab missing");
+    let ent = base.add(64 + idx * 8);
+    let off = core::ptr::read_unaligned(ent as *const u32) as usize;
+    let len = core::ptr::read_unaligned(ent.add(4) as *const u32) as usize;
+    assert!(off.saturating_add(len) <= SHARED_FONTS_MAX_BYTES, "shared font bounds");
+    core::slice::from_raw_parts(base.add(off), len)
+}
 
 impl Fonts {
     pub fn new() -> Fonts {
         let mk = |d: &'static [u8]| Face::parse(d, 0).expect("font");
+        #[cfg(not(feature = "shared-fonts"))]
+        let faces = [mk(REGULAR), mk(MEDIUM), mk(SEMIBOLD), mk(BOLD), mk(MONO)];
+        #[cfg(feature = "shared-fonts")]
+        // SAFETY: Rootserver maps read-only NX `KFNT` slab at `SHARED_FONTS_VADDR` for `ui-pd` and `app_host` PDs.
+        let faces = unsafe {
+            [
+                mk(shared_font_slice(0)),
+                mk(shared_font_slice(1)),
+                mk(shared_font_slice(2)),
+                mk(shared_font_slice(3)),
+                mk(shared_font_slice(4)),
+            ]
+        };
         let mut lut_light = [0u8; 256]; let mut lut_dark = [0u8; 256];
         for i in 0..256 {
             let c = i as f32 / 255.0;
             lut_light[i] = (powf(c, 1.18) * 255.0 + 0.5) as u8;
             lut_dark[i] = (powf(c, 0.82) * 255.0 + 0.5) as u8;
         }
-        Fonts { icons: crate::icons::IconCache::new(), faces: [mk(REGULAR), mk(MEDIUM), mk(SEMIBOLD), mk(BOLD), mk(MONO)], cache: BTreeMap::new(), lut_light, lut_dark, bold: false }
+        Fonts { icons: crate::icons::IconCache::new(), faces, cache: BTreeMap::new(), lut_light, lut_dark, bold: false }
     }
 
     /// Rasterise the common ASCII glyphs at the UI's usual sizes up-front (moves the first-use hitch to boot).

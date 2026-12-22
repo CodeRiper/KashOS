@@ -1,0 +1,19 @@
+{
+  "gate": "DD-17-MIN-RAM",
+  "status": "REAL-PROVEN",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration; 64 MiB cleanly refuses due to embedded 8.48 MiB selftest rootserver with 9 full app_host .kapp bundles",
+  "probe_results": [
+    {"ram_mib": 64, "boot_event_dispatch": false, "reason": "Insufficient contiguous UEFI LOADER_DATA pages for 8.48 MiB embedded rootserver alongside OVMF"},
+    {"ram_mib": 80, "boot_event_dispatch": true, "seconds": 12.2},
+    {"ram_mib": 96, "boot_event_dispatch": true, "seconds": 14.3},
+    {"ram_mib": 128, "boot_event_dispatch": true, "seconds": 12.2}
+  ],
+  "positive_control": {
+    "description": "64 MiB failure confirms bootloader checks and rejects insufficient contiguous RAM cleanly instead of hanging or silent fallback",
+    "expected": "FAIL",
+    "observed": "FAIL"
+  },
+  "min_boot_ram_mib": 80,
+  "selftest_rootserver_bytes": 8476904,
+  "release_rootserver_bytes": 7891176
+}

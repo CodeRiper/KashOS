@@ -424,11 +424,32 @@ impl Privacy {
         cx.text(r.x + 14.0, r.cy() + 4.7, "Allow accessories to connect", 13.5, Weight::Regular, lc);
         let mut sel = cx.sys.reg.accessories;
         if cx.segmented("pol_acc", Rect::new(r.right() - 14.0 - 290.0, r.cy() - 14.0, 290.0, 28.0), &["Ask each time", "When unlocked", "Always"], &mut sel) { cx.sys.reg.accessories = sel; cx.sys.reg.rev += 1; }
-        cx.heading(f, "Lockdown Mode");
-        let mut g = cx.group_begin(f, 1, 60.0);
+        cx.heading(f, "Lockdown Mode & Emergency Wipe");
+        let mut g = cx.group_begin(f, 2, 60.0);
         let mut on = cx.sys.reg.lockdown;
         if cx.row_toggle(&mut g, "lockdown", "Lockdown Mode", "Deny every prompt automatically · block unsigned code", &mut on) { cx.sys.reg.lockdown = on; cx.sys.reg.rev += 1; cx.cmds.push(Cmd::Toast(String::from(if on { "Lockdown Mode on" } else { "Lockdown Mode off" }))); }
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "Lockdown & Wipe Keys", 13.5, Weight::Regular, lc);
+            cx.text(r.x + 14.0, r.cy() + 13.0, "Zeroize session keys via kashfs-pd and lock immediately", 11.5, Weight::Regular, l2);
+            if cx.button("priv_lockdown_wipe", Rect::new(r.right() - 14.0 - 140.0, r.cy() - 13.0, 140.0, 26.0), "Lockdown & Wipe", false) {
+                let _ = cx.sys.backend.with(|b| b.panic_wipe());
+                cx.sys.lock_vault();
+                cx.cmds.push(Cmd::Lock);
+            }
+        }
         cx.caption(f, "For people who may be targeted. Anything set to Ask is treated as Denied and no new access is ever granted.");
+        cx.heading(f, "Timed Encrypted Log");
+        let mut g = cx.group_begin(f, 1, 56.0);
+        let r = cx.group_row(&mut g);
+        cx.text(r.x + 14.0, r.cy() + 4.7, "Log retention mode", 13.5, Weight::Regular, lc);
+        let mut tlog = cx.sys.sec.cfg.timed_log_mode.min(2);
+        if cx.segmented("pol_tlog", Rect::new(r.right() - 14.0 - 290.0, r.cy() - 14.0, 290.0, 28.0), &["Off", "5 h TTL", "RAM only"], &mut tlog) {
+            cx.sys.sec.cfg.timed_log_mode = tlog;
+            cx.sys.sec.rev += 1;
+            cx.cmds.push(Cmd::Toast(String::from(match tlog { 0 => "Timed log disabled (0 B written)", 1 => "Timed log: 5 h encrypted TTL (key-destroy expiry)", _ => "Timed log: in-RAM only" })));
+        }
+        cx.caption(f, "Off by default. When set to 5 h TTL, records expire by destroying their encryption key.");
         cx.heading(f, "Reset");
         let mut g = cx.group_begin(f, 1, 56.0);
         let r = cx.group_row(&mut g);
@@ -452,7 +473,7 @@ impl Privacy {
         {
             let r = cx.group_row(&mut g0);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Append-only storage", 13.0, Weight::Regular, lc);
-            cx.text(r.x + 14.0, r.cy() + 12.0, "KashFS /log zone · ChaCha20-Poly1305 sealed", 11.0, Weight::Regular, l2);
+            cx.text(r.x + 14.0, r.cy() + 12.0, "KashFS /log zone · XChaCha20-Poly1305 sealed", 11.0, Weight::Regular, l2);
             cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Encrypted", 11.5, Weight::Medium, Color::hex(0x30D158), Align::Right);
         }
         {

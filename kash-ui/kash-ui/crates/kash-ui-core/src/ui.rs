@@ -465,7 +465,7 @@ impl SysState {
 
 impl SysState {
     pub fn new() -> SysState {
-        SysState {
+        let mut s = SysState {
             notifs: alloc::vec![
                 Notif { t: 0, title: String::from("Security Center"), body: String::from("Review your security posture and apply the recommended fixes."), app: AppKind::Settings },
                 Notif { t: 0, title: String::from("KashOS"), body: String::from("Welcome to Kash UI — Ctrl ↑ opens Mission Control."), app: AppKind::About },
@@ -490,7 +490,9 @@ impl SysState {
             sys_perm_modal: None,
             share_picker_modal: None,
             pending_usb_hub_approve: None,
-        }
+        };
+        s.fs.sync_users(&s.users);
+        s
     }
 
     /// Idle auto-lock duration for Private Vault in seconds (`120s` = 2 min, H-14).

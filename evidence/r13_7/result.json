@@ -110,15 +110,15 @@
   "artifacts": [
     {
       "path": "evidence/r13_7/qemu_serial.log",
-      "sha256": "3a50b2574d2f6281cce5a5a3c5137e02af6ac4c267735b82e949aac024851d60"
+      "sha256": "43673116df77fbe50fe58634a27d727103c03a0b6318c52abac9cfaec9084c24"
     },
     {
       "path": "evidence/r13_7/vbox_serial.log",
-      "sha256": "b1d956613196823c215a7c80b1127a4c02fed78900046376bcbc74b01370454e"
+      "sha256": "e2f3f886358a2eb0da8a6c645fabd4b05220d66f504b60619c5bcd15862b3a69"
     },
     {
       "path": "evidence/r13_7/qemu_protections_term.png",
-      "sha256": "b43b531eeb4be5e9346e5b41b33fb644746376b50716e1c7018929070b1a1de3"
+      "sha256": "5d8f53a8223c106e26f7efff382a3696f2e8a7c1951c75ccc1e44de3b7e1e828"
     },
     {
       "path": "tests/fixtures/linux_bin/busybox.elf",
@@ -130,5 +130,5 @@
     "hv": "QEMU 9.0 TCG + VirtualBox 7.2",
     "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration"
   },
-  "timestamp_utc": "2026-12-15T06:06:58Z"
+  "timestamp_utc": "2026-12-18T09:36:25Z"
 }

@@ -22,10 +22,14 @@ use kash_ui_core::backend::{
     StorageInfo, SysBackend, SysFacts, TestRow, VaultInfo,
 };
 use kash_app_abi::{
-    validate_surface_header, InputSlot, APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE,
-    INPUT_KIND_KEY, INPUT_KIND_PASTE, INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_ACTIVE_APP_SLOTS,
-    UI_APP_SURF_BASE,
+    decode_app_cmd, encode_ui_sync, validate_surface_header, InputSlot, UiSyncState,
+    APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET, APP_CMD_OPEN_APP,
+    APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC, APP_CMD_SHUTDOWN,
+    APP_CMD_TOAST, APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE, INPUT_KIND_KEY, INPUT_KIND_PASTE,
+    INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_ACTIVE_APP_SLOTS, MAX_SURF_H, MAX_SURF_W,
+    PIX_FMT_RGB24, UI_APP_SURF_BASE, UI_SYNC_BYTES, UI_SYNC_OFFSET,
 };
+use kash_ui_core::ui::Appearance;
 use kash_ui_core::desktop::{Desktop, MemProfile};
 use kash_ui_core::pointer::{Pointer, Ps2Decoder};
 use kash_ui_core::registry::{Perm, PS};
@@ -147,6 +151,72 @@ unsafe fn deliver_clip_paste(slot_idx: usize) {
     }
 }
 
+static mut LAST_APP_CMD_SEQ: [u32; MAX_ACTIVE_APP_SLOTS] = [0u32; MAX_ACTIVE_APP_SLOTS];
+static mut UI_SYNC_SEQ: u32 = 1;
+static mut APP_PX_SCRATCH: Vec<u32> = Vec::new();
+
+// SAFETY: `slot_idx` must be actively mapped at `UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE`.
+unsafe fn push_ui_sync_to_slot(comp: &UiCompositor, slot_idx: usize, win_w: usize, win_h: usize, req_pane: u16) {
+    let Some(base) = app_surf_ptr(slot_idx) else { return; };
+    let sys = &comp.desktop.sys;
+    // SAFETY: Single-threaded `ui-pd` increments sync sequence counter.
+    let seq = unsafe {
+        let s = UI_SYNC_SEQ.wrapping_add(1).max(1);
+        UI_SYNC_SEQ = s;
+        s
+    };
+    let mut st = UiSyncState::default();
+    st.sync_seq = seq;
+    st.unix_secs = sys.unix_secs;
+    st.tz_offset_min = sys.clock.tz_offset_min;
+    st.clock24 = sys.clock24 as u8;
+    st.appearance = match sys.appearance {
+        Appearance::Light => 0,
+        Appearance::Dark => 1,
+        Appearance::Auto => 2,
+    };
+    st.accent = sys.accent as u8;
+    st.reduce_transparency = sys.reduce_transparency as u8;
+    st.bold_text = sys.bold_text as u8;
+    st.reduce_motion = sys.reduce_motion as u8;
+    st.mem_tier = sys.mem_tier;
+    st.dev_mode = sys.dev_mode as u8;
+    st.wifi = sys.wifi as u8;
+    st.bluetooth = sys.bluetooth as u8;
+    st.anon_gateway = sys.anon_gateway as u8;
+    st.kill_switch = sys.kill_switch as u8;
+    st.packet_filter = sys.packet_filter as u8;
+    st.user_admin = sys.users.cur().admin as u8;
+    st.duress_active = sys.duress_active as u8;
+    st.duress_decoy_mode = sys.duress_decoy_mode as u8;
+    st.wallpaper = sys.wallpaper as u8;
+    st.dock_size_bits = sys.dock_size.to_bits();
+    st.dock_magnify_bits = sys.dock_magnify.to_bits();
+    st.dock_magnify_on = sys.dock_magnify_on as u8;
+    st.dock_autohide = sys.dock_autohide as u8;
+    st.dock_icon_style = sys.dock_icon_style;
+    st.clarity_bits = sys.clarity.to_bits();
+    st.glass_blur_bits = sys.glass_blur.to_bits();
+    st.lock_idle = sys.lock_idle as u8;
+    st.lock_clock = sys.lock_clock as u8;
+    st.lock_user = sys.lock_user as u8;
+    st.lock_buttons = sys.lock_buttons as u8;
+    st.lock_gateway = sys.lock_gateway as u8;
+    st.bios_on_boot = sys.bios_on_boot as u8;
+    st.mac_rand = sys.sec.cfg.mac_rand as u8;
+    st.block_inbound = sys.sec.cfg.block_inbound as u8;
+    st.secure_paste = sys.sec.cfg.secure_paste as u8;
+    st.req_pane = req_pane;
+    st.win_w = win_w.min(MAX_SURF_W) as u16;
+    st.win_h = win_h.min(MAX_SURF_H) as u16;
+    st.set_user_login(&sys.users.cur().login);
+    st.set_user_name(&sys.users.cur().name);
+    // SAFETY: `base + UI_SYNC_OFFSET` lies strictly inside mapped 4 KiB surface header of `slot_idx`.
+    let dst = unsafe { core::slice::from_raw_parts_mut(base.add(UI_SYNC_OFFSET), UI_SYNC_BYTES) };
+    let _ = encode_ui_sync(&st, dst);
+    compiler_fence(Ordering::SeqCst);
+}
+
 // SAFETY: `slot_idx` must be actively mapped at `UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE`.
 unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slot_idx: usize) -> bool {
     let Some(base) = app_surf_ptr(slot_idx) else { return false; };
@@ -157,12 +227,105 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
         return false;
     }
     let total_px = meta.w.saturating_mul(meta.h);
-    if total_px == 0 || total_px > 880 * 560 {
+    if total_px == 0 || total_px > MAX_SURF_W * MAX_SURF_H {
         return false;
     }
-    // SAFETY: Validated pixel count <= MAX_SURF_W * MAX_SURF_H fitting inside [4096..2 MiB).
-    let px = unsafe { core::slice::from_raw_parts(base.add(APP_SURF_PIX_OFFSET) as *const u32, total_px) };
-    comp.desktop.update_remote_surface_pixels(badge, meta.dirty_seq, meta.w, meta.h, px);
+    if meta.pix_fmt == PIX_FMT_RGB24 {
+        // SAFETY: Validated `total_px * 3 <= MAX_SURF_PIX_BYTES` inside mapped 2 MiB frame.
+        let raw = unsafe { core::slice::from_raw_parts(base.add(APP_SURF_PIX_OFFSET), total_px * 3) };
+        // SAFETY: Single-threaded `ui-pd` owns `APP_PX_SCRATCH` buffer across blits.
+        let scratch = unsafe { &mut *core::ptr::addr_of_mut!(APP_PX_SCRATCH) };
+        scratch.resize(total_px, 0);
+        for i in 0..total_px {
+            let b = raw[i * 3] as u32;
+            let g = raw[i * 3 + 1] as u32;
+            let r = raw[i * 3 + 2] as u32;
+            scratch[i] = 0xFF00_0000 | (r << 16) | (g << 8) | b;
+        }
+        comp.desktop.update_remote_surface_pixels(badge, meta.dirty_seq, meta.w, meta.h, meta.over_widget, scratch);
+    } else {
+        // SAFETY: Validated pixel count fitting inside [4096..2 MiB).
+        let px = unsafe { core::slice::from_raw_parts(base.add(APP_SURF_PIX_OFFSET) as *const u32, total_px) };
+        comp.desktop.update_remote_surface_pixels(badge, meta.dirty_seq, meta.w, meta.h, meta.over_widget, px);
+    }
+
+    // Drain optional AppCmdOut from `[APP_CMD_OFFSET..]` validated strictly against caller badge.
+    // SAFETY: `APP_CMD_OFFSET + APP_CMD_BYTES <= 4096` within mapped surface header.
+    let cbuf = unsafe { core::slice::from_raw_parts(base.add(APP_CMD_OFFSET), APP_CMD_BYTES) };
+    if let Ok(cmd) = decode_app_cmd(cbuf) {
+        // SAFETY: Single-threaded `ui-pd` tracks last processed `AppCmdOut` sequence per slot.
+        let last = unsafe { LAST_APP_CMD_SEQ[slot_idx] };
+        if cmd.seq != 0 && cmd.seq != last {
+            // SAFETY: Single-threaded `ui-pd` updates processed `AppCmdOut` sequence number.
+            unsafe { LAST_APP_CMD_SEQ[slot_idx] = cmd.seq; }
+            match cmd.cmd_kind {
+                APP_CMD_TOAST => {
+                    let msg = String::from(cmd.as_str());
+                    if !msg.is_empty() {
+                        comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(msg));
+                    }
+                }
+                APP_CMD_OPEN_APP => {
+                    if let Some(k) = AppKind::from_badge(cmd.arg_u32 as usize).or(match cmd.arg_u32 {
+                        0 => Some(AppKind::Files),
+                        1 => Some(AppKind::Settings),
+                        2 => Some(AppKind::Terminal),
+                        3 => Some(AppKind::About),
+                        4 => Some(AppKind::Notes),
+                        5 => Some(AppKind::Browser),
+                        6 => Some(AppKind::Photos),
+                        9 => Some(AppKind::ActivityMonitor),
+                        10 => Some(AppKind::Calculator),
+                        _ => None,
+                    }) {
+                        comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Open(k));
+                    }
+                }
+                APP_CMD_OPEN_SETTINGS_PANE => {
+                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::OpenSettingsPane(cmd.arg_u32 as usize));
+                }
+                APP_CMD_CLOSE_WINDOW => {
+                    comp.desktop.close_remote_badge(badge);
+                }
+                APP_CMD_LOCK => {
+                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Lock);
+                }
+                APP_CMD_SHUTDOWN => {
+                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Shutdown);
+                }
+                APP_CMD_RESTART => {
+                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Restart);
+                }
+                APP_CMD_SETTINGS_SYNC if badge == BADGE_APP_SETTINGS => {
+                    let d = &cmd.data;
+                    let s = &mut comp.desktop.sys;
+                    s.appearance = match d[0] { 1 => Appearance::Dark, 2 => Appearance::Auto, _ => Appearance::Light };
+                    s.accent = (d[1] as usize).min(8);
+                    s.wallpaper = d[2] as usize;
+                    s.clock24 = d[3] != 0;
+                    s.reduce_transparency = d[4] != 0;
+                    s.bold_text = d[5] != 0;
+                    s.reduce_motion = d[6] != 0;
+                    s.dock_magnify_on = d[7] != 0;
+                    s.dock_autohide = d[8] != 0;
+                    s.wifi = d[9] != 0;
+                    s.bluetooth = d[10] != 0;
+                    s.anon_gateway = d[11] != 0;
+                    s.kill_switch = d[12] != 0;
+                    s.packet_filter = d[13] != 0;
+                    s.lock_idle = d[14] as usize;
+                    s.lock_clock = d[15] != 0;
+                    s.lock_user = d[16] != 0;
+                    s.lock_buttons = d[17] != 0;
+                    s.lock_gateway = d[18] != 0;
+                    s.clarity = f32::from_le_bytes([d[20], d[21], d[22], d[23]]).clamp(0.0, 1.0);
+                    s.dock_size = f32::from_le_bytes([d[24], d[25], d[26], d[27]]).clamp(0.0, 1.0);
+                    comp.desktop.windows_force_dirty = true;
+                }
+                _ => {}
+            }
+        }
+    }
     true
 }
 
@@ -731,6 +894,7 @@ impl UiCompositor {
     }
 
     fn step_frames(&mut self, mut keys: &[KeyEv], dt: f32, n: usize) {
+        let mut any_rendered = !self.desktop.frame_clean;
         for _ in 0..n {
             let kvec = if !keys.is_empty() {
                 let v = keys.to_vec();
@@ -762,6 +926,9 @@ impl UiCompositor {
             self.desktop.sys.sel4_replies = rep;
             let inp = self.ptr.take_input(kvec, dt, None);
             self.desktop.frame(&inp);
+            if !self.desktop.frame_clean {
+                any_rendered = true;
+            }
             let wc = self.desktop.window_count();
             if wc > self.last_win_count {
                 self.last_win_count = wc;
@@ -784,6 +951,9 @@ impl UiCompositor {
                     }
                 }
             }
+        }
+        if any_rendered {
+            self.desktop.frame_clean = false;
         }
     }
 
@@ -1186,7 +1356,7 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                     sel4_send(EP_UI_READY, message_info_new(SUP_CMD_CLOSE_APP, 0, 0, 2), SUP_CMD_CLOSE_APP, badge, 0, 0);
                 }
             }
-            UiEvent::AppInput { badge: bdg, slot_idx, kind, x, y, key_code, ch } => {
+            UiEvent::AppInput { badge: bdg, slot_idx, kind, flags, x, y, key_code, ch } => {
                 if ((bdg == 10 || bdg == 15) && (kind == INPUT_KIND_KEY || kind == 2))
                     || (bdg == BADGE_APP_SETTINGS && kind == 2)
                 {
@@ -1204,7 +1374,7 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                         slot_idx,
                         InputSlot {
                             kind,
-                            flags: 0,
+                            flags,
                             key_code,
                             x_or_ch: if ch != 0 { ch as i32 } else { x },
                             y_or_dy: y,
@@ -1356,7 +1526,7 @@ fn run_bench_600(comp: &mut UiCompositor, fb: &mut Fb, tsc_mhz: usize) {
             }
             2 => {
                 comp.desktop.open_app(AppKind::Notes);
-                comp.step_frames(&[], 0.016, 4);
+                comp.step_frames(&[], 0.016, 20);
                 comp.dirty_blit(fb);
                 if let Some(wr) = comp.desktop.window_rect(AppKind::Notes) {
                     comp.ptr.x = wr.x + wr.w * 0.5;
@@ -1921,14 +2091,17 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         comp.desktop.windows_force_dirty = true;
                         comp.desktop.scene_valid = false;
                         comp.desktop.lock_scene_valid = false;
-                        // SAFETY: Lockdown wipes RAM caches, storage keys, and revokes USB/Net until reboot.
+                        // SAFETY: Zeroize RAM caches once, run `UiEvent::Locked` (single OP_PANIC_LOCK send),
+                        // then signal supervisor for `SUP_CMD_LOCKDOWN` before re-entering `sel4_recv`.
                         unsafe {
                             let _ = zeroize_volatile_caches(&mut comp);
-                            sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
-                            sel4_send(EP_UI_READY, message_info_new(SUP_CMD_LOCKDOWN, 0, 0, 1), SUP_CMD_LOCKDOWN, 0, 0, 0);
                         }
                         comp.step_frames(&[], 0.05, 1);
                         comp.dirty_blit(&mut fb);
+                        // SAFETY: Valid Send cap `EP_UI_READY` to rootserver supervisor for `SUP_CMD_LOCKDOWN`.
+                        unsafe {
+                            sel4_send(EP_UI_READY, message_info_new(SUP_CMD_LOCKDOWN, 0, 0, 1), SUP_CMD_LOCKDOWN, 0, 0, 0);
+                        }
                     } else if lbl == SUP_CMD_TIMED_LOG {
                         let ts = comp.desktop.sys.unix_secs.max(1000) as usize;
                         // SAFETY: Trusted UI calls refmon-pd -> kashfs-pd timed encrypted log control.
@@ -1950,6 +2123,22 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
         if badge == BADGE_ROOT_TO_UI {
             if lbl == UI_CMD_APP_LAUNCHED {
                 comp.desktop.bind_remote_surface(mr0, mr1, mr2 != 0);
+                // Reset cmd tracking and push live UiSyncState immediately so app gets real clock/theme/user/window dims.
+                if mr1 < MAX_ACTIVE_APP_SLOTS {
+                    // SAFETY: Single-threaded `ui-pd` resets command sequence when slot is freshly bound.
+                    unsafe { LAST_APP_CMD_SEQ[mr1] = 0; }
+                }
+                let (ww, wh) = AppKind::from_badge(mr0)
+                    .and_then(|k| comp.desktop.window_rect(k))
+                    .map(|r| (r.w as usize, r.h as usize))
+                    .unwrap_or((640, 480));
+                let req_pane = if mr0 == BADGE_APP_SETTINGS {
+                    comp.desktop.sys.settings_pane_request.take().map(|p| p as u16).unwrap_or(0xFFFF)
+                } else {
+                    0xFFFF
+                };
+                // SAFETY: Slot `mr1` was just mapped by rootserver for newly launched app `mr0`.
+                unsafe { push_ui_sync_to_slot(&comp, mr1, ww, wh, req_pane); }
                 // SAFETY: Pull any early frame painted before UI_CMD_APP_LAUNCHED arrived.
                 let updated = unsafe { read_and_update_app_surface(&mut comp, mr0, mr1) };
                 println!("[ui-pd] app_launched badge={} slot={} early_px={}", mr0, mr1, updated);
@@ -2067,9 +2256,9 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 }
                 UI_CMD_DESKTOP_START | UI_CMD_SHOW_DESKTOP => {
                     println!("[ui-pd] desktop start approved by kashfs-pd badge=5 (checked)");
-                    // SAFETY: Notify supervisor USB airlock that user unlocked session.
+                    // SAFETY: Notify supervisor USB airlock without blocking if rootserver is servicing boot/app IPC.
                     unsafe {
-                        sel4_send(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_UNLOCKED, 0, 0);
+                        sel4_nbsend(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_UNLOCKED, 0, 0);
                     }
                     let proof = kash_ui_core::shell::lock::UnlockProof::Kernel(
                         kash_ui_core::shell::lock::KernelVerified::new_verified(),
@@ -2077,10 +2266,11 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     comp.desktop.enter(proof);
                     comp.desktop.lock_result(LockResult::Ok);
                     comp.desktop.lock.show.snap(0.0);
+                    comp.desktop.windows_force_dirty = true;
+                    comp.desktop.scene_valid = false;
+                    comp.desktop.frame_clean = false;
                     if comp.cli_only {
                         comp.desktop.display_mode = kash_ui_core::desktop::DisplayMode::Tty3;
-                        comp.desktop.windows_force_dirty = true;
-                        comp.desktop.scene_valid = false;
                         println!("[ui-pd] unlocked into CLI-only mode (/dev/tty3)");
                     }
                     comp.step_frames(&[], 0.05, 5);

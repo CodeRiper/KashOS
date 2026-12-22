@@ -121,7 +121,21 @@ fn main() {
             if let Some(parent) = std::path::Path::new(out_path).parent() {
                 fs::create_dir_all(parent).ok();
             }
-            fs::write(out_path, &out).expect("write kapp");
+            let tmp_path = format!("{}.tmp.{}", out_path, std::process::id());
+            fs::write(&tmp_path, &out).expect("write temp kapp");
+            let mut renamed = false;
+            for _ in 0..8 {
+                let _ = fs::remove_file(out_path);
+                if fs::rename(&tmp_path, out_path).is_ok() {
+                    renamed = true;
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            if !renamed {
+                let _ = fs::remove_file(&tmp_path);
+                fs::write(out_path, &out).expect("write kapp");
+            }
             println!("Packed {} ({} bytes, signed={})", out_path, out.len(), !unsigned);
         }
         "verify" => {

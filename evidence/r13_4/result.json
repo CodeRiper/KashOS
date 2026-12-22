@@ -30,17 +30,17 @@
   "no_trace_and_ram_caches": {
     "pmemsave_canary_before_lock": 2,
     "pmemsave_canary_after_lockdown": 0,
-    "pmemsave_pos_ctrl_live_kashos_hits": 238,
+    "pmemsave_pos_ctrl_live_kashos_hits": 254,
     "raw_disk_carve_hits": 0,
     "timed_log_5h_configured": true
   },
   "network_privacy": {
     "link_flap_distinct_macs": [
-      "26:87:96:02:3b:dd",
-      "a6:db:04:76:a7:15"
+      "ea:b8:b2:4e:2c:00",
+      "46:f4:86:e7:80:b7"
     ],
     "pcap_dhcp_pkts": 2,
     "pcap_opt12_61_leaks": 0
   },
-  "timestamp_utc": "2026-12-09T05:56:19.941172+00:00"
+  "timestamp_utc": "2026-12-18T09:06:31.934809+00:00"
 }

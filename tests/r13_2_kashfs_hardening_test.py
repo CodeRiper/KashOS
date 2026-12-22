@@ -167,8 +167,8 @@ def run_h10_and_h11_vm_ram_and_carve():
         [
             QEMU_BIN, "-m", "512",
             "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
-            "-drive", f"file={UEFI_DISK},format=raw,if=ide,index=0",
-            "-drive", f"file={disk},format=raw,if=ide,index=1",
+            "-drive", f"file={UEFI_DISK},format=raw,if=ide,index=0,snapshot=on",
+            "-drive", f"file={disk},format=raw,if=ide,index=1,cache=writeback",
             "-nic", "none", "-vga", "std", "-display", "none",
             "-monitor", f"tcp:127.0.0.1:{port_inst},server,nowait",
             "-serial", f"file:{install_log}",
@@ -184,8 +184,8 @@ def run_h10_and_h11_vm_ram_and_carve():
         except OSError:
             time.sleep(0.2)
     try:
-        ready_re = re.compile(r"\[opsec\]\s+panic hotkey")
-        dl = time.time() + 420.0
+        ready_re = re.compile(r"Dropping to event dispatch\.")
+        dl = time.time() + 720.0
         ready_a = False
         while time.time() < dl:
             if os.path.exists(install_log):
@@ -195,10 +195,10 @@ def run_h10_and_h11_vm_ram_and_carve():
                     break
             time.sleep(0.5)
         if not ready_a:
-            raise RuntimeError("H-10 Step A installer VM never reached panic hotkey ready state")
+            raise RuntimeError("H-10 Step A installer VM never reached event dispatch ready state")
         time.sleep(1.0)
         send_ps2_line(s_inst, pass_str)
-        dl_st1 = time.time() + 25.0
+        dl_st1 = time.time() + 60.0
         while time.time() < dl_st1:
             txt = open(install_log, "r", encoding="utf-8", errors="ignore").read()
             if "installer stage 1" in txt:
@@ -230,7 +230,7 @@ def run_h10_and_h11_vm_ram_and_carve():
         [
             QEMU_BIN, "-m", "512",
             "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
-            "-drive", f"file={disk},format=raw,if=ide,index=0",
+            "-drive", f"file={disk},format=raw,if=ide,index=0,cache=writeback",
             "-nic", "none", "-vga", "std", "-display", "none",
             "-monitor", f"tcp:127.0.0.1:{mon_port},server,nowait",
             "-serial", f"file:{serial_log}",
@@ -246,7 +246,7 @@ def run_h10_and_h11_vm_ram_and_carve():
         except OSError:
             time.sleep(0.2)
     try:
-        ready_re = re.compile(r"\[opsec\]\s+panic hotkey")
+        ready_re = re.compile(r"Dropping to event dispatch\.")
         dl = time.time() + 240.0
         ready_b = False
         while time.time() < dl:
@@ -295,7 +295,7 @@ def run_h10_and_h11_vm_ram_and_carve():
         [
             QEMU_BIN, "-m", "512",
             "-drive", f"if=pflash,format=raw,readonly=on,file={OVMF_CODE}",
-            "-drive", f"file={disk},format=raw,if=ide,index=0",
+            "-drive", f"file={disk},format=raw,if=ide,index=0,cache=writeback",
             "-nic", "none", "-vga", "std", "-display", "none",
             "-monitor", f"tcp:127.0.0.1:{p_dur_port},server,nowait",
             "-serial", f"file:{dur_log}",
@@ -311,7 +311,7 @@ def run_h10_and_h11_vm_ram_and_carve():
         except OSError:
             time.sleep(0.2)
     try:
-        ready_re = re.compile(r"\[opsec\]\s+panic hotkey")
+        ready_re = re.compile(r"Dropping to event dispatch\.")
         dl = time.time() + 240.0
         ready_c = False
         while time.time() < dl:

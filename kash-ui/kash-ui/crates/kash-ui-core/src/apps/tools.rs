@@ -143,8 +143,8 @@ impl Calculator {
 }
 impl App for Calculator {
     fn kind(&self) -> AppKind { AppKind::Calculator }
-    fn default_size(&self) -> (f32, f32) { (330.0, 470.0) }
-    fn min_size(&self) -> (f32, f32) { (330.0, 470.0) }
+    fn default_size(&self) -> (f32, f32) { (330.0, 504.0) }
+    fn min_size(&self) -> (f32, f32) { (330.0, 504.0) }
     fn animating(&self) -> bool { false }
     fn draw(&mut self, cx: &mut Ctx, area: Rect) {
         let th = *cx.th;
