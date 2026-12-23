@@ -8,18 +8,18 @@
     800
   ],
   "metrics": {
-    "sweep_steps": 163,
-    "qmp_gap_p95_ms": 6.475,
-    "qmp_gap_max_ms": 202.37,
-    "sweep_pixel_diff_pct": 45.4199,
-    "steady_state_serial_bytes": 4087,
+    "sweep_steps": 181,
+    "qmp_gap_p95_ms": 2.882,
+    "qmp_gap_max_ms": 185.02,
+    "sweep_pixel_diff_pct": 47.5733,
+    "steady_state_serial_bytes": 5487,
     "has_panic_or_fatal": false
   },
   "positive_control": {
     "description": "QMP vCPU stop for 1500ms triggers gap detector",
-    "observed_gap_ms": 1509.8,
+    "observed_gap_ms": 1507.5,
     "detected": true
   },
   "scope_note": "Non-blocking ui_pd nb_send_svc + RAM-only HANG_RING_MS + app_host adaptive idle backoff + mid-sweep multi-PD launch verified. Arbitrary kashfs_pd/refmon TCB suspension hook remains a future selftest extension.",
-  "timestamp_utc": "2026-12-23T06:34:05.928821+00:00"
+  "timestamp_utc": "2026-12-23T09:44:15.866236+00:00"
 }

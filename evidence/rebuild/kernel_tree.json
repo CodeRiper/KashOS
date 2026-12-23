@@ -28,5 +28,5 @@
   "materialized_symlinks": 25,
   "tree_sha256": "7e9e33b209d1d965f17b6684c79697d9ea8735d019bd4c386ac27981bf89620a",
   "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
-  "timestamp_utc": "2026-12-23T04:42:05.106824+00:00"
+  "timestamp_utc": "2026-12-23T09:36:19.450995+00:00"
 }

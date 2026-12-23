@@ -14,7 +14,7 @@
       "seabios_stage2_ok": true,
       "seabios_rootserver_ok": true,
       "pos_ctrl_bad_mbr_caught": true,
-      "seabios_serial_sha256": "6e9a50b8ca9b85b69a60fbc4ffd5154e09513ff4190c47daf6dcbf54c6b7b6b7"
+      "seabios_serial_sha256": "d7d189ae0b8a83a5ba264d2acbeb6d38648110c4923ad4260b5879fdd24a534d"
     },
     "G-HW-USB-HUB-HID": {
       "status": "REAL-PROVEN",
@@ -27,7 +27,7 @@
       "unlocked_hub_approved": true,
       "downstream_hid_attached": true,
       "live_hid_packet_behind_hub": true,
-      "ehci_hub_serial_sha256": "39e2fc57bdd8d6da3df885e587defaadf614570f5b4ecddd6f6e39807865a24c"
+      "ehci_hub_serial_sha256": "1ce1d10a8632b25eb732063c32586bfd0676863492c6b98f2e3598cbb09522fd"
     },
     "G-HW-HWREPORT-ONLY": {
       "status": "REAL-PROVEN",
@@ -66,11 +66,11 @@
   "artifacts": [
     {
       "path": "evidence/r13_8/seabios_hybrid_serial.log",
-      "sha256": "6e9a50b8ca9b85b69a60fbc4ffd5154e09513ff4190c47daf6dcbf54c6b7b6b7"
+      "sha256": "d7d189ae0b8a83a5ba264d2acbeb6d38648110c4923ad4260b5879fdd24a534d"
     },
     {
       "path": "evidence/r13_8/qemu_ehci_hub_serial.log",
-      "sha256": "39e2fc57bdd8d6da3df885e587defaadf614570f5b4ecddd6f6e39807865a24c"
+      "sha256": "1ce1d10a8632b25eb732063c32586bfd0676863492c6b98f2e3598cbb09522fd"
     },
     {
       "path": "evidence/r13_8/vbox_hwreport.txt",
@@ -86,5 +86,5 @@
     "hv": "QEMU 9.0 TCG (SeaBIOS + OVMF + EHCI Hub) + VirtualBox 7.2",
     "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration"
   },
-  "timestamp_utc": "2026-12-18T09:37:36Z"
+  "timestamp_utc": "2026-12-23T09:40:13Z"
 }

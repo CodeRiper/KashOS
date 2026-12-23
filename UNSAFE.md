@@ -3,7 +3,7 @@
 Generated and verified by `tools/audit_unsafe.py` and enforced by `tools/no_fake_check.py` (`UNSAFE-DOC-AUDIT`).
 Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd/` requires BOTH a local `// SAFETY:` (or `/// # Safety`) comment in source AND an exact `file:line` entry below.
 
-- **Total audited entries:** 1134 (`875` blocks, `257` unsafe fns, `2` unsafe impls)
+- **Total audited entries:** 1135 (`876` blocks, `257` unsafe fns, `2` unsafe impls)
 - **Files with `unsafe`:** 52
 - **Undocumented `unsafe` entries:** 0
 
@@ -32,7 +32,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs` | 23 | 20 | 0 | 43 |
 | `kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs` | 7 | 0 | 0 | 7 |
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs` | 12 | 0 | 0 | 12 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 55 | 11 | 0 | 66 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 56 | 11 | 0 | 67 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs` | 12 | 3 | 0 | 15 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/bootinfo.rs` | 3 | 1 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs` | 42 | 3 | 0 | 45 |
@@ -468,49 +468,50 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:401` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:411` | unsafe block | Notify `ui-pd` that app window slot is active. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:432` | unsafe block | Notify `ui-pd` of refused bundle signature/hash. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:472` | unsafe block | Allocates 4 MiB or 8 MiB child untyped from rootserver RAM pool. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:484` | unsafe block | `ut_cap` is a clean untyped; first retype takes [0..2 MiB). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:505` | unsafe block | Maps and clears `surf_cap` before sharing. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:507` | unsafe block | Queries physical address of newly retyped surface frame for capgraph disjointness verification. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:519` | unsafe block | `ut_cap` is 8 MiB aligned; retyping 2 x 2M large pages immediately after `surf_cap` preserves 2M alignment. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:538` | unsafe block | Zeroes both newly retyped private 2 MiB heap frames before mapping to child cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:540` | unsafe block | Zeroes second newly retyped private 2 MiB heap frame before mapping to child cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:548` | unsafe block | Copies `surf_cap` and maps strictly to trusted compositor `ui-pd`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:571` | unsafe block | Maps `ui_map_cap` into `ui-pd` PML4 at reserved compositor surface slot address. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:630` | unsafe block | Retype EP_COORD inside isolated child untyped for selftest probe coordination. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:675` | unsafe block | `st.bi_addr` holds non-null static BootInfo address for rootserver lifetime. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:712` | unsafe block | Spawns `.kapp` PD strictly inside isolated `ut_cap`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:721` | unsafe block | Retypes per-app font vault CNode & PT from `ut_cap` and maps RO+NX `KFNT` slab into child PML4. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:729` | unsafe block | Unmaps surface and revokes/recycles child untyped after font-mapping failure. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:744` | unsafe block | Shared RO font slab is mapped; safe to resume app cell TCB. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:751` | unsafe block | Clean up mapping/untyped on failed spawn. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:811` | unsafe block | Update live telemetry PD table & notify `ui-pd`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:829` | unsafe fn | Single-threaded rootserver loop calls with valid `ipc`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:831` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:837` | unsafe block | Suspend app TCB, unmap compositor view, scrub 2 MiB surface frame + full 4 MiB Untyped, verify 0 nonzero words. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:881` | unsafe block | Sync live telemetry and notify `ui-pd` of closure. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:899` | unsafe fn | Single-threaded rootserver event loop calls with valid `ipc`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:904` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER.slots`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:915` | unsafe block | Calls `close_kapp_by_badge` on each active badge. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:922` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:925` | unsafe block | Single-threaded rootserver event loop inspects `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:935` | unsafe block | Revoke/wipe faulted cell only. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:941` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:943` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:949` | unsafe block | Mint badged `ep_gw_ctl` cap ONLY into `slot.dom.cnode[SLOT_CELL_GW]`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:968` | unsafe block | Immediately revoke & delete `SLOT_CELL_GW` in live child kernel CNode. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:981` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:983` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:992` | unsafe block | Temporarily mint forbidden `ep_ui` edge into slot 9 to verify CNode auditor catches it! |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1055` | unsafe block | Non-destructive kernel probe copying slot `cslot` from live `app.dom.cnode`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1072` | unsafe block | Delete temporary probe copy immediately. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1115` | unsafe block | Clean up injected positive-control test capability. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1138` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1144` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1152` | unsafe block | Suspend, scrub surface, revoke 4 MiB untyped, notify UI. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1157` | unsafe block | Grant/revoke `SLOT_CELL_GW` in live child CNode. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1166` | unsafe block | Walk all live active app CNodes. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1176` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:465` | unsafe block | Notify `ui-pd` of refused launch due to low memory pressure. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:496` | unsafe block | Allocates 4 MiB or 8 MiB child untyped from rootserver RAM pool. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:508` | unsafe block | `ut_cap` is a clean untyped; first retype takes [0..2 MiB). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:529` | unsafe block | Maps and clears `surf_cap` before sharing. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:531` | unsafe block | Queries physical address of newly retyped surface frame for capgraph disjointness verification. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:543` | unsafe block | `ut_cap` is 8 MiB aligned; retyping 2 x 2M large pages immediately after `surf_cap` preserves 2M alignment. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:562` | unsafe block | Zeroes both newly retyped private 2 MiB heap frames before mapping to child cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:564` | unsafe block | Zeroes second newly retyped private 2 MiB heap frame before mapping to child cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:572` | unsafe block | Copies `surf_cap` and maps strictly to trusted compositor `ui-pd`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:595` | unsafe block | Maps `ui_map_cap` into `ui-pd` PML4 at reserved compositor surface slot address. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:654` | unsafe block | Retype EP_COORD inside isolated child untyped for selftest probe coordination. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:699` | unsafe block | `st.bi_addr` holds non-null static BootInfo address for rootserver lifetime. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:736` | unsafe block | Spawns `.kapp` PD strictly inside isolated `ut_cap`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:745` | unsafe block | Retypes per-app font vault CNode & PT from `ut_cap` and maps RO+NX `KFNT` slab into child PML4. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:753` | unsafe block | Unmaps surface and revokes/recycles child untyped after font-mapping failure. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:768` | unsafe block | Shared RO font slab is mapped; safe to resume app cell TCB. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:775` | unsafe block | Clean up mapping/untyped on failed spawn. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:835` | unsafe block | Update live telemetry PD table & notify `ui-pd`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:853` | unsafe fn | Single-threaded rootserver loop calls with valid `ipc`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:855` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:861` | unsafe block | Suspend app TCB, unmap compositor view, scrub 2 MiB surface frame + full 4 MiB Untyped, verify 0 nonzero words. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:905` | unsafe block | Sync live telemetry and notify `ui-pd` of closure. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:923` | unsafe fn | Single-threaded rootserver event loop calls with valid `ipc`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:928` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER.slots`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:939` | unsafe block | Calls `close_kapp_by_badge` on each active badge. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:946` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:949` | unsafe block | Single-threaded rootserver event loop inspects `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:959` | unsafe block | Revoke/wipe faulted cell only. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:965` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:967` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:973` | unsafe block | Mint badged `ep_gw_ctl` cap ONLY into `slot.dom.cnode[SLOT_CELL_GW]`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:992` | unsafe block | Immediately revoke & delete `SLOT_CELL_GW` in live child kernel CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1005` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1007` | unsafe block | Single-threaded rootserver event loop accesses `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1016` | unsafe block | Temporarily mint forbidden `ep_ui` edge into slot 9 to verify CNode auditor catches it! |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1079` | unsafe block | Non-destructive kernel probe copying slot `cslot` from live `app.dom.cnode`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1096` | unsafe block | Delete temporary probe copy immediately. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1139` | unsafe block | Clean up injected positive-control test capability. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1162` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1168` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1176` | unsafe block | Suspend, scrub surface, revoke 4 MiB untyped, notify UI. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1181` | unsafe block | Grant/revoke `SLOT_CELL_GW` in live child CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1190` | unsafe block | Walk all live active app CNodes. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1200` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:15` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_ep`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:42` | unsafe block | ep_coord holds rootserver Receive cap for app cell rendezvous; ipc is root IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:57` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `stop_and_cleanup`. |

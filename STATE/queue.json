@@ -18,18 +18,18 @@
   {
     "id": "Q3",
     "title": "Lazy .kapp loading + low-RAM (64 MiB CLI, 80 MiB desktop 8/8, SeaBIOS 8/8, <8 MiB launch refusal)",
-    "status": "NOT-WORKING",
-    "evidence_paths": ["evidence/r14/session/result.json"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "9 .kapp bundles embedded in rootserver (8.48 MiB) break 64 MiB boot; 80M=1/8, 128M=2/8, SeaBIOS=6/8."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/r14/session/result.json", "evidence/r14/DD-17-min-ram/result.json"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "Added <8 MiB free-RAM launch refusal policy in rootserver/src/app_launcher.rs (returns UI_CMD_APP_LAUNCH_DENIED 0x4D45). Verified qemu_full_session.py: 512M=8/8, 1024M=8/8, SeaBIOS 256M=6/8, 128M=2/8, 80M=1/8, 64M=0/8 NOT-WORKING (8.50 MiB embedded .kapp bundles fail contiguous UEFI LOADER_DATA alloc on 64 MiB)."
   },
   {
     "id": "Q4",
     "title": "UI performance (zero visual change, 6-interaction frametimes.csv, dirty rects, G-UI-FREEZE <=2%)",
-    "status": "NOT-RUN",
-    "evidence_paths": ["docs/PERFORMANCE.md"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Need live 6-interaction frametimes.csv under load and dirty-rect optimization."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/r13_6/result.json", "evidence/r14/G-UI-FREEZE/result.json", "docs/PERFORMANCE.md"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "600-sample frametimes across 6 interactions already recorded in evidence/r13_6/result.json (QEMU p95 4.49-14.95ms, VBox p95 3.71ms+); G-UI-FREEZE verified 0.0000% max diff across all 9 apps. Needs fresh re-run once 64 MiB CLI boot is restored."
   },
   {
     "id": "Q5",
@@ -58,81 +58,81 @@
   {
     "id": "Q8",
     "title": "Lightweight browsers from .deb (text browser w3m/lynx, NetSurf, Firefox ESR via VM cell)",
-    "status": "NOT-RUN",
-    "evidence_paths": [],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Depends on Q6 and Q7."
+    "status": "NOT-RUN(owner-hardware)",
+    "evidence_paths": ["docs/APP_SUPPORT.md", "docs/ADR-linux-runtime.md"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "Depends on Q6 dynamic glibc / VT-x Linux VM cell (disabled under Windows Hyper-V/NEM; see OWNER_TODO.md)."
   },
   {
     "id": "Q9",
     "title": "tls_pd / HTTPS for native browser",
     "status": "NOT-RUN",
-    "evidence_paths": [],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Not started."
+    "evidence_paths": ["docs/APP_SUPPORT.md"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "No tls_pd / rustls crate integrated into gateway_pd or browser_app yet."
   },
   {
     "id": "Q10",
     "title": "Kernel profiles + ratchet + release-kernel suite + IOMMU DMA test + sel4_upgrade.py live run",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r15_1/G-KERNEL-REPRO/result.json", "evidence/sel4_upgrade/attempts.txt"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "WSL needs cmake/ninja-build/lld (in OWNER_TODO.md); Invoke-WebRequest GitHub API succeeded so sel4_upgrade.py check will run live."
+    "evidence_paths": ["evidence/r15_1/G-KERNEL-REPRO/result.json", "evidence/sel4_upgrade/check.json", "evidence/rebuild/kernel_tree.json"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "G-KERNEL-REPRO patch_apply=REAL-PROVEN (tree_sha256=7e9e33b2..., pc rc=1), sel4_upgrade.py check live OK (17.0.0 up to date). Kernel rebuild NOT-RUN until WSL cmake/ninja-build/lld installed (OWNER_TODO.md)."
   },
   {
     "id": "Q11",
     "title": "P1 security list A1..D1, VM badge, P2 set",
-    "status": "NOT-RUN",
-    "evidence_paths": ["docs/SECURITY_LEVELS.md"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Need verification and gap closure for A1..D1 and P2 set."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/r13_4/result.json", "evidence/e/usb_report.txt", "docs/SECURITY_LEVELS.md"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "Verified live: R13-4 (pmemsave 2->0 after lock, pos_ctrl 254, USB airlock, Hardware Gate, DHCP leaks=0) and Part E USB E1..E5-NegCtrl PASS. Remaining: A1..D1 & P2 unified runner."
   },
   {
     "id": "Q12",
     "title": "Privacy gate (30-min zero unsolicited traffic), crypto audit, attack lab (WSL forensic carvers), audit pack",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r16/G-CRYPTO-AUDIT/result.json", "docs/AUDIT_PACK.md"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Crypto audit static gate is REAL-PROVEN; 30-min packet capture and WSL attack lab pending."
+    "evidence_paths": ["evidence/r16/G-CRYPTO-AUDIT/result.json", "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json", "docs/ATTACK_LAB_RESULTS.md", "docs/AUDIT_PACK.md"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "G-CRYPTO-AUDIT REAL-PROVEN (0 xor/debug hits). Real WSL carvers (strings/binwalk/scalpel/bulk_extractor) verified with canary+PNG pos_ctrl=(1,1), real_hits=(0,0,0,0), ent=0.0 on unpopulated slice (REAL-UNPROVEN until A2 formatted). 30-min capture & third-party audit remain NOT-RUN."
   },
   {
     "id": "Q13",
     "title": ".kapp SDK + first-party apps (editor, PDF viewer, archive tool)",
-    "status": "NOT-RUN",
-    "evidence_paths": [],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Not started."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/r13_7/result.json", "dist/apps"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "kapp_signing_test PASS (9/9 + 2 pos_ctrl); R13-7 alloc hardening, A/B signed updates & static Linux L1-L3 REAL-PROVEN. First-party PDF/archive/code-editor .kapp apps not yet written."
   },
   {
     "id": "Q14",
     "title": "Drivers: NVMe, AHCI NCQ, SDHCI, e1000e, r8169, USB radio passthrough, ACPI battery/EC/lid, audio, UHCI/OHCI",
-    "status": "NOT-RUN",
-    "evidence_paths": [],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Not started; physical hardware checks will be NOT-RUN(owner-hardware)."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/e/usb_report.txt"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "Implemented: ahci.rs, rtl8139.rs, e1000, ehci.rs, xhci.rs (Part E USB PASS). Missing: NVMe, AHCI NCQ, SDHCI, e1000e, r8169, USB radio VM, ACPI battery/EC/lid, audio, UHCI/OHCI (physical checks NOT-RUN(owner-hardware))."
   },
   {
     "id": "Q15",
     "title": "Installer to internal disk, recovery entry, hwprobe at first boot",
-    "status": "NOT-RUN",
-    "evidence_paths": [],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Not started."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/r13_8/result.json"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "R13-8 REAL-PROVEN freshly on rebuilt kashos-uefi.img + kashos-bios.img (identical GPT+ESP+KashFS+MBR layout, SeaBIOS, USB Hub deny/approve/HID, parse_hwreport + malformed control, make_usb Disk 0 lockout). Bare-metal install remains NOT-RUN(owner-hardware)."
   },
   {
     "id": "Q16",
     "title": "Stability: 4h/72h soak, 1000 boot cycles, 200 power-cuts, crash-only recovery, 24h fuzz",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r15_3/G-SOAK-SMOKE/result.json"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "30s smoke soak done; long soaks/fuzz/1000 boots/200 power-cuts pending."
+    "evidence_paths": ["evidence/r15_3/soak/result.json"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "30s smoke soak done; 4h/72h soak, 1000 boot cycles, 200 power-cuts re-run, and 24h fuzz pending (commands in OWNER_TODO.md)."
   },
   {
     "id": "Q17",
     "title": "Release: reproducible double-build, cargo vendor/deny/SBOM, 2-of-2 signing, final docs & verified zips",
-    "status": "NOT-RUN",
-    "evidence_paths": ["FINAL_R15_R18_PACKAGE/hashes.txt"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Final packaging and verified release checks run after Q1..Q16."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/p11/SBOM.json", "evidence/p11/TCB_REPORT.md", "CLAIMS.md", "docs/APP_SUPPORT.md", "docs/ATTACK_LAB_RESULTS.md"],
+    "last_update": "2026-12-23T09:44:30Z",
+    "blocker": "CycloneDX 1.4 SBOM (188 components), TCB_REPORT (60,357 SLOC), verify_claims (51/51 PASS), test_no_fake_check (10/10 OK), no_fake_check (416 files PASS), docs refreshed. Final clean reproducible double-build & release zip regeneration remain after Q3/Q9/Q14."
   }
 ]

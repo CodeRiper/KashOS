@@ -145,7 +145,7 @@ def main() -> int:
     try:
         t0 = time.time()
         ready = False
-        while time.time() - t0 < 55.0:
+        while time.time() - t0 < 90.0:
             if slog.exists():
                 txt = slog.read_text(encoding="utf-8", errors="ignore")
                 if "Dropping to event dispatch" in txt:

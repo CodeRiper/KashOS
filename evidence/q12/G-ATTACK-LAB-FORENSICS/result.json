@@ -1,0 +1,35 @@
+{
+  "gate": "G-ATTACK-LAB-FORENSICS",
+  "status": "REAL-UNPROVEN",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "image_path": "kashos-uefi.img",
+  "slice_offset_bytes": 134217728,
+  "slice_len_bytes": 2097152,
+  "slice_nonzero_bytes": 0,
+  "slice_shannon_entropy_bpb": 0.0,
+  "encrypted_populated": false,
+  "note_on_entropy": "Unpopulated sectors in fresh build image are 0x00 (not yet formatted by installer A2); carver pipeline + positive control verified live in WSL.",
+  "carver_results": {
+    "strings_hits_real": 0,
+    "strings_hits_ctrl": 1,
+    "binwalk_hits_real": 0,
+    "binwalk_hits_ctrl": 0,
+    "scalpel_png_real": 0,
+    "scalpel_png_ctrl": 1,
+    "bulk_extractor_emails_real": 0,
+    "tools": {
+      "strings": "/usr/bin/strings",
+      "binwalk": "/usr/bin/binwalk",
+      "scalpel": "Scalpel version 1.60",
+      "bulk_extractor": "bulk_extractor 2.1.1",
+      "photorec": "/usr/bin/photorec"
+    }
+  },
+  "positive_control": {
+    "description": "Planted KASH_FORENSIC_CANARY_SECRET_2026_OK! + PNG magic in ctrl.bin must be caught by strings & scalpel",
+    "strings_hits_ctrl": 1,
+    "scalpel_png_ctrl": 1,
+    "caught": true
+  },
+  "timestamp_utc": "2026-12-23T09:33:57.709492+00:00"
+}

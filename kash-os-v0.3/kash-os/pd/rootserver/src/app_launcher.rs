@@ -451,6 +451,30 @@ pub unsafe fn launch_kapp_bundle(
 
     let is_hostile_early = badge == BADGE_APP_HOSTILE;
     let want_ut_bits = if is_hostile_early { APP_UNTYPED_BITS_SMALL } else { APP_UNTYPED_BITS_FULL };
+    let has_pooled_ut = (0..st.free_ut_len).any(|i| st.free_ut_pool[i].1 == want_ut_bits);
+    let free_bytes = crate::meminfo::get_free_bytes();
+    const MIN_FREE_LAUNCH_BYTES: usize = 8 * 1024 * 1024;
+    if !has_pooled_ut && free_bytes < MIN_FREE_LAUNCH_BYTES {
+        crate::println!(
+            "[kapp-sup] REFUSED launch badge={}: Not enough memory (free={} KiB < 8192 KiB)",
+            badge,
+            free_bytes / 1024
+        );
+        if notify_ui && st.ep_ui_root_tx != 0 {
+            // SAFETY: Notify `ui-pd` of refused launch due to low memory pressure.
+            unsafe {
+                sel4_send(
+                    st.ep_ui_root_tx,
+                    message_info_new(UI_CMD_APP_LAUNCH_DENIED, 0, 0, 2),
+                    badge,
+                    0x4D45,
+                    0,
+                    0,
+                );
+            }
+        }
+        return Err(KappError::Truncated);
+    }
     // Acquire child untyped matching size (reuse freed slot first so zero RAM leaks across close/reopen!)
     let mut ut_cap_opt: Option<(usize, usize)> = None;
     for i in 0..st.free_ut_len {

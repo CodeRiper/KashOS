@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.4",
-  "serialNumber": "urn:uuid:fac16ed5-0726-483f-ac3c-09f816f14c8b",
+  "serialNumber": "urn:uuid:ac9f6df5-b0dd-44f0-b42e-f013144186b8",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-11-16T07:24:05Z",
+    "timestamp": "2026-12-23T09:32:34Z",
     "tools": [
       {
         "vendor": "KashOS",
@@ -78,6 +78,32 @@
           "content": "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
         }
       ]
+    },
+    {
+      "type": "library",
+      "name": "app_host",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/app_host@0.1.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "library",
+      "name": "apps_pd",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/apps_pd@0.1.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
     },
     {
       "type": "library",
@@ -965,6 +991,32 @@
     },
     {
       "type": "application",
+      "name": "kash-app-abi",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-app-abi@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
+      "name": "kash-deb",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-deb@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
       "name": "kash-driver",
       "version": "0.3.0",
       "purl": "pkg:cargo/kash-driver@0.3.0",
@@ -1007,6 +1059,32 @@
       "name": "kash-hwprobe",
       "version": "0.3.0",
       "purl": "pkg:cargo/kash-hwprobe@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
+      "name": "kash-kapp",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-kapp@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
+      "name": "kash-linux-abi",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-linux-abi@0.3.0",
       "scope": "required",
       "supplier": {
         "name": "KashOS Authors",
@@ -2028,6 +2106,19 @@
           "content": "fc1de2c688dc15305988b563c3854064043356019f97a4b46276fe734c4f07ea"
         }
       ]
+    },
+    {
+      "type": "library",
+      "name": "usb_pd",
+      "version": "0.1.0",
+      "purl": "pkg:cargo/usb_pd@0.1.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
     },
     {
       "type": "library",

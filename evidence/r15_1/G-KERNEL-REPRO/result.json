@@ -58,5 +58,5 @@
     "stderr_excerpt": "FAIL: patch 0001-x86-boot_sys-Add-UEFI-ACPI-RSDP-pass-through-via-Mul.patch failed BOTH --check -R and --check!"
   },
   "kernel_tree_meta": "evidence/rebuild/kernel_tree.json",
-  "timestamp_utc": "2026-12-23T04:42:19.252653+00:00"
+  "timestamp_utc": "2026-12-23T09:36:26.916360+00:00"
 }
