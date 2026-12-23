@@ -4148,14 +4148,14 @@
   },
   "evidence/p11/reproducible_build.json": {
     "file": "evidence/p11/reproducible_build.json",
-    "size_bytes": 5432,
-    "sha256": "fbe7cf361b6593c305a223c7f57f37496bb5044e74a2a3d943d0f3ea68f30694",
+    "size_bytes": 5434,
+    "sha256": "876bcb7eb9ad63a90ecbbf90cdfe2bc83bc40258fd37f2770202c3505965d47c",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-11-16T07:26:01Z",
-    "end_time": "2026-11-16T07:26:01Z"
+    "start_time": "2026-12-23T12:16:15Z",
+    "end_time": "2026-12-23T12:16:15Z"
   },
   "evidence/p12/REPORT.md": {
     "file": "evidence/p12/REPORT.md",
@@ -6401,6 +6401,17 @@
     "start_time": "2026-12-18T08:39:01Z",
     "end_time": "2026-12-18T08:39:01Z"
   },
+  "evidence/q11/P1_UNIFIED/result.json": {
+    "file": "evidence/q11/P1_UNIFIED/result.json",
+    "size_bytes": 2412,
+    "sha256": "3dcd9d49417216017840822d38da9b9e16b5d60f8448e0cad3c52ecaed584b30",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-23T12:03:28Z",
+    "end_time": "2026-12-23T12:03:28Z"
+  },
   "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json": {
     "file": "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json",
     "size_bytes": 1297,
@@ -6411,6 +6422,28 @@
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
     "start_time": "2026-12-23T09:33:57Z",
     "end_time": "2026-12-23T09:33:57Z"
+  },
+  "evidence/q13/result.json": {
+    "file": "evidence/q13/result.json",
+    "size_bytes": 1465,
+    "sha256": "3896bc0132ce4036671d6d0f3d4bf4c275807ed7232ad80be7d2571be792afae",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-23T12:08:06Z",
+    "end_time": "2026-12-23T12:08:06Z"
+  },
+  "evidence/q14/result.json": {
+    "file": "evidence/q14/result.json",
+    "size_bytes": 2449,
+    "sha256": "26628b1dd506c58ab034039792885500b864fe17e4902169d6f805921927cd3f",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-23T12:09:03Z",
+    "end_time": "2026-12-23T12:09:03Z"
   },
   "evidence/q2/G-IDLE-CPU/idle_cpu.serial.log": {
     "file": "evidence/q2/G-IDLE-CPU/idle_cpu.serial.log",
@@ -6500,6 +6533,17 @@
     "start_time": "2026-12-23T09:44:15Z",
     "end_time": "2026-12-23T09:44:15Z"
   },
+  "evidence/q3/cli64_result.json": {
+    "file": "evidence/q3/cli64_result.json",
+    "size_bytes": 2218,
+    "sha256": "cedae671c4b34a55ada773b224c1366495f2e68b76d5c85465fd90194959a14d",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-23T12:06:33Z",
+    "end_time": "2026-12-23T12:06:33Z"
+  },
   "evidence/q5/native_probe.json": {
     "file": "evidence/q5/native_probe.json",
     "size_bytes": 2606,
@@ -6521,6 +6565,17 @@
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
     "start_time": "2026-12-23T06:34:36Z",
     "end_time": "2026-12-23T06:34:36Z"
+  },
+  "evidence/q9/result.json": {
+    "file": "evidence/q9/result.json",
+    "size_bytes": 1038,
+    "sha256": "6b69cd50b15e1066408788a14311438e4c8e082d84c4346ecdc87c6371022571",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-23T12:08:04Z",
+    "end_time": "2026-12-23T12:08:04Z"
   },
   "evidence/qemu_demo/frame_01_boot_staging.png": {
     "file": "evidence/qemu_demo/frame_01_boot_staging.png",

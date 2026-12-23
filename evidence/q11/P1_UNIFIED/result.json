@@ -1,0 +1,71 @@
+{
+  "gate": "G-P1-SECURITY-UNIFIED",
+  "timestamp_utc": "2026-12-23T12:03:28.449090+00:00",
+  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "proven_count": 7,
+  "total_count": 10,
+  "status": "REAL-UNPROVEN",
+  "note": "7/10 items REAL-PROVEN from fresh/existing evidence; VM-BADGE stays NOT-RUN(owner-hardware) under Hyper-V/NEM; full A1..D1 live re-run pending bare-metal VT-x host.",
+  "items": [
+    {
+      "id": "A1",
+      "title": "Lock/shutdown RAM key wipe (pmemsave 2->0, pos_ctrl=254)",
+      "evidence": "evidence/r13_4/result.json",
+      "status": "REAL-PROVEN"
+    },
+    {
+      "id": "A2",
+      "title": "KashFS crypto/zeroize/constant-time audit (0 xor/debug)",
+      "evidence": "evidence/r16/G-CRYPTO-AUDIT/result.json",
+      "status": "REAL-PROVEN"
+    },
+    {
+      "id": "B1",
+      "title": "Signed .kapp v2 Ed25519 enforcement + tampered controls",
+      "evidence": "evidence/apps/kapp_signing_result.json",
+      "status": "REAL-UNPROVEN"
+    },
+    {
+      "id": "B2",
+      "title": "Hostile app containment 9/9 + live capgraph check",
+      "evidence": "evidence/apps/hostile_result.json",
+      "status": "REAL-UNPROVEN"
+    },
+    {
+      "id": "C1",
+      "title": "USB airlock / allowlist / unplugged negative control",
+      "evidence": "evidence/e/usb_report.txt",
+      "status": "REAL-PROVEN"
+    },
+    {
+      "id": "C2",
+      "title": "Hardware Gate & zero unsolicited DHCP leaks",
+      "evidence": "evidence/r13_4/result.json",
+      "status": "REAL-PROVEN"
+    },
+    {
+      "id": "D1",
+      "title": "A/B signed updates + alloc hardening + static Linux L1-L3",
+      "evidence": "evidence/r13_7/result.json",
+      "status": "REAL-PROVEN"
+    },
+    {
+      "id": "P2-FREEZE",
+      "title": "Non-blocking ui_pd + RAM-only hang ring + QMP stop control",
+      "evidence": "evidence/q2/G-NO-FREEZE/result.json",
+      "status": "REAL-PROVEN"
+    },
+    {
+      "id": "P2-LOG",
+      "title": "Log-budget privacy audit (default off, RAM-only)",
+      "evidence": "evidence/q2/G-LOG-BUDGET/result.json",
+      "status": "REAL-PROVEN"
+    },
+    {
+      "id": "VM-BADGE",
+      "title": "Live VM isolation badge (requires VT-x/EPT)",
+      "evidence": "docs/ADR-linux-runtime.md",
+      "status": "NOT-RUN(owner-hardware)"
+    }
+  ]
+}

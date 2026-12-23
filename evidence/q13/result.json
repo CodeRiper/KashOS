@@ -1,0 +1,34 @@
+{
+  "gate": "G-FIRST-PARTY-CORES",
+  "timestamp_utc": "2026-12-23T12:08:03.703973+00:00",
+  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "status": "REAL-UNPROVEN",
+  "scope_note": "Safe #![forbid(unsafe_code)] core crates (kash-archive, kash-editor, kash-pdf) verified via unit tests and strict clippy; .kapp GUI packaging wiring remains pending.",
+  "checks": {
+    "packages": [
+      "kash-archive",
+      "kash-editor",
+      "kash-pdf"
+    ],
+    "test_rc": 0,
+    "clippy_rc": 0,
+    "test_summaries": [
+      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    ],
+    "ok": true
+  },
+  "positive_controls": [
+    "tar_path_traversal",
+    "tar_symlink_rejected",
+    "tar_duplicate_entry",
+    "zip_compression_bomb",
+    "pdf_javascript_blocked",
+    "pdf_missing_header",
+    "pdf_missing_eof"
+  ]
+}

@@ -1,0 +1,10 @@
+[package]
+name = "kash-pdf"
+description = "Safe #![forbid(unsafe_code)] PDF header, active-content sanitizer, and plain-text stream extractor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

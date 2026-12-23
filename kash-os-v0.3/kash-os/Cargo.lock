@@ -350,6 +350,10 @@ name = "kash-app-abi"
 version = "0.3.0"
 
 [[package]]
+name = "kash-archive"
+version = "0.3.0"
+
+[[package]]
 name = "kash-deb"
 version = "0.3.0"
 dependencies = [
@@ -365,7 +369,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kash-editor"
+version = "0.3.0"
+
+[[package]]
 name = "kash-fs-api"
+version = "0.3.0"
+
+[[package]]
+name = "kash-hw-proto"
 version = "0.3.0"
 
 [[package]]
@@ -387,6 +399,10 @@ version = "0.3.0"
 
 [[package]]
 name = "kash-lock"
+version = "0.3.0"
+
+[[package]]
+name = "kash-pdf"
 version = "0.3.0"
 
 [[package]]
@@ -422,6 +438,14 @@ dependencies = [
  "kash-policy",
  "kashfs",
  "zeroize",
+]
+
+[[package]]
+name = "kash-tls"
+version = "0.3.0"
+dependencies = [
+ "ed25519-dalek",
+ "sha2",
 ]
 
 [[package]]

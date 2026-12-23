@@ -1,0 +1,28 @@
+{
+  "gate": "G-TLS-CORE",
+  "timestamp_utc": "2026-12-23T12:08:03.703973+00:00",
+  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "status": "REAL-UNPROVEN",
+  "scope_note": "TLS 1.3 record framing, downgrade rejection, SAN/expiry, pinned Ed25519 cert verifier, RAM-only HSTS table verified; live X25519/RSA rustls socket integration remains pending offline crate vendoring.",
+  "checks": {
+    "packages": [
+      "kash-tls"
+    ],
+    "test_rc": 0,
+    "clippy_rc": 0,
+    "test_summaries": [
+      "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    ],
+    "ok": true
+  },
+  "positive_controls": [
+    "tls_1_1_record_downgrade",
+    "tls_1_2_negotiation_downgrade",
+    "bad_hostname",
+    "multi_label_wildcard",
+    "expired_cert",
+    "not_yet_valid_cert",
+    "tampered_ed25519_signature"
+  ]
+}

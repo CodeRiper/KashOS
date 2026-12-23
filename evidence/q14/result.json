@@ -1,0 +1,44 @@
+{
+  "gate": "G-HW-PROTO-QEMU",
+  "timestamp_utc": "2026-12-23T12:08:03.703973+00:00",
+  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "status": "REAL-UNPROVEN",
+  "scope_note": "Pure-Rust NVMe/SDHCI/e1000e/ACPI-EC protocol codecs verified and QEMU boot with -device nvme + -device e1000e tested; full live MMIO block/NIC I/O and physical hardware stay NOT-RUN(owner-hardware).",
+  "checks": {
+    "packages": [
+      "kash-hw-proto"
+    ],
+    "test_rc": 0,
+    "clippy_rc": 0,
+    "test_summaries": [
+      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+    ],
+    "ok": true
+  },
+  "qemu_pci_probe": {
+    "booted_with_nvme_and_e1000e": true,
+    "elapsed_s": 55.94,
+    "serial_bytes": 96767,
+    "matching_lines": [
+      "PciRoot(0x0)/Pci(0x2,0x0)/NVMe(0x1,00-00-00-00-00-00-00-00)",
+      "[pci-probe] 00:00.0 8086:29c0 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+      "[pci-probe] 00:02.0 1b36:0010 class=01.08 (NVMe Non-Volatile Memory) BAR0=0x00000004(sz=16384 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+      "[pci-probe] 00:03.0 8086:10d3 class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x81060000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+      "[pci-probe] 00:1f.0 8086:2918 class=06.01 (ISA Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+      "[pci-probe] 00:1f.2 8086:2922 class=01.06 (SATA AHCI Controller) BAR0=0x00000000(sz=0 MMIO) BAR5=0x81084000(sz=4096 MMIO)",
+      "[pci-probe] 00:1f.3 8086:2930 class=0c.05 (PCI Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)",
+      "[net-pd] started (e1000 BAR0 MMIO=0x30000000, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)",
+      "[network] NIC probe: e1000 (8086:10d3) detected on PCI 00:03.0 BAR0=0x81060000 BAR1=0x81040000",
+      "[pci] inventory: total_devices=7 ide=false ahci=true nvme=true virtio_blk=false e1000=true rtl8139=false virtio_net=false wifi=false usb(uhci=false,ehci=false,xhci=false)",
+      "[network] active NIC: e1000 (native Ethernet driver active)"
+    ],
+    "status": "REAL-UNPROVEN"
+  },
+  "positive_controls": [
+    "nvme_short_cqe_buffer",
+    "non_e1000e_pci_id_rejected",
+    "battery_over_100_pct",
+    "battery_unknown_sentinel"
+  ]
+}

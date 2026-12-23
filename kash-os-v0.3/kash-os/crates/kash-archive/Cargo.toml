@@ -1,0 +1,10 @@
+[package]
+name = "kash-archive"
+description = "Safe #![forbid(unsafe_code)] TAR (ustar) and ZIP header validator/extractor with traversal and bomb protection"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

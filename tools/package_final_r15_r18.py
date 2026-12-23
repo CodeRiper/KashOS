@@ -82,7 +82,8 @@ def main() -> int:
     kr = json.load(open(os.path.join(ROOT, "evidence", "r15_1", "G-KERNEL-REPRO", "result.json"), encoding="utf-8"))
     kt = json.load(open(os.path.join(ROOT, "evidence", "rebuild", "kernel_tree.json"), encoding="utf-8"))
     sc = json.load(open(os.path.join(ROOT, "evidence", "r15_2", "G-SCROLL-ALL", "result.json"), encoding="utf-8"))
-    fr = json.load(open(os.path.join(ROOT, "evidence", "r15_3", "G-NO-FREEZE", "result.json"), encoding="utf-8"))
+    fr = json.load(open(os.path.join(ROOT, "evidence", "q2", "G-NO-FREEZE", "result.json"), encoding="utf-8-sig"))
+    fi = json.load(open(os.path.join(ROOT, "evidence", "r15_3", "G-INPUT-FLOOD", "result.json"), encoding="utf-8-sig"))
     sk = json.load(open(os.path.join(ROOT, "evidence", "r15_3", "soak", "result.json"), encoding="utf-8"))
     ca = json.load(open(os.path.join(ROOT, "evidence", "r16", "G-CRYPTO-AUDIT", "result.json"), encoding="utf-8"))
     uf = json.load(open(os.path.join(ROOT, "evidence", "r14", "G-UI-FREEZE", "result.json"), encoding="utf-8"))
@@ -112,7 +113,8 @@ def main() -> int:
         "| `G-CLAIMS-TRUTH` | `REAL-PROVEN` | `51/51` claims verified (`C-21` renders `222 MB/s`) | planted `253 MB/s` vs `222` → exit `1` | `CLAIMS.md` |\n"
         f"| `G-SESSION-STRICT` | `{ss['status']}` | `512M`/`1024M` = `8/8` `REAL-PROVEN` | `uefi_64m` refusal=`{ss['positive_control']['uefi_64m_clean_refusal']['observed']}`, `missing_m12`=`{ss['positive_control']['missing_m12_downgrade']['observed']}` | `evidence/r14/session/result.json` |\n"
         f"| `G-SCROLL-ALL` | `{sc['status']}` | `usb_tablet`: down=`{sc0['settings_wheel_down_diff_pct']}%`, pgdn=`{sc0['settings_pgdn_diff_pct']}%`, static=`{sc0['non_scrollable_desktop_diff_pct']}%` | `no-ring-fullcheck` → `{sc['positive_control']['observed']}` | `evidence/r15_2/G-SCROLL-ALL/result.json` |\n"
-        f"| `G-NO-FREEZE` | `{fr['status']}` | `{fr['metrics']['flood_events_sent']}` events, `p95={fr['metrics']['qmp_send_p95_ms']}ms`, `max={fr['metrics']['qmp_send_max_ms']}ms`, `hid_log_lines={fr['metrics']['hid_log_lines']}` | QMP stop → `{fr['positive_control']['observed_gap_ms']}ms` detected | `evidence/r15_3/G-NO-FREEZE/result.json` |\n"
+        f"| `G-INPUT-FLOOD` | `{fi['status']}` | `{fi['metrics']['flood_events_sent']}` events, `p95={fi['metrics']['qmp_send_p95_ms']}ms`, `max={fi['metrics']['qmp_send_max_ms']}ms`, `hid_log_lines={fi['metrics']['hid_log_lines']}` | QMP stop → `{fi['positive_control']['observed_gap_ms']}ms` detected | `evidence/r15_3/G-INPUT-FLOOD/result.json` |\n"
+        f"| `G-NO-FREEZE` | `{fr['status']}` | `p95={fr['metrics']['qmp_gap_p95_ms']}ms`, `max={fr['metrics']['qmp_gap_max_ms']}ms`, `diff={fr['metrics']['sweep_pixel_diff_pct']}%` | QMP stop → `{fr['positive_control']['observed_gap_ms']}ms` detected | `evidence/q2/G-NO-FREEZE/result.json` |\n"
         f"| `G-SOAK-SMOKE` | `{sk['status']}` | `{sk['actions_executed']}` seeded actions, `panic={sk['has_panic_or_fatal']}` | N/A (full 4h/72h runs `NOT-RUN`) | `evidence/r15_3/soak/result.json` |\n"
         f"| `G-UI-FREEZE` | `{uf['status']}` | `33` Settings panes, `9` Dock apps, `max diff=0.0000%` | 32-pane & 8-icon rejected | `evidence/r14/G-UI-FREEZE/result.json` |\n"
         f"| `G-HOSTILE-APPS` | `REAL-PROVEN` | `c1..c9=true`, `capgraph={ha.get('capgraph_result', 'PASS')}`, `wipe_nz={ha.get('wipe_nz', 0)}` | `capgraph_pos_ctrl_caught={ha.get('capgraph_pos_ctrl_caught')}` | `evidence/apps/hostile_result.json` |\n"

@@ -1,0 +1,10 @@
+[package]
+name = "kash-hw-proto"
+description = "Safe #![forbid(unsafe_code)] register/descriptor protocol codecs for NVMe, SDHCI, Intel e1000e, and ACPI EC battery"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
