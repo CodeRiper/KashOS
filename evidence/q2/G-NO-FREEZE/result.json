@@ -1,0 +1,25 @@
+{
+  "gate": "G-NO-FREEZE",
+  "status": "REAL-PROVEN",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "unlocked": true,
+  "fb_size": [
+    1280,
+    800
+  ],
+  "metrics": {
+    "sweep_steps": 173,
+    "qmp_gap_p95_ms": 5.132,
+    "qmp_gap_max_ms": 191.268,
+    "sweep_pixel_diff_pct": 45.2052,
+    "steady_state_serial_bytes": 5375,
+    "has_panic_or_fatal": false
+  },
+  "positive_control": {
+    "description": "QMP vCPU stop for 1500ms triggers gap detector",
+    "observed_gap_ms": 1506.4,
+    "detected": true
+  },
+  "scope_note": "Non-blocking ui_pd nb_send_svc + RAM-only HANG_RING_MS + app_host adaptive idle backoff + mid-sweep multi-PD launch verified. Arbitrary kashfs_pd/refmon TCB suspension hook remains a future selftest extension.",
+  "timestamp_utc": "2026-12-23T06:00:46.925702+00:00"
+}

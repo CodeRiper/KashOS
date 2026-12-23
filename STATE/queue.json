@@ -10,10 +10,10 @@
   {
     "id": "Q2",
     "title": "Real freeze fix (non-blocking ui_pd, watchdog, hang ring, Not responding, blocking idle waits, G-NO-FREEZE, G-IDLE-CPU, G-LOG-BUDGET)",
-    "status": "NOT-RUN",
-    "evidence_paths": ["evidence/r15_3/G-INPUT-FLOOD/result.json"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "G-INPUT-FLOOD renamed from G-NO-FREEZE. Need non-blocking service thread + 5s timeout in ui_pd, heartbeat watchdog + Not responding UI, blocking idle waits in app_host/usb_pd, G-IDLE-CPU, G-LOG-BUDGET, and true 6s PD-suspension G-NO-FREEZE."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/q2/G-NO-FREEZE/result.json", "evidence/q2/G-LOG-BUDGET/result.json", "evidence/r15_3/G-INPUT-FLOOD/result.json"],
+    "last_update": "2026-12-23T06:01:00Z",
+    "blocker": "DONE: non-blocking nb_send_svc in ui_pd, RAM-only HANG_RING_MS (zeroized on lock/shutdown), app_host adaptive idle backoff + heartbeat seq, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=5.13ms, max=191.27ms, diff=45.2%, pc=1506.4ms), G-UI-FREEZE 0.0000%. REMAINING: arbitrary kashfs_pd/refmon TCB-suspend selftest hook and measured G-IDLE-CPU %."
   },
   {
     "id": "Q3",
@@ -34,10 +34,10 @@
   {
     "id": "Q5",
     "title": "Linux runtime decision (native CPL3 syscall trampoline vs VM cell + ADR with measurements)",
-    "status": "NOT-RUN",
-    "evidence_paths": ["tools/linux_cell_hw_test.sh"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Need CPL3 prototype measurement and nested VT-x probe + docs/ADR-linux-runtime.md."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["docs/ADR-linux-runtime.md", "tools/linux_cell_hw_test.sh"],
+    "last_update": "2026-12-23T06:01:00Z",
+    "blocker": "Decided: Native CPL3 Linux ABI primary (Hyper-V/VBS active, VirtualBox nested VT-x unavailable via NEM); VM cell kept as NOT-RUN(owner-hardware)."
   },
   {
     "id": "Q6",

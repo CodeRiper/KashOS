@@ -117,6 +117,49 @@ fn app_surf_ptr(slot_idx: usize) -> Option<*mut u8> {
 
 static mut APP_NEED_RESYNC: [bool; MAX_ACTIVE_APP_SLOTS] = [false; MAX_ACTIVE_APP_SLOTS];
 
+/// RAM-only hang/stall ring (zeroized on lock/shutdown, never written to disk).
+const HANG_RING_CAP: usize = 64;
+static mut HANG_RING_MS: [u32; HANG_RING_CAP] = [0u32; HANG_RING_CAP];
+static mut HANG_RING_HEAD: usize = 0;
+
+/// Non-blocking IPC send wrapper: prevents compositor freezes when a service PD is suspended.
+#[inline]
+// SAFETY: `ep` must be a valid Send capability in `ui-pd`'s CSpace.
+unsafe fn nb_send_svc(ep: usize, info: usize, mr0: usize, mr1: usize, mr2: usize, mr3: usize) {
+    // SAFETY: Caller verified `ep` validity; `sel4_nbsend` never blocks the compositor loop.
+    unsafe { sel4_nbsend(ep, info, mr0, mr1, mr2, mr3); }
+}
+
+// SAFETY: Single-threaded `ui-pd` owns `HANG_RING_MS` and zeroizes it on lock/shutdown.
+unsafe fn zeroize_hang_ring() -> usize {
+    let mut nz = 0usize;
+    // SAFETY: Exclusive single-threaded `ui-pd` access.
+    unsafe {
+        for slot in HANG_RING_MS.iter_mut() {
+            core::ptr::write_volatile(slot, 0);
+        }
+        HANG_RING_HEAD = 0;
+        core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+        for slot in HANG_RING_MS.iter() {
+            if core::ptr::read_volatile(slot) != 0 {
+                nz += 1;
+            }
+        }
+    }
+    nz
+}
+
+fn record_hang_sample(gap_ms: u32) {
+    if gap_ms >= 100 {
+        // SAFETY: Single-threaded `ui-pd` appends to RAM-only ring.
+        unsafe {
+            let idx = HANG_RING_HEAD % HANG_RING_CAP;
+            HANG_RING_MS[idx] = gap_ms;
+            HANG_RING_HEAD = HANG_RING_HEAD.wrapping_add(1);
+        }
+    }
+}
+
 // SAFETY: `slot_idx < MAX_ACTIVE_APP_SLOTS` must currently be mapped RW in `ui-pd`.
 unsafe fn push_input_to_app_slot(slot_idx: usize, slot: InputSlot) {
     let Some(base) = app_surf_ptr(slot_idx) else { return; };
@@ -1392,22 +1435,23 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                 // SAFETY: Lock wipes in-RAM clipboard bytes & caches immediately and alerts kashfs-pd + usb-pd.
                 unsafe {
                     let _ = clear_ram_clipboard();
-                    sel4_nbsend(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
-                    sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                    let _ = zeroize_hang_ring();
+                    nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
+                    nb_send_svc(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
                 }
             }
             UiEvent::AppLaunchRequested { badge } => {
                 println!("[ui-pd] requesting .kapp launch badge={} from rootserver", badge);
-                // SAFETY: Valid Send cap `EP_UI_READY` to rootserver supervisor.
+                // SAFETY: Valid Send cap `EP_UI_READY` to rootserver supervisor (non-blocking).
                 unsafe {
-                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_LAUNCH_APP, 0, 0, 2), SUP_CMD_LAUNCH_APP, badge, 0, 0);
+                    nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_LAUNCH_APP, 0, 0, 2), SUP_CMD_LAUNCH_APP, badge, 0, 0);
                 }
             }
             UiEvent::AppCloseRequested { badge } => {
                 println!("[ui-pd] requesting .kapp close & revoke badge={}", badge);
-                // SAFETY: Valid Send cap `EP_UI_READY` to rootserver supervisor.
+                // SAFETY: Valid Send cap `EP_UI_READY` to rootserver supervisor (non-blocking).
                 unsafe {
-                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_CLOSE_APP, 0, 0, 2), SUP_CMD_CLOSE_APP, badge, 0, 0);
+                    nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_CLOSE_APP, 0, 0, 2), SUP_CMD_CLOSE_APP, badge, 0, 0);
                 }
             }
             UiEvent::AppInput { badge: bdg, slot_idx, kind, flags, x, y, key_code, ch } => {
@@ -1465,30 +1509,33 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                 println!("[ui-pd] share sheet transfer src={} -> dst={} slot={}", src_badge, dst_badge, slot);
             }
             UiEvent::SetDevMode(on) => {
-                // SAFETY: Notify rootserver `.kapp` verifier of Developer Mode switch.
+                // SAFETY: Notify rootserver `.kapp` verifier of Developer Mode switch (non-blocking).
                 unsafe {
-                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_SET_DEV_MODE, 0, 0, 2), SUP_CMD_SET_DEV_MODE, on as usize, 0, 0);
+                    nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_SET_DEV_MODE, 0, 0, 2), SUP_CMD_SET_DEV_MODE, on as usize, 0, 0);
                 }
             }
             UiEvent::ShutdownRequested => {
                 println!("[ui-pd] shutdown requested from UI -> signalling rootserver");
-                // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                // SAFETY: seL4 non-blocking IPC syscall avoids stalling UI frame loop.
                 unsafe {
-                    sel4_send(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 1), TERM_CMD_SHUTDOWN, 0, 0, 0);
+                    let _ = zeroize_hang_ring();
+                    nb_send_svc(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 1), TERM_CMD_SHUTDOWN, 0, 0, 0);
                 }
             }
             UiEvent::RestartRequested => {
                 println!("[ui-pd] restart requested from UI -> signalling rootserver");
-                // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                // SAFETY: seL4 non-blocking IPC syscall avoids stalling UI frame loop.
                 unsafe {
-                    sel4_send(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 2), TERM_CMD_SHUTDOWN, 2, 0, 0);
+                    let _ = zeroize_hang_ring();
+                    nb_send_svc(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 2), TERM_CMD_SHUTDOWN, 2, 0, 0);
                 }
             }
             UiEvent::WipeRequested => {
                 println!("[ui-pd] emergency wipe requested from UI -> invoking kashfs-pd panic wipe");
-                // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
+                // SAFETY: seL4 non-blocking IPC syscall avoids stalling UI frame loop.
                 unsafe {
-                    sel4_send(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 2, 0, 0, 0);
+                    let _ = zeroize_hang_ring();
+                    nb_send_svc(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 2, 0, 0, 0);
                 }
             }
             UiEvent::KillSwitches(kill) => {
@@ -1496,11 +1543,11 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                     "[ui-pd] kill switches updated: radios={} mic={} cam={}",
                     kill.radios, kill.microphone, kill.camera
                 );
-                // SAFETY: Forward Hardware Gate revokes to rootserver supervisor.
+                // SAFETY: Forward Hardware Gate revokes to rootserver supervisor (non-blocking).
                 unsafe {
-                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_CAMERA, (!kill.camera) as usize, 0);
-                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_MIC, (!kill.microphone) as usize, 0);
-                    sel4_send(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_NET, (!kill.radios) as usize, 0);
+                    nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_CAMERA, (!kill.camera) as usize, 0);
+                    nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_MIC, (!kill.microphone) as usize, 0);
+                    nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_HW_GATE, 0, 0, 3), SUP_CMD_HW_GATE, HW_GATE_NET, (!kill.radios) as usize, 0);
                 }
             }
             UiEvent::SleepRequested => {
@@ -1510,9 +1557,9 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
         }
     }
     if let Some(vidpid) = comp.desktop.sys.pending_usb_hub_approve.take() {
-        // SAFETY: Forward explicit unlocked hub approval from `/dev/tty3` or UI to rootserver supervisor.
+        // SAFETY: Forward explicit unlocked hub approval from `/dev/tty3` or UI to rootserver supervisor (non-blocking).
         unsafe {
-            let _ = sel4_send(
+            nb_send_svc(
                 EP_UI_READY,
                 message_info_new(SUP_CMD_HUB_APPROVE, 0, 0, 2),
                 SUP_CMD_HUB_APPROVE,

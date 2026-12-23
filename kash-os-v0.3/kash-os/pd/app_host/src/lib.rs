@@ -35,7 +35,7 @@ use kash_ui_core::theme::{Theme, ACCENTS};
 use kash_ui_core::ui::{Appearance, Cmd, Ctx, CursorShape, Io, Key, KeyEv, SysClock, SysState};
 use pd_rt::heap::FreeListAllocator;
 use pd_rt::proto::*;
-use pd_rt::syscall::{message_info_new, sel4_send, sel4_yield};
+use pd_rt::syscall::{message_info_new, sel4_nbsend, sel4_yield};
 
 pub const EP_REFMON: usize = SLOT_APP_REFMON; // 1
 pub const EP_GW: usize = SLOT_CELL_GW; // 3
@@ -141,9 +141,9 @@ fn flush_canvas(badge: usize, cv: &Canvas, seq: &mut u32, over_widget: bool) {
     hdr[SURF_HDR_OVER_WIDGET_OFF] = if over_widget { 1 } else { 0 };
     compiler_fence(Ordering::SeqCst);
 
-    // SAFETY: `EP_UI` holds Send-only cap badged with this app's kernel identity.
+    // SAFETY: `EP_UI` holds Send-only cap badged with this app's kernel identity; non-blocking avoids stalling app.
     unsafe {
-        sel4_send(EP_UI, message_info_new(UI_CMD_APP_SURFACE_DIRTY, 0, 0, 1), *seq as usize, 0, 0, 0);
+        sel4_nbsend(EP_UI, message_info_new(UI_CMD_APP_SURFACE_DIRTY, 0, 0, 1), *seq as usize, 0, 0, 0);
     }
 }
 
@@ -357,6 +357,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
     let mut mouse_down = false;
     let mut time_s = 0.0f32;
     let mut idle_spins = 0u32;
+    let mut hb_seq = 0u32;
 
     let draw_once = |app: &mut A,
                      cv: &mut Canvas,
@@ -545,6 +546,11 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             }
         }
 
+        hb_seq = hb_seq.wrapping_add(1);
+        {
+            let hdr = surf_hdr_mut();
+            hdr[56..60].copy_from_slice(&hb_seq.to_le_bytes());
+        }
         if dirty || (app.animating() && idle_spins >= 2) {
             idle_spins = 0;
             time_s += 0.016;
@@ -566,6 +572,11 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig);
         } else {
             idle_spins = idle_spins.saturating_add(1);
+            // Adaptive backoff avoids hot busy-spinning across 9 idle app PDs on 1-core hardware.
+            let pauses = (idle_spins.min(16) as usize) * 64;
+            for _ in 0..pauses {
+                core::hint::spin_loop();
+            }
             // SAFETY: Voluntarily yield CPU slice back to scheduler when idle.
             unsafe { sel4_yield(); }
         }
