@@ -45,6 +45,13 @@ target_cell = 0
 read_only = false
 
 [[rules]]
+vid = 0x80ee
+pid = 0x0023
+class = "HID"
+target_cell = 0
+read_only = false
+
+[[rules]]
 vid = 0x1050
 pid = 0x0407
 class = "HID"

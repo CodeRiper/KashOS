@@ -186,6 +186,8 @@ fn apply_sync_to_sys(sys: &mut SysState, st: &UiSyncState) {
     sys.sec.cfg.mac_rand = st.mac_rand as usize;
     sys.sec.cfg.block_inbound = st.block_inbound != 0;
     sys.sec.cfg.secure_paste = st.secure_paste != 0;
+    sys.natural_scroll = st.natural_scroll != 0;
+    sys.scroll_speed = f32::from_bits(st.scroll_speed_bits).clamp(0.0, 1.0);
     let login = st.user_login_str();
     let name = st.user_name_str();
     if !login.is_empty() {
@@ -245,6 +247,8 @@ fn settings_sig(sys: &SysState) -> u64 {
     mix(sys.lock_user as u64);
     mix(sys.lock_buttons as u64);
     mix(sys.lock_gateway as u64);
+    mix(sys.natural_scroll as u64);
+    mix(sys.scroll_speed.to_bits() as u64);
     h
 }
 
@@ -270,6 +274,8 @@ fn encode_settings_sync_payload(sys: &SysState, out: &mut [u8; 160]) {
     out[18] = sys.lock_gateway as u8;
     out[20..24].copy_from_slice(&sys.clarity.to_bits().to_le_bytes());
     out[24..28].copy_from_slice(&sys.dock_size.to_bits().to_le_bytes());
+    out[28] = sys.natural_scroll as u8;
+    out[32..36].copy_from_slice(&sys.scroll_speed.to_bits().to_le_bytes());
 }
 
 fn decode_key_ev(ev: &InputSlot) -> Option<KeyEv> {
@@ -327,8 +333,15 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
     sys.backend.set(Box::new(ipc_backend::IpcBackend::new(badge, has_tel)));
 
     let mut last_sync_seq = u32::MAX;
+    let mut host_alt_down = false;
+    let mut stage_a_mask = 0x07u8;
+    let mut edge_scroll_active = false;
+    let mut drag_scroll_last = Pt::new(0.0, 0.0);
+    let mut mid_down = false;
     if let Some(st) = read_ui_sync() {
         apply_sync_to_sys(&mut sys, &st);
+        host_alt_down = st.alt_down != 0;
+        stage_a_mask = st.stage_a_scroll;
         if st.win_w >= 160 && st.win_h >= 120 {
             w = (st.win_w as usize).min(MAX_SURF_W);
             h = (st.win_h as usize).min(MAX_SURF_H);
@@ -401,7 +414,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 *cmd_seq = cmd_seq.wrapping_add(1).max(1);
                 let mut out = AppCmdOut::empty(*cmd_seq, APP_CMD_SETTINGS_SYNC);
                 encode_settings_sync_payload(sys, &mut out.data);
-                out.str_len = 28;
+                out.str_len = 36;
                 write_app_cmd(&out);
             }
         }
@@ -426,6 +439,8 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             if st.sync_seq != last_sync_seq {
                 last_sync_seq = st.sync_seq;
                 apply_sync_to_sys(&mut sys, &st);
+                host_alt_down = st.alt_down != 0;
+                stage_a_mask = st.stage_a_scroll;
                 last_set_sig = settings_sig(&sys);
                 if st.win_w >= 160 && st.win_h >= 120 {
                     let nw = (st.win_w as usize).min(MAX_SURF_W);
@@ -440,31 +455,63 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             }
         }
 
+        let scroll_mul = (0.4 + sys.scroll_speed * 1.4) * if sys.natural_scroll { -1.0 } else { 1.0 };
+
         while let Some(ev) = poll_input() {
             dirty = true;
             match ev.kind {
                 INPUT_KIND_MOVE => {
-                    mouse = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
+                    let np = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
+                    let ev_alt = host_alt_down || (ev.flags & 0x04) != 0;
+                    let alt_drag = (stage_a_mask & 0x02) != 0 && ev_alt && mouse_down;
+                    let mid_drag = (stage_a_mask & 0x04) != 0 && mid_down;
+                    if edge_scroll_active || alt_drag || mid_drag {
+                        let dx = np.x - drag_scroll_last.x;
+                        let dy = np.y - drag_scroll_last.y;
+                        drag_scroll_last = np;
+                        wheel.x += (-dx / 24.0) * scroll_mul;
+                        wheel.y += (-dy / 24.0) * scroll_mul;
+                    }
+                    mouse = np;
                 }
                 INPUT_KIND_DOWN => {
-                    mouse = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
-                    if ev.flags == 1 {
+                    let np = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
+                    mouse = np;
+                    let btn_kind = ev.flags & 0x03;
+                    let ev_alt = host_alt_down || (ev.flags & 0x04) != 0;
+                    if btn_kind == 1 {
                         right_pressed = true;
+                    } else if btn_kind == 2 {
+                        mid_down = true;
+                        drag_scroll_last = np;
                     } else {
-                        mouse_down = true;
-                        pressed = true;
-                        let cc = if ev.key_code >= 2 { ev.key_code as u32 } else { 1 };
-                        click_count = click_count.max(cc);
+                        let in_edge_strip = (stage_a_mask & 0x01) != 0
+                            && np.x >= (w as f32) * 0.88
+                            && np.x < (w as f32) - 18.0
+                            && np.y > 40.0;
+                        let alt_drag = (stage_a_mask & 0x02) != 0 && ev_alt;
+                        if in_edge_strip || alt_drag {
+                            edge_scroll_active = in_edge_strip;
+                            drag_scroll_last = np;
+                            mouse_down = true;
+                        } else {
+                            mouse_down = true;
+                            pressed = true;
+                            let cc = if ev.key_code >= 2 { ev.key_code as u32 } else { 1 };
+                            click_count = click_count.max(cc);
+                        }
                     }
                 }
                 INPUT_KIND_UP => {
                     mouse = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
                     mouse_down = false;
+                    mid_down = false;
+                    edge_scroll_active = false;
                     released = true;
                 }
                 INPUT_KIND_WHEEL => {
-                    wheel.x += ev.x_or_ch as f32 / 100.0;
-                    wheel.y += ev.y_or_dy as f32 / 100.0;
+                    wheel.x += (ev.x_or_ch as f32 / 100.0) * scroll_mul;
+                    wheel.y += (ev.y_or_dy as f32 / 100.0) * scroll_mul;
                 }
                 INPUT_KIND_KEY => {
                     if let Some(k) = decode_key_ev(&ev) {

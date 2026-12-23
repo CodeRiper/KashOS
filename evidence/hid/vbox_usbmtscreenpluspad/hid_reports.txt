@@ -1,0 +1,26 @@
+[usb-policy] allowlist loaded: 9 explicit rules, default-deny enforced
+[usb-policy] device VID:PID=80ee:0021 port=1 class=HID (Absolute Tablet): ALLOWED -> attached to input-pd
+[usb-policy] device VID:PID=80ee:0022 port=2 class=HID (MultiTouch): ALLOWED -> attached to input-pd
+[usb-policy] device VID:PID=80ee:0023 port=3 class=HID (MultiTouch): ALLOWED -> attached to input-pd
+[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 00 00 00 67 1d 5f 78)
+[ui-pd] usb_abs rx=7527 ry=30815 wheel=0 px=(234,721) btn=0
+[usb] HID interrupt IN packet (slot=1 len=8 bytes=01 00 00 00 67 1d 5f 78)
+[ui-pd] usb_abs rx=7527 ry=30815 wheel=0 px=(234,721) btn=1
+[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 00 00 00 67 1d 5f 78)
+[ui-pd] usb_abs rx=7527 ry=30815 wheel=0 px=(234,721) btn=0
+[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 00 00 00 07 1c 8a 35)
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=0 px=(224,320) btn=0
+[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 fe 00 00 07 1c 8a 35)
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=-2 px=(224,320) btn=0
+[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 fe 00 00 07 1c 8a 35)
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=-2 px=(224,320) btn=0
+[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 fe 00 00 07 1c 8a 35)
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=-2 px=(224,320) btn=0
+[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 fe 00 00 07 1c 8a 35)
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=-2 px=(224,320) btn=0
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=-2 px=(224,320) btn=0
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=2 px=(224,320) btn=0
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=2 px=(224,320) btn=0
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=2 px=(224,320) btn=0
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=2 px=(224,320) btn=0
+[ui-pd] usb_abs rx=7175 ry=13706 wheel=2 px=(224,320) btn=0

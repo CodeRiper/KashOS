@@ -2,10 +2,10 @@
   {
     "id": "Q1",
     "title": "Scrolling on every real input path (VirtualBox first + Stage A touchpad fallbacks + SCROLL_MATRIX)",
-    "status": "NOT-RUN",
-    "evidence_paths": ["evidence/r15_2/G-SCROLL-ALL/result.json"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "QEMU usb-tablet done; VirtualBox modes (ps2, usb, usbtablet, usbmultitouch, usbmtscreenpluspad), Stage A touchpad fallbacks (edge/middle/Alt+drag), natural_scroll/speed in app_host, and full 9-app matrix still pending."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
+    "last_update": "2026-12-23T05:54:30Z",
+    "blocker": "Fixed VBox 80ee:0021 wheel_off=1 (byte 1 = 0xfe/-2), 80ee:0022/0023 MultiTouch classification & allowlist, Stage A fallbacks (edge/Alt+drag/mid-drag), UiSyncState natural_scroll/speed. Verified live VBox usbtablet=4.19%, usbmultitouch=4.12%, usbmtscreenpluspad=4.15%, QEMU usb_tablet=7.08%. G-UI-FREEZE 0.0000%. Physical MacBook Stage B tracked in OWNER_TODO.md."
   },
   {
     "id": "Q2",

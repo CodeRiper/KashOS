@@ -1,0 +1,91 @@
+{
+  "gate": "G-SCROLL-VBOX-MATRIX",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "modes": [
+    {
+      "mode": "usbtablet",
+      "status": "REAL-PROVEN",
+      "unlocked": true,
+      "fb_size": [
+        1024,
+        768
+      ],
+      "settings_dock_px": [
+        236,
+        723
+      ],
+      "wheel_down_com": {
+        "rc": 0,
+        "stdout": "ABS=1 REL=1 MT=",
+        "stderr": ""
+      },
+      "wheel_up_com": {
+        "rc": 0,
+        "stdout": "ABS=1 REL=1 MT=",
+        "stderr": ""
+      },
+      "diff_down_pct": 4.1946,
+      "diff_return_pct": 4.5379,
+      "pgdn_diff_pct": 0.0,
+      "hid_lines_captured": 24,
+      "timestamp_utc": "2026-12-23T05:51:23.894769+00:00"
+    },
+    {
+      "mode": "usbmultitouch",
+      "status": "REAL-PROVEN",
+      "unlocked": true,
+      "fb_size": [
+        1024,
+        768
+      ],
+      "settings_dock_px": [
+        236,
+        723
+      ],
+      "wheel_down_com": {
+        "rc": 0,
+        "stdout": "ABS=1 REL=1 MT=",
+        "stderr": ""
+      },
+      "wheel_up_com": {
+        "rc": 0,
+        "stdout": "ABS=1 REL=1 MT=",
+        "stderr": ""
+      },
+      "diff_down_pct": 4.1181,
+      "diff_return_pct": 3.3355,
+      "pgdn_diff_pct": 0.0,
+      "hid_lines_captured": 25,
+      "timestamp_utc": "2026-12-23T05:52:30.420127+00:00"
+    },
+    {
+      "mode": "usbmtscreenpluspad",
+      "status": "REAL-PROVEN",
+      "unlocked": true,
+      "fb_size": [
+        1024,
+        768
+      ],
+      "settings_dock_px": [
+        236,
+        723
+      ],
+      "wheel_down_com": {
+        "rc": 0,
+        "stdout": "ABS=1 REL=1 MT=",
+        "stderr": ""
+      },
+      "wheel_up_com": {
+        "rc": 0,
+        "stdout": "ABS=1 REL=1 MT=",
+        "stderr": ""
+      },
+      "diff_down_pct": 4.149,
+      "diff_return_pct": 4.0988,
+      "pgdn_diff_pct": 0.0,
+      "hid_lines_captured": 26,
+      "timestamp_utc": "2026-12-23T05:53:36.078824+00:00"
+    }
+  ],
+  "timestamp_utc": "2026-12-23T05:53:36.727239+00:00"
+}

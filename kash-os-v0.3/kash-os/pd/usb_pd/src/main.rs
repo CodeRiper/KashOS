@@ -175,6 +175,7 @@ pub enum HidDeviceKind {
     Keyboard,
     RelativeMouse,
     AbsoluteTablet { max_x: u32, max_y: u32, x_off: u8, y_off: u8, wheel_off: u8 },
+    MultiTouch { max_x: u32, max_y: u32 },
     Unknown,
 }
 
@@ -318,7 +319,9 @@ impl HidReportParser {
 
         if is_keyboard {
             HidDeviceKind::Keyboard
-        } else if is_digitizer || (is_mouse && is_absolute && peak_logical_max > 255) || peak_logical_max > 1024 {
+        } else if is_digitizer {
+            HidDeviceKind::MultiTouch { max_x: max_x.max(1), max_y: max_y.max(1) }
+        } else if (is_mouse && is_absolute && peak_logical_max > 255) || peak_logical_max > 1024 {
             let lay = Self::parse_layout(desc);
             HidDeviceKind::AbsoluteTablet {
                 max_x: max_x.max(1),
@@ -796,6 +799,48 @@ fn emit_hid_report(
                 }
             }
         }
+        HidDeviceKind::MultiTouch { max_x, max_y } => {
+            // VirtualBox / HID multitouch contact report (typical layout):
+            // [report_id?, tip_flags, contact_id, x_lo, x_hi, y_lo, y_hi, ..., contact_count]
+            // Two-finger vertical drag emits wheel events; single-finger emits pointer move + click.
+            if report.len() >= 6 {
+                let off = if report[0] > 0 && report[0] <= 8 && report.len() >= 7 { 1usize } else { 0usize };
+                let tip = (report[off] & 0x01) != 0;
+                let count = report.last().copied().unwrap_or(if tip { 1 } else { 0 });
+                let raw_x = u16::from_le_bytes([report[off + 2], report[off + 3]]) as u64;
+                let raw_y = u16::from_le_bytes([report[off + 4], report[off + 5]]) as u64;
+                let rx = ((raw_x * 32767) / (max_x.max(1) as u64)).min(32767) as usize;
+                let ry = ((raw_y * 32767) / (max_y.max(1) as u64)).min(32767) as usize;
+                let wheel_i16: i16 = if count >= 2 && tip && hid.last_y != 0 {
+                    let dy = (ry as i32) - (hid.last_y as i32);
+                    (dy / 256).clamp(-12, 12) as i16
+                } else {
+                    0
+                };
+                let btn = if count == 1 && tip { 1usize } else { 0usize };
+                if (rx, ry) != (hid.last_x, hid.last_y) || btn != hid.last_btn || wheel_i16 != 0 {
+                    hid.last_x = rx;
+                    hid.last_y = ry;
+                    hid.last_btn = btn;
+                    let wheel_u16 = wheel_i16 as u16;
+                    let w0 = (INPUT_LBL_USB_ABS as u64)
+                        | ((rx as u64 & 0xFFFF) << 16)
+                        | ((ry as u64 & 0xFFFF) << 32)
+                        | ((btn as u64 & 0xFF) << 48);
+                    if ring.push_usb(w0, wheel_u16 as u64) {
+                        // SAFETY: `EP_UI` send wakes `ui-pd` for ring drain.
+                        unsafe {
+                            let _ = sel4_nbsend(EP_UI, message_info_new(INPUT_LBL_RING_WAKE, 0, 0, 0), 0, 0, 0, 0);
+                        }
+                    } else {
+                        // SAFETY: Direct IPC fallback if shared ring is momentarily full.
+                        unsafe {
+                            let _ = sel4_nbsend(EP_UI, message_info_new(INPUT_LBL_USB_ABS, 0, 0, 4), rx, ry, btn, wheel_u16 as usize);
+                        }
+                    }
+                }
+            }
+        }
         HidDeviceKind::Keyboard => {
             if report.len() >= 3 {
                 let mods = report[0];
@@ -895,7 +940,7 @@ unsafe fn enumerate_xhci_hub(
                 let _ = xhci.control_out(cslot, 0x00, 0x09, 1, 0);
                 let _ = xhci.control_out(cslot, 0x21, 0x0A, 0, 0);
                 let kind = if dev.vid == 0x80ee && dev.pid == 0x0021 {
-                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 0 }
+                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 1 }
                 } else if iface_proto == 1 {
                     HidDeviceKind::Keyboard
                 } else if iface_proto == 2 {
@@ -998,7 +1043,7 @@ unsafe fn enumerate_ehci_hub(
                 let _ = ehci.control_out_dev(caddr, 64, eps, hub_addr, hp as u8, 0x00, 0x09, 1, 0);
                 let _ = ehci.control_out_dev(caddr, 64, eps, hub_addr, hp as u8, 0x21, 0x0A, 0, 0);
                 let kind = if dev.vid == 0x80ee && dev.pid == 0x0021 {
-                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 0 }
+                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 1 }
                 } else if iface_proto == 1 {
                     HidDeviceKind::Keyboard
                 } else if iface_proto == 2 {
@@ -1280,7 +1325,17 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                                                 let mut hid_kind = HidDeviceKind::Unknown;
                                                 if dev.vid == 0x80ee && dev.pid == 0x0021 {
                                                     // VirtualBox USB Tablet: [btn, pad, pad, pad, x_lo, x_hi, y_lo, y_hi]
-                                                    hid_kind = HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 0 };
+                                                    hid_kind = HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 1 };
+                                                } else if dev.vid == 0x80ee && (dev.pid == 0x0022 || dev.pid == 0x0023) {
+                                                    // VirtualBox MultiTouch screen (0022) / touchpad (0023): fetch descriptor for evidence & parse.
+                                                    // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA capabilities.
+                                                    if let Some(rep_desc) = unsafe { xhci.control_in(slot_id, 0x81, 0x06, 0x2200, 0, 256) } {
+                                                        println!("[usb-hid-desc] {:04x}:{:04x} len={} first16={:02x?}", dev.vid, dev.pid, rep_desc.len(), &rep_desc[..rep_desc.len().min(16)]);
+                                                        hid_kind = HidReportParser::parse(rep_desc);
+                                                    }
+                                                    if matches!(hid_kind, HidDeviceKind::Unknown | HidDeviceKind::RelativeMouse) {
+                                                        hid_kind = HidDeviceKind::MultiTouch { max_x: 32767, max_y: 32767 };
+                                                    }
                                                 } else if iface_proto == 1 {
                                                     // Boot-protocol HID Keyboard (including QEMU usb-kbd 0627:0001)
                                                     hid_kind = HidDeviceKind::Keyboard;
@@ -1298,7 +1353,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                                                     }
                                                 }
                                                 if hid_kind == HidDeviceKind::Unknown {
-                                                    if iface_proto == 2 || dev.pid == 0x0022 || dev.pid == 0x0002 {
+                                                    if iface_proto == 2 || dev.pid == 0x0002 {
                                                         hid_kind = HidDeviceKind::RelativeMouse;
                                                     } else if iface_proto == 1 || dev.pid == 0x0003 {
                                                         hid_kind = HidDeviceKind::Keyboard;
@@ -1319,6 +1374,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                                                 let _ = ep_ok;
                                                 let kind_str = match hid_kind {
                                                     HidDeviceKind::AbsoluteTablet { .. } => "Absolute Tablet",
+                                                    HidDeviceKind::MultiTouch { .. } => "MultiTouch",
                                                     HidDeviceKind::RelativeMouse => "Relative Mouse",
                                                     HidDeviceKind::Keyboard => "Keyboard",
                                                     HidDeviceKind::Unknown => "Generic HID",
@@ -1334,6 +1390,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
 
                                                 let kind_tag = match hid_kind {
                                                     HidDeviceKind::AbsoluteTablet { .. } => 1usize,
+                                                    HidDeviceKind::MultiTouch { .. } => 1usize,
                                                     HidDeviceKind::RelativeMouse => 2usize,
                                                     HidDeviceKind::Keyboard => 3usize,
                                                     HidDeviceKind::Unknown => 0usize,
@@ -1489,7 +1546,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                                     ehci_hid = Some(ActiveHid {
                                         slot_id: dev_addr,
                                         kind: if dev.vid == 0x80ee && dev.pid == 0x0021 {
-                                            HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 0 }
+                                            HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 1 }
                                         } else {
                                             HidDeviceKind::RelativeMouse
                                         },

@@ -401,6 +401,10 @@ mod tests {
         s.accent = 4;
         s.win_w = 880;
         s.win_h = 640;
+        s.natural_scroll = 1;
+        s.scroll_speed_bits = 0.75f32.to_bits();
+        s.alt_down = 1;
+        s.stage_a_scroll = 0x07;
         s.set_user_login("alice");
         s.set_user_name("Alice");
         let mut buf = [0u8; UI_SYNC_BYTES];
@@ -410,6 +414,8 @@ mod tests {
         assert_eq!(d.unix_secs, 1_760_000_000);
         assert_eq!(d.tz_offset_min, 330);
         assert_eq!((d.win_w, d.win_h), (880, 640));
+        assert_eq!((d.natural_scroll, d.alt_down, d.stage_a_scroll), (1, 1, 0x07));
+        assert_eq!(f32::from_bits(d.scroll_speed_bits), 0.75f32);
         assert_eq!(d.user_login_str(), "alice");
         assert_eq!(d.user_name_str(), "Alice");
 
@@ -548,6 +554,10 @@ pub struct UiSyncState {
     pub secure_paste: u8,
     pub usb_unlocked: u8,
     pub usb_scratch_avail: u8,
+    pub natural_scroll: u8,
+    pub scroll_speed_bits: u32,
+    pub alt_down: u8,
+    pub stage_a_scroll: u8,
     pub req_pane: u16,
     pub win_w: u16,
     pub win_h: u16,
@@ -599,6 +609,10 @@ impl Default for UiSyncState {
             secure_paste: 1,
             usb_unlocked: 0,
             usb_scratch_avail: 0,
+            natural_scroll: 0,
+            scroll_speed_bits: 0.5f32.to_bits(),
+            alt_down: 0,
+            stage_a_scroll: 0x07, // bit0=edge-scroll, bit1=alt+drag, bit2=middle-drag
             req_pane: 0xFFFF,
             win_w: 0,
             win_h: 0,
@@ -688,11 +702,15 @@ pub fn encode_ui_sync(st: &UiSyncState, out: &mut [u8]) -> Result<(), AbiErr> {
     out[70] = st.secure_paste;
     out[71] = st.usb_unlocked;
     out[72] = st.usb_scratch_avail;
+    out[73] = st.natural_scroll;
     out[74..76].copy_from_slice(&st.req_pane.to_le_bytes());
     out[76..78].copy_from_slice(&st.win_w.to_le_bytes());
     out[78..80].copy_from_slice(&st.win_h.to_le_bytes());
     out[80..112].copy_from_slice(&st.user_login);
     out[112..144].copy_from_slice(&st.user_name);
+    out[144..148].copy_from_slice(&st.scroll_speed_bits.to_le_bytes());
+    out[148] = st.alt_down;
+    out[149] = st.stage_a_scroll;
     Ok(())
 }
 
@@ -750,6 +768,13 @@ pub fn decode_ui_sync(inp: &[u8]) -> Result<UiSyncState, AbiErr> {
         secure_paste: inp[70],
         usb_unlocked: inp[71],
         usb_scratch_avail: inp[72],
+        natural_scroll: inp[73],
+        scroll_speed_bits: {
+            let v = rd_u32(inp, 144)?;
+            if v == 0 { 0.5f32.to_bits() } else { v }
+        },
+        alt_down: inp[148],
+        stage_a_scroll: if inp[149] == 0 && rd_u32(inp, 144)? == 0 { 0x07 } else { inp[149] },
         req_pane: rd_u16(inp, 74)?,
         win_w: rd_u16(inp, 76)?,
         win_h: rd_u16(inp, 78)?,

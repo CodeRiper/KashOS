@@ -158,6 +158,7 @@ unsafe fn deliver_clip_paste(slot_idx: usize) {
 
 static mut LAST_APP_CMD_SEQ: [u32; MAX_ACTIVE_APP_SLOTS] = [0u32; MAX_ACTIVE_APP_SLOTS];
 static mut UI_SYNC_SEQ: u32 = 1;
+static HOST_ALT_DOWN: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 static mut APP_PX_SCRATCH: Vec<u32> = Vec::new();
 
 // SAFETY: `slot_idx` must be actively mapped at `UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE`.
@@ -211,6 +212,12 @@ unsafe fn push_ui_sync_to_slot(comp: &UiCompositor, slot_idx: usize, win_w: usiz
     st.mac_rand = sys.sec.cfg.mac_rand as u8;
     st.block_inbound = sys.sec.cfg.block_inbound as u8;
     st.secure_paste = sys.sec.cfg.secure_paste as u8;
+    st.usb_unlocked = 0;
+    st.usb_scratch_avail = 0;
+    st.natural_scroll = sys.natural_scroll as u8;
+    st.scroll_speed_bits = sys.scroll_speed.to_bits();
+    st.alt_down = HOST_ALT_DOWN.load(Ordering::Acquire) as u8;
+    st.stage_a_scroll = 0x07;
     st.req_pane = req_pane;
     st.win_w = win_w.min(MAX_SURF_W) as u16;
     st.win_h = win_h.min(MAX_SURF_H) as u16;
@@ -325,6 +332,10 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                     s.lock_gateway = d[18] != 0;
                     s.clarity = f32::from_le_bytes([d[20], d[21], d[22], d[23]]).clamp(0.0, 1.0);
                     s.dock_size = f32::from_le_bytes([d[24], d[25], d[26], d[27]]).clamp(0.0, 1.0);
+                    if cmd.str_len >= 36 {
+                        s.natural_scroll = d[28] != 0;
+                        s.scroll_speed = f32::from_le_bytes([d[32], d[33], d[34], d[35]]).clamp(0.0, 1.0);
+                    }
                     comp.desktop.windows_force_dirty = true;
                 }
                 _ => {}
@@ -1411,13 +1422,18 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                 {
                     AWAITING_APP_PAINT_BADGE.store(bdg, Ordering::Release);
                 }
-                // SAFETY: Forwards UI event strictly into the focused app's own mapped InputRing.
+                    // SAFETY: Forwards UI event strictly into the focused app's own mapped InputRing.
                 unsafe {
+                    let eff_flags = if (kind == 1 || kind == 2) && HOST_ALT_DOWN.load(Ordering::Acquire) {
+                        flags | 0x04
+                    } else {
+                        flags
+                    };
                     push_input_to_app_slot(
                         slot_idx,
                         InputSlot {
                             kind,
-                            flags,
+                            flags: eff_flags,
                             key_code,
                             x_or_ch: if ch != 0 { ch as i32 } else { x },
                             y_or_dy: y,
@@ -1940,8 +1956,10 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         ctrl_down = false;
                     } else if sc == 0x38 {
                         alt_down = true;
+                        HOST_ALT_DOWN.store(true, Ordering::Release);
                     } else if sc == 0xB8 {
                         alt_down = false;
+                        HOST_ALT_DOWN.store(false, Ordering::Release);
                     } else if !is_ext && sc == 0x3A {
                         caps_lock = !caps_lock;
                     } else if !is_ext && sc == 0x45 {
@@ -2644,10 +2662,12 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     }
                     if sc == 0x38 {
                         alt_down = true;
+                        HOST_ALT_DOWN.store(true, Ordering::Release);
                         continue;
                     }
                     if sc == 0xB8 {
                         alt_down = false;
+                        HOST_ALT_DOWN.store(false, Ordering::Release);
                         continue;
                     }
                     if !is_ext && sc == 0x3A {

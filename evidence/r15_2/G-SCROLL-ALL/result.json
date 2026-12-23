@@ -7,9 +7,9 @@
       "backend": "usb_tablet",
       "status": "REAL-PROVEN",
       "checks": {
-        "settings_wheel_down_diff_pct": 6.8449,
-        "settings_wheel_up_return_diff_pct": 6.7995,
-        "settings_pgdn_diff_pct": 4.9202,
+        "settings_wheel_down_diff_pct": 7.0755,
+        "settings_wheel_up_return_diff_pct": 6.095,
+        "settings_pgdn_diff_pct": 4.9763,
         "non_scrollable_desktop_diff_pct": 0.0,
         "wheel_moved": true,
         "wheel_returned": false,
@@ -28,19 +28,19 @@
       "artifacts": [
         {
           "path": "evidence/r15_2/G-SCROLL-ALL/usb_tablet_settings_before.png",
-          "sha256": "92d5b1c81763c7f926139588fa52407456732ac0d953c9f4c197dd5203b5fda5"
+          "sha256": "493342b718206f1fbe6e0bf7e5bc2380ec63a931b9375b08bd8e5470f0176782"
         },
         {
           "path": "evidence/r15_2/G-SCROLL-ALL/usb_tablet_settings_after_down.png",
-          "sha256": "cefe014b0137b37228a8dacf6e5a9b1fbe87aa508de30df52a5f7a2967ca531d"
+          "sha256": "c28219bda8697452601fc8ade34f48bcbcc3878d8426b4d4500e54641ae9fd07"
         },
         {
           "path": "evidence/r15_2/G-SCROLL-ALL/usb_tablet_settings_after_up.png",
-          "sha256": "e85035af57aaa9e62d550581a063eee7bdb085c607c92fc17462d2b6ff08cea1"
+          "sha256": "b55c99aba7aa68fbe955415a34a4c8e7e610c88fe40685c77dc2f2533d317c91"
         },
         {
           "path": "evidence/r15_2/G-SCROLL-ALL/usb_tablet_settings_after_pgdn.png",
-          "sha256": "7c9abf577caa781d25a35d0d0492dc7bb31a67119233162af42697cb715716e4"
+          "sha256": "27b49b7c26f781d85cf5a49b36871add8585e83fb956f4c234480446d494c38d"
         }
       ]
     }
@@ -52,5 +52,5 @@
   },
   "virtualbox_manual_wheel": "NOT-RUN (owner manual VirtualBox checklist item)",
   "touchpad_multitouch_hw": "NOT-RUN (awaiting owner real HID report capture via tools/capture_hid_reports.py)",
-  "timestamp_utc": "2026-12-23T05:01:11.578270+00:00"
+  "timestamp_utc": "2026-12-23T05:38:29.136269+00:00"
 }

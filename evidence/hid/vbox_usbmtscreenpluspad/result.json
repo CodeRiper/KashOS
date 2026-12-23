@@ -1,0 +1,28 @@
+{
+  "mode": "usbmtscreenpluspad",
+  "status": "REAL-PROVEN",
+  "unlocked": true,
+  "fb_size": [
+    1024,
+    768
+  ],
+  "settings_dock_px": [
+    236,
+    723
+  ],
+  "wheel_down_com": {
+    "rc": 0,
+    "stdout": "ABS=1 REL=1 MT=",
+    "stderr": ""
+  },
+  "wheel_up_com": {
+    "rc": 0,
+    "stdout": "ABS=1 REL=1 MT=",
+    "stderr": ""
+  },
+  "diff_down_pct": 4.149,
+  "diff_return_pct": 4.0988,
+  "pgdn_diff_pct": 0.0,
+  "hid_lines_captured": 26,
+  "timestamp_utc": "2026-12-23T05:53:36.078824+00:00"
+}
