@@ -573,7 +573,13 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
         } else {
             idle_spins = idle_spins.saturating_add(1);
             // Adaptive backoff avoids hot busy-spinning across 9 idle app PDs on 1-core hardware.
-            let pauses = (idle_spins.min(16) as usize) * 64;
+            // Deep idle (>= 8 frames without input or animation) backs off further while waking
+            // immediately on the next input ring event.
+            let pauses = if idle_spins >= 8 {
+                (idle_spins.min(64) as usize) * 1024
+            } else {
+                (idle_spins.min(16) as usize) * 64
+            };
             for _ in 0..pauses {
                 core::hint::spin_loop();
             }

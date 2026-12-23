@@ -1,6 +1,6 @@
 # KashOS Final Status Report — Rounds 15 → 18
 
-**Generated UTC:** `2026-12-23T12:19:27.072882+00:00`
+**Generated UTC:** `2026-12-23T12:42:07.768948+00:00`
 **Kernel notice:** `seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration`
 **Label:** `research-grade, unaudited`
 
@@ -46,6 +46,6 @@
 - **Independent crypto / seL4 patch review:** `NOT-RUN` (`docs/AUDIT_PACK.md` ready).
 
 ## Package Hashes & Extracted Verification
-- `source_full.zip`: `2edaa162fe98e6fe0bb5f65b5f09bf4bc9569822d0157e8e4d7d27e12831fcc5` (`519202478 B`, `3091` files, `0` partial `seL4-17.0.0/`, `4` UTF-8 LF patches)
-- `evidence.zip`: `04fa2988cd19b9c30bf6fdd969af15bd3dad22dcc90e700f62419f8170c8e77c` (`104973181 B`, `1520` files)
+- `source_full.zip`: `5a504ad26fc451d3c36529304f015188d429aefb65d22e57da157ed75b949a57` (`519413680 B`, `3148` files, `0` partial `seL4-17.0.0/`, `4` UTF-8 LF patches)
+- `evidence.zip`: `c1e37878ea0d12a5b195e384ddbfdbc851e51e70dc78337826a1299f11cf044e` (`104973267 B`, `1520` files)
 - `verify_evidence.py` on extracted `evidence.zip`: `[verify_evidence] present=1519 missing=0 mismatched=0`

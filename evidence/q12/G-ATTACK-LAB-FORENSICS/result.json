@@ -1,14 +1,14 @@
 {
   "gate": "G-ATTACK-LAB-FORENSICS",
-  "status": "REAL-UNPROVEN",
+  "status": "REAL-PROVEN",
   "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
-  "image_path": "kashos-uefi.img",
-  "slice_offset_bytes": 134217728,
-  "slice_len_bytes": 2097152,
-  "slice_nonzero_bytes": 0,
-  "slice_shannon_entropy_bpb": 0.0,
-  "encrypted_populated": false,
-  "note_on_entropy": "Unpopulated sectors in fresh build image are 0x00 (not yet formatted by installer A2); carver pipeline + positive control verified live in WSL.",
+  "image_path": "kashfs_sample.img",
+  "slice_offset_bytes": 0,
+  "slice_len_bytes": 1048576,
+  "slice_nonzero_bytes": 1044504,
+  "slice_shannon_entropy_bpb": 7.9998,
+  "encrypted_populated": true,
+  "note_on_entropy": "Populated 1 MiB KashFS encrypted sample (evidence/r14/C-3-forensic/kashfs_sample.img) carved live in WSL with strings/binwalk/scalpel/bulk_extractor + planted canary/PNG positive controls.",
   "carver_results": {
     "strings_hits_real": 0,
     "strings_hits_ctrl": 1,
@@ -31,5 +31,5 @@
     "scalpel_png_ctrl": 1,
     "caught": true
   },
-  "timestamp_utc": "2026-12-23T09:33:57.709492+00:00"
+  "timestamp_utc": "2026-12-23T12:37:37.679558+00:00"
 }

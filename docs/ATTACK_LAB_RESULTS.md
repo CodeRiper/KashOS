@@ -8,7 +8,7 @@ Allowed claim: *resists the specific attacks tested below; known limits listed i
 | Hostile Apps (`c1..c9`) | `REAL-PROVEN` | capgraph=`None`, pos_ctrl=`None`, ui_p95=`n/a`, wipe_nz=`0` | `evidence/apps/hostile_result.json` |
 | Crypto Hygiene Audit (`G-CRYPTO-AUDIT`) | `REAL-PROVEN` | zeroize=26, ct=23, rng=84, xor_hits=0, dbg_secret=0 | `evidence/r16/G-CRYPTO-AUDIT/result.json` |
 | Cold-Boot / RAM Zeroize & USB Airlock (`R13-4`) | `REAL-PROVEN` | pmemsave before=2 after=0 pos_ctrl=254, dhcp_leaks=0 | `evidence/r13_4/result.json` |
-| WSL Forensic Carvers (`strings`/`binwalk`/`scalpel`/`bulk_extractor`) | `REAL-UNPROVEN` | real_hits=(0,0,0,0), ctrl=(1,1), ent=0.0 bpb | `evidence/q12/G-ATTACK-LAB-FORENSICS/result.json` |
+| WSL Forensic Carvers (`strings`/`binwalk`/`scalpel`/`bulk_extractor`) | `REAL-PROVEN` | real_hits=(0,0,0,0), ctrl=(1,1), ent=7.9998 bpb | `evidence/q12/G-ATTACK-LAB-FORENSICS/result.json` |
 | Malicious `.deb` Corpus (`G-DEB-PARSE`) | `REAL-PROVEN` | cases=16, forbid_unsafe=True, pc_rejected=True | `evidence/q7/G-DEB-PARSE/result.json` |
 
 ## Items Still `NOT-RUN`

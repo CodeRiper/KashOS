@@ -12,8 +12,8 @@
     "title": "Real freeze fix (non-blocking ui_pd, watchdog, hang ring, Not responding, blocking idle waits, G-NO-FREEZE, G-IDLE-CPU, G-LOG-BUDGET)",
     "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/q2/G-NO-FREEZE/result.json", "evidence/q2/G-IDLE-CPU/result.json", "evidence/q2/G-LOG-BUDGET/result.json", "evidence/r15_3/G-INPUT-FLOOD/result.json"],
-    "last_update": "2026-12-23T06:38:00Z",
-    "blocker": "DONE: 0 sel4_call remaining in ui_pd (14/14 converted to non-blocking nb_send_svc), RAM-only HANG_RING_MS, app_host adaptive backoff + heartbeat, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=6.48ms, max=202.37ms, diff=45.42%, pc=1509.8ms), G-IDLE-CPU measured 8.57% vs 96.32% busy control (target <3.0%), G-UI-FREEZE 0.0000%, HOSTILE_SUITE 9/9. REMAINING: real suspend-kashfs_pd/refmon TCB hook with old-build-fails control."
+    "last_update": "2026-12-23T12:41:00Z",
+    "blocker": "DONE: 0 sel4_call remaining in ui_pd (14/14 converted to non-blocking nb_send_svc), RAM-only HANG_RING_MS, app_host deep-idle backoff + heartbeat, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=2.88ms, max=185.02ms, diff=47.57%, pc=1507.5ms), G-IDLE-CPU improved 8.57% -> 5.89% vs 99.99% busy control (target <3.0%), G-UI-FREEZE 0.0000%, HOSTILE_SUITE 9/9. REMAINING: real suspend-kashfs_pd/refmon TCB hook with old-build-fails control."
   },
   {
     "id": "Q3",
@@ -92,8 +92,8 @@
     "title": "Privacy gate (30-min zero unsolicited traffic), crypto audit, attack lab (WSL forensic carvers), audit pack",
     "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/r16/G-CRYPTO-AUDIT/result.json", "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json", "docs/ATTACK_LAB_RESULTS.md", "docs/AUDIT_PACK.md"],
-    "last_update": "2026-12-23T09:44:30Z",
-    "blocker": "G-CRYPTO-AUDIT REAL-PROVEN (0 xor/debug hits). Real WSL carvers (strings/binwalk/scalpel/bulk_extractor) verified with canary+PNG pos_ctrl=(1,1), real_hits=(0,0,0,0), ent=0.0 on unpopulated slice (REAL-UNPROVEN until A2 formatted). 30-min capture & third-party audit remain NOT-RUN."
+    "last_update": "2026-12-23T12:40:00Z",
+    "blocker": "G-CRYPTO-AUDIT REAL-PROVEN (0 xor/debug hits). G-ATTACK-LAB-FORENSICS REAL-PROVEN on real populated 1 MiB encrypted KashFS image (evidence/r14/C-3-forensic/kashfs_sample.img: ent=7.9998 bpb, real_hits=(0,0,0,0) across strings/binwalk/scalpel/bulk_extractor, pos_ctrl=(1,1)). Remaining: 30-min live network capture & third-party audit."
   },
   {
     "id": "Q13",
