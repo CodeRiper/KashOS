@@ -1,0 +1,190 @@
+From 5ca94a37f0d0dd964258a94f0512248ef36fdc8e Mon Sep 17 00:00:00 2001
+From: KashOS Systems Engineering <eng@kashos.org>
+Date: Wed, 23 Dec 2026 10:03:48 +0530
+Subject: [PATCH 4/4] build: Support native Windows CMake/Ninja/LLVM host
+ builds
+
+Replace shell-only rm/touch/cpp_gen.sh invocations with cross-platform CMake and
+Python helpers, handle Windows drive colons in bf_declarations, use os.replace
+in bitfield_gen.py, and link kernel.elf with -fuse-ld=lld.
+
+Signed-off-by: KashOS Systems Engineering <eng@kashos.org>
+---
+ CMakeLists.txt         | 38 +++++++++++++++++++++++++++-----------
+ libsel4/CMakeLists.txt |  4 ++--
+ tools/bitfield_gen.py  |  6 +++++-
+ tools/cpp_gen.py       | 18 ++++++++++++++++++
+ tools/internal.cmake   |  2 +-
+ 5 files changed, 53 insertions(+), 15 deletions(-)
+ create mode 100644 tools/cpp_gen.py
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 0fd2b3c..a7956aa 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -29,7 +29,7 @@ include(tools/internal.cmake)
+ 
+ # Define tools used by the kernel
+ set(PYTHON3 "python3" CACHE INTERNAL "")
+-RequireTool(CPP_GEN_PATH cpp_gen.sh)
++RequireTool(CPP_GEN_PATH cpp_gen.py)
+ RequireTool(CIRCULAR_INCLUDES circular_includes.py)
+ RequireTool(CONFIG_GEN_PATH config_gen.py)
+ RequireTool(BF_GEN_PATH bitfield_gen.py)
+@@ -359,7 +359,7 @@ list(APPEND gen_files_list "${gen_files2}")
+ # Kernel compiles all C sources as a single C file, this provides
+ # rules for doing the concatenation
+ 
+-add_custom_command(OUTPUT kernel_all.c COMMAND "${CPP_GEN_PATH}" ${c_sources} > kernel_all.c
++add_custom_command(OUTPUT kernel_all.c COMMAND "${PYTHON3}" "${CPP_GEN_PATH}" ${c_sources} > kernel_all.c
+                    DEPENDS "${CPP_GEN_PATH}" ${c_sources} COMMENT "Concatenating C files" VERBATIM)
+ 
+ add_custom_target(kernel_all_c_wrapper DEPENDS kernel_all.c)
+@@ -407,7 +407,7 @@ get_absolute_source_or_binary(
+ 
+ add_custom_command(
+   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/invocations_all.json
+-  COMMAND rm -f ${CMAKE_CURRENT_BINARY_DIR}/generated/invocations_all.json
++  COMMAND ${CMAKE_COMMAND} -E rm -f ${CMAKE_CURRENT_BINARY_DIR}/generated/invocations_all.json
+   COMMAND
+     "${PYTHON3}" "${INVOCATION_JSON_GEN_PATH}" --gen_config
+     ${CMAKE_CURRENT_BINARY_DIR}/gen_config/kernel/gen_config.json --invocations
+@@ -462,9 +462,17 @@ include_directories("${CMAKE_CURRENT_BINARY_DIR}/gen_headers")
+ 
+ set(dummy_headers "")
+ foreach(bf_dec ${bf_declarations})
+-  string(REPLACE ":" ";" bf_dec ${bf_dec})
+-  list(GET bf_dec 0 bf_file)
+-  list(GET bf_dec 1 bf_gen_dir)
++  string(REPLACE ":" ";" bf_dec_list "${bf_dec}")
++  list(LENGTH bf_dec_list bf_dec_len)
++  if(bf_dec_len EQUAL 3)
++    list(GET bf_dec_list 0 bf_drive)
++    list(GET bf_dec_list 1 bf_relpath)
++    set(bf_file "${bf_drive}:${bf_relpath}")
++    list(GET bf_dec_list 2 bf_gen_dir)
++  else()
++    list(GET bf_dec_list 0 bf_file)
++    list(GET bf_dec_list 1 bf_gen_dir)
++  endif()
+   get_filename_component(bf_name "${bf_file}" NAME)
+   string(REPLACE ".bf" "_gen.h" bf_target "${bf_name}")
+   list(APPEND dummy_headers
+@@ -490,9 +498,17 @@ cppfile(
+ set(bf_gen_target "kernel_bf_gen_target_1")
+ 
+ foreach(bf_dec ${bf_declarations})
+-  string(REPLACE ":" ";" bf_dec ${bf_dec})
+-  list(GET bf_dec 0 bf_file)
+-  list(GET bf_dec 1 bf_gen_dir)
++  string(REPLACE ":" ";" bf_dec_list "${bf_dec}")
++  list(LENGTH bf_dec_list bf_dec_len)
++  if(bf_dec_len EQUAL 3)
++    list(GET bf_dec_list 0 bf_drive)
++    list(GET bf_dec_list 1 bf_relpath)
++    set(bf_file "${bf_drive}:${bf_relpath}")
++    list(GET bf_dec_list 2 bf_gen_dir)
++  else()
++    list(GET bf_dec_list 0 bf_file)
++    list(GET bf_dec_list 1 bf_gen_dir)
++  endif()
+   get_filename_component(bf_name "${bf_file}" NAME)
+   string(REPLACE ".bf" "_gen.h" bf_target "${bf_name}")
+   string(REPLACE ".bf" "_defs.thy" defs_target "${bf_name}")
+@@ -563,7 +579,7 @@ cppfile("${linker_lds_path}" linker_ld_wrapper "${linker_source}" EXTRA_DEPS ker
+ add_custom_command(
+   OUTPUT circular_includes_valid DEPENDS kernel_i_wrapper kernel_all.i
+   COMMAND ${PYTHON3} ${CIRCULAR_INCLUDES} --ignore kernel_all_copy.c < kernel_all.i
+-  COMMAND touch circular_includes_valid)
++  COMMAND ${CMAKE_COMMAND} -E touch circular_includes_valid)
+ 
+ add_custom_target(circular_includes DEPENDS circular_includes_valid)
+ 
+@@ -580,7 +596,7 @@ target_include_directories(kernel.elf PRIVATE ${config_dir})
+ target_include_directories(kernel.elf PRIVATE include)
+ target_include_directories(kernel.elf PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+ target_link_libraries(kernel.elf PRIVATE kernel_Config kernel_autoconf)
+-set_property(TARGET kernel.elf APPEND_STRING PROPERTY LINK_FLAGS " -Wl,-T ${linker_lds_path} ")
++set_property(TARGET kernel.elf APPEND_STRING PROPERTY LINK_FLAGS " -fuse-ld=lld \"-Wl,-T,${linker_lds_path}\" ")
+ set_target_properties(kernel.elf PROPERTIES LINK_DEPENDS "${linker_lds_path}")
+ add_dependencies(kernel.elf circular_includes)
+ 
+diff --git a/libsel4/CMakeLists.txt b/libsel4/CMakeLists.txt
+index 3ff854a..d9f07c0 100644
+--- a/libsel4/CMakeLists.txt
++++ b/libsel4/CMakeLists.txt
+@@ -133,7 +133,7 @@ if(KernelX86_64VTX64BitGuests)
+ endif()
+ add_custom_command(
+     OUTPUT include/sel4/syscall.h
+-    COMMAND rm -f include/sel4/syscall.h
++    COMMAND ${CMAKE_COMMAND} -E rm -f include/sel4/syscall.h
+     COMMAND "${XMLLINT_PATH}" --noout --schema "${CMAKE_CURRENT_SOURCE_DIR}/include/api/syscall.xsd"
+             "${CMAKE_CURRENT_SOURCE_DIR}/include/api/syscall.xml"
+     COMMAND
+@@ -154,7 +154,7 @@ set(interface_xmls
+ 
+ add_custom_command(
+     OUTPUT include/interfaces/sel4_client.h
+-    COMMAND rm -f include/interfaces/sel4_client.h
++    COMMAND ${CMAKE_COMMAND} -E rm -f include/interfaces/sel4_client.h
+     COMMAND "${PYTHON3}" "${SYSCALL_STUB_GEN_PATH}" ${buffer} ${64bitguests} ${mcs} -a
+             "${KernelSel4Arch}" -o include/interfaces/sel4_client.h ${interface_xmls}
+     DEPENDS "${SYSCALL_STUB_GEN_PATH}" ${interface_xmls}
+diff --git a/tools/bitfield_gen.py b/tools/bitfield_gen.py
+index 05e4894..8a6f1a7 100755
+--- a/tools/bitfield_gen.py
++++ b/tools/bitfield_gen.py
+@@ -2932,7 +2932,11 @@ class OutputFile(object):
+ def finish_output():
+     global temp_output_files
+     for f in temp_output_files:
+-        os.rename(f.file.name, f.filename)
++        try:
++            f.file.close()
++        except Exception:
++            pass
++        os.replace(f.file.name, f.filename)
+     temp_output_files = []
+ 
+ 
+diff --git a/tools/cpp_gen.py b/tools/cpp_gen.py
+new file mode 100644
+index 0000000..cc76081
+--- /dev/null
++++ b/tools/cpp_gen.py
+@@ -0,0 +1,18 @@
++#!/usr/bin/env python3
++#
++# Copyright 2020, Data61, CSIRO (ABN 41 687 119 230)
++#
++# SPDX-License-Identifier: BSD-2-Clause
++#
++
++import sys
++
++for arg in sys.argv[1:]:
++    sys.stdout.write(f'#line 1 "{arg}"\n')
++    try:
++        with open(arg, 'r', encoding='utf-8', errors='ignore') as f:
++            sys.stdout.write(f.read())
++            sys.stdout.write('\n')
++    except Exception as e:
++        sys.stderr.write(f"Error reading {arg}: {e}\n")
++        sys.exit(1)
+diff --git a/tools/internal.cmake b/tools/internal.cmake
+index f8cf2e9..4b5e91b 100644
+--- a/tools/internal.cmake
++++ b/tools/internal.cmake
+@@ -34,7 +34,7 @@ function(gen_invocation_header)
+   get_absolute_source_or_binary(xml_absolute "${GEN_XML}")
+   add_custom_command(
+     OUTPUT "${GEN_OUTPUT}"
+-    COMMAND rm -f "${GEN_OUTPUT}"
++    COMMAND ${CMAKE_COMMAND} -E rm -f "${GEN_OUTPUT}"
+     COMMAND "${PYTHON3}" "${INVOCATION_ID_GEN_PATH}" --xml "${xml_absolute}" ${libsel4_setting}
+             ${arch_setting} --dest "${GEN_OUTPUT}"
+     DEPENDS "${xml_absolute}" "${INVOCATION_ID_GEN_PATH}"
+-- 
+2.55.0.windows.2
+

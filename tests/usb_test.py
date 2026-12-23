@@ -258,7 +258,7 @@ def main():
         ("E3: Authorized USB keyboard", r"\[usb-policy\]\s+device VID:PID=0627:0001 port=1 class=HID \(Keyboard\):\s+ALLOWED"),
         ("E3: Authorized USB tablet", r"\[usb-policy\]\s+device VID:PID=0627:0001 port=2 class=HID \(Absolute Tablet\):\s+ALLOWED"),
         ("E3: Real xHCI HID interrupt IN report received", r"\[usb\]\s+HID interrupt IN packet \(slot=\d+ len=\d+ bytes=[0-9a-f]{2}"),
-        ("E3: Real USB tablet coordinates reached ui-pd", r"\[ui-pd\]\s+usb_abs rx=[1-9]\d{2,} ry=[1-9]\d{2,} px=\([1-9]\d*,[1-9]\d*\)"),
+        ("E3: Real USB tablet coordinates reached ui-pd", r"\[ui-pd\]\s+usb_abs rx=[1-9]\d{2,} ry=[1-9]\d{2,} (?:wheel=-?\d+ )?px=\([1-9]\d*,[1-9]\d*\)"),
         ("E3: Real USB keystroke reached ui-pd", r"\[ui-pd\]\s+usb_key sc=0x[0-9a-f]+"),
         ("E4: Port 3 storage enumerated & default-denied", r"\[usb-policy\]\s+device VID:PID=46f4:0001 port=3 class=MassStorage:\s+DENIED"),
         ("E4: Storage data path remains NOT-RUN", r"\[usb\]\s+storage data path:\s+NOT-RUN"),

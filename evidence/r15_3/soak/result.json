@@ -1,0 +1,10 @@
+{
+  "gate": "G-SOAK-SMOKE",
+  "status": "REAL-PROVEN",
+  "minutes_run": 0.5,
+  "seed": 20261223,
+  "actions_executed": 223,
+  "has_panic_or_fatal": false,
+  "serial_log": "evidence/r15_3/soak/result.serial.log",
+  "timestamp_utc": "2026-12-23T05:02:41.006634+00:00"
+}

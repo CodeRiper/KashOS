@@ -1,6 +1,6 @@
 =================================================================
   KASHOS PART E: USB ALLOWLIST & USB-PD ACCEPTANCE REPORT
-  Generated: 2026-12-18T08:14:19.023377+00:00
+  Generated: 2026-12-23T05:09:19.108442+00:00
   Status: PASS
 =================================================================
 
@@ -15,7 +15,7 @@ PASS: E3: Port 2 enumerated tablet from descriptor (match: '[usb] port 2 dev add
 PASS: E3: Authorized USB keyboard (match: '[usb-policy] device VID:PID=0627:0001 port=1 class=HID (Keyboard): ALLOWED')
 PASS: E3: Authorized USB tablet (match: '[usb-policy] device VID:PID=0627:0001 port=2 class=HID (Absolute Tablet): ALLOWED')
 PASS: E3: Real xHCI HID interrupt IN report received (match: '[usb] HID interrupt IN packet (slot=2 len=8 bytes=01')
-PASS: E3: Real USB tablet coordinates reached ui-pd (match: '[ui-pd] usb_abs rx=16000 ry=12000 px=(624,292)')
+PASS: E3: Real USB tablet coordinates reached ui-pd (match: '[ui-pd] usb_abs rx=16000 ry=12000 wheel=0 px=(624,292)')
 PASS: E3: Real USB keystroke reached ui-pd (match: '[ui-pd] usb_key sc=0x1e')
 PASS: E4: Port 3 storage enumerated & default-denied (match: '[usb-policy] device VID:PID=46f4:0001 port=3 class=MassStorage: DENIED')
 PASS: E4: Storage data path remains NOT-RUN (match: '[usb] storage data path: NOT-RUN')

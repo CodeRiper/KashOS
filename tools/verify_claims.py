@@ -232,9 +232,26 @@ def verify_all(root_dir, claims_path, allow_stale=False):
                         f"stale evidence '{rel_file}' ({ev_iso}) is older than covered code '{rel_code}' ({c_iso})"
                     )
 
+            raw_title = c.get("title", cid)
+            rendered_title = raw_title.replace("{val}", str(val))
+            # R15-1 G-CLAIMS-TRUTH: Reject hardcoded numeric claim in title that contradicts captured `val`.
+            try:
+                num_val = float(str(val).strip())
+                pat_src = f"{c.get('regex', '')} {c.get('json_path', '')}".lower()
+                for m in re.finditer(r"\b(\d+(?:\.\d+)?)\s*(MB/s|corpus cases|KB/s|KiB|MiB)\b", raw_title):
+                    unit = m.group(2).lower()
+                    if (unit == "mb/s" and "mb_s" in pat_src) or (unit == "corpus cases" and "fuzz" in pat_src):
+                        title_num = float(m.group(1))
+                        if abs(title_num - num_val) > 1e-6:
+                            raise AssertionError(
+                                f"title/evidence number mismatch: title says '{m.group(0)}' but evidence '{rel_file}:{lno}' captured '{val}'"
+                            )
+            except ValueError:
+                pass
+
             results.append({
                 "id": cid,
-                "title": c.get("title", cid),
+                "title": rendered_title,
                 "status": status,
                 "cite": f"{rel_file}:{lno}",
                 "snippet": snippet,

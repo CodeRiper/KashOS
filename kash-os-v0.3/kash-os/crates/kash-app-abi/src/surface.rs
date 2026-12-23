@@ -20,6 +20,8 @@ pub const PIX_FMT_RGB24: u8 = 1;
 pub const SURF_HDR_PIX_FMT_OFF: usize = 48;
 /// Offset of `over_widget` hint byte inside the 64-byte surface header.
 pub const SURF_HDR_OVER_WIDGET_OFF: usize = 49;
+/// Offset of `overflow_count: u32` inside the 64-byte surface header (52..56).
+pub const SURF_HDR_OVERFLOW_OFF: usize = 52;
 /// Byte offset of `UiSyncHeader` inside the 4 KiB surface header (`2560..2816`).
 pub const UI_SYNC_OFFSET: usize = 2560;
 /// Byte offset of `AppCmdOut` ring/slot inside the 4 KiB surface header (`3584..3840`).
@@ -41,6 +43,8 @@ pub const INPUT_KIND_WHEEL: u8 = 4;
 pub const INPUT_KIND_KEY: u8 = 5;
 pub const INPUT_KIND_CMD: u8 = 6;
 pub const INPUT_KIND_PASTE: u8 = 7;
+/// Resynchronization packet carrying current pointer position & button mask after ring saturation.
+pub const INPUT_KIND_RESYNC: u8 = 8;
 
 /// Single 16-byte input slot in shared surface header (written by `ui-pd`, consumed by app).
 #[repr(C)]
@@ -258,6 +262,107 @@ pub fn decode_input_slot(inp: &[u8]) -> Result<InputSlot, AbiErr> {
     })
 }
 
+/// Read the cumulative input-ring overflow counter at `SURF_HDR_OVERFLOW_OFF`.
+#[inline]
+pub fn input_ring_overflow_count(hdr: &[u8]) -> u32 {
+    if hdr.len() < SURF_HDR_OVERFLOW_OFF + 4 {
+        return 0;
+    }
+    u32::from_le_bytes([
+        hdr[SURF_HDR_OVERFLOW_OFF],
+        hdr[SURF_HDR_OVERFLOW_OFF + 1],
+        hdr[SURF_HDR_OVERFLOW_OFF + 2],
+        hdr[SURF_HDR_OVERFLOW_OFF + 3],
+    ])
+}
+
+/// Push an `InputSlot` into the shared surface ring with wrapping `u32` indices.
+///
+/// Guarantees:
+/// - `INPUT_KIND_MOVE` events coalesce (updating the newest queued `MOVE` when full).
+/// - Non-`MOVE` events (`DOWN`, `UP`, `KEY`, `WHEEL`, `PASTE`, `CMD`, `RESYNC`) evict the oldest
+///   queued `MOVE` when full rather than overwriting unread critical input.
+/// - Only if all `INPUT_RING_CAP` slots hold non-`MOVE` events does the push return `false` and
+///   increment `SURF_HDR_OVERFLOW_OFF` so the producer schedules `INPUT_KIND_RESYNC`.
+pub fn push_input_ring(hdr: &mut [u8], slot: InputSlot) -> bool {
+    if hdr.len() < INPUT_RING_OFFSET + INPUT_RING_CAP * 16 {
+        return false;
+    }
+    let head = u32::from_le_bytes([hdr[36], hdr[37], hdr[38], hdr[39]]);
+    let tail = u32::from_le_bytes([hdr[40], hdr[41], hdr[42], hdr[43]]);
+    let used = head.wrapping_sub(tail) as usize;
+
+    #[cfg(not(feature = "no-ring-fullcheck"))]
+    if used >= INPUT_RING_CAP {
+        if slot.kind == INPUT_KIND_MOVE {
+            // Coalesce into the newest MOVE slot (scan backwards from head - 1 down to tail).
+            for back in 1..=INPUT_RING_CAP {
+                let seq = head.wrapping_sub(back as u32);
+                let idx = (seq as usize) % INPUT_RING_CAP;
+                let off = INPUT_RING_OFFSET + idx * 16;
+                if hdr[off] == INPUT_KIND_MOVE {
+                    let _ = encode_input_slot(&slot, &mut hdr[off..off + 16]);
+                    return true;
+                }
+            }
+            // No MOVE in ring: drop MOVE silently without losing critical events.
+            return true;
+        }
+        // Critical event: find the oldest MOVE slot, shift newer entries down by 1, append at head-1.
+        let mut evict_rel: Option<usize> = None;
+        for rel in 0..INPUT_RING_CAP {
+            let seq = tail.wrapping_add(rel as u32);
+            let idx = (seq as usize) % INPUT_RING_CAP;
+            let off = INPUT_RING_OFFSET + idx * 16;
+            if hdr[off] == INPUT_KIND_MOVE {
+                evict_rel = Some(rel);
+                break;
+            }
+        }
+        if let Some(rel) = evict_rel {
+            for r in rel..(INPUT_RING_CAP - 1) {
+                let dst_seq = tail.wrapping_add(r as u32);
+                let src_seq = tail.wrapping_add((r + 1) as u32);
+                let dst_off = INPUT_RING_OFFSET + ((dst_seq as usize) % INPUT_RING_CAP) * 16;
+                let src_off = INPUT_RING_OFFSET + ((src_seq as usize) % INPUT_RING_CAP) * 16;
+                let mut tmp = [0u8; 16];
+                tmp.copy_from_slice(&hdr[src_off..src_off + 16]);
+                hdr[dst_off..dst_off + 16].copy_from_slice(&tmp);
+            }
+            let last_off = INPUT_RING_OFFSET + ((head.wrapping_sub(1) as usize) % INPUT_RING_CAP) * 16;
+            let _ = encode_input_slot(&slot, &mut hdr[last_off..last_off + 16]);
+            return true;
+        }
+        // All slots are non-MOVE critical events: record overflow and ask caller to RESYNC.
+        let ov = input_ring_overflow_count(hdr).saturating_add(1);
+        hdr[SURF_HDR_OVERFLOW_OFF..SURF_HDR_OVERFLOW_OFF + 4].copy_from_slice(&ov.to_le_bytes());
+        return false;
+    }
+
+    let idx = (head as usize) % INPUT_RING_CAP;
+    let off = INPUT_RING_OFFSET + idx * 16;
+    let _ = encode_input_slot(&slot, &mut hdr[off..off + 16]);
+    hdr[36..40].copy_from_slice(&head.wrapping_add(1).to_le_bytes());
+    true
+}
+
+/// Pop the oldest `InputSlot` from the shared surface ring, advancing `tail` with wrapping `u32`.
+pub fn pop_input_ring(hdr: &mut [u8]) -> Option<InputSlot> {
+    if hdr.len() < INPUT_RING_OFFSET + INPUT_RING_CAP * 16 {
+        return None;
+    }
+    let head = u32::from_le_bytes([hdr[36], hdr[37], hdr[38], hdr[39]]);
+    let tail = u32::from_le_bytes([hdr[40], hdr[41], hdr[42], hdr[43]]);
+    if head == tail {
+        return None;
+    }
+    let idx = (tail as usize) % INPUT_RING_CAP;
+    let off = INPUT_RING_OFFSET + idx * 16;
+    let slot = decode_input_slot(&hdr[off..off + 16]).ok()?;
+    hdr[40..44].copy_from_slice(&tail.wrapping_add(1).to_le_bytes());
+    Some(slot)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -314,6 +419,61 @@ mod tests {
         encode_app_cmd(&cmd, &mut cbuf).unwrap();
         let dc = decode_app_cmd(&cbuf).unwrap();
         assert_eq!((dc.seq, dc.cmd_kind, dc.as_str()), (11, APP_CMD_TOAST, "hello"));
+    }
+
+    #[test]
+    fn ring_full_coalesces_moves_preserves_up_key_wheel() {
+        let mut hdr = [0u8; APP_SURF_PIX_OFFSET];
+        // Fill with 127 MOVEs + 1 button UP
+        for i in 0..(INPUT_RING_CAP - 1) {
+            assert!(push_input_ring(&mut hdr, InputSlot { kind: INPUT_KIND_MOVE, x_or_ch: i as i32, y_or_dy: 0, ..Default::default() }));
+        }
+        assert!(push_input_ring(&mut hdr, InputSlot { kind: INPUT_KIND_UP, x_or_ch: 10, y_or_dy: 20, ..Default::default() }));
+        // Push 50 more MOVEs + 1 KEY + 1 WHEEL: none of UP/KEY/WHEEL may be lost!
+        for i in 0..50 {
+            assert!(push_input_ring(&mut hdr, InputSlot { kind: INPUT_KIND_MOVE, x_or_ch: 500 + i, y_or_dy: 1, ..Default::default() }));
+        }
+        assert!(push_input_ring(&mut hdr, InputSlot { kind: INPUT_KIND_KEY, key_code: 65, x_or_ch: b'A' as i32, ..Default::default() }));
+        assert!(push_input_ring(&mut hdr, InputSlot { kind: INPUT_KIND_WHEEL, x_or_ch: 0, y_or_dy: 300, ..Default::default() }));
+        let mut got_up = false;
+        let mut got_key = false;
+        let mut got_wheel = 0i32;
+        while let Some(ev) = pop_input_ring(&mut hdr) {
+            match ev.kind {
+                INPUT_KIND_UP => got_up = true,
+                INPUT_KIND_KEY => got_key = true,
+                INPUT_KIND_WHEEL => got_wheel += ev.y_or_dy,
+                _ => {}
+            }
+        }
+        assert!(got_up, "button UP was lost under ring pressure!");
+        assert!(got_key, "KEY event was lost under ring pressure!");
+        assert_eq!(got_wheel, 300, "WHEEL sum was corrupted!");
+    }
+
+    #[test]
+    fn ring_u32_wraparound_and_overflow_counter() {
+        let mut hdr = [0u8; APP_SURF_PIX_OFFSET];
+        let start = u32::MAX - 5;
+        hdr[36..40].copy_from_slice(&start.to_le_bytes());
+        hdr[40..44].copy_from_slice(&start.to_le_bytes());
+        let mut sum = 0i32;
+        for i in 0..INPUT_RING_CAP {
+            let dy = if i % 2 == 0 { 100 } else { -50 };
+            sum += dy;
+            assert!(push_input_ring(&mut hdr, InputSlot { kind: INPUT_KIND_WHEEL, y_or_dy: dy, ..Default::default() }));
+        }
+        // All 128 slots are WHEEL (non-MOVE): next push must return false & increment overflow_count.
+        assert!(!push_input_ring(&mut hdr, InputSlot { kind: INPUT_KIND_WHEEL, y_or_dy: 100, ..Default::default() }));
+        assert_eq!(input_ring_overflow_count(&hdr), 1);
+        let mut drained = 0i32;
+        let mut n = 0usize;
+        while let Some(ev) = pop_input_ring(&mut hdr) {
+            drained += ev.y_or_dy;
+            n += 1;
+        }
+        assert_eq!(n, INPUT_RING_CAP);
+        assert_eq!(drained, sum);
     }
 }
 

@@ -17,13 +17,13 @@ use alloc::vec::Vec;
 use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
 use kash_app_abi::{
-    decode_input_slot, decode_ui_sync, encode_app_cmd, write_surface_header_fmt, AppCmdOut,
+    decode_ui_sync, encode_app_cmd, pop_input_ring, write_surface_header_fmt, AppCmdOut,
     InputSlot, UiSyncState, APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET,
     APP_CMD_OPEN_APP, APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC,
     APP_CMD_SHUTDOWN, APP_CMD_TOAST, APP_SURFACE_VADDR, APP_SURF_PIX_OFFSET, INPUT_KIND_DOWN,
-    INPUT_KIND_KEY, INPUT_KIND_MOVE, INPUT_KIND_PASTE, INPUT_KIND_UP, INPUT_KIND_WHEEL,
-    INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_SURF_H, MAX_SURF_PIX_BYTES, MAX_SURF_W, PIX_FMT_ARGB32,
-    PIX_FMT_RGB24, SURF_HDR_OVER_WIDGET_OFF, UI_SYNC_BYTES, UI_SYNC_OFFSET,
+    INPUT_KIND_KEY, INPUT_KIND_MOVE, INPUT_KIND_PASTE, INPUT_KIND_RESYNC, INPUT_KIND_UP,
+    INPUT_KIND_WHEEL, MAX_SURF_H, MAX_SURF_PIX_BYTES, MAX_SURF_W, PIX_FMT_ARGB32, PIX_FMT_RGB24,
+    SURF_HDR_OVER_WIDGET_OFF, UI_SYNC_BYTES, UI_SYNC_OFFSET,
 };
 use kash_ui_core::anim::Anims;
 use kash_ui_core::app::App;
@@ -73,15 +73,7 @@ fn surf_hdr_mut() -> &'static mut [u8] {
 
 fn poll_input() -> Option<InputSlot> {
     let hdr = surf_hdr_mut();
-    let head = u32::from_le_bytes([hdr[36], hdr[37], hdr[38], hdr[39]]);
-    let tail = u32::from_le_bytes([hdr[40], hdr[41], hdr[42], hdr[43]]);
-    if head == tail {
-        return None;
-    }
-    let idx = (tail as usize) % INPUT_RING_CAP;
-    let off = INPUT_RING_OFFSET + idx * 16;
-    let slot = decode_input_slot(&hdr[off..off + 16]).ok()?;
-    hdr[40..44].copy_from_slice(&tail.wrapping_add(1).to_le_bytes());
+    let slot = pop_input_ring(hdr)?;
     compiler_fence(Ordering::SeqCst);
     Some(slot)
 }
@@ -424,6 +416,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
     loop {
         let mut dirty = false;
         let mut pressed = false;
+        let mut click_count = 0u32;
         let mut released = false;
         let mut right_pressed = false;
         let mut wheel = Pt::new(0.0, 0.0);
@@ -460,6 +453,8 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                     } else {
                         mouse_down = true;
                         pressed = true;
+                        let cc = if ev.key_code >= 2 { ev.key_code as u32 } else { 1 };
+                        click_count = click_count.max(cc);
                     }
                 }
                 INPUT_KIND_UP => {
@@ -468,7 +463,8 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                     released = true;
                 }
                 INPUT_KIND_WHEEL => {
-                    wheel = Pt::new(ev.x_or_ch as f32 / 100.0, ev.y_or_dy as f32 / 100.0);
+                    wheel.x += ev.x_or_ch as f32 / 100.0;
+                    wheel.y += ev.y_or_dy as f32 / 100.0;
                 }
                 INPUT_KIND_KEY => {
                     if let Some(k) = decode_key_ev(&ev) {
@@ -491,6 +487,13 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                         }
                     }
                 }
+                INPUT_KIND_RESYNC => {
+                    mouse = Pt::new(ev.x_or_ch as f32, ev.y_or_dy as f32);
+                    mouse_down = (ev.flags & 1) != 0;
+                    if !mouse_down {
+                        released = true;
+                    }
+                }
                 _ => {}
             }
         }
@@ -505,7 +508,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 pressed,
                 released,
                 right_pressed,
-                click_count: if pressed { 1 } else { 0 },
+                click_count: if pressed { click_count.max(1) } else { 0 },
                 wheel,
                 keys,
                 dt: 0.016,

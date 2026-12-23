@@ -22,11 +22,11 @@ use kash_ui_core::backend::{
     StorageInfo, SysBackend, SysFacts, TestRow, VaultInfo,
 };
 use kash_app_abi::{
-    decode_app_cmd, encode_ui_sync, validate_surface_header, InputSlot, UiSyncState,
+    decode_app_cmd, encode_ui_sync, push_input_ring, validate_surface_header, InputSlot, UiSyncState,
     APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET, APP_CMD_OPEN_APP,
     APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC, APP_CMD_SHUTDOWN,
     APP_CMD_TOAST, APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE, INPUT_KIND_KEY, INPUT_KIND_PASTE,
-    INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_ACTIVE_APP_SLOTS, MAX_SURF_H, MAX_SURF_W,
+    INPUT_KIND_RESYNC, INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_ACTIVE_APP_SLOTS, MAX_SURF_H, MAX_SURF_W,
     PIX_FMT_RGB24, UI_APP_SURF_BASE, UI_SYNC_BYTES, UI_SYNC_OFFSET,
 };
 use kash_ui_core::ui::Appearance;
@@ -40,7 +40,7 @@ use pd_rt::heap::FreeListAllocator;
 use pd_rt::println;
 use pd_rt::proto::*;
 use pd_rt::syscall::{
-    message_info_label, message_info_new, sel4_call, sel4_nbrecv, sel4_nbsend, sel4_recv, sel4_send, IpcBuffer,
+    message_info_label, message_info_new, sel4_call, sel4_nbrecv, sel4_nbsend, sel4_recv, sel4_send, sel4_yield, IpcBuffer,
     IPC_BUFFER_VADDR,
 };
 use zeroize::Zeroize;
@@ -115,21 +115,26 @@ fn app_surf_ptr(slot_idx: usize) -> Option<*mut u8> {
     }
 }
 
+static mut APP_NEED_RESYNC: [bool; MAX_ACTIVE_APP_SLOTS] = [false; MAX_ACTIVE_APP_SLOTS];
+
 // SAFETY: `slot_idx < MAX_ACTIVE_APP_SLOTS` must currently be mapped RW in `ui-pd`.
 unsafe fn push_input_to_app_slot(slot_idx: usize, slot: InputSlot) {
     let Some(base) = app_surf_ptr(slot_idx) else { return; };
     // SAFETY: Header bytes `[0..APP_SURF_PIX_OFFSET]` of mapped `2 MiB` app surface frame.
     let hdr = unsafe { core::slice::from_raw_parts_mut(base, APP_SURF_PIX_OFFSET) };
-    let head = u32::from_le_bytes([hdr[36], hdr[37], hdr[38], hdr[39]]);
-    let idx = (head as usize) % INPUT_RING_CAP;
-    let off = INPUT_RING_OFFSET + idx * 16;
-    hdr[off] = slot.kind;
-    hdr[off + 1] = slot.flags;
-    hdr[off + 2..off + 4].copy_from_slice(&slot.key_code.to_le_bytes());
-    hdr[off + 4..off + 8].copy_from_slice(&slot.x_or_ch.to_le_bytes());
-    hdr[off + 8..off + 12].copy_from_slice(&slot.y_or_dy.to_le_bytes());
-    hdr[off + 12..off + 16].copy_from_slice(&slot.aux.to_le_bytes());
-    hdr[36..40].copy_from_slice(&head.wrapping_add(1).to_le_bytes());
+    // SAFETY: Single-threaded `ui-pd` owns `APP_NEED_RESYNC`.
+    let need_resync = unsafe { APP_NEED_RESYNC[slot_idx] };
+    if need_resync && slot.kind != INPUT_KIND_RESYNC {
+        let btn_flags = slot.flags & 0x03;
+        if push_input_ring(hdr, InputSlot { kind: INPUT_KIND_RESYNC, flags: btn_flags, key_code: 0, x_or_ch: slot.x_or_ch, y_or_dy: slot.y_or_dy, aux: 0 }) {
+            // SAFETY: Single-threaded `ui-pd` clears resync flag after delivery.
+            unsafe { APP_NEED_RESYNC[slot_idx] = false; }
+        }
+    }
+    if !push_input_ring(hdr, slot) {
+        // SAFETY: Single-threaded `ui-pd` records pending resync when ring is saturated with non-MOVE events.
+        unsafe { APP_NEED_RESYNC[slot_idx] = true; }
+    }
     compiler_fence(Ordering::SeqCst);
 }
 
@@ -698,7 +703,8 @@ impl SysBackend for UiSysBackend {
     }
 }
 
-fn decode_scancode_set1(sc: u8, shift: bool) -> Option<u8> {
+fn decode_scancode_set1(sc: u8, shift: bool, caps_lock: bool) -> Option<u8> {
+    let alpha = shift ^ caps_lock;
     let ch = match sc {
         0x02 => if shift { b'!' } else { b'1' },
         0x03 => if shift { b'@' } else { b'2' },
@@ -712,38 +718,38 @@ fn decode_scancode_set1(sc: u8, shift: bool) -> Option<u8> {
         0x0B => if shift { b')' } else { b'0' },
         0x0C => if shift { b'_' } else { b'-' },
         0x0D => if shift { b'+' } else { b'=' },
-        0x10 => if shift { b'Q' } else { b'q' },
-        0x11 => if shift { b'W' } else { b'w' },
-        0x12 => if shift { b'E' } else { b'e' },
-        0x13 => if shift { b'R' } else { b'r' },
-        0x14 => if shift { b'T' } else { b't' },
-        0x15 => if shift { b'Y' } else { b'y' },
-        0x16 => if shift { b'U' } else { b'u' },
-        0x17 => if shift { b'I' } else { b'i' },
-        0x18 => if shift { b'O' } else { b'o' },
-        0x19 => if shift { b'P' } else { b'p' },
+        0x10 => if alpha { b'Q' } else { b'q' },
+        0x11 => if alpha { b'W' } else { b'w' },
+        0x12 => if alpha { b'E' } else { b'e' },
+        0x13 => if alpha { b'R' } else { b'r' },
+        0x14 => if alpha { b'T' } else { b't' },
+        0x15 => if alpha { b'Y' } else { b'y' },
+        0x16 => if alpha { b'U' } else { b'u' },
+        0x17 => if alpha { b'I' } else { b'i' },
+        0x18 => if alpha { b'O' } else { b'o' },
+        0x19 => if alpha { b'P' } else { b'p' },
         0x1A => if shift { b'{' } else { b'[' },
         0x1B => if shift { b'}' } else { b']' },
-        0x1E => if shift { b'A' } else { b'a' },
-        0x1F => if shift { b'S' } else { b's' },
-        0x20 => if shift { b'D' } else { b'd' },
-        0x21 => if shift { b'F' } else { b'f' },
-        0x22 => if shift { b'G' } else { b'g' },
-        0x23 => if shift { b'H' } else { b'h' },
-        0x24 => if shift { b'J' } else { b'j' },
-        0x25 => if shift { b'K' } else { b'k' },
-        0x26 => if shift { b'L' } else { b'l' },
+        0x1E => if alpha { b'A' } else { b'a' },
+        0x1F => if alpha { b'S' } else { b's' },
+        0x20 => if alpha { b'D' } else { b'd' },
+        0x21 => if alpha { b'F' } else { b'f' },
+        0x22 => if alpha { b'G' } else { b'g' },
+        0x23 => if alpha { b'H' } else { b'h' },
+        0x24 => if alpha { b'J' } else { b'j' },
+        0x25 => if alpha { b'K' } else { b'k' },
+        0x26 => if alpha { b'L' } else { b'l' },
         0x27 => if shift { b':' } else { b';' },
         0x28 => if shift { b'"' } else { b'\'' },
         0x29 => if shift { b'~' } else { b'`' },
         0x2B => if shift { b'|' } else { b'\\' },
-        0x2C => if shift { b'Z' } else { b'z' },
-        0x2D => if shift { b'X' } else { b'x' },
-        0x2E => if shift { b'C' } else { b'c' },
-        0x2F => if shift { b'V' } else { b'v' },
-        0x30 => if shift { b'B' } else { b'b' },
-        0x31 => if shift { b'N' } else { b'n' },
-        0x32 => if shift { b'M' } else { b'm' },
+        0x2C => if alpha { b'Z' } else { b'z' },
+        0x2D => if alpha { b'X' } else { b'x' },
+        0x2E => if alpha { b'C' } else { b'c' },
+        0x2F => if alpha { b'V' } else { b'v' },
+        0x30 => if alpha { b'B' } else { b'b' },
+        0x31 => if alpha { b'N' } else { b'n' },
+        0x32 => if alpha { b'M' } else { b'm' },
         0x33 => if shift { b'<' } else { b',' },
         0x34 => if shift { b'>' } else { b'.' },
         0x35 => if shift { b'?' } else { b'/' },
@@ -753,7 +759,31 @@ fn decode_scancode_set1(sc: u8, shift: bool) -> Option<u8> {
     Some(ch)
 }
 
-fn decode_key_ev(sc: u8, shift: bool, ctrl: bool, alt: bool) -> Option<KeyEv> {
+fn decode_key_ev(
+    sc: u8,
+    shift: bool,
+    ctrl: bool,
+    alt: bool,
+    caps_lock: bool,
+    num_lock: bool,
+    is_ext: bool,
+) -> Option<KeyEv> {
+    if is_ext {
+        return match sc {
+            0x1C => Some(KeyEv { key: Key::Enter, ch: '\n', ctrl, shift, alt }),
+            0x35 => Some(KeyEv { key: Key::Char, ch: '/', ctrl, shift, alt }),
+            0x48 => Some(KeyEv { key: Key::Up, ch: '\0', ctrl, shift, alt }),
+            0x50 => Some(KeyEv { key: Key::Down, ch: '\0', ctrl, shift, alt }),
+            0x4B => Some(KeyEv { key: Key::Left, ch: '\0', ctrl, shift, alt }),
+            0x4D => Some(KeyEv { key: Key::Right, ch: '\0', ctrl, shift, alt }),
+            0x53 => Some(KeyEv { key: Key::Delete, ch: '\x7F', ctrl, shift, alt }),
+            0x47 => Some(KeyEv { key: Key::Home, ch: '\0', ctrl, shift, alt }),
+            0x4F => Some(KeyEv { key: Key::End, ch: '\0', ctrl, shift, alt }),
+            0x49 => Some(KeyEv { key: Key::PageUp, ch: '\0', ctrl, shift, alt }),
+            0x51 => Some(KeyEv { key: Key::PageDown, ch: '\0', ctrl, shift, alt }),
+            _ => None,
+        };
+    }
     if sc == 0x1C {
         return Some(KeyEv { key: Key::Enter, ch: '\n', ctrl, shift, alt });
     }
@@ -769,32 +799,45 @@ fn decode_key_ev(sc: u8, shift: bool, ctrl: bool, alt: bool) -> Option<KeyEv> {
     if sc == 0x0F {
         return Some(KeyEv { key: Key::Tab, ch: '\t', ctrl, shift, alt });
     }
-    if sc == 0x48 {
-        return Some(KeyEv { key: Key::Up, ch: '\0', ctrl, shift, alt });
+    if sc == 0x37 {
+        return Some(KeyEv { key: Key::Char, ch: '*', ctrl, shift, alt });
     }
-    if sc == 0x50 {
-        return Some(KeyEv { key: Key::Down, ch: '\0', ctrl, shift, alt });
+    if sc == 0x4A {
+        return Some(KeyEv { key: Key::Char, ch: '-', ctrl, shift, alt });
     }
-    if sc == 0x4B {
-        return Some(KeyEv { key: Key::Left, ch: '\0', ctrl, shift, alt });
+    if sc == 0x4E {
+        return Some(KeyEv { key: Key::Char, ch: '+', ctrl, shift, alt });
     }
-    if sc == 0x4D {
-        return Some(KeyEv { key: Key::Right, ch: '\0', ctrl, shift, alt });
-    }
-    if sc == 0x53 {
-        return Some(KeyEv { key: Key::Delete, ch: '\x7F', ctrl, shift, alt });
-    }
-    if sc == 0x47 {
-        return Some(KeyEv { key: Key::Home, ch: '\0', ctrl, shift, alt });
-    }
-    if sc == 0x4F {
-        return Some(KeyEv { key: Key::End, ch: '\0', ctrl, shift, alt });
-    }
-    if sc == 0x49 {
-        return Some(KeyEv { key: Key::PageUp, ch: '\0', ctrl, shift, alt });
-    }
-    if sc == 0x51 {
-        return Some(KeyEv { key: Key::PageDown, ch: '\0', ctrl, shift, alt });
+    if matches!(sc, 0x47..=0x49 | 0x4B..=0x4D | 0x4F..=0x53) {
+        if num_lock {
+            let num_ch = match sc {
+                0x47 => '7',
+                0x48 => '8',
+                0x49 => '9',
+                0x4B => '4',
+                0x4C => '5',
+                0x4D => '6',
+                0x4F => '1',
+                0x50 => '2',
+                0x51 => '3',
+                0x52 => '0',
+                0x53 => '.',
+                _ => return None,
+            };
+            return Some(KeyEv { key: Key::Char, ch: num_ch, ctrl, shift, alt });
+        }
+        return match sc {
+            0x48 => Some(KeyEv { key: Key::Up, ch: '\0', ctrl, shift, alt }),
+            0x50 => Some(KeyEv { key: Key::Down, ch: '\0', ctrl, shift, alt }),
+            0x4B => Some(KeyEv { key: Key::Left, ch: '\0', ctrl, shift, alt }),
+            0x4D => Some(KeyEv { key: Key::Right, ch: '\0', ctrl, shift, alt }),
+            0x53 => Some(KeyEv { key: Key::Delete, ch: '\x7F', ctrl, shift, alt }),
+            0x47 => Some(KeyEv { key: Key::Home, ch: '\0', ctrl, shift, alt }),
+            0x4F => Some(KeyEv { key: Key::End, ch: '\0', ctrl, shift, alt }),
+            0x49 => Some(KeyEv { key: Key::PageUp, ch: '\0', ctrl, shift, alt }),
+            0x51 => Some(KeyEv { key: Key::PageDown, ch: '\0', ctrl, shift, alt }),
+            _ => None,
+        };
     }
     if sc >= 0x3B && sc <= 0x44 {
         let f_keys = [
@@ -809,7 +852,7 @@ fn decode_key_ev(sc: u8, shift: bool, ctrl: bool, alt: bool) -> Option<KeyEv> {
     if sc == 0x58 {
         return Some(KeyEv { key: Key::F12, ch: '\0', ctrl, shift, alt });
     }
-    if let Some(ch) = decode_scancode_set1(sc, shift) {
+    if let Some(ch) = decode_scancode_set1(sc, shift, caps_lock) {
         return Some(KeyEv { key: Key::Char, ch: ch as char, ctrl, shift, alt });
     }
     None
@@ -1727,6 +1770,9 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
     let mut shift_down = false;
     let mut ctrl_down = false;
     let mut alt_down = false;
+    let mut caps_lock = false;
+    let mut num_lock = true;
+    let mut e0_pending = false;
     let mut pending_msg: Option<(usize, usize, usize, usize, usize, usize)> = None;
     let cycles_per_sec: u64 = (tsc_mhz as u64).saturating_mul(1_000_000).max(1_000_000);
     let frame_cycles: u64 = cycles_per_sec / 60;
@@ -1762,7 +1808,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     if kind == INPUT_LBL_KEY {
                         let sc = ((w0 >> 16) & 0xFF) as u8;
                         ring_keys.push((sc, None));
-                        if sc == 0x1C || sc == 0x58 || (sc & 0x80) != 0 || matches!(sc, 0x2A | 0x36 | 0x1D | 0x38) || ring_keys.len() >= 32 {
+                        if sc == 0x1C || sc == 0x58 || (sc & 0x80) != 0 || matches!(sc, 0x2A | 0x36 | 0x1D | 0x38 | 0x3A | 0x45) || ring_keys.len() >= 32 {
                             break;
                         }
                     } else if kind == INPUT_LBL_MOUSE_BATCH {
@@ -1810,13 +1856,14 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                             }
                         }
                         ring_keys.push((sc, Some(sh)));
-                        if sc == 0x1C || sc == 0x58 || (sc & 0x80) != 0 || matches!(sc, 0x2A | 0x36 | 0x1D | 0x38) || ring_keys.len() >= 32 {
+                        if sc == 0x1C || sc == 0x58 || (sc & 0x80) != 0 || matches!(sc, 0x2A | 0x36 | 0x1D | 0x38 | 0x3A | 0x45) || ring_keys.len() >= 32 {
                             break;
                         }
                     } else if kind == INPUT_LBL_USB_ABS {
                         let rx = ((w0 >> 16) & 0xFFFF) as usize;
                         let ry = ((w0 >> 32) & 0xFFFF) as usize;
                         let btn = ((w0 >> 48) & 0xFF) as usize;
+                        let wheel_i = (w1 & 0xFFFF) as u16 as i16 as i32;
                         let norm_x = (rx as f32) / 32767.0;
                         let norm_y = (ry as f32) / 32767.0;
                         let old_l = comp.ptr.left;
@@ -1824,10 +1871,13 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         comp.ptr.set_absolute(norm_x, norm_y);
                         comp.ptr.left = (btn & 1) != 0;
                         comp.ptr.right = (btn & 2) != 0;
+                        if wheel_i != 0 {
+                            comp.ptr.wheel(-wheel_i);
+                        }
                         {
                             static USB_LOG_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
                             if USB_LOG_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 20 {
-                                println!("[ui-pd] usb_abs rx={} ry={} px=({},{}) btn={}", rx, ry, comp.ptr.x as i32, comp.ptr.y as i32, btn);
+                                println!("[ui-pd] usb_abs rx={} ry={} wheel={} px=({},{}) btn={}", rx, ry, wheel_i, comp.ptr.x as i32, comp.ptr.y as i32, btn);
                             }
                         }
                         ring_got_pkt = true;
@@ -1839,9 +1889,12 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         let dx = (((w0 >> 16) & 0xFFFF) as u16 as i16) as f32;
                         let dy = (((w0 >> 32) & 0xFFFF) as u16 as i16) as f32;
                         let btn = ((w0 >> 48) & 0xFF) as usize;
-                        let _wheel = (w1 as i8) as f32;
+                        let wheel_i = (w1 & 0xFFFF) as u16 as i16 as i32;
                         comp.ptr.x = (comp.ptr.x + dx).clamp(0.0, comp.ptr.w - 1.0);
                         comp.ptr.y = (comp.ptr.y + dy).clamp(0.0, comp.ptr.h - 1.0);
+                        if wheel_i != 0 {
+                            comp.ptr.wheel(-wheel_i);
+                        }
                         let old_l = comp.ptr.left;
                         let old_r = comp.ptr.right;
                         comp.ptr.left = (btn & 1) != 0;
@@ -1849,7 +1902,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         {
                             static USB_REL_LOG_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
                             if USB_REL_LOG_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 20 {
-                                println!("[ui-pd] usb_rel dx={} dy={} px=({},{}) btn={}", dx as i32, dy as i32, comp.ptr.x as i32, comp.ptr.y as i32, btn);
+                                println!("[ui-pd] usb_rel dx={} dy={} wheel={} px=({},{}) btn={}", dx as i32, dy as i32, wheel_i, comp.ptr.x as i32, comp.ptr.y as i32, btn);
                             }
                         }
                         ring_got_pkt = true;
@@ -1867,6 +1920,15 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 let mut batch_kevs: Vec<KeyEv> = Vec::with_capacity(ring_keys.len());
                 let mut need_submit = false;
                 for (sc, sh_opt) in ring_keys {
+                    if sc == 0xE0 {
+                        e0_pending = true;
+                        continue;
+                    }
+                    if sc == 0xE1 {
+                        continue;
+                    }
+                    let is_ext = e0_pending;
+                    e0_pending = false;
                     let eff_shift = sh_opt.unwrap_or(shift_down);
                     if sc == 0x2A || sc == 0x36 {
                         shift_down = true;
@@ -1880,7 +1942,11 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         alt_down = true;
                     } else if sc == 0xB8 {
                         alt_down = false;
-                    } else if (sc & 0x80) == 0 && sc != 0xE0 && sc != 0xE1 {
+                    } else if !is_ext && sc == 0x3A {
+                        caps_lock = !caps_lock;
+                    } else if !is_ext && sc == 0x45 {
+                        num_lock = !num_lock;
+                    } else if (sc & 0x80) == 0 {
                         if ctrl_down && alt_down && (sc == 0x3D || sc == 0x04) {
                             comp.desktop.display_mode = kash_ui_core::desktop::DisplayMode::Tty3;
                             comp.desktop.windows_force_dirty = true;
@@ -1912,7 +1978,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                             comp.step_frames(&[], 0.05, 5);
                             comp.dirty_blit(&mut fb);
                             drain_desktop_events(&mut comp);
-                        } else if let Some(kev) = decode_key_ev(sc, eff_shift, ctrl_down, alt_down) {
+                        } else if let Some(kev) = decode_key_ev(sc, eff_shift, ctrl_down, alt_down, caps_lock, num_lock, is_ext) {
                             if sc == 0x1C {
                                 need_submit = true;
                                 println!("[ui-pd] key scancode=0x1c SUBMIT");
@@ -1998,6 +2064,8 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         if was_backoff && !comp.desktop.lock.is_backoff_active() {
                             println!("[ui-pd] lock screen ready (backoff cleared)");
                         }
+                        // SAFETY: Yield timeslice during animation so `app_host` and driver PDs stay responsive.
+                        unsafe { sel4_yield(); }
                         continue;
                     }
                     msg
@@ -2434,11 +2502,15 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 INPUT_LBL_USB_ABS => {
                     let norm_x = (mr0 as f32) / 32767.0;
                     let norm_y = (mr1 as f32) / 32767.0;
+                    let wheel_i = (mr3 & 0xFFFF) as u16 as i16 as i32;
                     let old_l = comp.ptr.left;
                     let old_r = comp.ptr.right;
                     comp.ptr.set_absolute(norm_x, norm_y);
                     comp.ptr.left = (mr2 & 1) != 0;
                     comp.ptr.right = (mr2 & 2) != 0;
+                    if wheel_i != 0 {
+                        comp.ptr.wheel(-wheel_i);
+                    }
                     let mut btn_changed = old_l != comp.ptr.left || old_r != comp.ptr.right;
                     if !btn_changed {
                         for _ in 0..48 {
@@ -2451,11 +2523,15 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                             if next.0 == BADGE_INPUT_TO_UI && nlbl == INPUT_LBL_USB_ABS {
                                 let nx = (next.2 as f32) / 32767.0;
                                 let ny = (next.3 as f32) / 32767.0;
+                                let nwheel = (next.5 & 0xFFFF) as u16 as i16 as i32;
                                 let ol = comp.ptr.left;
                                 let or = comp.ptr.right;
                                 comp.ptr.set_absolute(nx, ny);
                                 comp.ptr.left = (next.4 & 1) != 0;
                                 comp.ptr.right = (next.4 & 2) != 0;
+                                if nwheel != 0 {
+                                    comp.ptr.wheel(-nwheel);
+                                }
                                 if ol != comp.ptr.left || or != comp.ptr.right {
                                     btn_changed = true;
                                     break;
@@ -2483,8 +2559,12 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 INPUT_LBL_USB_REL => {
                     let dx = (mr0 as i16) as f32;
                     let dy = (mr1 as i16) as f32;
+                    let wheel_i = (mr3 & 0xFFFF) as u16 as i16 as i32;
                     comp.ptr.x = (comp.ptr.x + dx).clamp(0.0, comp.ptr.w - 1.0);
                     comp.ptr.y = (comp.ptr.y + dy).clamp(0.0, comp.ptr.h - 1.0);
+                    if wheel_i != 0 {
+                        comp.ptr.wheel(-wheel_i);
+                    }
                     let old_l = comp.ptr.left;
                     let old_r = comp.ptr.right;
                     comp.ptr.left = (mr2 & 1) != 0;
@@ -2501,8 +2581,12 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                             if next.0 == BADGE_INPUT_TO_UI && nlbl == INPUT_LBL_USB_REL {
                                 let ndx = (next.2 as i16) as f32;
                                 let ndy = (next.3 as i16) as f32;
+                                let nwheel = (next.5 & 0xFFFF) as u16 as i16 as i32;
                                 comp.ptr.x = (comp.ptr.x + ndx).clamp(0.0, comp.ptr.w - 1.0);
                                 comp.ptr.y = (comp.ptr.y + ndy).clamp(0.0, comp.ptr.h - 1.0);
+                                if nwheel != 0 {
+                                    comp.ptr.wheel(-nwheel);
+                                }
                                 let ol = comp.ptr.left;
                                 let or = comp.ptr.right;
                                 comp.ptr.left = (next.4 & 1) != 0;
@@ -2533,6 +2617,15 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 INPUT_LBL_KEY | INPUT_LBL_USB_KEY => {
                     let sc = (mr0 & 0xFF) as u8;
                     println!("[ui-pd] key sc=0x{:02x}", sc);
+                    if sc == 0xE0 {
+                        e0_pending = true;
+                        continue;
+                    }
+                    if sc == 0xE1 {
+                        continue;
+                    }
+                    let is_ext = e0_pending;
+                    e0_pending = false;
                     if sc == 0x2A || sc == 0x36 {
                         shift_down = true;
                         continue;
@@ -2557,7 +2650,15 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         alt_down = false;
                         continue;
                     }
-                    if (sc & 0x80) != 0 || sc == 0xE0 || sc == 0xE1 {
+                    if !is_ext && sc == 0x3A {
+                        caps_lock = !caps_lock;
+                        continue;
+                    }
+                    if !is_ext && sc == 0x45 {
+                        num_lock = !num_lock;
+                        continue;
+                    }
+                    if (sc & 0x80) != 0 {
                         continue;
                     }
 
@@ -2612,7 +2713,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     }
 
                     // Feed key to desktop / TTY3 / lock screen
-                    if let Some(kev) = decode_key_ev(sc, shift_down, ctrl_down, alt_down) {
+                    if let Some(kev) = decode_key_ev(sc, shift_down, ctrl_down, alt_down, caps_lock, num_lock, is_ext) {
                         let n_frames = if sc == 0x1C && comp.desktop.lock.is_locked() { 2 } else { 1 };
                         comp.step_frames(&[kev], 0.05, n_frames);
                         let (spans, px) = comp.dirty_blit(&mut fb);

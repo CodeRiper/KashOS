@@ -1,0 +1,32 @@
+{
+  "sel4_tag": "17.0.0",
+  "upstream_commit": "62e345c240a15671484530b4e6e069ce266c28d7",
+  "head_commit": "62e345c240a15671484530b4e6e069ce266c28d7",
+  "patches": [
+    {
+      "patch": "0001-x86-boot_sys-Add-UEFI-ACPI-RSDP-pass-through-via-Mul.patch",
+      "sha256": "b777a989cbf191d85fc17e45f0d59e76a665f7bb96789270a516a3cbe324cbf2",
+      "action": "applied"
+    },
+    {
+      "patch": "0002-x86-boot-Export-measured-CR0-CR4-EFER-CPU-protection.patch",
+      "sha256": "a26ae301d982ad25a96730c720ca2d481dc99e86d954a7b3369fdc08d128e6d2",
+      "action": "applied"
+    },
+    {
+      "patch": "0003-x86_64-Enable-IA32_EFER.NXE-and-honor-x86ExecuteNeve.patch",
+      "sha256": "d021373784b7c6d81f9134fb108c5bfb40948d26ee9a7e741acea62dc8d881db",
+      "action": "applied"
+    },
+    {
+      "patch": "0004-build-Support-native-Windows-CMake-Ninja-LLVM-host-b.patch",
+      "sha256": "d528b596796feb59541437c38ca07a2177b8b82f8c0ba73cf4135025f30284df",
+      "action": "applied"
+    }
+  ],
+  "diff_stat": "CMakeLists.txt                                     | 38 +++++++++++++------\n include/arch/x86/arch/64/mode/object/structures.bf |  3 +-\n include/arch/x86/arch/kernel/vspace.h              |  4 +-\n libsel4/CMakeLists.txt                             |  4 +-\n libsel4/include/sel4/bootinfo_types.h              |  1 +\n src/arch/x86/64/kernel/vspace.c                    | 10 +++--\n src/arch/x86/kernel/boot.c                         | 43 ++++++++++++++++++++++\n src/arch/x86/kernel/boot_sys.c                     |  5 ++-\n tools/bitfield_gen.py                              |  6 ++-\n tools/internal.cmake                               |  2 +-\n 10 files changed, 93 insertions(+), 23 deletions(-)",
+  "materialized_symlinks": 25,
+  "tree_sha256": "7e9e33b209d1d965f17b6684c79697d9ea8735d019bd4c386ac27981bf89620a",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "timestamp_utc": "2026-12-23T04:42:05.106824+00:00"
+}

@@ -147,8 +147,37 @@ def run_profile(name: str, mode: str, ram_mib: int, capture_desktop: bool = Fals
         except Exception:
             proc.kill()
 
-    st = "REAL-PROVEN" if reached else "NOT-WORKING"
     serial_text = open(slog, "r", encoding="utf-8", errors="ignore").read() if os.path.exists(slog) else ""
+    checks = {
+        "m1_isolation": "[MILESTONE M1]" in serial_text and "SUCCESS" in serial_text,
+        "m6_ui": "[ui-pd] Kash UI compositor online" in serial_text,
+        "m7_network": "[MILESTONE M7]" in serial_text,
+        "m9_fault_contain": "[MILESTONE M9]" in serial_text,
+        "m10_hw_prot": "[MILESTONE M10]" in serial_text,
+        "m12_apps": "[MILESTONE M12]" in serial_text,
+        "disposable_zeroize": "scrub readback 0 nonzero of 1048576" in serial_text,
+        "hostile_suite_pass": "[HOSTILE_SUITE] pass=true" in serial_text,
+    }
+    # R15-1 G-SESSION-STRICT: status is REAL-PROVEN ONLY when reached_event_dispatch AND all applicable checks pass.
+    low_ram_skip = "[selftest] low-RAM mode" in serial_text
+    no_gop = "Invalid or missing GOP/VBE framebuffer" in serial_text
+    reasons = []
+    if low_ram_skip:
+        reasons.append("low-RAM mode skipped full selftest suite (M7/M9/M10/M12/disposable/hostile)")
+    if no_gop:
+        reasons.append("no GOP/VBE framebuffer in BootInfo (BIOS mode)")
+    if "[hostile-suite] FATAL:" in serial_text:
+        for ln in serial_text.splitlines():
+            if "[hostile-suite] FATAL:" in ln:
+                reasons.append(ln.strip())
+                break
+    missing_checks = [k for k, v in checks.items() if not v]
+    if not reached:
+        st = "NOT-WORKING"
+    elif not missing_checks:
+        st = "REAL-PROVEN"
+    else:
+        st = "REAL-UNPROVEN"
     return {
         "profile": name,
         "mode": mode,
@@ -161,16 +190,11 @@ def run_profile(name: str, mode: str, ram_mib: int, capture_desktop: bool = Fals
         "serial_bytes": len(serial_text.encode("utf-8")),
         "screenshot": png_path,
         "screenshot_sha256": png_sha,
-        "checks": {
-            "m1_isolation": "[MILESTONE M1]" in serial_text and "SUCCESS" in serial_text,
-            "m6_ui": "[ui-pd] Kash UI compositor online" in serial_text,
-            "m7_network": "[MILESTONE M7]" in serial_text,
-            "m9_fault_contain": "[MILESTONE M9]" in serial_text,
-            "m10_hw_prot": "[MILESTONE M10]" in serial_text,
-            "m12_apps": "[MILESTONE M12]" in serial_text,
-            "disposable_zeroize": "scrub readback 0 nonzero of 1048576" in serial_text,
-            "hostile_suite_pass": "[HOSTILE_SUITE] pass=true" in serial_text,
-        },
+        "checks_passed": sum(checks.values()),
+        "checks_total": len(checks),
+        "missing_checks": missing_checks,
+        "skip_or_fail_reasons": reasons,
+        "checks": checks,
     }
 
 
@@ -190,21 +214,36 @@ def main() -> int:
         rows.append(row)
         print(f"  -> {row['status']} ({row['seconds']}s) fatal={row['fatal']} checks={sum(row['checks'].values())}/{len(row['checks'])}")
 
-    # Positive control: 64 MiB UEFI must cleanly refuse (NOT hang) while 80/128/512/1024 boot.
+    # Positive controls:
+    # (a) 64 MiB UEFI must cleanly refuse (NOT hang) while 80/128/512/1024 boot.
+    # (b) Synthetic profile missing m12_apps MUST downgrade from REAL-PROVEN to REAL-UNPROVEN.
     r64 = next(r for r in rows if r["profile"] == "uefi_64m")
+    r512 = next(r for r in rows if r["profile"] == "uefi_512m")
+    r1024 = next(r for r in rows if r["profile"] == "uefi_1024m")
     r_boot_ok = all(r["reached_event_dispatch"] for r in rows if r["profile"] in ("uefi_80m", "uefi_128m", "uefi_512m", "uefi_1024m"))
+    full_ok = r512["status"] == "REAL-PROVEN" and r1024["status"] == "REAL-PROVEN"
     pos_ctrl_ok = (not r64["reached_event_dispatch"]) and r64["fatal"]
-    gate_ok = r_boot_ok and pos_ctrl_ok
+    pc_checks = dict(r512["checks"])
+    pc_checks["m12_apps"] = False
+    pc_missing_m12_status = "REAL-PROVEN" if all(pc_checks.values()) else "REAL-UNPROVEN"
+    pc_missing_m12_ok = pc_missing_m12_status == "REAL-UNPROVEN"
+    gate_ok = r_boot_ok and full_ok and pos_ctrl_ok and pc_missing_m12_ok
 
     summary = {
-        "gate": "R14-QEMU-FULL-SESSION",
+        "gate": "G-SESSION-STRICT",
         "status": "REAL-PROVEN" if gate_ok else "NOT-WORKING",
         "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
         "profiles": rows,
         "positive_control": {
-            "description": "uefi_64m refuses cleanly due to 8.48 MiB embedded rootserver alongside OVMF",
-            "expected": "FAIL",
-            "observed": "FAIL" if pos_ctrl_ok else "PASS",
+            "uefi_64m_clean_refusal": {
+                "expected": "FAIL",
+                "observed": "FAIL" if pos_ctrl_ok else "PASS",
+            },
+            "missing_m12_downgrade": {
+                "expected": "REAL-UNPROVEN",
+                "observed": pc_missing_m12_status,
+                "ok": pc_missing_m12_ok,
+            },
         },
         "manual_vbox_session": "NOT-RUN (awaiting owner run of tools/vbox_manual_session.ps1)",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),

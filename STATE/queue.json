@@ -1,0 +1,138 @@
+[
+  {
+    "id": "Q1",
+    "title": "Scrolling on every real input path (VirtualBox first + Stage A touchpad fallbacks + SCROLL_MATRIX)",
+    "status": "NOT-RUN",
+    "evidence_paths": ["evidence/r15_2/G-SCROLL-ALL/result.json"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "QEMU usb-tablet done; VirtualBox modes (ps2, usb, usbtablet, usbmultitouch, usbmtscreenpluspad), Stage A touchpad fallbacks (edge/middle/Alt+drag), natural_scroll/speed in app_host, and full 9-app matrix still pending."
+  },
+  {
+    "id": "Q2",
+    "title": "Real freeze fix (non-blocking ui_pd, watchdog, hang ring, Not responding, blocking idle waits, G-NO-FREEZE, G-IDLE-CPU, G-LOG-BUDGET)",
+    "status": "NOT-RUN",
+    "evidence_paths": ["evidence/r15_3/G-INPUT-FLOOD/result.json"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "G-INPUT-FLOOD renamed from G-NO-FREEZE. Need non-blocking service thread + 5s timeout in ui_pd, heartbeat watchdog + Not responding UI, blocking idle waits in app_host/usb_pd, G-IDLE-CPU, G-LOG-BUDGET, and true 6s PD-suspension G-NO-FREEZE."
+  },
+  {
+    "id": "Q3",
+    "title": "Lazy .kapp loading + low-RAM (64 MiB CLI, 80 MiB desktop 8/8, SeaBIOS 8/8, <8 MiB launch refusal)",
+    "status": "NOT-WORKING",
+    "evidence_paths": ["evidence/r14/session/result.json"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "9 .kapp bundles embedded in rootserver (8.48 MiB) break 64 MiB boot; 80M=1/8, 128M=2/8, SeaBIOS=6/8."
+  },
+  {
+    "id": "Q4",
+    "title": "UI performance (zero visual change, 6-interaction frametimes.csv, dirty rects, G-UI-FREEZE <=2%)",
+    "status": "NOT-RUN",
+    "evidence_paths": ["docs/PERFORMANCE.md"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Need live 6-interaction frametimes.csv under load and dirty-rect optimization."
+  },
+  {
+    "id": "Q5",
+    "title": "Linux runtime decision (native CPL3 syscall trampoline vs VM cell + ADR with measurements)",
+    "status": "NOT-RUN",
+    "evidence_paths": ["tools/linux_cell_hw_test.sh"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Need CPL3 prototype measurement and nested VT-x probe + docs/ADR-linux-runtime.md."
+  },
+  {
+    "id": "Q6",
+    "title": "Linux runtime implementation (dynamic glibc, ld-linux, threads, mmap, signals, zone FS, gateway net)",
+    "status": "NOT-RUN",
+    "evidence_paths": [],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Depends on Q5."
+  },
+  {
+    "id": "Q7",
+    "title": ".deb -> .kapp install pipeline + kash-deb Rust crate + macOS-style install flow + Settings 13-permission wizard",
+    "status": "NOT-RUN",
+    "evidence_paths": ["tools/kash_deb_install.py"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Python prototype exists; need Rust kash-deb crate (#![forbid(unsafe_code)]), malicious corpus, fuzzers, offline resolver, .kapp v2 linux-app/linux-vm, Files install sheet + Applications target, Settings per-app permissions, uninstall crypto-erase."
+  },
+  {
+    "id": "Q8",
+    "title": "Lightweight browsers from .deb (text browser w3m/lynx, NetSurf, Firefox ESR via VM cell)",
+    "status": "NOT-RUN",
+    "evidence_paths": [],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Depends on Q6 and Q7."
+  },
+  {
+    "id": "Q9",
+    "title": "tls_pd / HTTPS for native browser",
+    "status": "NOT-RUN",
+    "evidence_paths": [],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Not started."
+  },
+  {
+    "id": "Q10",
+    "title": "Kernel profiles + ratchet + release-kernel suite + IOMMU DMA test + sel4_upgrade.py live run",
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/r15_1/G-KERNEL-REPRO/result.json", "evidence/sel4_upgrade/attempts.txt"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "WSL needs cmake/ninja-build/lld (in OWNER_TODO.md); Invoke-WebRequest GitHub API succeeded so sel4_upgrade.py check will run live."
+  },
+  {
+    "id": "Q11",
+    "title": "P1 security list A1..D1, VM badge, P2 set",
+    "status": "NOT-RUN",
+    "evidence_paths": ["docs/SECURITY_LEVELS.md"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Need verification and gap closure for A1..D1 and P2 set."
+  },
+  {
+    "id": "Q12",
+    "title": "Privacy gate (30-min zero unsolicited traffic), crypto audit, attack lab (WSL forensic carvers), audit pack",
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/r16/G-CRYPTO-AUDIT/result.json", "docs/AUDIT_PACK.md"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Crypto audit static gate is REAL-PROVEN; 30-min packet capture and WSL attack lab pending."
+  },
+  {
+    "id": "Q13",
+    "title": ".kapp SDK + first-party apps (editor, PDF viewer, archive tool)",
+    "status": "NOT-RUN",
+    "evidence_paths": [],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Not started."
+  },
+  {
+    "id": "Q14",
+    "title": "Drivers: NVMe, AHCI NCQ, SDHCI, e1000e, r8169, USB radio passthrough, ACPI battery/EC/lid, audio, UHCI/OHCI",
+    "status": "NOT-RUN",
+    "evidence_paths": [],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Not started; physical hardware checks will be NOT-RUN(owner-hardware)."
+  },
+  {
+    "id": "Q15",
+    "title": "Installer to internal disk, recovery entry, hwprobe at first boot",
+    "status": "NOT-RUN",
+    "evidence_paths": [],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Not started."
+  },
+  {
+    "id": "Q16",
+    "title": "Stability: 4h/72h soak, 1000 boot cycles, 200 power-cuts, crash-only recovery, 24h fuzz",
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/r15_3/G-SOAK-SMOKE/result.json"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "30s smoke soak done; long soaks/fuzz/1000 boots/200 power-cuts pending."
+  },
+  {
+    "id": "Q17",
+    "title": "Release: reproducible double-build, cargo vendor/deny/SBOM, 2-of-2 signing, final docs & verified zips",
+    "status": "NOT-RUN",
+    "evidence_paths": ["FINAL_R15_R18_PACKAGE/hashes.txt"],
+    "last_update": "2026-12-23T05:27:00Z",
+    "blocker": "Final packaging and verified release checks run after Q1..Q16."
+  }
+]

@@ -1,0 +1,92 @@
+From 5df3acb592dd53f512873e2e03fb45f2900bdce8 Mon Sep 17 00:00:00 2001
+From: KashOS Systems Engineering <eng@kashos.org>
+Date: Wed, 23 Dec 2026 10:03:48 +0530
+Subject: [PATCH 2/4] x86/boot: Export measured CR0/CR4/EFER CPU protections in
+ BootInfo
+
+Add SEL4_BOOTINFO_HEADER_X86_CPU_PROT (id=7) with CR0, CR4, IA32_EFER, and
+kernel config flags, and print a single CPU_PROT line when CONFIG_PRINTING is on.
+
+Signed-off-by: KashOS Systems Engineering <eng@kashos.org>
+---
+ libsel4/include/sel4/bootinfo_types.h |  1 +
+ src/arch/x86/kernel/boot.c            | 38 +++++++++++++++++++++++++++
+ 2 files changed, 39 insertions(+)
+
+diff --git a/libsel4/include/sel4/bootinfo_types.h b/libsel4/include/sel4/bootinfo_types.h
+index 66c97aa..b1deba1 100644
+--- a/libsel4/include/sel4/bootinfo_types.h
++++ b/libsel4/include/sel4/bootinfo_types.h
+@@ -106,6 +106,7 @@ typedef enum {
+     SEL4_BOOTINFO_HEADER_X86_FRAMEBUFFER    = 4,
+     SEL4_BOOTINFO_HEADER_X86_TSC_FREQ       = 5, /* frequency is in MHz */
+     SEL4_BOOTINFO_HEADER_FDT                = 6, /* device tree */
++    SEL4_BOOTINFO_HEADER_X86_CPU_PROT       = 7, /* CR0, CR4, IA32_EFER, KERN_FLAGS (4x uint64_t) */
+     /* Add more IDs here, the two elements below must always be at the end. */
+     SEL4_BOOTINFO_HEADER_NUM,
+     SEL4_FORCE_LONG_ENUM(seL4_BootInfoID)
+diff --git a/src/arch/x86/kernel/boot.c b/src/arch/x86/kernel/boot.c
+index 93b3209..76219e6 100644
+--- a/src/arch/x86/kernel/boot.c
++++ b/src/arch/x86/kernel/boot.c
+@@ -138,6 +138,7 @@ BOOT_CODE bool_t init_sys_state(
+ 
+     // room for tsc frequency
+     extra_bi_size += sizeof(seL4_BootInfoHeader) + 4;
++    extra_bi_size += sizeof(seL4_BootInfoHeader) + 32;
+     word_t extra_bi_size_bits = calculate_extra_bi_size_bits(extra_bi_size);
+ 
+     /* The region of the initial thread is the user image + ipcbuf and boot info */
+@@ -226,6 +227,27 @@ BOOT_CODE bool_t init_sys_state(
+         extra_bi_offset += 4;
+     }
+ 
++    /* populate measured CR0/CR4/EFER control register block for Ring 3 attestation */
++    {
++        seL4_BootInfoHeader header;
++        header.id = SEL4_BOOTINFO_HEADER_X86_CPU_PROT;
++        header.len = sizeof(header) + 32;
++        *(seL4_BootInfoHeader *)(extra_bi_region.start + extra_bi_offset) = header;
++        extra_bi_offset += sizeof(header);
++        *(uint64_t *)(extra_bi_region.start + extra_bi_offset) = (uint64_t)read_cr0();
++        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 8) = (uint64_t)read_cr4();
++        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 16) = x86_rdmsr(IA32_EFER_MSR);
++        uint64_t kern_flags = 0;
++#ifdef CONFIG_PRINTING
++        kern_flags |= 1ULL;
++#endif
++#ifdef CONFIG_DEBUG_BUILD
++        kern_flags |= 2ULL;
++#endif
++        *(uint64_t *)(extra_bi_region.start + extra_bi_offset + 24) = kern_flags;
++        extra_bi_offset += 32;
++    }
++
+ #ifdef CONFIG_KERNEL_MCS
+     /* set up sched control for each core */
+     init_sched_control(root_cnode_cap, CONFIG_MAX_NUM_NODES);
+@@ -423,5 +445,21 @@ BOOT_CODE bool_t init_cpu(
+     }
+ #endif
+ 
++#ifdef CONFIG_PRINTING
++    {
++        word_t m_cr0 = read_cr0();
++        word_t m_cr4 = read_cr4();
++        uint64_t m_efer = x86_rdmsr(IA32_EFER_MSR);
++        printf("CPU_PROT: cr0=0x%lx cr4=0x%lx efer=0x%lx nx=%d smep=%d smap=%d umip=%d pcid=%d fsgsbase=%d\n",
++               m_cr0, m_cr4, (word_t)m_efer,
++               (int)((m_efer >> 11) & 1),
++               (int)((m_cr4 >> 20) & 1),
++               (int)((m_cr4 >> 21) & 1),
++               (int)((m_cr4 >> 11) & 1),
++               (int)((m_cr4 >> 17) & 1),
++               (int)((m_cr4 >> 16) & 1));
++    }
++#endif
++
+     return true;
+ }
+-- 
+2.55.0.windows.2
+

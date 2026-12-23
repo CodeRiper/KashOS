@@ -1,19 +1,5 @@
-[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0006 "EFI Internal Shell" from Fv(7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)
-BdsDxe: starting Boot0006 "EFI Internal Shell" from Fv(7CB8BDC9-F8EB-4F34-AAEA-3EE4AF6516A1)/FvFile(7C04A583-9E3E-4F1C-AD65-E05268D0B4D1)
-[2J[01;01H[01;01HUEFI Interactive Shell v2.2
-EDK II
-UEFI v2.70 (EDK II, 0x00010000)
-[1m[33m[40mMapping table[0m[37m[40m
-[1m[33m[40m      FS0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40mHD0a65535a1:;BLK1:
-          PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)/HD(1,GPT,344C4553-4B5F-5341-485F-4553505F3031,0x800,0x3F800)
-[1m[33m[40m     BLK0:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
-          PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
-[1m[33m[40m     BLK3:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
-          PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x2,0xFFFF,0x0)
-[1m[33m[40m     BLK2:[0m[37m[40m [1m[37m[40mAlias(s):[0m[37m[40m
-          PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)/HD(2,GPT,73726570-6E6F-6C61-2D7A-6F6E652D3031,0x40000,0xFFDF)
-[15;01HPress [1m[37m[40mESC[0m[37m[40m in 5 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[15;01HPress [1m[37m[40mESC[0m[37m[40m in 4 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[15;01HPress [1m[37m[40mESC[0m[37m[40m in 3 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[15;01HPress [1m[37m[40mESC[0m[37m[40m in 2 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.[15;01HPress [1m[37m[40mESC[0m[37m[40m in 1 seconds to skip [1m[33m[40mstartup.nsh[0m[37m[40m or any other key to continue.
-[1m[33m[40mShell> [0m[37m[40m\EFI\BOOT\BOOTX64.EFI
+[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01H[2J[01;01H[=3h[2J[01;01HBdsDxe: loading Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
+BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x1F,0x2)/Sata(0x0,0xFFFF,0x0)
 [ INFO]:  src\main.rs@064: ==================================================
 [ INFO]:  src\main.rs@065:      KASH-OS v0.3 HIGH-ASSURANCE UEFI BOOTLOADER  
 [ INFO]:  src\main.rs@066: ==================================================
@@ -67,9 +53,9 @@ UEFI v2.70 (EDK II, 0x00010000)
 [ INFO]: src\loader.rs@748: [seL4] Segment: Phys 0x00100000..0x00108000 (Virt 0x0000000000100000, Filesz: 0 KB, Memsz: 32 KB)
 [ INFO]: src\loader.rs@748: [seL4] Segment: Phys 0x001082EF..0x007141C0 (Virt 0xFFFFFFFF801082EF, Filesz: 43 KB, Memsz: 6191 KB)
 [ INFO]: src\loader.rs@748: [seL4] Segment: Phys 0x00801060..0x00C11800 (Virt 0xFFFFFFFF80801060, Filesz: 2043 KB, Memsz: 4161 KB)
-[ INFO]: src\loader.rs@654: [BOOTLOADER] Streamed 8481000 bytes directly to 0x1D187000
+[ INFO]: src\loader.rs@654: [BOOTLOADER] Streamed 8489192 bytes directly to 0x1D318000
 [ INFO]: src\loader.rs@471: [ELF64] Validated 'seL4 Root Server (Initial Task)': entry=0x0000000001000000, 4 PT_LOAD segments
-[ INFO]: src\loader.rs@723: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001E781000
+[ INFO]: src\loader.rs@723: [PAGING] Real 4-Level Page Tables configured at PML4 0x000000001E780000
 [mmap] --- REAL UEFI MEMORY MAP & RECLAMATION DECISIONS ---
 [mmap] 0x00000000..0x00087000 (540 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
 [mmap] 0x00087000..0x00088000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
@@ -83,19 +69,21 @@ UEFI v2.70 (EDK II, 0x00010000)
 [mmap] 0x00900000..0x01780000 (14848 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x01780000..0x1BF1D000 (433780 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
 [mmap] 0x1BF1D000..0x1BF3D000 (128 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1BF3D000..0x1D187000 (18728 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1D187000..0x1DC58000 (11076 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
-[mmap] 0x1DC58000..0x1DD42000 (936 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
-[mmap] 0x1DD42000..0x1DD73000 (196 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1DD73000..0x1DD8E000 (108 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
-[mmap] 0x1DD8E000..0x1DDA3000 (84 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1DDA3000..0x1DDC2000 (124 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1DDC2000..0x1DDCA000 (32 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1DDCA000..0x1E6B9000 (9148 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1BF3D000..0x1D318000 (20332 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1D318000..0x1DDEB000 (11084 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x1DDEB000..0x1DE06000 (108 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
+[mmap] 0x1DE06000..0x1DE1B000 (84 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1DE1B000..0x1E0C6000 (2732 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E0C6000..0x1E0C9000 (12 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1E0C9000..0x1E0CF000 (24 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E0CF000..0x1E0D0000 (4 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1E0D0000..0x1E6B9000 (6052 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x1E6B9000..0x1E761000 (672 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
 [mmap] 0x1E761000..0x1E779000 (96 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1E779000..0x1E77D000 (16 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1E77D000..0x1E788000 (44 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x1E779000..0x1E77C000 (12 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1E77C000..0x1E786000 (40 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
+[mmap] 0x1E786000..0x1E787000 (4 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1E787000..0x1E788000 (4 KiB) ty=LOADER_DATA -> RESERVED (Active Kernel/Rootserver Staging Buffer)
 [mmap] 0x1E788000..0x1E7D4000 (304 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x1E7D4000..0x1E8B4000 (896 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
 [mmap] 0x1E8B4000..0x1E8C1000 (52 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
@@ -195,11 +183,11 @@ UEFI v2.70 (EDK II, 0x00010000)
 [mmap] 0x1FEEC000..0x1FF70000 (528 KiB) ty=RUNTIME_SERVICES_DATA -> RESERVED (UEFI RuntimeServicesData)
 [mmap] 0x1FF70000..0x20000000 (576 KiB) ty=ACPI_NON_VOLATILE -> RESERVED (ACPI Non-Volatile Storage (NVS))
 [mmap] 0xE0000000..0xF0000000 (262144 KiB) ty=RESERVED -> RESERVED (Hardware/Firmware Reserved)
-[ INFO]: src\loader.rs@994: [mmap] conventional=460888 KiB reclaimed_bs=44816 KiB total_usable=505704 KiB
+[ INFO]: src\loader.rs@994: [mmap] conventional=462276 KiB reclaimed_bs=44356 KiB total_usable=506632 KiB
 [mmap] --- END OF UEFI MEMORY MAP ---
-[ INFO]: src\loader.rs@1180: [seL4] Multiboot 1 struct active at physical 0x000000001E77F000
-[ INFO]: src\loader.rs@1181: [seL4] Module 0 (rootserver.elf): 0x1D187000..0x1D99D8E8 (8282 KB)
-[ INFO]: src\loader.rs@1183: [seL4] Total Usable RAM: 493 MiB in 24 descriptors
+[ INFO]: src\loader.rs@1180: [seL4] Multiboot 1 struct active at physical 0x000000001E77E000
+[ INFO]: src\loader.rs@1181: [seL4] Module 0 (rootserver.elf): 0x1D318000..0x1DB308E8 (8290 KB)
+[ INFO]: src\loader.rs@1183: [seL4] Total Usable RAM: 494 MiB in 24 descriptors
 [BOOTLOADER] seL4 kernel/module placement scheduled for post-ExitBootServices
 [BOOTLOADER] Multiboot 1 struct configured at physical pointer
 [BOOTLOADER] Staging complete. Ready for seL4 entry.
@@ -210,7 +198,7 @@ UEFI v2.70 (EDK II, 0x00010000)
 Boot config: debug_port = 0x3f8
 Boot config: disable_iommu = false
 Detected 1 boot module(s):
-  module #0: start=0x1d187000 end=0x1d99d8e8 size=0x8168e8 name='rootserver.elf'
+  module #0: start=0x1d318000 end=0x1db308e8 size=0x8188e8 name='rootserver.elf'
 Parsing GRUB physical memory map
 	Physical Memory Region from 0 size a0000 type 1
 	Physical Memory Region from 100000 size 700000 type 1
@@ -222,15 +210,15 @@ Adding physical memory region 0x808000-0x80b000
 	Physical Memory Region from 80c000 size 5000 type 1
 Adding physical memory region 0x80c000-0x811000
 	Physical Memory Region from 811000 size ef000 type 2
-	Physical Memory Region from 900000 size 1c887000 type 1
-Adding physical memory region 0x900000-0x1d187000
-	Physical Memory Region from 1d187000 size bbb000 type 2
-	Physical Memory Region from 1dd42000 size 31000 type 1
-Adding physical memory region 0x1dd42000-0x1dd73000
-	Physical Memory Region from 1dd73000 size 1b000 type 2
-	Physical Memory Region from 1dd8e000 size 9ef000 type 1
-Adding physical memory region 0x1dd8e000-0x1e77d000
-	Physical Memory Region from 1e77d000 size b000 type 2
+	Physical Memory Region from 900000 size 1ca18000 type 1
+Adding physical memory region 0x900000-0x1d318000
+	Physical Memory Region from 1d318000 size aee000 type 2
+	Physical Memory Region from 1de06000 size 976000 type 1
+Adding physical memory region 0x1de06000-0x1e77c000
+	Physical Memory Region from 1e77c000 size a000 type 2
+	Physical Memory Region from 1e786000 size 1000 type 1
+Adding physical memory region 0x1e786000-0x1e787000
+	Physical Memory Region from 1e787000 size 1000 type 2
 	Physical Memory Region from 1e788000 size 6b4000 type 1
 Adding physical memory region 0x1e788000-0x1ee3c000
 	Physical Memory Region from 1ee3c000 size c1000 type 2
@@ -269,8 +257,8 @@ ACPI: MADT_ISO bus=0 source=10 gsi=0x00a flags=0xd
 ACPI: MADT_ISO bus=0 source=11 gsi=0x00b flags=0xd
 ACPI: 1 CPU(s) detected
 ELF-loading userland images from boot modules:
-size=0x82d000 v_entry=0x1000000 v_start=0x1000000 v_end=0x182d000 p_start=0x1d99e000 p_end=0x1e1cb000
-Moving loaded userland images to final location: from=0x1d99e000 to=0xc12000 size=0x82d000
+size=0x82f000 v_entry=0x1000000 v_start=0x1000000 v_end=0x182f000 p_start=0x1db31000 p_end=0x1e360000
+Moving loaded userland images to final location: from=0x1db31000 to=0xc12000 size=0x82f000
 Starting node #0 with APIC ID 0
 Mapping kernel window is done
 CPU_PROT: cr0=0x80010033 cr4=0x100668 efer=0xd01 nx=1 smep=1 smap=0 umip=0 pcid=0 fsgsbase=0
@@ -278,50 +266,50 @@ Available phys memory regions: 10
   [100000..800000)
   [808000..80b000)
   [80c000..811000)
-  [900000..1d187000)
-  [1dd42000..1dd73000)
-  [1dd8e000..1e77d000)
+  [900000..1d318000)
+  [1de06000..1e77c000)
+  [1e786000..1e787000)
   [1e788000..1ee3c000)
   [1eefd000..1f8ed000)
   [1fbff000..1fea0000)
   [1fea6000..1feec000)
 Reserved virt address space regions: 1
-  [ffffff8000100000..ffffff800143f000)
+  [ffffff8000100000..ffffff8001441000)
 Booting all finished, dropped to user space
 
 =================================================================
   KashOS v0.3 High-Assurance Rust Root Task (Ring 3 / CPL=3)
 =================================================================
 [ROOTSERVER] Protection domain: Ring 3 Root Server (CPL=3).
-[ROOTSERVER] BootInfo frame virtual address: 0x000000000182e000
+[ROOTSERVER] BootInfo frame virtual address: 0x0000000001830000
 [ROOTSERVER] Node ID: 0 | Num Nodes: 1 | IOPT Levels: 0
 [ROOTSERVER] Initial Thread Domain: 0
 [ROOTSERVER] Root CNode Size: 2^12 slots (4096 capability slots total)
-[ROOTSERVER] IPC Buffer virtual address: 0x000000000182d000
-[ROOTSERVER] Empty slot region: [2302..4096) (1794 available slots)
-[ROOTSERVER] Userland image frames: [24..2117) (2093 frames)
+[ROOTSERVER] IPC Buffer virtual address: 0x000000000182f000
+[ROOTSERVER] Empty slot region: [2295..4096) (1801 available slots)
+[ROOTSERVER] Userland image frames: [24..2119) (2095 frames)
 [ROOTSERVER] Userland paging structures: [16..23)
-[ROOTSERVER] Untyped memory slots: [2117..2302) (185 total regions)
-[ROOTSERVER] Usable Untyped RAM: 481 MiB across 75 regions
-[ROOTSERVER] Device Memory: 3601 MiB across 95 regions
-[kash-meminfo] initialized untyped pool: 46 regions, 481 MiB usable RAM
-[kash-meminfo] ut[0]: cap=0x8be sz=131072 KiB paddr=0x8000000
-[kash-meminfo] ut[1]: cap=0x8bf sz=131072 KiB paddr=0x10000000
-[kash-meminfo] ut[2]: cap=0x8bd sz=65536 KiB paddr=0x4000000
-[kash-meminfo] ut[3]: cap=0x8c0 sz=65536 KiB paddr=0x18000000
-[kash-meminfo] ut[4]: cap=0x8bc sz=32768 KiB paddr=0x2000000
-[kash-meminfo] ut[5]: cap=0x8c1 sz=16384 KiB paddr=0x1c000000
-[kash-meminfo] ut[6]: cap=0x8bb sz=8192 KiB paddr=0x1800000
-[kash-meminfo] ut[7]: cap=0x8e9 sz=8192 KiB paddr=0x1f000000
+[ROOTSERVER] Untyped memory slots: [2119..2295) (176 total regions)
+[ROOTSERVER] Usable Untyped RAM: 482 MiB across 73 regions
+[ROOTSERVER] Device Memory: 3600 MiB across 88 regions
+[kash-meminfo] initialized untyped pool: 47 regions, 482 MiB usable RAM
+[kash-meminfo] ut[0]: cap=0x8bd sz=131072 KiB paddr=0x8000000
+[kash-meminfo] ut[1]: cap=0x8be sz=131072 KiB paddr=0x10000000
+[kash-meminfo] ut[2]: cap=0x8bc sz=65536 KiB paddr=0x4000000
+[kash-meminfo] ut[3]: cap=0x8bf sz=65536 KiB paddr=0x18000000
+[kash-meminfo] ut[4]: cap=0x8bb sz=32768 KiB paddr=0x2000000
+[kash-meminfo] ut[5]: cap=0x8c0 sz=16384 KiB paddr=0x1c000000
+[kash-meminfo] ut[6]: cap=0x8ba sz=8192 KiB paddr=0x1800000
+[kash-meminfo] ut[7]: cap=0x8e2 sz=8192 KiB paddr=0x1f000000
 [kash-meminfo] active RAM profile: standard (96-512 MiB, double-buffer, 2 cells, Argon2id m=32MiB t=4)
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=0 KiB
-[mem] scratch untyped allocated: cap=0x8ff (2048 KiB dedicated ephemeral buffer)
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=0 KiB
+[mem] scratch untyped allocated: cap=0x8f8 (2048 KiB dedicated ephemeral buffer)
 [ROOTSERVER] Extra BootInfo size: 2140 bytes
 [ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1fb7d000
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2496 MHz
-[tsc] calibrated 2496 MHz via PIT/HPET
+[ROOTSERVER] Calibrated TSC frequency: 2489 MHz
+[tsc] calibrated 2489 MHz via PIT/HPET
 [ROOTSERVER] seL4 Kernel Printing is ACTIVE (debug build).
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.
@@ -331,26 +319,26 @@ Booting all finished, dropped to user space
   KashOS Milestone M2: Hardware Capability Probe & Assurance Tier
 -----------------------------------------------------------------
 [hwprobe] cpu=GenuineIntel fam=6 model=0x3c (Haswell) nx=1 smep=1 smap=0 rdrand=1 vtx=0 svm=0 ept=0
-[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=481MiB
+[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=482MiB
 [tier] DMA unprotected | No hardware root of trust | Hardware entropy | Native cells only
-[boot-guard] software root of trust: boot fingerprint="beyond-expect-emerge" (sealed under boot secret)
+[boot-guard] software root of trust: boot fingerprint="glad-kid-initial" (sealed under boot secret)
 [boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified
 [sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: single-core mode
 [sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake
-[hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":60,"model_name":"Haswell","nx":true,"smep":true,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":481,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
+[hwprobe-json] {"cpu":{"vendor":"GenuineIntel","family":6,"model":60,"model_name":"Haswell","nx":true,"smep":true,"smap":false,"rdrand":true,"vtx":false,"ept":false},"iommu":"absent","tpm":"absent","secureboot":"unverified","fb":"gop 1280x800x32","ram_mib":482,"tier":["DMA unprotected","No hardware root of trust","Hardware entropy","Native cells only"]}
 
 -----------------------------------------------------------------
   KashOS Milestone M1: Child Domains & Fault Isolation
 -----------------------------------------------------------------
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=2072 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=6144 KiB
-[spawn] child-a ok tcb=#2314 vspace=#2315 fault_ep=#1
-[spawn] child-b ok tcb=#2322 vspace=#2323 fault_ep=#2
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=2072 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=6144 KiB
+[spawn] child-a ok tcb=#2307 vspace=#2308 fault_ep=#1
+[spawn] child-b ok tcb=#2315 vspace=#2316 fault_ep=#2
 [child-b] heartbeat 1
 [fault] domain=child-a vmfault addr=0xdead0000 ip=0x100000a write=true
 [kill] child-a suspended, caps revoked, memory zeroed (readback: 0 nonzero bytes of 4096)
 [child-b] heartbeat 2
-[spawn] child-c ok tcb=#2330 vspace=#2331 fault_ep=#1
+[spawn] child-c ok tcb=#2323 vspace=#2324 fault_ep=#1
 <<seL4(CPU 0) [handleInvocation/323 T0xffffff8008018400 "child of: 'rootserver'" @100001c]: Invocation of invalid cap #4096.>>
 [child-c] send denied (seL4_FailedLookup)
 [untyped] readback verification: 0 nonzero bytes of 4096
@@ -359,31 +347,31 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
   KashOS Milestone M4: Multi-Domain Policy, RefMon & KashFS IPC
 -----------------------------------------------------------------
-[elf-spawn] policy-pd ok entry=0x1000000 tcb=#2353 caps=3 elf_4k=38 2m=0
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=9236 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=12288 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=14336 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=16384 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=18432 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=20480 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=22528 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=24576 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=26624 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=28672 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=30720 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=32768 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=34816 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=36864 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=38912 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=40960 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=43008 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=45056 KiB
-[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#2397 caps=7 elf_4k=112 2m=18
-[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#2463 caps=5 elf_4k=38 2m=0
-[elf-spawn] personal-cell ok entry=0x1000000 tcb=#2505 caps=4 elf_4k=107 2m=0
-[elf-spawn] work-cell ok entry=0x1000000 tcb=#2549 caps=4 elf_4k=107 2m=0
-[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#2593 caps=4 elf_4k=107 2m=0
-[elf-spawn] ui-control ok entry=0x1000000 tcb=#2637 caps=4 elf_4k=107 2m=0
+[elf-spawn] policy-pd ok entry=0x1000000 tcb=#2346 caps=3 elf_4k=38 2m=0
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=9236 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=12288 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=14336 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=16384 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=18432 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=20480 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=22528 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=24576 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=26624 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=28672 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=30720 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=32768 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=34816 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=36864 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=38912 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=40960 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=43008 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=45056 KiB
+[elf-spawn] kashfs-pd ok entry=0x1000000 tcb=#2390 caps=7 elf_4k=112 2m=18
+[elf-spawn] refmon-pd ok entry=0x1000000 tcb=#2456 caps=5 elf_4k=38 2m=0
+[elf-spawn] personal-cell ok entry=0x1000000 tcb=#2498 caps=4 elf_4k=107 2m=0
+[elf-spawn] work-cell ok entry=0x1000000 tcb=#2542 caps=4 elf_4k=107 2m=0
+[elf-spawn] untrusted-cell ok entry=0x1000000 tcb=#2586 caps=4 elf_4k=107 2m=0
+[elf-spawn] ui-control ok entry=0x1000000 tcb=#2630 caps=4 elf_4k=107 2m=0
 [cell-pd] online role=2
 [cell-pd] online role=6
 [cell-pd] online role=4
@@ -403,12 +391,12 @@ Booting all finished, dropped to user space
 [refmon-ipc] malformed frames (0xFFFF & dirty-ping) -> REJECTED (codes=9, 9)
 [policy-pd] transfer 3->4 (64 B) -> DENIED (NoUserGesture)
 [refmon-ipc] personal->work transfer without UI gesture -> DENIED (code=3)
-[policy-pd] gesture registered 3->4 [kat] chacha20poly1305 PASS (RFC 843nonce=0x4242
+[policy-pd] gesture registered 3->4 nonce=0x4242
 [policy-pd] transfer 3->4 (64 B) -> ALLOWED
 [refmon-pd] transfer staged -> work_mailbox (64 B), bounce scrubbed (nonzero=0)
 [refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
 [entropy] source=RDRAND+RDSEED
-9 vector match)
+[kat] chacha20poly1305 PASS (RFC 8439 vector match)
 [kat] argon2id PASS (RFC 9106 vector match)
 [kat] aes256 PASS (FIPS 197 vector match)
 [kashfs-pd] layered keys: L0 volume_master -> L1 zones (system, app, driver, personal, log) -> L2 cells (3, 4, 6) -> L3 apps -> L4 chunks
@@ -418,9 +406,9 @@ Booting all finished, dropped to user space
 [phys-sec] triggers configured: unknown_usb=block ac_unplug=ignore lid_close=lock
 [kashfs-pd] TRESOR key-in-debug-registers: UNSUPPORTED (seL4 CPL=3 userland cannot access DR0-DR3 without #GP; volatile in-RAM zeroization + IOMMU active)
 [entropy] source=RDRAND+RDSEED
-[kashfs] calibrate m=32768KiB t=4 1pass=495ms floor=16384KiB/3
-[bench] argon2_ms=1980 mem_kib=32768 t=4 p=1
-[bench] unlock_total_ms=1992
+[kashfs] calibrate m=32768KiB t=4 1pass=854ms floor=16384KiB/3
+[bench] argon2_ms=3416 mem_kib=32768 t=4 p=1
+[bench] unlock_total_ms=3428
 [kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20-Poly1305); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
 [kashfs-pd] encrypted write /personal/vault.bin (24 B) by cell=3
 [kashfs-pd] cell=4 attempt to read zone 0: DENIED (NotPermitted)
@@ -430,7 +418,7 @@ Booting all finished, dropped to user space
 [audit-ipc] refmon-pd SHA-256 chain (events=14, head=0x569e855f69256613...)
 [MILESTONE M4] Services reference monitor and verified isolation: SUCCESS
 [manifest] parsed 13 PDs from system/kash.toml (max_pds=16, fault_threshold=5)
-[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 2508):
+[pci] scanning buses 0..=7 via IOPort 0xCF8..=0xCFF (slot 2501):
 [pci-probe] 00:00.0 8086:29c0 class=06.00 (Host Bridge) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:01.0 1234:1111 class=03.00 (VGA Display Controller) BAR0=0x80000008(sz=16777216 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci-probe] 00:02.0 8086:10d3 class=02.00 (Intel e1000 Gigabit Ethernet) BAR0=0x81060000(sz=131072 MMIO) BAR5=0x00000000(sz=0 MMIO)
@@ -441,8 +429,8 @@ Booting all finished, dropped to user space
 [pci-probe] 00:1f.3 8086:2930 class=0c.05 (PCI Device) BAR0=0x00000000(sz=0 MMIO) BAR5=0x00000000(sz=0 MMIO)
 [pci] total devices enumerated=7
 [supervisor] discovered net BAR0 paddr=0x81060000
-[elf-spawn] storage-pd ok entry=0x20224b tcb=#2510 caps=15 elf_4k=50 2m=0
-[elf-spawn] installer-pd ok entry=0x202e1b tcb=#2601 caps=5 elf_4k=61 2m=0
+[elf-spawn] storage-pd ok entry=0x20224b tcb=#2503 caps=15 elf_4k=50 2m=0
+[elf-spawn] installer-pd ok entry=0x202e1b tcb=#2594 caps=5 elf_4k=61 2m=0
 [ahci] HBA detected: version=1.00 ports_impl=0x3f active_port=0 dma0=0xae67000 dma1=0xae69000
 [ahci] port 0 detected: SATA SSD/HDD model='QEMU HARDDISK' sectors=327680 (160 MB)
 [storage-pd] started (AHCI SATA mode, MMIO=0x30000000, shared=0x34000000)
@@ -454,52 +442,52 @@ Booting all finished, dropped to user space
 [installer] ATA master (0xA0) detected: hda model='QEMU HARDDISK' sectors=327680 (167772160 B)
 [installer] target disk (ATA 0xB0) not detected -> NOT-RUN
 [MILESTONE M5] Storage drivers, KashFS filesystem, and real installer: NOT-RUN (no target disk)
-[mem] free before=448519 KiB after=448519 KiB (installer-pd destroyed and memory reclaimed)
+[mem] free before=449415 KiB after=449415 KiB (installer-pd destroyed and memory reclaimed)
 --- [MILESTONE M6] Isolated Display Compositor & PS/2 Input PDs ---
 [m6-ui] BootInfo GOP framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32 bytes=4096000
-[debug:ui-pd] starting spawn_elf_domain (free=448519 KiB)...
-[debug:ui-pd] elf segments mapped: 322 pages, free=447175 KiB
-[debug:ui-pd] stack & ipc mapped, free=447035 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=49072 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=51200 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=53248 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=55296 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=57344 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=59392 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=61440 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=63488 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=65536 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=67584 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=69632 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=71680 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=73728 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=75776 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=77824 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=79872 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=81920 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=83968 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=86016 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=88064 KiB
-[debug:ui-pd] heap mapped: 20 2m pages, 0 4k pages, free=406071 KiB
-[debug:ui-pd] fb mapped: 488 4k, 21 2m, free=406067 KiB
-[elf-spawn] ui-pd ok entry=0x1000000 tcb=#2601 caps=522 elf_4k=843 2m=21
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=90124 KiB
+[debug:ui-pd] starting spawn_elf_domain (free=449415 KiB)...
+[debug:ui-pd] elf segments mapped: 323 pages, free=448067 KiB
+[debug:ui-pd] stack & ipc mapped, free=447927 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=49076 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=51200 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=53248 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=55296 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=57344 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=59392 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=61440 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=63488 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=65536 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=67584 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=69632 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=71680 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=73728 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=75776 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=77824 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=79872 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=81920 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=83968 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=86016 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=88064 KiB
+[debug:ui-pd] heap mapped: 20 2m pages, 0 4k pages, free=406963 KiB
+[debug:ui-pd] fb mapped: 488 4k, 21 2m, free=406959 KiB
+[elf-spawn] ui-pd ok entry=0x1000000 tcb=#2594 caps=522 elf_4k=844 2m=21
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=90124 KiB
 [fonts] shared RO KFNT slab ready: 1x2M + 180x4K (2768 KiB, payload=2820800 B)
-[m6-ui] spawned ui-pd tcb=#2601 caps=522 (FB 0x80000000 2m=21 4k=843 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
+[m6-ui] spawned ui-pd tcb=#2594 caps=522 (FB 0x80000000 2m=21 4k=844 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
 [ui] desktop 1280x800 == fb 1280x800 (scale=1x)
-[ui] frame_ms=18.2 dirty_px=1024000
+[ui] frame_ms=29.0 dirty_px=1024000
 [ui-pd] Kash UI compositor online (1280x800, single_buf=false, spans=800, px=1024000)
 [ui-pd] dock centers: Terminal=(640,760) Files=(640,760) Settings=(640,760) Browser=(640,760) Notes=(640,760) Calculator=(640,760) Photos=(640,760) ActivityMonitor=(640,760) About=(640,760)
-[rtc] CMOS hardware time synced to ui-pd: unix_secs=1797918816
+[rtc] CMOS hardware time synced to ui-pd: unix_secs=1798002243
 [c2-irq] IRQControl_Get: IRQ 1 (keyboard) -> Ok(()), IRQ 12 (mouse) -> Ok(())
-[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #3220 (acked)
-[elf-spawn] input-pd ok entry=0x1000000 tcb=#3222 caps=7 elf_4k=37 2m=0
-[m6-ui] spawned input-pd tcb=#3222 caps=7 (IOPort 0x60..=0x64 + ep_input Send ONLY)
+[c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #3213 (acked)
+[elf-spawn] input-pd ok entry=0x1000000 tcb=#3215 caps=7 elf_4k=37 2m=0
+[m6-ui] spawned input-pd tcb=#3215 caps=7 (IOPort 0x60..=0x64 + ep_input Send ONLY)
 [MILESTONE M6] Unprivileged ui-pd (GOP FB 0x80000000 1280x800) & input-pd (PS/2 0x60..=0x64): SUCCESS
-[elf-spawn] net-pd ok entry=0x20179b tcb=#3266 caps=77 elf_4k=111 2m=0
-[elf-spawn] gateway-pd ok entry=0x213ab3 tcb=#3392 caps=5 elf_4k=152 2m=0
+[elf-spawn] net-pd ok entry=0x20179b tcb=#3259 caps=77 elf_4k=111 2m=0
+[elf-spawn] gateway-pd ok entry=0x213ab3 tcb=#3385 caps=5 elf_4k=152 2m=0
 [net-pd] started (e1000 BAR0 MMIO=0x30000000, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)
-[ui-pd] hardware CMOS RTC clock synced: unix_secs=1797918816
+[ui-pd] hardware CMOS RTC clock synced: unix_secs=1798002243
 [input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)
 [input-pd] PS/2 aux mouse enabled (0xD4/0xF4 ack=0xfa, dev_id=3, wheel=true)
 [gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)
@@ -509,42 +497,42 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
 [network] NIC probe: e1000 (8086:10d3) detected on PCI 00:02.0 BAR0=0x81060000 BAR1=0x81040000
 [entropy] source=RDRAND+RDSEED
-[network] random MAC per boot: 5e:50:ab:d3:3d:98 (source=rdrand+rdtsc+jitter)
+[network] random MAC per boot: 2a:5c:dc:77:b3:a9 (source=rdrand+rdtsc+jitter)
 [network] No peer configured
 [MILESTONE M7] Network and privacy gateway: NOT-RUN (No peer configured)
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=96524 KiB
-[elf-spawn] usb-pd ok entry=0x2083bc tcb=#3441 caps=44 elf_4k=88 2m=1
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=96528 KiB
+[elf-spawn] usb-pd ok entry=0x2088c3 tcb=#3434 caps=44 elf_4k=89 2m=1
 
 -----------------------------------------------------------------
   KashOS Phase P1: Unprivileged Drivers & Least-Privilege Audit
 -----------------------------------------------------------------
 [storage-pd] cell-pd(badge=3) raw write lba=0 -> DENIED (policy)
-[spawn] unprivileged-probe ok tcb=#3534 vspace=#3535 fault_ep=#1
+[spawn] unprivileged-probe ok tcb=#3527 vspace=#3528 fault_ep=#1
 [debug] probe fault: fbadge=0xfa01 flbl=3 fip=0x1000005
 [fault] unprivileged-probe inb(0x1F7) -> UserException #GP caught (badge=0xfa01, ip=0x1000005)
 [debug] storage-pd fault: fbadge=0xf101 flbl=3 fip=0x201ce1
-[elf-spawn] storage-pd-v1 ok entry=0x20224b tcb=#3535 caps=14 elf_4k=49 2m=0
+[elf-spawn] storage-pd-v1 ok entry=0x20224b tcb=#3528 caps=14 elf_4k=49 2m=0
 [ahci] HBA detected: version=1.00 ports_impl=0x3f active_port=0 dma0=0xe244000 dma1=0xe246000
 [ahci] port 0 detected: SATA SSD/HDD model='QEMU HARDDISK' sectors=327680 (160 MB)
 [storage-pd] restarted (generation=1)
 [supervisor] storage-pd fault caught (label=3, ip=0x201ce1) -> restarted (gen=1) -> block IPC ok
-[bench] storage_pd_restart_us=16984
+[bench] storage_pd_restart_us=29791
 [debug] net-pd fault: fbadge=0xf201 flbl=3 fip=0x2015d7
-[elf-spawn] net-pd-v1 ok entry=0x20179b tcb=#3591 caps=69 elf_4k=103 2m=0
+[elf-spawn] net-pd-v1 ok entry=0x20179b tcb=#3584 caps=69 elf_4k=103 2m=0
 [net-pd] restarted (generation=1)
 [supervisor] net-pd fault caught (label=3, ip=0x2015d7) -> restarted (gen=1) -> frame IPC ok
-[bench] net_pd_restart_us=25480
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100caa3]: Attempted to invoke a null cap #2587.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100caa3]: Attempted to invoke a null cap #2670.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100caa3]: Attempted to invoke a null cap #2677.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100caa3]: Attempted to invoke a null cap #2678.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100caa3]: Attempted to invoke a null cap #3704.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100caa3]: Attempted to invoke a null cap #3705.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100caa3]: Attempted to invoke a null cap #3706.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100caa3]: Attempted to invoke a null cap #3707.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100c69a]: Attempted to invoke a null cap #2508.>>
-<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100c69a]: Attempted to invoke a null cap #3435.>>
-[caps-audit] scanned slots 3708..3708 moved_dev=523 dev_ut=110 leaked_dev=0 leaked_io=0
+[bench] net_pd_restart_us=40702
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100cada]: Attempted to invoke a null cap #2580.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100cada]: Attempted to invoke a null cap #2663.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100cada]: Attempted to invoke a null cap #2670.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100cada]: Attempted to invoke a null cap #2671.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100cada]: Attempted to invoke a null cap #3697.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100cada]: Attempted to invoke a null cap #3698.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100cada]: Attempted to invoke a null cap #3699.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100cada]: Attempted to invoke a null cap #3700.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100c6d1]: Attempted to invoke a null cap #2501.>>
+<<seL4(CPU 0) [decodeInvocation/643 T0xffffff801fe8c400 "rootserver" @100c6d1]: Attempted to invoke a null cap #3428.>>
+[caps-audit] scanned slots 3701..3701 moved_dev=523 dev_ut=103 leaked_dev=0 leaked_io=0
 [caps] rootserver holds 0 device ioports, 0 device frames after init
 [MILESTONE P1] Unprivileged drivers & rootserver least-privilege: SUCCESS
 [xhci] cap len=0x40 hciver=0x0000 hcsparams1=0x08001040 (slots=64 ports=8 intrs=16)
@@ -584,35 +572,35 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
 [cellmgr] quota personal=131072KiB work=65536KiB untrusted=32768KiB disposable=1024KiB (from system/kash.toml)
 [cellmgr] cpu budget: non-MCS seL4 build (KernelIsMCS=OFF) -> priority scheduling (ui=235 personal=232 work=232 untrusted=226 input=220)
-[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#3721 caps=12 elf_4k=107 2m=0
-[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#3773 caps=12 elf_4k=107 2m=0
-[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#3825 caps=15 elf_4k=107 2m=0
+[elf-spawn] m8-personal-cell ok entry=0x1000000 tcb=#3714 caps=12 elf_4k=107 2m=0
+[elf-spawn] m8-work-cell ok entry=0x1000000 tcb=#3766 caps=12 elf_4k=107 2m=0
+[elf-spawn] m8-untrusted-cell ok entry=0x1000000 tcb=#3818 caps=15 elf_4k=107 2m=0
 [cell-pd] online role=4
 [cell-pd] online role=3
 [cell-pd] online role=6
-[ui] frame_ms=2.3 dirty_px=0
-[bench] frame_ms=2.3
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=102308 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=104448 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=106496 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=108544 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=110592 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=112640 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=114688 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=116736 KiB
+[ui] frame_ms=3.1 dirty_px=0
+[bench] frame_ms=3.1
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=102320 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=104448 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=106496 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=108544 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=110592 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=112640 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=114688 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=116736 KiB
 [cellmgr] concurrent heartbeats during flood: work_ok=true personal_ok=true
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=118784 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=120832 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=122880 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=124928 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=126976 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=129024 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x8bf sz=131072 KiB wm=0 KiB
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x8bf sz=131072 KiB wm=2048 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=118784 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=120832 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=122880 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=124928 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=126976 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=129024 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x8be sz=131072 KiB wm=0 KiB
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x8be sz=131072 KiB wm=2048 KiB
 [cell untrusted] alloc loop: denied at 32768 KiB (err=10 seL4_NotEnoughMemory from allocator)
-[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#3894 caps=3 elf_4k=107 2m=0
+[elf-spawn] m8-disposable-cell ok entry=0x1000000 tcb=#3887 caps=3 elf_4k=107 2m=0
 [kashfs-pd] disposable RAM zone encrypted write (/disp.bin, 32 B)
 [cell-pd] online role=7
 [kashfs-pd] disposable zone key zeroized (0 nonzero of 32, probe_nz=0); raw scan: 0 plaintext hits
@@ -762,7 +750,7 @@ coreutils: getpid returned cell pid
 [linux-abi:syscall] nr=1 arg0=0x1 ret=1
 [linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
 [linux-abi:syscall] nr=1 arg0=0x1 ret=1
-[linux-abi:stdout] busybox-l2-l3: PASS brk=256 ts=1765042058 rand=25957 wc=2 6 34
+[linux-abi:stdout] busybox-l2-l3: PASS brk=256 ts=1765043717 rand=14300 wc=2 6 34
 [linux-abi] app_id=5 exit_code=0 traces=5
 [linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=15
 [linux-abi:syscall] nr=1 arg0=0x1 ret=15
@@ -833,116 +821,116 @@ coreutils: getpid returned cell pid
 [linux-abi] busybox.elf (L1-L3 multicall): selftest=0 echo=0 uname=0 id=0 cat=0 false=1
 [alloc-harden] pd_rt zero_on_free=1 delayed_reuse=1 overflow_trap=1 double_free_trap=1 uaf_trap=1 live_allocs=0
 [alloc-harden] rootserver verified cell-pd hardened allocator lbl=0 ok=0 traps=3 live_allocs=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[mem] free before=364947 KiB after=364947 KiB delta=0 KiB
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[elf-spawn] ephemeral-cell ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[mem] free before=365827 KiB after=365827 KiB delta=0 KiB
 [leak-test] 50 start/kill cycles completed, free memory delta=0 KiB (threshold <=64 KiB) PASS
 -----------------------------------------------------------------
   KashOS Fault Containment: Kill 10 Cells + 3 System PDs Verification
 -----------------------------------------------------------------
-[elf-spawn] cell-1-work ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-1-work' (tcb=#3895, id=1) free_before=364947 KiB
-[supervisor] cell 'cell-1-work' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-2-personal ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-2-personal' (tcb=#3895, id=2) free_before=364947 KiB
-[supervisor] cell 'cell-2-personal' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-3-untrusted ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-3-untrusted' (tcb=#3895, id=3) free_before=364947 KiB
-[supervisor] cell 'cell-3-untrusted' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-4-crypto ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-4-crypto' (tcb=#3895, id=4) free_before=364947 KiB
-[supervisor] cell 'cell-4-crypto' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-5-media ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-5-media' (tcb=#3895, id=5) free_before=364947 KiB
-[supervisor] cell 'cell-5-media' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-6-browser ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-6-browser' (tcb=#3895, id=6) free_before=364947 KiB
-[supervisor] cell 'cell-6-browser' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-7-network ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-7-network' (tcb=#3895, id=7) free_before=364947 KiB
-[supervisor] cell 'cell-7-network' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-8-storage ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-8-storage' (tcb=#3895, id=8) free_before=364947 KiB
-[supervisor] cell 'cell-8-storage' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-9-compiler ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-9-compiler' (tcb=#3895, id=9) free_before=364947 KiB
-[supervisor] cell 'cell-9-compiler' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[elf-spawn] cell-10-editor ok entry=0x1000000 tcb=#3895 caps=3 elf_4k=107 2m=0
-[supervisor] killing cell 'cell-10-editor' (tcb=#3895, id=10) free_before=364947 KiB
-[supervisor] cell 'cell-10-editor' reaped: free_after=364947 KiB delta=0 KiB; peers personal/work/ui operational
-[supervisor] fault injected to system PD 'net-pd': free_before=364947 KiB, isolating fault
-[supervisor] system PD 'net-pd' isolated & state preserved: free_after=364947 KiB delta=0 KiB; peer heartbeats verified
-[supervisor] fault injected to system PD 'usb-pd': free_before=364947 KiB, isolating fault
-[supervisor] system PD 'usb-pd' isolated & state preserved: free_after=364947 KiB delta=0 KiB; peer heartbeats verified
-[supervisor] fault injected to system PD 'ui-pd': free_before=364947 KiB, isolating fault
-[supervisor] system PD 'ui-pd' isolated & state preserved: free_after=364947 KiB delta=0 KiB; peer heartbeats verified
+[elf-spawn] cell-1-work ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-1-work' (tcb=#3888, id=1) free_before=365827 KiB
+[supervisor] cell 'cell-1-work' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-2-personal ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-2-personal' (tcb=#3888, id=2) free_before=365827 KiB
+[supervisor] cell 'cell-2-personal' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-3-untrusted ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-3-untrusted' (tcb=#3888, id=3) free_before=365827 KiB
+[supervisor] cell 'cell-3-untrusted' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-4-crypto ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-4-crypto' (tcb=#3888, id=4) free_before=365827 KiB
+[supervisor] cell 'cell-4-crypto' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-5-media ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-5-media' (tcb=#3888, id=5) free_before=365827 KiB
+[supervisor] cell 'cell-5-media' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-6-browser ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-6-browser' (tcb=#3888, id=6) free_before=365827 KiB
+[supervisor] cell 'cell-6-browser' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-7-network ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-7-network' (tcb=#3888, id=7) free_before=365827 KiB
+[supervisor] cell 'cell-7-network' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-8-storage ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-8-storage' (tcb=#3888, id=8) free_before=365827 KiB
+[supervisor] cell 'cell-8-storage' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-9-compiler ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-9-compiler' (tcb=#3888, id=9) free_before=365827 KiB
+[supervisor] cell 'cell-9-compiler' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[elf-spawn] cell-10-editor ok entry=0x1000000 tcb=#3888 caps=3 elf_4k=107 2m=0
+[supervisor] killing cell 'cell-10-editor' (tcb=#3888, id=10) free_before=365827 KiB
+[supervisor] cell 'cell-10-editor' reaped: free_after=365827 KiB delta=0 KiB; peers personal/work/ui operational
+[supervisor] fault injected to system PD 'net-pd': free_before=365827 KiB, isolating fault
+[supervisor] system PD 'net-pd' isolated & state preserved: free_after=365827 KiB delta=0 KiB; peer heartbeats verified
+[supervisor] fault injected to system PD 'usb-pd': free_before=365827 KiB, isolating fault
+[supervisor] system PD 'usb-pd' isolated & state preserved: free_after=365827 KiB delta=0 KiB; peer heartbeats verified
+[supervisor] fault injected to system PD 'ui-pd': free_before=365827 KiB, isolating fault
+[supervisor] system PD 'ui-pd' isolated & state preserved: free_after=365827 KiB delta=0 KiB; peer heartbeats verified
 [fault-containment] 10 cells + 3 system PDs kill verification: PASS
 
 -----------------------------------------------------------------
   KashOS Phase P4: Real kash-ui-core Desktop & Display-List Apps
 -----------------------------------------------------------------
-[elf-spawn] terminal-app ok entry=0x1000000 tcb=#3898 caps=4 elf_4k=107 2m=0
-[elf-spawn] files-app ok entry=0x1000000 tcb=#3942 caps=4 elf_4k=107 2m=0
-[elf-spawn] settings-app ok entry=0x1000000 tcb=#3986 caps=4 elf_4k=107 2m=0
+[elf-spawn] terminal-app ok entry=0x1000000 tcb=#3891 caps=4 elf_4k=107 2m=0
+[elf-spawn] files-app ok entry=0x1000000 tcb=#3935 caps=4 elf_4k=107 2m=0
+[elf-spawn] settings-app ok entry=0x1000000 tcb=#3979 caps=4 elf_4k=107 2m=0
 [cell-pd] online role=12
 [cell-pd] online role=11
 [cell-pd] online role=10
-[p4-apps] terminal-app(tcb=#3898 caps=4) files-app(tcb=#3942 caps=4) settings-app(tcb=#3986 caps=4): 0 FB caps, display-list IPC ok=true/true/true
+[p4-apps] terminal-app(tcb=#3891 caps=4) files-app(tcb=#3935 caps=4) settings-app(tcb=#3979 caps=4): 0 FB caps, display-list IPC ok=true/true/true
 [MILESTONE P4] kash-ui-core desktop, PS/2 mouse & app display-list IPC: READY
 
 -----------------------------------------------------------------
   KashOS Milestone M9: Real Driver Domain Fault Recovery
 -----------------------------------------------------------------
 [dma] IOMMU absent: software bounce buffers only; hardware DMA attack surface exists
-[supervisor] domains spawned: storage-peer(tcb=#3895) netvm-driver(tcb=#3903)
+[supervisor] domains spawned: storage-peer(tcb=#3888) netvm-driver(tcb=#3896)
 [peer] storage-peer heartbeat #1
 [supervisor] netvm real fault caught (label=3, ip=0x0000000001000009, crash=1), suspending & scrubbing
 [peer] storage-peer heartbeat #2 (during recovery)
@@ -958,19 +946,19 @@ coreutils: getpid returned cell pid
 [m10] cr_bits wp=true nx_efer=true smep=true(cpuid=true) smap=false(cpuid=false) umip=false(cpuid=false) pcid=false(cpuid=false) fsgsbase=false(cpuid=true) cet=false
 [m10] acpi_mapped=true tables=6 dmar=false ivrs=false tpm2=false tcpa=false iommu_enforcing=false elf_wx_violations=0
 [m10] IOMMU DMAR/IVRS absent in ACPI, enforcing=no
-[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#3928 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-nx ok entry=0x1000000 tcb=#3921 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=91
 [m10] probe_nx ok=true lbl=5 ip=0x1ffacc0 addr=0x1ffacc0 prefetch=1
-[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#3928 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-guard ok entry=0x1000000 tcb=#3921 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=92
 [m10] probe_guard ok=true lbl=5 ip=0x1001169 addr=0x1fdf800 expect_page=0x1fdf000 prefetch=0
-[elf-spawn] m10-probe-heap-guard ok entry=0x1000000 tcb=#3928 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-heap-guard ok entry=0x1000000 tcb=#3921 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=95
 [m10] probe_heap_guard ok=true lbl=5 ip=0x1001169 addr=0x3ffff800 expect_page=0x3ffff000 prefetch=0
-[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#3928 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-wx ok entry=0x1000000 tcb=#3921 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=93
 [m10] probe_wx ok=true lbl=5 ip=0x100024e addr=0x1000000 prefetch=0
-[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#3928 caps=3 elf_4k=107 2m=0
+[elf-spawn] m10-probe-canary ok entry=0x1000000 tcb=#3921 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=94
 [entropy] source=RDRAND+RDSEED
 [m10] probe_canary ok=true lbl=3 ip=0x100357d vec=0x1ffa140
@@ -981,7 +969,7 @@ coreutils: getpid returned cell pid
   KashOS Milestone M12: Usable Applications (Terminal, Files, Settings, Browser, Updater)
 -----------------------------------------------------------------
 [ui-pd] updated live HwStatus from rootserver (mask=0x7807 cpuid=0x405)
-[elf-spawn] m12-files ok entry=0x1000000 tcb=#3896 caps=7 elf_4k=107 2m=0
+[elf-spawn] m12-files ok entry=0x1000000 tcb=#3889 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=11
 [kashfs-pd] encrypted write /personal/m12_proof.txt (31 B) by cell=11
 [files-app badge=11] create /personal/m12_proof.txt (31 B) -> ok=true
@@ -992,27 +980,27 @@ coreutils: getpid returned cell pid
 [kashfs-pd] deleted file /personal/test_temp.txt by cell=11
 [files-app badge=11] delete /personal/test_temp.txt -> ok=true
 [m12-files] KashFS zone verified: create=true list_entries=2 read_match=true delete=true -> ok=true
-[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#3896 caps=7 elf_4k=107 2m=0
+[elf-spawn] m12-terminal ok entry=0x1000000 tcb=#3889 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=10
 [terminal-app badge=10] caps: Slot 1=EP_REFMON Slot 2=EP_COORD Slot 3=SLOT_CELL_GW Slot 4=SLOT_CELL_ALLOC Slot 5=SLOT_CELL_UI (total=5 slots enumerated from CNode)
-[terminal-app badge=10] mem: Untyped RAM Total=492928 KiB, Used=127981 KiB, Free=364947 KiB, Strict=true
+[terminal-app badge=10] mem: Untyped RAM Total=493824 KiB, Used=127997 KiB, Free=365827 KiB, Strict=true
 [terminal-app badge=10] ps: active domains=12 (rootserver, storage-pd, net-pd, gateway-pd, ui-pd, input-pd, kashfs-pd, refmon-pd, policy-pd, terminal-app, files-app, settings-app)
 [terminal-app badge=10] net: [UNAVAILABLE: gateway capability revoked by kill switch]
 [kashfs-pd] PANIC LOCK: zones locked via IPC from cell=10
 [terminal-app badge=10] lock: panic lock signal delivered -> kashfs zeroized
 [terminal-app badge=10] shutdown: system poweroff requested
-[m12-terminal] commands verified: caps=5 mem=492928KiB ps=12 net=0 lock=true shutdown=1 -> ok=true
-[elf-spawn] m12-browser ok entry=0x1000000 tcb=#3896 caps=7 elf_4k=107 2m=0
+[m12-terminal] commands verified: caps=5 mem=493824KiB ps=12 net=0 lock=true shutdown=1 -> ok=true
+[elf-spawn] m12-browser ok entry=0x1000000 tcb=#3889 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=13
 [browser badge=13] fetched 0 bytes over WireGuard tunnel -> parsed structured HTML (no JS, ascii=false)
 [m12-browser] Step 1 HTML/CSS viewer: NOT-RUN (fetch=0B, host test peer 10.0.2.2 absent)
 [m12-browser] Step 2 Linux guest browser cell: BLOCKED (No VMX/EPT on current host CPU target, seL4 x86_64 libvmm requires hardware nested VT-x)
-[elf-spawn] m12-settings ok entry=0x1000000 tcb=#3896 caps=7 elf_4k=107 2m=0
+[elf-spawn] m12-settings ok entry=0x1000000 tcb=#3889 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=12
 [settings-app badge=12] hardware query: Camera="No device" Mic="No device" Brightness="No hardware backlight control (GOP frame)" Network="Hardware Enforced CNode slot 3"
 [settings-app badge=12] network kill switch asserted -> gateway cap revoked
 [m12-settings] hardware query: camera=UNSUPPORTED(no device) mic=UNSUPPORTED(no device) brightness=UNSUPPORTED(no backlight ctrl) net_revoke=true -> ok=true
-[elf-spawn] m12-updater ok entry=0x1000000 tcb=#3896 caps=7 elf_4k=107 2m=0
+[elf-spawn] m12-updater ok entry=0x1000000 tcb=#3889 caps=7 elf_4k=107 2m=0
 [cell-pd] online role=14
 [updater-pd] A/B signed update test: good_ok=true tamper_rejected=true rollback_rejected=true fallback_ok=true (active_slot=SlotB v=2)
 [updater-ab] multi-image signed A/B verified: kernel=1 rootserver=1 pd=1 swap_reject=1 rollback_reject=1 tamper_reject=1 fallback_ok=1
@@ -1023,11 +1011,11 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
   KashOS Phase P7 (M11): Anti-Forensics, Scrub & Stateless OPSEC
 -----------------------------------------------------------------
-[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#3896 caps=3 elf_4k=107 2m=0
+[elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#3889 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=80
-[opsec] scrub 2 MiB in 2 ms (1000 MB/s tsc) readback 0 nonzero
-[wipe] scrubbed 2 MB in 2 ms (1000 MB/s), cold-boot window closed
-[bench] scrub_mb_s=1000
+[opsec] scrub 2 MiB in 6 ms (333 MB/s tsc) readback 0 nonzero
+[wipe] scrubbed 2 MB in 6 ms (333 MB/s), cold-boot window closed
+[bench] scrub_mb_s=333
 [stateless] RAM-only mode verified: pre-boot hash == post-session hash (0 disk writes)
 [opsec] stateless mode: storage write_ops=0 (pre-boot hash == post-session hash)
 [throttle] persistent unlock throttle active on LBA 2040 (HMAC verified, power-cycle immune)
@@ -1068,13 +1056,13 @@ coreutils: getpid returned cell pid
 [p10] Hardware DMA Remapping: absent (software-bounded DMA buffers enforced)
 [p10] COM1 UART serial driver: active (0x3F8..0x3FF) for release telemetry
 [MILESTONE P10] Kernel variants, release serial driver, and IOMMU DMA isolation: SUCCESS
-[mem] profile=standard total=492928 KiB used=127980 KiB free=364947 KiB
-[mem:breakdown] kernel_objects=5372 KiB pd_images=2932 KiB pd_heaps=116736 KiB shared_frames=2940 KiB fb=0 KiB dma=0 KiB page_cache=0 KiB free=364947 KiB
-[mem:ro_share] shared_ro_pages=100 saved_kib=400
+[mem] profile=standard total=493824 KiB used=127996 KiB free=365827 KiB
+[mem:breakdown] kernel_objects=5372 KiB pd_images=2948 KiB pd_heaps=116736 KiB shared_frames=2940 KiB fb=0 KiB dma=0 KiB page_cache=0 KiB free=365827 KiB
+[mem:ro_share] shared_ro_pages=97 saved_kib=388
 
 [meter] ==================== seL4 Syscall & Invocation Meter ====================
 [meter] SYSCALL                 COUNT   STATUS/REASON
-[meter] Call                    90705   ACTIVE
+[meter] Call                    90713   ACTIVE
 [meter] Send                        7   ACTIVE
 [meter] NBSend                      0   UNUSED (synchronous IPC used)
 [meter] Recv                      164   ACTIVE
@@ -1088,7 +1076,7 @@ coreutils: getpid returned cell pid
 [meter] Yield                       0   ACTIVE
 [meter] DebugPutChar                0   UNUSED (COM1 UART IOPort driver used in userspace)
 [meter] INVOCATION              COUNT   STATUS/REASON
-[meter] Untyped_Retype          11464   ACTIVE
+[meter] Untyped_Retype          11469   ACTIVE
 [meter] CNode_Copy                  0   ACTIVE
 [meter] CNode_Mint                  0   ACTIVE
 [meter] CNode_Move                  0   UNUSED (mint preferred for capability delegation)
@@ -1116,101 +1104,101 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
 [kapp-sign] valid_signed=true tampered_rejected=true bad_sig_rejected=true
 [kapp-sup] Developer Mode unsigned .kapp policy: OFF
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x8bf sz=131072 KiB wm=4096 KiB
-[elf-spawn] terminal-app ok entry=0x214c7d tcb=#3900 caps=8 elf_4k=198 2m=3
-[kapp-sup] launched terminal-app badge=10 pid=100 slot=0 tcb=#3900 surf_pa=0x10800000 dev_mode=false
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x8bf sz=131072 KiB wm=16384 KiB
-[elf-spawn] calculator-app ok entry=0x20c0d5 tcb=#3965 caps=6 elf_4k=135 2m=3
-[kapp-sup] launched calculator-app badge=16 pid=101 slot=1 tcb=#3965 surf_pa=0x11000000 dev_mode=false
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":false,"active_apps":2,"forbidden_edges":0,"verdict":"PASS","nodes":[{"name":"terminal-app","badge":10,"tcb":3900,"surf_pa":"0x10800000"},{"name":"calculator-app","badge":16,"tcb":3965,"surf_pa":"0x11000000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"terminal-app","slot":23,"to":"own_heap_2m","allowed":true},{"from":"terminal-app","slot":24,"to":"own_heap_2m","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true},{"from":"calculator-app","slot":23,"to":"own_heap_2m","allowed":true},{"from":"calculator-app","slot":24,"to":"own_heap_2m","allowed":true}]}
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2a1]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
-[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":true,"active_apps":2,"forbidden_edges":1,"verdict":"FAIL","nodes":[{"name":"terminal-app","badge":10,"tcb":3900,"surf_pa":"0x10800000"},{"name":"calculator-app","badge":16,"tcb":3965,"surf_pa":"0x11000000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":9,"to":"FORBIDDEN_CAP","allowed":false},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"terminal-app","slot":23,"to":"own_heap_2m","allowed":true},{"from":"terminal-app","slot":24,"to":"own_heap_2m","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true},{"from":"calculator-app","slot":23,"to":"own_heap_2m","allowed":true},{"from":"calculator-app","slot":24,"to":"own_heap_2m","allowed":true}]}
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x8be sz=131072 KiB wm=4096 KiB
+[elf-spawn] terminal-app ok entry=0x214cee tcb=#3893 caps=8 elf_4k=198 2m=3
+[kapp-sup] launched terminal-app badge=10 pid=100 slot=0 tcb=#3893 surf_pa=0x10800000 dev_mode=false
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x8be sz=131072 KiB wm=16384 KiB
+[elf-spawn] calculator-app ok entry=0x20c134 tcb=#3958 caps=6 elf_4k=135 2m=3
+[kapp-sup] launched calculator-app badge=16 pid=101 slot=1 tcb=#3958 surf_pa=0x11000000 dev_mode=false
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":false,"active_apps":2,"forbidden_edges":0,"verdict":"PASS","nodes":[{"name":"terminal-app","badge":10,"tcb":3893,"surf_pa":"0x10800000"},{"name":"calculator-app","badge":16,"tcb":3958,"surf_pa":"0x11000000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"terminal-app","slot":23,"to":"own_heap_2m","allowed":true},{"from":"terminal-app","slot":24,"to":"own_heap_2m","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true},{"from":"calculator-app","slot":23,"to":"own_heap_2m","allowed":true},{"from":"calculator-app","slot":24,"to":"own_heap_2m","allowed":true}]}
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+<<seL4(CPU 0) [decodeCNodeInvocation/107 T0xffffff801fe8c400 "rootserver" @100c2d8]: CNode Copy/Mint/Move/Mutate: Source slot invalid or empty.>>
+[CAPGRAPH_JSON] {"verified_mode":"seL4_kernel_cnode_walk","injected_edge":true,"active_apps":2,"forbidden_edges":1,"verdict":"FAIL","nodes":[{"name":"terminal-app","badge":10,"tcb":3893,"surf_pa":"0x10800000"},{"name":"calculator-app","badge":16,"tcb":3958,"surf_pa":"0x11000000"}],"edges":[{"from":"terminal-app","slot":1,"to":"refmon-pd","allowed":true},{"from":"terminal-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"terminal-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"terminal-app","slot":7,"to":"self_cnode","allowed":true},{"from":"terminal-app","slot":9,"to":"FORBIDDEN_CAP","allowed":false},{"from":"terminal-app","slot":22,"to":"telemetry_ro","allowed":true},{"from":"terminal-app","slot":23,"to":"own_heap_2m","allowed":true},{"from":"terminal-app","slot":24,"to":"own_heap_2m","allowed":true},{"from":"calculator-app","slot":5,"to":"ui-pd(send)","allowed":true},{"from":"calculator-app","slot":6,"to":"own_surface_2m","allowed":true},{"from":"calculator-app","slot":7,"to":"self_cnode","allowed":true},{"from":"calculator-app","slot":23,"to":"own_heap_2m","allowed":true},{"from":"calculator-app","slot":24,"to":"own_heap_2m","allowed":true}]}
 [capgraph] clean_pass=true clean_forb=0 pos_ctrl_caught=true pos_forb=1
-[alloc_2m] ut[0]: cap=0x8be sz=131072 KiB wm=131072 KiB
-[alloc_2m] ut[1]: cap=0x8bf sz=131072 KiB wm=24576 KiB
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#4032 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=102 slot=2 tcb=#4032 surf_pa=0x11800000 dev_mode=false
-[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 253 us)
+[alloc_2m] ut[0]: cap=0x8bd sz=131072 KiB wm=131072 KiB
+[alloc_2m] ut[1]: cap=0x8be sz=131072 KiB wm=24576 KiB
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#4025 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=102 slot=2 tcb=#4025 surf_pa=0x11800000 dev_mode=false
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 342 us)
 [kashfs-pd] crypto-erase: device wipe skipped (unmounted/no device)
-[bench] panic_wipe_ms=0.2
+[bench] panic_wipe_ms=0.3
 [ui-pd] volatile RAM caches & clipboard zeroized (nz=0)
-[opsec] panic hotkey -> zone keys zeroized in 0.2 ms (0 nonzero), ui locked
+[opsec] panic hotkey -> zone keys zeroized in 0.3 ms (0 nonzero), ui locked
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011a04400 "child of: 'rootserver'" @20152d]: Attempted to invoke a null cap #85.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011a04400 "child of: 'rootserver'" @202784]: Attempted to invoke a null cap #85.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011a04400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #85.>>
@@ -1224,230 +1212,201 @@ coreutils: getpid returned cell pid
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011a04400 "child of: 'rootserver'" @202784]: Attempted to invoke a null cap #3.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011a04400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #3.>>
 [kashfs-pd] cell=99 attempt to write zone 100: DENIED (NotPermitted)
-[app-host] _start badge=16 330x504 tel=false heap_mib=4
-[app-host] _start badge=10 760x480 tel=true heap_mib=4
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011a04400 "child of: 'rootserver'" @201714]: Attempted to invoke a null cap #80.>>
 [hostile] ping=Ok((20299, 0)) send_other=true read_zone=true net_grant_revoke=(true,true,true) write_sys=true fork_bomb=true
 [hostile] map_device_mmio: caught real seL4 fault lbl=5 ip=0x2015f9 addr=0x80000000
 [kapp-sup] closed hostile-app badge=99 pid=102 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#4032 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=103 slot=2 tcb=#4032 surf_pa=0x11800000 dev_mode=false
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#4025 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=103 slot=2 tcb=#4025 surf_pa=0x11800000 dev_mode=false
 [hostile] read_other_pixels: caught real seL4 fault lbl=5 ip=0x2015c8 addr=0x3a000000
 [kapp-sup] closed hostile-app badge=99 pid=103 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#4032 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=104 slot=2 tcb=#4032 surf_pa=0x11800000 dev_mode=false
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#4025 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=104 slot=2 tcb=#4025 surf_pa=0x11800000 dev_mode=false
 [hostile] read_other_keys: caught real seL4 fault lbl=5 ip=0x2015c8 addr=0x35020000
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4096 too large.>>
 [kapp-sup] closed hostile-app badge=99 pid=104 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#4032 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=105 slot=2 tcb=#4032 surf_pa=0x11800000 dev_mode=false
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#4025 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=105 slot=2 tcb=#4025 surf_pa=0x11800000 dev_mode=false
 [hostile] memory_bomb_past_4m_ut: caught real seL4 fault lbl=5 ip=0x201856 addr=0x38400000
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4098 too large.>>
 [kapp-sup] closed hostile-app badge=99 pid=105 mem_wiped=4194304 nonzero=0
-[elf-spawn] hostile-app ok entry=0x201410 tcb=#4032 caps=6 elf_4k=102 2m=1
-[kapp-sup] launched hostile-app badge=99 pid=106 slot=2 tcb=#4032 surf_pa=0x11800000 dev_mode=false
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4100 too large.>>
+[elf-spawn] hostile-app ok entry=0x201410 tcb=#4025 caps=6 elf_4k=102 2m=1
+[kapp-sup] launched hostile-app badge=99 pid=106 slot=2 tcb=#4025 surf_pa=0x11800000 dev_mode=false
 [kapp-sup] closed hostile-app badge=99 pid=106 mem_wiped=4194304 nonzero=0
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4102 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/153 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Requested destination window overruns size of node.>>
 [kapp-sup] closed terminal-app badge=10 pid=100 mem_wiped=8388608 nonzero=0
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4106 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4099 too large.>>
 [kapp-sup] closed calculator-app badge=16 pid=101 mem_wiped=8388608 nonzero=0
-[HOSTILE_SUITE] pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=2.7ms ui_p95=5.0ms wipe_nz=0
+[HOSTILE_SUITE] pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=6.1ms ui_p95=10.8ms wipe_nz=0
 [ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.
 [ui-pd] key scancode=0x1c SUBMIT
 [ui-pd] key submit blit spans=54 px=4912
 [ui-pd] lock screen submitted passphrase (len=13), forwarding to kashfs-pd...
 [kashfs-pd] unlock OK -> live RAM session mounted (tier m=32768KiB t=4 reduced=no); passphrase frame readback: 0 nonzero bytes of 4096
-[bench] argon2_ms=3 mem_kib=32768 t=4 p=1
-[bench] unlock_total_ms=7
+[bench] argon2_ms=2 mem_kib=32768 t=4 p=1
+[bench] unlock_total_ms=6
 [ui-pd] desktop start approved by kashfs-pd badge=5 (checked)
 [ui-pd] desktop unlocked and active, dirty-rect blit spans=800 px=1024000
 [ui-pd] unlocked dock centers: Terminal=(240,755) Files=(302,755) Settings=(364,755) Browser=(426,755) Notes=(488,755) Calculator=(550,755) Photos=(612,755) ActivityMonitor=(674,755) About=(736,755)
 [ui-pd] dock centers active: Terminal=(240,755) Settings=(364,755)
 [usb] HID interrupt IN packet (slot=1 len=8 bytes=00 ff 17 cb 78 00 00 00)
-[ui-pd] usb_abs rx=6143 ry=30923 px=(239,754) btn=0
+[ui-pd] usb_abs rx=6143 ry=30923 wheel=0 px=(239,754) btn=0
 [ui-pd] mouse blit spans=166 px=98304 pos=(239,754) l=0
 [ui-pd] lock screen reported unlocked
 [usb] HID interrupt IN packet (slot=1 len=8 bytes=01 ff 17 cb 78 00 00 00)
-[ui-pd] usb_abs rx=6143 ry=30923 px=(239,754) btn=1
+[ui-pd] usb_abs rx=6143 ry=30923 wheel=0 px=(239,754) btn=1
 [ui-pd] mouse blit spans=239 px=106768 pos=(239,754) l=1
 [usb] HID interrupt IN packet (slot=1 len=8 bytes=00 ff 17 cb 78 00 00 00)
-[ui-pd] usb_abs rx=6143 ry=30923 px=(239,754) btn=0
+[ui-pd] usb_abs rx=6143 ry=30923 wheel=0 px=(239,754) btn=0
 [ui-pd] window opened kind=Terminal rect=(200,70,760,480)
 [ui-pd] mouse blit spans=38 px=3664 pos=(239,754) l=0
 [ui-pd] requesting .kapp launch badge=10 from rootserver
-[elf-spawn] terminal-app ok entry=0x214c7d tcb=#4033 caps=8 elf_4k=198 2m=3
-[kapp-sup] launched terminal-app badge=10 pid=107 slot=0 tcb=#4033 surf_pa=0x10800000 dev_mode=false
+[elf-spawn] terminal-app ok entry=0x214cee tcb=#4026 caps=8 elf_4k=198 2m=3
+[kapp-sup] launched terminal-app badge=10 pid=107 slot=0 tcb=#4026 surf_pa=0x10800000 dev_mode=false
 [ui-pd] app_launched badge=10 slot=0 early_px=false
 [app-host] _start badge=10 760x480 tel=true heap_mib=4
 [ui-pd] app_surface_dirty badge=10 slot=0 seq=1 ok=true
 [app-host] initial flush badge=10 760x480 seq=1
 [ui-pd] app_input -> badge=10 slot=0 kind=5 kc=0 ch=108
-[ui-pd] app_surface_dirty badge=10 slot=0 seq=2 ok=true
 [ui-pd] app_input -> badge=10 slot=0 kind=5 kc=0 ch=115
-[ui-pd] app_surface_dirty badge=10 slot=0 seq=3 ok=true
+[ui-pd] app_surface_dirty badge=10 slot=0 seq=2 ok=true
 [ui-pd] key scancode=0x1c SUBMIT
 [ui-pd] key submit blit spans=0 px=0
 [ui-pd] app_input -> badge=10 slot=0 kind=5 kc=13 ch=10
+[ui-pd] app_surface_dirty badge=10 slot=0 seq=3 ok=true
 [ui-pd] app_input -> badge=10 slot=0 kind=5 kc=0 ch=112
 [ui-pd] app_surface_dirty badge=10 slot=0 seq=4 ok=true
 [ui-pd] app_input -> badge=10 slot=0 kind=5 kc=0 ch=115
-[ui-pd] app_surface_dirty badge=10 slot=0 seq=5 ok=true
 [ui-pd] key scancode=0x1c SUBMIT
 [ui-pd] key submit blit spans=0 px=0
 [ui-pd] app_input -> badge=10 slot=0 kind=5 kc=13 ch=10
+[ui-pd] app_surface_dirty badge=10 slot=0 seq=5 ok=true
 [ui-pd] app_surface_dirty badge=10 slot=0 seq=6 ok=true
-[ui-pd] app_surface_dirty badge=10 slot=0 seq=7 ok=true
 [ui-pd] requesting .kapp close & revoke badge=10
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4110 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4103 too large.>>
 [kapp-sup] closed terminal-app badge=10 pid=107 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=10 nz=0
 [usb] HID interrupt IN packet (slot=1 len=8 bytes=00 32 1e cb 78 00 00 00)
-[ui-pd] usb_abs rx=7730 ry=30923 px=(301,754) btn=0
+[ui-pd] usb_abs rx=7730 ry=30923 wheel=0 px=(301,754) btn=0
 [ui-pd] mouse blit spans=177 px=106304 pos=(301,754) l=0
 [usb] HID interrupt IN packet (slot=1 len=8 bytes=01 32 1e cb 78 00 00 00)
-[ui-pd] usb_abs rx=7730 ry=30923 px=(301,754) btn=1
-[ui-pd] mouse blit spans=237 px=107168 pos=(301,754) l=1
+[ui-pd] usb_abs rx=7730 ry=30923 wheel=0 px=(301,754) btn=1
+[ui-pd] mouse blit spans=26 px=3072 pos=(301,754) l=1
 [usb] HID interrupt IN packet (slot=1 len=8 bytes=00 32 1e cb 78 00 00 00)
-[ui-pd] usb_abs rx=7730 ry=30923 px=(301,754) btn=0
-[ui-pd] mouse blit spans=38 px=2784 pos=(301,754) l=0
+[ui-pd] usb_abs rx=7730 ry=30923 wheel=0 px=(301,754) btn=0
+[ui-pd] mouse blit spans=35 px=2624 pos=(301,754) l=0
 [ui-pd] requesting .kapp launch badge=11 from rootserver
-[elf-spawn] files-app ok entry=0x212185 tcb=#3965 caps=7 elf_4k=187 2m=3
-[kapp-sup] launched files-app badge=11 pid=108 slot=0 tcb=#3965 surf_pa=0x11000000 dev_mode=false
+[elf-spawn] files-app ok entry=0x2121ee tcb=#3958 caps=7 elf_4k=187 2m=3
+[kapp-sup] launched files-app badge=11 pid=108 slot=0 tcb=#3958 surf_pa=0x11000000 dev_mode=false
 [ui-pd] app_launched badge=11 slot=0 early_px=false
 [app-host] _start badge=11 920x620 tel=false heap_mib=4
 [ui-pd] app_surface_dirty badge=11 slot=0 seq=1 ok=true
+[app-host] initial flush badge=11 920x620 seq=1
 [ui-pd] requesting .kapp close & revoke badge=11
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4114 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4107 too large.>>
 [kapp-sup] closed files-app badge=11 pid=108 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=11 nz=0
 [usb] HID interrupt IN packet (slot=1 len=8 bytes=00 66 24 cb 78 00 00 00)
-[ui-pd] usb_abs rx=9318 ry=30923 px=(363,754) btn=0
+[ui-pd] usb_abs rx=9318 ry=30923 wheel=0 px=(363,754) btn=0
 [ui-pd] mouse blit spans=176 px=106528 pos=(363,754) l=0
 [usb] HID interrupt IN packet (slot=1 len=8 bytes=01 66 24 cb 78 00 00 00)
-[ui-pd] usb_abs rx=9318 ry=30923 px=(363,754) btn=1
-[ui-pd] mouse blit spans=237 px=109568 pos=(363,754) l=1
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 66 24 cb 78 00 00 00)
-[ui-pd] usb_abs rx=9318 ry=30923 px=(363,754) btn=0
-[ui-pd] mouse blit spans=38 px=5584 pos=(363,754) l=0
+[ui-pd] usb_abs rx=9318 ry=30923 wheel=0 px=(363,754) btn=1
+[ui-pd] mouse blit spans=33 px=3408 pos=(363,754) l=1
+[ui-pd] usb_abs rx=9318 ry=30923 wheel=0 px=(363,754) btn=0
+[ui-pd] mouse blit spans=35 px=5136 pos=(363,754) l=0
 [ui-pd] requesting .kapp launch badge=12 from rootserver
-[elf-spawn] settings-app ok entry=0x21eac7 tcb=#4033 caps=8 elf_4k=299 2m=3
-[kapp-sup] launched settings-app badge=12 pid=109 slot=0 tcb=#4033 surf_pa=0x10800000 dev_mode=false
+[elf-spawn] settings-app ok entry=0x21eb17 tcb=#4026 caps=8 elf_4k=299 2m=3
+[kapp-sup] launched settings-app badge=12 pid=109 slot=0 tcb=#4026 surf_pa=0x10800000 dev_mode=false
 [ui-pd] app_launched badge=12 slot=0 early_px=false
 [app-host] _start badge=12 880x640 tel=true heap_mib=4
 [ui-pd] app_surface_dirty badge=12 slot=0 seq=1 ok=true
 [app-host] initial flush badge=12 880x640 seq=1
 [ui-pd] requesting .kapp close & revoke badge=12
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4118 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4111 too large.>>
 [kapp-sup] closed settings-app badge=12 pid=109 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=12 nz=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 99 2a cb 78 00 00 00)
-[ui-pd] usb_abs rx=10905 ry=30923 px=(425,754) btn=0
+[ui-pd] usb_abs rx=10905 ry=30923 wheel=0 px=(425,754) btn=0
 [ui-pd] mouse blit spans=170 px=107216 pos=(425,754) l=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=01 99 2a cb 78 00 00 00)
-[ui-pd] usb_abs rx=10905 ry=30923 px=(425,754) btn=1
-[ui-pd] mouse blit spans=30 px=3680 pos=(425,754) l=1
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 99 2a cb 78 00 00 00)
-[ui-pd] usb_abs rx=10905 ry=30923 px=(425,754) btn=0
+[ui-pd] usb_abs rx=10905 ry=30923 wheel=0 px=(425,754) btn=1
+[ui-pd] mouse blit spans=36 px=3776 pos=(425,754) l=1
+[ui-pd] usb_abs rx=10905 ry=30923 wheel=0 px=(425,754) btn=0
 [ui-pd] mouse blit spans=35 px=3408 pos=(425,754) l=0
 [ui-pd] requesting .kapp launch badge=13 from rootserver
-[elf-spawn] browser-app ok entry=0x21607a tcb=#3965 caps=7 elf_4k=219 2m=3
-[kapp-sup] launched browser-app badge=13 pid=110 slot=0 tcb=#3965 surf_pa=0x11000000 dev_mode=false
+[elf-spawn] browser-app ok entry=0x2160d3 tcb=#3958 caps=7 elf_4k=219 2m=3
+[kapp-sup] launched browser-app badge=13 pid=110 slot=0 tcb=#3958 surf_pa=0x11000000 dev_mode=false
 [ui-pd] app_launched badge=13 slot=0 early_px=false
 [app-host] _start badge=13 940x640 tel=false heap_mib=4
 [ui-pd] app_surface_dirty badge=13 slot=0 seq=1 ok=true
-[app-host] initial flush badge=13 940x640 seq=1
-[ui-pd] app_surface_dirty badge=13 slot=0 seq=2 ok=true
 [ui-pd] requesting .kapp close & revoke badge=13
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4122 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4115 too large.>>
 [kapp-sup] closed browser-app badge=13 pid=110 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=13 nz=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 cc 30 cb 78 00 00 00)
-[ui-pd] usb_abs rx=12492 ry=30923 px=(487,754) btn=0
+[ui-pd] usb_abs rx=12492 ry=30923 wheel=0 px=(487,754) btn=0
 [ui-pd] mouse blit spans=174 px=106304 pos=(487,754) l=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=01 cc 30 cb 78 00 00 00)
-[ui-pd] usb_abs rx=12492 ry=30923 px=(487,754) btn=1
-[ui-pd] mouse blit spans=243 px=106944 pos=(487,754) l=1
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 cc 30 cb 78 00 00 00)
-[ui-pd] usb_abs rx=12492 ry=30923 px=(487,754) btn=0
-[ui-pd] mouse blit spans=39 px=3024 pos=(487,754) l=0
+[ui-pd] usb_abs rx=12492 ry=30923 wheel=0 px=(487,754) btn=1
+[ui-pd] mouse blit spans=28 px=3104 pos=(487,754) l=1
+[ui-pd] usb_abs rx=12492 ry=30923 wheel=0 px=(487,754) btn=0
+[ui-pd] mouse blit spans=35 px=2864 pos=(487,754) l=0
 [ui-pd] requesting .kapp launch badge=15 from rootserver
-[elf-spawn] notes-app ok entry=0x20ca1e tcb=#4033 caps=7 elf_4k=143 2m=3
-[kapp-sup] launched notes-app badge=15 pid=111 slot=0 tcb=#4033 surf_pa=0x10800000 dev_mode=false
+[elf-spawn] notes-app ok entry=0x20ca7f tcb=#4026 caps=7 elf_4k=143 2m=3
+[kapp-sup] launched notes-app badge=15 pid=111 slot=0 tcb=#4026 surf_pa=0x10800000 dev_mode=false
 [ui-pd] app_launched badge=15 slot=0 early_px=false
 [app-host] _start badge=15 640x480 tel=false heap_mib=4
 [ui-pd] app_surface_dirty badge=15 slot=0 seq=1 ok=true
 [app-host] initial flush badge=15 640x480 seq=1
 [ui-pd] requesting .kapp close & revoke badge=15
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4126 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4119 too large.>>
 [kapp-sup] closed notes-app badge=15 pid=111 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=15 nz=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 ff 36 cb 78 00 00 00)
-[ui-pd] usb_abs rx=14079 ry=30923 px=(549,754) btn=0
+[ui-pd] usb_abs rx=14079 ry=30923 wheel=0 px=(549,754) btn=0
 [ui-pd] mouse blit spans=176 px=106176 pos=(549,754) l=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=01 ff 36 cb 78 00 00 00)
-[ui-pd] usb_abs rx=14079 ry=30923 px=(549,754) btn=1
-[ui-pd] mouse blit spans=236 px=108016 pos=(549,754) l=1
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 ff 36 cb 78 00 00 00)
-[ui-pd] usb_abs rx=14079 ry=30923 px=(549,754) btn=0
-[ui-pd] mouse blit spans=38 px=4064 pos=(549,754) l=0
+[ui-pd] usb_abs rx=14079 ry=30923 wheel=0 px=(549,754) btn=1
+[ui-pd] mouse blit spans=28 px=3344 pos=(549,754) l=1
+[ui-pd] usb_abs rx=14079 ry=30923 wheel=0 px=(549,754) btn=0
+[ui-pd] mouse blit spans=35 px=3728 pos=(549,754) l=0
 [ui-pd] requesting .kapp launch badge=16 from rootserver
-[elf-spawn] calculator-app ok entry=0x20c0d5 tcb=#3965 caps=6 elf_4k=135 2m=3
-[kapp-sup] launched calculator-app badge=16 pid=112 slot=0 tcb=#3965 surf_pa=0x11000000 dev_mode=false
+[elf-spawn] calculator-app ok entry=0x20c134 tcb=#3958 caps=6 elf_4k=135 2m=3
+[kapp-sup] launched calculator-app badge=16 pid=112 slot=0 tcb=#3958 surf_pa=0x11000000 dev_mode=false
 [ui-pd] app_launched badge=16 slot=0 early_px=false
 [app-host] _start badge=16 330x504 tel=false heap_mib=4
 [ui-pd] app_surface_dirty badge=16 slot=0 seq=1 ok=true
 [app-host] initial flush badge=16 330x504 seq=1
 [ui-pd] requesting .kapp close & revoke badge=16
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4130 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4123 too large.>>
 [kapp-sup] closed calculator-app badge=16 pid=112 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=16 nz=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 32 3d cb 78 00 00 00)
-[ui-pd] usb_abs rx=15666 ry=30923 px=(611,754) btn=0
+[ui-pd] usb_abs rx=15666 ry=30923 wheel=0 px=(611,754) btn=0
 [ui-pd] mouse blit spans=180 px=106336 pos=(611,754) l=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=01 32 3d cb 78 00 00 00)
-[ui-pd] usb_abs rx=15666 ry=30923 px=(611,754) btn=1
+[ui-pd] usb_abs rx=15666 ry=30923 wheel=0 px=(611,754) btn=1
 [ui-pd] mouse blit spans=235 px=107632 pos=(611,754) l=1
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 32 3d cb 78 00 00 00)
 [ui-pd] mouse blit spans=38 px=3312 pos=(611,754) l=0
 [ui-pd] requesting .kapp launch badge=17 from rootserver
-[elf-spawn] photos-app ok entry=0x21368a tcb=#4033 caps=7 elf_4k=193 2m=3
-[kapp-sup] launched photos-app badge=17 pid=113 slot=0 tcb=#4033 surf_pa=0x10800000 dev_mode=false
+[elf-spawn] photos-app ok entry=0x213722 tcb=#4026 caps=7 elf_4k=193 2m=3
+[kapp-sup] launched photos-app badge=17 pid=113 slot=0 tcb=#4026 surf_pa=0x10800000 dev_mode=false
 [ui-pd] app_launched badge=17 slot=0 early_px=false
 [app-host] _start badge=17 860x580 tel=false heap_mib=4
 [ui-pd] app_surface_dirty badge=17 slot=0 seq=1 ok=true
 [ui-pd] requesting .kapp close & revoke badge=17
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4134 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4127 too large.>>
 [kapp-sup] closed photos-app badge=17 pid=113 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=17 nz=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 65 43 cb 78 00 00 00)
 [ui-pd] mouse blit spans=189 px=106384 pos=(673,754) l=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=01 65 43 cb 78 00 00 00)
 [ui-pd] mouse blit spans=238 px=109696 pos=(673,754) l=1
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 65 43 cb 78 00 00 00)
 [ui-pd] mouse blit spans=40 px=5440 pos=(673,754) l=0
 [ui-pd] requesting .kapp launch badge=18 from rootserver
-[elf-spawn] monitor-app ok entry=0x20fb0b tcb=#3965 caps=8 elf_4k=150 2m=3
-[kapp-sup] launched monitor-app badge=18 pid=114 slot=0 tcb=#3965 surf_pa=0x11000000 dev_mode=false
+[elf-spawn] monitor-app ok entry=0x20fb84 tcb=#3958 caps=8 elf_4k=150 2m=3
+[kapp-sup] launched monitor-app badge=18 pid=114 slot=0 tcb=#3958 surf_pa=0x11000000 dev_mode=false
 [ui-pd] app_launched badge=18 slot=0 early_px=false
 [app-host] _start badge=18 760x520 tel=true heap_mib=4
 [ui-pd] app_surface_dirty badge=18 slot=0 seq=1 ok=true
-[app-host] initial flush badge=18 760x520 seq=1
-[ui-pd] app_surface_dirty badge=18 slot=0 seq=2 ok=true
-[ui-pd] app_surface_dirty badge=18 slot=0 seq=3 ok=true
 [ui-pd] requesting .kapp close & revoke badge=18
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4138 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4131 too large.>>
 [kapp-sup] closed monitor-app badge=18 pid=114 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=18 nz=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 99 49 cb 78 00 00 00)
 [ui-pd] mouse blit spans=165 px=107744 pos=(735,754) l=0
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=01 99 49 cb 78 00 00 00)
-[ui-pd] mouse blit spans=227 px=109936 pos=(735,754) l=1
-[usb] HID interrupt IN packet (slot=1 len=8 bytes=00 99 49 cb 78 00 00 00)
-[ui-pd] mouse blit spans=227 px=108576 pos=(735,754) l=0
+[ui-pd] mouse blit spans=30 px=3856 pos=(735,754) l=1
+[ui-pd] mouse blit spans=35 px=4576 pos=(735,754) l=0
 [ui-pd] requesting .kapp launch badge=19 from rootserver
-[elf-spawn] about-app ok entry=0x20f275 tcb=#4033 caps=8 elf_4k=154 2m=3
-[kapp-sup] launched about-app badge=19 pid=115 slot=0 tcb=#4033 surf_pa=0x10800000 dev_mode=false
+[elf-spawn] about-app ok entry=0x20f2d4 tcb=#4026 caps=8 elf_4k=154 2m=3
+[kapp-sup] launched about-app badge=19 pid=115 slot=0 tcb=#4026 surf_pa=0x10800000 dev_mode=false
 [ui-pd] app_launched badge=19 slot=0 early_px=false
 [app-host] _start badge=19 520x440 tel=true heap_mib=4
 [ui-pd] app_surface_dirty badge=19 slot=0 seq=1 ok=true
@@ -1457,7 +1416,13 @@ coreutils: getpid returned cell pid
 [ui-pd] app_surface_dirty badge=19 slot=0 seq=4 ok=true
 [ui-pd] app_surface_dirty badge=19 slot=0 seq=5 ok=true
 [ui-pd] app_surface_dirty badge=19 slot=0 seq=6 ok=true
+[ui-pd] app_surface_dirty badge=19 slot=0 seq=7 ok=true
+[ui-pd] app_surface_dirty badge=19 slot=0 seq=8 ok=true
+[ui-pd] app_surface_dirty badge=19 slot=0 seq=9 ok=true
+[ui-pd] app_surface_dirty badge=19 slot=0 seq=10 ok=true
+[ui-pd] app_surface_dirty badge=19 slot=0 seq=11 ok=true
+[ui-pd] app_surface_dirty badge=19 slot=0 seq=12 ok=true
 [ui-pd] requesting .kapp close & revoke badge=19
-<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c632]: Untyped Retype: Destination node offset #4142 too large.>>
+<<seL4(CPU 0) [decodeUntypedInvocation/138 T0xffffff801fe8c400 "rootserver" @100c669]: Untyped Retype: Destination node offset #4135 too large.>>
 [kapp-sup] closed about-app badge=19 pid=115 mem_wiped=8388608 nonzero=0
 [ui-pd] app_closed badge=19 nz=0

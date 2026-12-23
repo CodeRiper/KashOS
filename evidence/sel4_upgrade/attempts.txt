@@ -1,0 +1,23 @@
+﻿=== 2026-12-23T10:56:40.3929863+05:30 ===
+
+[1] wsl git ls-remote --tags https://github.com/seL4/seL4.git
+RC=128
+fatal: Unsupported SSL backend 'openssl'. Supported SSL backends:
+	gnutls
+fatal: remote helper 'https' aborted session
+
+[2] gh api repos/seL4/seL4/tags
+RC=128
+
+[3] PowerShell Invoke-WebRequest
+RC=0
+x86_64-deprecated
+rt-deprecated
+microkit-pre-2.1.0
+mcs-tutorials
+experimental-deprecated
+arm_hyp-deprecated
+API-master-01-03--release-2014-08-10
+API-master-01-03--release-2014-07-29
+API-experimental-01-03--release-2014-08-10
+API-experimental-01-03--release-2014-07-29

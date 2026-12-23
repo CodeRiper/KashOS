@@ -1,0 +1,21 @@
+﻿{
+    "gate":  "G-INPUT-FLOOD",
+    "status":  "REAL-PROVEN",
+    "note":  "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+    "metrics":  {
+                    "flood_events_sent":  374,
+                    "qmp_send_p95_ms":  4.997,
+                    "qmp_send_max_ms":  6.612,
+                    "hid_log_lines":  8,
+                    "uart_flood_capped":  true,
+                    "has_panic_or_fatal":  false
+                },
+    "positive_control":  {
+                             "description":  "QMP vCPU stop for 1500 ms triggers gap detector",
+                             "observed_gap_ms":  1508.2,
+                             "detected":  true,
+                             "expected":  "detected == true"
+                         },
+    "not_yet_implemented_in_test":  "in-kernel PD suspension of kashfs_pd/refmon/rootserver mid-launch requires supervisor IPC hook (R15-3 watchdog)",
+    "timestamp_utc":  "2026-12-23T05:01:45.763121+00:00"
+}

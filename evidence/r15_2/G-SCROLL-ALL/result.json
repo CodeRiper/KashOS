@@ -1,0 +1,56 @@
+{
+  "gate": "G-SCROLL-ALL",
+  "status": "REAL-PROVEN",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "backends": [
+    {
+      "backend": "usb_tablet",
+      "status": "REAL-PROVEN",
+      "checks": {
+        "settings_wheel_down_diff_pct": 6.8449,
+        "settings_wheel_up_return_diff_pct": 6.7995,
+        "settings_pgdn_diff_pct": 4.9202,
+        "non_scrollable_desktop_diff_pct": 0.0,
+        "wheel_moved": true,
+        "wheel_returned": false,
+        "pgdn_moved": true,
+        "non_scrollable_static": true
+      },
+      "unlocked": true,
+      "fb_size": [
+        1280,
+        800
+      ],
+      "settings_dock_px": [
+        364,
+        755
+      ],
+      "artifacts": [
+        {
+          "path": "evidence/r15_2/G-SCROLL-ALL/usb_tablet_settings_before.png",
+          "sha256": "92d5b1c81763c7f926139588fa52407456732ac0d953c9f4c197dd5203b5fda5"
+        },
+        {
+          "path": "evidence/r15_2/G-SCROLL-ALL/usb_tablet_settings_after_down.png",
+          "sha256": "cefe014b0137b37228a8dacf6e5a9b1fbe87aa508de30df52a5f7a2967ca531d"
+        },
+        {
+          "path": "evidence/r15_2/G-SCROLL-ALL/usb_tablet_settings_after_up.png",
+          "sha256": "e85035af57aaa9e62d550581a063eee7bdb085c607c92fc17462d2b6ff08cea1"
+        },
+        {
+          "path": "evidence/r15_2/G-SCROLL-ALL/usb_tablet_settings_after_pgdn.png",
+          "sha256": "7c9abf577caa781d25a35d0d0492dc7bb31a67119233162af42697cb715716e4"
+        }
+      ]
+    }
+  ],
+  "positive_control": {
+    "description": "kash-app-abi --features no-ring-fullcheck",
+    "expected": "FAIL (rc != 0)",
+    "observed": "FAIL (rc=101)"
+  },
+  "virtualbox_manual_wheel": "NOT-RUN (owner manual VirtualBox checklist item)",
+  "touchpad_multitouch_hw": "NOT-RUN (awaiting owner real HID report capture via tools/capture_hid_reports.py)",
+  "timestamp_utc": "2026-12-23T05:01:11.578270+00:00"
+}

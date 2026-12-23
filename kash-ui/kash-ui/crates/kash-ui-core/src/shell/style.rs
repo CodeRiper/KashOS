@@ -82,8 +82,8 @@ impl ShellCfg {
             1 => ShellCfg { preset: 1, bar: BarStyle::Mac, dock: DockStyle::Mac, launcher: LauncherStyle::Launchpad, overview: OverviewStyle::Mission, caption: CaptionStyle::Classic, quick: QuickStyle::Mac, widgets: WidgetStyle::Off, bar_chips: false, corner: 24.0, max_edge: false, clock_date: true, bar_height: 30.0, bar_bg: 1 },
             // HarmonyOS: slim status bar, stadium dock, soft-pill captions, control panel, service cards
             2 => ShellCfg { preset: 2, bar: BarStyle::Harmony, dock: DockStyle::Harmony, launcher: LauncherStyle::Launchpad, overview: OverviewStyle::Mission, caption: CaptionStyle::Harmony, quick: QuickStyle::Panel, widgets: WidgetStyle::Cards, bar_chips: true, corner: 20.0, max_edge: false, clock_date: true, bar_height: 28.0, bar_bg: 1 },
-            // Fusion: Kash's menu bar and clear glass + Harmony's stadium dock (with magnification), control panel, soft-pill captions and service cards
-            _ => ShellCfg { preset: 0, bar: BarStyle::Mac, dock: DockStyle::Harmony, launcher: LauncherStyle::Launchpad, overview: OverviewStyle::Mission, caption: CaptionStyle::Harmony, quick: QuickStyle::Panel, widgets: WidgetStyle::Cards, bar_chips: false, corner: 22.0, max_edge: false, clock_date: true, bar_height: 30.0, bar_bg: 1 },
+            // Fusion: Kash's menu bar, glowing classic caption buttons, clear glass + Harmony's stadium dock (with magnification), control panel and service cards
+            _ => ShellCfg { preset: 0, bar: BarStyle::Mac, dock: DockStyle::Harmony, launcher: LauncherStyle::Launchpad, overview: OverviewStyle::Mission, caption: CaptionStyle::Classic, quick: QuickStyle::Panel, widgets: WidgetStyle::Cards, bar_chips: false, corner: 22.0, max_edge: false, clock_date: true, bar_height: 30.0, bar_bg: 1 },
         }
     }
     /// Pixels the top bar occupies.

@@ -9,8 +9,8 @@
     "kash_app_abi": {
       "target": "kash_app_abi",
       "iterations": 250000,
-      "elapsed_secs": 0.306,
-      "execs_per_sec": 816450.8,
+      "elapsed_secs": 0.408,
+      "execs_per_sec": 613450.3,
       "panics": 0,
       "errors_handled": 0,
       "valid_inputs": 250000,
@@ -19,8 +19,8 @@
     "media_decoders": {
       "target": "media_decoders",
       "iterations": 250000,
-      "elapsed_secs": 0.039,
-      "execs_per_sec": 6473497.5,
+      "elapsed_secs": 0.049,
+      "execs_per_sec": 5117298.7,
       "panics": 0,
       "errors_handled": 0,
       "valid_inputs": 250000,

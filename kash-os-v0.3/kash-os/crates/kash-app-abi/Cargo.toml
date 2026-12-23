@@ -6,5 +6,10 @@ edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
 
+[features]
+default = []
+# Positive-control feature ONLY: disables input ring full check / MOVE coalescing.
+no-ring-fullcheck = []
+
 [lints]
 workspace = true

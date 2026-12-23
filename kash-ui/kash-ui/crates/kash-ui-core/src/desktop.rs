@@ -2694,7 +2694,7 @@ impl Desktop {
                         this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 1, flags: 0, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
                     }
                     if io.pressed && w.light_down.is_none() {
-                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 0, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 0, x: cx_px, y: cy_px, key_code: click_count as u16, ch: 0 });
                     } else if io.right_pressed {
                         this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 1, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
                     } else if io.released {

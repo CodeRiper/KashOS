@@ -1,5 +1,5 @@
 {
-  "gate": "R14-QEMU-FULL-SESSION",
+  "gate": "G-SESSION-STRICT",
   "status": "REAL-PROVEN",
   "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
   "profiles": [
@@ -10,11 +10,24 @@
       "status": "NOT-WORKING",
       "reached_event_dispatch": false,
       "fatal": true,
-      "seconds": 2.72,
+      "seconds": 4.23,
       "serial_log": "evidence/r14/session/uefi_64m.serial.log",
       "serial_bytes": 3687,
       "screenshot": null,
       "screenshot_sha256": null,
+      "checks_passed": 0,
+      "checks_total": 8,
+      "missing_checks": [
+        "m1_isolation",
+        "m6_ui",
+        "m7_network",
+        "m9_fault_contain",
+        "m10_hw_prot",
+        "m12_apps",
+        "disposable_zeroize",
+        "hostile_suite_pass"
+      ],
+      "skip_or_fail_reasons": [],
       "checks": {
         "m1_isolation": false,
         "m6_ui": false,
@@ -30,14 +43,28 @@
       "profile": "uefi_80m",
       "mode": "uefi",
       "ram_mib": 80,
-      "status": "REAL-PROVEN",
+      "status": "REAL-UNPROVEN",
       "reached_event_dispatch": true,
       "fatal": false,
-      "seconds": 5.43,
+      "seconds": 7.58,
       "serial_log": "evidence/r14/session/uefi_80m.serial.log",
-      "serial_bytes": 42350,
+      "serial_bytes": 42346,
       "screenshot": "evidence/r14/session/uefi_80m_boot.png",
-      "screenshot_sha256": "c8cf0c7b9b159c24a595558ab837d012e194715474c3032adba832fd657b4188",
+      "screenshot_sha256": "bc63ea3bb2ea14e7d53fe0c5267984beb04fd8477da7311b33df2a3c7cf217cf",
+      "checks_passed": 1,
+      "checks_total": 8,
+      "missing_checks": [
+        "m1_isolation",
+        "m7_network",
+        "m9_fault_contain",
+        "m10_hw_prot",
+        "m12_apps",
+        "disposable_zeroize",
+        "hostile_suite_pass"
+      ],
+      "skip_or_fail_reasons": [
+        "low-RAM mode skipped full selftest suite (M7/M9/M10/M12/disposable/hostile)"
+      ],
       "checks": {
         "m1_isolation": false,
         "m6_ui": true,
@@ -53,14 +80,27 @@
       "profile": "uefi_128m",
       "mode": "uefi",
       "ram_mib": 128,
-      "status": "REAL-PROVEN",
+      "status": "REAL-UNPROVEN",
       "reached_event_dispatch": true,
       "fatal": false,
-      "seconds": 8.75,
+      "seconds": 14.3,
       "serial_log": "evidence/r14/session/uefi_128m.serial.log",
-      "serial_bytes": 41962,
+      "serial_bytes": 42373,
       "screenshot": null,
       "screenshot_sha256": null,
+      "checks_passed": 2,
+      "checks_total": 8,
+      "missing_checks": [
+        "m7_network",
+        "m9_fault_contain",
+        "m10_hw_prot",
+        "m12_apps",
+        "disposable_zeroize",
+        "hostile_suite_pass"
+      ],
+      "skip_or_fail_reasons": [
+        "low-RAM mode skipped full selftest suite (M7/M9/M10/M12/disposable/hostile)"
+      ],
       "checks": {
         "m1_isolation": true,
         "m6_ui": true,
@@ -79,11 +119,15 @@
       "status": "REAL-PROVEN",
       "reached_event_dispatch": true,
       "fatal": false,
-      "seconds": 14.17,
+      "seconds": 21.76,
       "serial_log": "evidence/r14/session/uefi_512m.serial.log",
-      "serial_bytes": 95185,
+      "serial_bytes": 95381,
       "screenshot": "evidence/r14/session/uefi_512m_boot.png",
-      "screenshot_sha256": "b09159543018bc3cb7764233ab818ea98f1c500a32866a23d053528463dd2349",
+      "screenshot_sha256": "badd54bec92a38d73889b9fdc0dd00936b9647a5b343843d7fafa2d8e7765a6f",
+      "checks_passed": 8,
+      "checks_total": 8,
+      "missing_checks": [],
+      "skip_or_fail_reasons": [],
       "checks": {
         "m1_isolation": true,
         "m6_ui": true,
@@ -102,11 +146,15 @@
       "status": "REAL-PROVEN",
       "reached_event_dispatch": true,
       "fatal": false,
-      "seconds": 18.39,
+      "seconds": 23.9,
       "serial_log": "evidence/r14/session/uefi_1024m.serial.log",
-      "serial_bytes": 96490,
+      "serial_bytes": 96791,
       "screenshot": null,
       "screenshot_sha256": null,
+      "checks_passed": 8,
+      "checks_total": 8,
+      "missing_checks": [],
+      "skip_or_fail_reasons": [],
       "checks": {
         "m1_isolation": true,
         "m6_ui": true,
@@ -122,14 +170,24 @@
       "profile": "seabios_256m",
       "mode": "bios",
       "ram_mib": 256,
-      "status": "REAL-PROVEN",
+      "status": "REAL-UNPROVEN",
       "reached_event_dispatch": true,
       "fatal": false,
-      "seconds": 10.55,
+      "seconds": 13.62,
       "serial_log": "evidence/r14/session/seabios_256m.serial.log",
-      "serial_bytes": 54778,
+      "serial_bytes": 54772,
       "screenshot": null,
       "screenshot_sha256": null,
+      "checks_passed": 6,
+      "checks_total": 8,
+      "missing_checks": [
+        "m6_ui",
+        "hostile_suite_pass"
+      ],
+      "skip_or_fail_reasons": [
+        "no GOP/VBE framebuffer in BootInfo (BIOS mode)",
+        "[hostile-suite] FATAL: failed launching hostile_app"
+      ],
       "checks": {
         "m1_isolation": true,
         "m6_ui": false,
@@ -143,10 +201,16 @@
     }
   ],
   "positive_control": {
-    "description": "uefi_64m refuses cleanly due to 8.48 MiB embedded rootserver alongside OVMF",
-    "expected": "FAIL",
-    "observed": "FAIL"
+    "uefi_64m_clean_refusal": {
+      "expected": "FAIL",
+      "observed": "FAIL"
+    },
+    "missing_m12_downgrade": {
+      "expected": "REAL-UNPROVEN",
+      "observed": "REAL-UNPROVEN",
+      "ok": true
+    }
   },
   "manual_vbox_session": "NOT-RUN (awaiting owner run of tools/vbox_manual_session.ps1)",
-  "timestamp_utc": "2026-12-22T05:52:29.473921+00:00"
+  "timestamp_utc": "2026-12-23T05:08:00.158960+00:00"
 }

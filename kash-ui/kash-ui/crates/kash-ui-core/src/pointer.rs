@@ -25,14 +25,21 @@ pub const ENABLE_REPORTING: u8 = 0xF4;
 
 /// One decoded PS/2 mouse packet. `dy` is already flipped to screen orientation (positive = down).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct Ps2Packet { pub dx: i32, pub dy: i32, pub wheel: i32, pub left: bool, pub right: bool, pub middle: bool }
+pub struct Ps2Packet { pub dx: i32, pub dy: i32, pub wheel: i32, pub left: bool, pub right: bool, pub middle: bool, pub btn4: bool, pub btn5: bool }
 
 /// Byte-at-a-time PS/2 packet decoder with resynchronisation (byte 0 must have bit 3 set).
-pub struct Ps2Decoder { buf: [u8; 4], n: usize, wheel: bool, pub dropped: u32, consec_drops: u32 }
+/// Supports standard 3-byte (ID 0), IntelliMouse 4-byte wheel (ID 3), and IntelliMouse Explorer 5-button (ID 4).
+pub struct Ps2Decoder { buf: [u8; 4], n: usize, wheel: bool, explorer: bool, pub dropped: u32, consec_drops: u32 }
 
 impl Ps2Decoder {
-    pub fn new(has_wheel: bool) -> Ps2Decoder { Ps2Decoder { buf: [0; 4], n: 0, wheel: has_wheel, dropped: 0, consec_drops: 0 } }
+    pub fn new(has_wheel: bool) -> Ps2Decoder { Ps2Decoder { buf: [0; 4], n: 0, wheel: has_wheel, explorer: false, dropped: 0, consec_drops: 0 } }
     pub fn set_wheel(&mut self, on: bool) { self.wheel = on; self.n = 0; self.consec_drops = 0; }
+    pub fn set_device_id(&mut self, id: u8) {
+        self.wheel = id == 3 || id == 4;
+        self.explorer = id == 4;
+        self.n = 0;
+        self.consec_drops = 0;
+    }
     /// Forget a half-received packet (call after a long gap between bytes or after a controller reset).
     pub fn reset(&mut self) { self.n = 0; self.consec_drops = 0; }
     #[inline] fn len(&self) -> usize { if self.wheel { 4 } else { 3 } }
@@ -51,7 +58,7 @@ impl Ps2Decoder {
             if is_h0_valid && is_b_header {
                 let dx = self.buf[1] as i32 - if h0 & 0x10 != 0 { 256 } else { 0 };
                 let dy = self.buf[2] as i32 - if h0 & 0x20 != 0 { 256 } else { 0 };
-                let pkt = Ps2Packet { dx, dy: -dy, wheel: 0, left: h0 & 1 != 0, right: h0 & 2 != 0, middle: h0 & 4 != 0 };
+                let pkt = Ps2Packet { dx, dy: -dy, wheel: 0, left: h0 & 1 != 0, right: h0 & 2 != 0, middle: h0 & 4 != 0, btn4: false, btn5: false };
                 self.buf[0] = b;
                 self.n = 1;
                 self.wheel = false; // adapt to 3-byte stream
@@ -100,13 +107,16 @@ impl Ps2Decoder {
         self.consec_drops = 0;
         let dx = self.buf[1] as i32 - if h & 0x10 != 0 { 256 } else { 0 };
         let dy = self.buf[2] as i32 - if h & 0x20 != 0 { 256 } else { 0 };
-        let wheel = if self.wheel {
+        let (wheel, btn4, btn5) = if self.wheel {
             let w = (self.buf[3] & 0x0F) as i32;
-            if w & 0x08 != 0 { w - 16 } else { w }
+            let sw = if w & 0x08 != 0 { w - 16 } else { w };
+            let b4 = self.explorer && (self.buf[3] & 0x10) != 0;
+            let b5 = self.explorer && (self.buf[3] & 0x20) != 0;
+            (sw, b4, b5)
         } else {
-            0
+            (0, false, false)
         };
-        Some(Ps2Packet { dx, dy: -dy, wheel, left: h & 1 != 0, right: h & 2 != 0, middle: h & 4 != 0 })
+        Some(Ps2Packet { dx, dy: -dy, wheel, left: h & 1 != 0, right: h & 2 != 0, middle: h & 4 != 0, btn4, btn5 })
     }
 }
 
@@ -168,7 +178,7 @@ mod tests {
         let mut d = Ps2Decoder::new(false);
         // left button down, dx=+5, dy=+3 (up) → screen dy = -3
         assert_eq!(d.push(0x09), None); assert_eq!(d.push(5), None);
-        assert_eq!(d.push(3), Some(Ps2Packet { dx: 5, dy: -3, wheel: 0, left: true, right: false, middle: false }));
+        assert_eq!(d.push(3), Some(Ps2Packet { dx: 5, dy: -3, wheel: 0, left: true, right: false, middle: false, btn4: false, btn5: false }));
     }
     #[test]
     fn sign_extension_and_wheel() {
@@ -217,10 +227,10 @@ mod tests {
         assert_eq!(d.push(5), None);
         // Next packet header arrives: 0x08 (no buttons)
         let p1 = d.push(0x08);
-        assert_eq!(p1, Some(Ps2Packet { dx: 10, dy: -5, wheel: 0, left: true, right: false, middle: false }));
+        assert_eq!(p1, Some(Ps2Packet { dx: 10, dy: -5, wheel: 0, left: true, right: false, middle: false, btn4: false, btn5: false }));
         // Decoder auto-adapted to 3-byte mode, buffered 0x08 as packet 2 byte 0
         assert_eq!(d.push(20), None);
         let p2 = d.push(15);
-        assert_eq!(p2, Some(Ps2Packet { dx: 20, dy: -15, wheel: 0, left: false, right: false, middle: false }));
+        assert_eq!(p2, Some(Ps2Packet { dx: 20, dy: -15, wheel: 0, left: false, right: false, middle: false, btn4: false, btn5: false }));
     }
 }

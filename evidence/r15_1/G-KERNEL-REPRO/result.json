@@ -1,0 +1,62 @@
+{
+  "gate": "G-KERNEL-REPRO",
+  "status": "NOT-RUN",
+  "patch_apply_status": "REAL-PROVEN",
+  "kernel_build_status": "NOT-RUN",
+  "toolchain_error": "clang.exe unusable: C:\\Users\\Akash.J\\llvm-mingw\\llvm-mingw-20260908-ucrt-x86_64\\bin\\clang-23: No such file or directory",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "exact_sha256_match_all_variants": false,
+  "esp_matches_build_sel4_debug": true,
+  "variants": {
+    "debug": {
+      "built": {
+        "ok": false,
+        "stage": "toolchain",
+        "error": "clang.exe unusable: C:\\Users\\Akash.J\\llvm-mingw\\llvm-mingw-20260908-ucrt-x86_64\\bin\\clang-23: No such file or directory"
+      },
+      "existing_path": "build-sel4-debug/kernel.elf",
+      "existing_sha256": "59d5799bd96d36385ca1e73d3f0fcb3fca0a3f3e79886509a58c992aeb16b4e6",
+      "exact_sha256_match": false
+    },
+    "release": {
+      "built": {
+        "ok": false,
+        "stage": "toolchain",
+        "error": "clang.exe unusable: C:\\Users\\Akash.J\\llvm-mingw\\llvm-mingw-20260908-ucrt-x86_64\\bin\\clang-23: No such file or directory"
+      },
+      "existing_path": "build-sel4-release/kernel.elf",
+      "existing_sha256": "026927376594586d7ae7cfda0c0a8032246014958f03d27fcb8a90f19c6ec3fc",
+      "exact_sha256_match": false
+    },
+    "iommu": {
+      "built": {
+        "ok": false,
+        "stage": "toolchain",
+        "error": "clang.exe unusable: C:\\Users\\Akash.J\\llvm-mingw\\llvm-mingw-20260908-ucrt-x86_64\\bin\\clang-23: No such file or directory"
+      },
+      "existing_path": "build-sel4-iommu/kernel.elf",
+      "existing_sha256": "a44d15ec20e9866d0bd96781ffb3ed58336d997ce8cb9c307c184655123850cf",
+      "exact_sha256_match": false
+    }
+  },
+  "fetch_stdout_tail": [
+    " libsel4/include/sel4/bootinfo_types.h              |  1 +",
+    " src/arch/x86/64/kernel/vspace.c                    | 10 +++--",
+    " src/arch/x86/kernel/boot.c                         | 43 ++++++++++++++++++++++",
+    " src/arch/x86/kernel/boot_sys.c                     |  5 ++-",
+    " tools/bitfield_gen.py                              |  6 ++-",
+    " tools/internal.cmake                               |  2 +-",
+    " 10 files changed, 93 insertions(+), 23 deletions(-)",
+    "[fetch_sel4] NOTE: seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+    "[fetch_sel4] tree_sha256=7e9e33b209d1d965f17b6684c79697d9ea8735d019bd4c386ac27981bf89620a",
+    "[fetch_sel4] Wrote C:\\Users\\Akash.J\\Documents\\Os Kash Try\\evidence\\rebuild\\kernel_tree.json"
+  ],
+  "positive_control": {
+    "description": "corrupted hunk in 0001-x86-boot_sys-Add-UEFI-ACPI-RSDP-pass-through-via-Mul.patch",
+    "expected": "FAIL (rc != 0)",
+    "observed": "FAIL (rc=1)",
+    "stderr_excerpt": "FAIL: patch 0001-x86-boot_sys-Add-UEFI-ACPI-RSDP-pass-through-via-Mul.patch failed BOTH --check -R and --check!"
+  },
+  "kernel_tree_meta": "evidence/rebuild/kernel_tree.json",
+  "timestamp_utc": "2026-12-23T04:42:19.252653+00:00"
+}

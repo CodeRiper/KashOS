@@ -1,0 +1,98 @@
+From 9097e01a7cb6affb7fc70c2a6d0d0d1771b018c5 Mon Sep 17 00:00:00 2001
+From: KashOS Systems Engineering <eng@kashos.org>
+Date: Wed, 23 Dec 2026 10:03:48 +0530
+Subject: [PATCH 3/4] x86_64: Enable IA32_EFER.NXE and honor x86ExecuteNever on
+ user PTE/PDE
+
+Add x86ExecuteNever vm_attribute bit, enable IA32_EFER.NXE when CPUID reports
+NX/XD support, and set the XD bit in makeUserPTE/makeUserPDELargePage.
+
+Signed-off-by: KashOS Systems Engineering <eng@kashos.org>
+---
+ include/arch/x86/arch/64/mode/object/structures.bf |  3 ++-
+ include/arch/x86/arch/kernel/vspace.h              |  4 ++--
+ src/arch/x86/64/kernel/vspace.c                    | 10 ++++++----
+ src/arch/x86/kernel/boot.c                         |  5 +++++
+ 4 files changed, 15 insertions(+), 7 deletions(-)
+
+diff --git a/include/arch/x86/arch/64/mode/object/structures.bf b/include/arch/x86/arch/64/mode/object/structures.bf
+index d24a7d0..144eb53 100644
+--- a/include/arch/x86/arch/64/mode/object/structures.bf
++++ b/include/arch/x86/arch/64/mode/object/structures.bf
+@@ -265,7 +265,8 @@ block VMFault {
+ -- VM attributes
+ 
+ block vm_attributes {
+-    padding         61
++    padding         60
++    field x86ExecuteNever 1
+     field x86PATBit 1
+     field x86PCDBit 1
+     field x86PWTBit 1
+diff --git a/include/arch/x86/arch/kernel/vspace.h b/include/arch/x86/arch/kernel/vspace.h
+index 24c7633..a455d2b 100644
+--- a/include/arch/x86/arch/kernel/vspace.h
++++ b/include/arch/x86/arch/kernel/vspace.h
+@@ -118,9 +118,9 @@ uint32_t CONST SuperUserFromVMRights(vm_rights_t vm_rights);
+  * implementations for 32-bit and 64-bit.
+  */
+ 
+-pte_t CONST makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
++pte_t makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
+ pte_t CONST makeUserPTEInvalid(void);
+-pde_t CONST makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
++pde_t makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights);
+ pde_t CONST makeUserPDEPageTable(paddr_t paddr, vm_attributes_t vm_attr);
+ pde_t CONST makeUserPDEInvalid(void);
+ 
+diff --git a/src/arch/x86/64/kernel/vspace.c b/src/arch/x86/64/kernel/vspace.c
+index bab7edd..51a1725 100644
+--- a/src/arch/x86/64/kernel/vspace.c
++++ b/src/arch/x86/64/kernel/vspace.c
+@@ -900,10 +900,11 @@ static pdpte_t CONST makeUserPDPTEInvalid(void)
+            );
+ }
+ 
+-pde_t CONST makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
++pde_t makeUserPDELargePage(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+ {
++    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(IA32_EFER_MSR) & BIT(11))) ? 1 : 0;
+     return pde_pde_large_new(
+-               0,                                              /* xd                   */
++               xd,                                             /* xd                   */
+                paddr,                                          /* page_base_address    */
+                vm_attributes_get_x86PATBit(vm_attr),          /* pat                  */
+                0,                                              /* global               */
+@@ -949,10 +950,11 @@ pde_t CONST makeUserPDEInvalid(void)
+            );
+ }
+ 
+-pte_t CONST makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
++pte_t makeUserPTE(paddr_t paddr, vm_attributes_t vm_attr, vm_rights_t vm_rights)
+ {
++    word_t xd = (vm_attributes_get_x86ExecuteNever(vm_attr) && (x86_rdmsr(IA32_EFER_MSR) & BIT(11))) ? 1 : 0;
+     return pte_new(
+-               0,                                              /* xd                   */
++               xd,                                             /* xd                   */
+                paddr,                                          /* page_base_address    */
+                0,                                              /* global               */
+                vm_attributes_get_x86PATBit(vm_attr),          /* pat                  */
+diff --git a/src/arch/x86/kernel/boot.c b/src/arch/x86/kernel/boot.c
+index 76219e6..6d71383 100644
+--- a/src/arch/x86/kernel/boot.c
++++ b/src/arch/x86/kernel/boot.c
+@@ -391,6 +391,11 @@ BOOT_CODE bool_t init_cpu(
+      * read only memory, which we shouldn't do under correct execution */
+     write_cr0(read_cr0() | CR0_WRITE_PROTECT);
+ 
++    /* enable IA32_EFER.NXE if CPUID 0x80000001 EDX[20] supports hardware NX/XD */
++    if (x86_cpuid_edx(0x80000001, 0) & BIT(20)) {
++        x86_wrmsr(IA32_EFER_MSR, x86_rdmsr(IA32_EFER_MSR) | BIT(11));
++    }
++
+     /* check for SMAP and SMEP and enable */
+     cpuid_007h_ebx_t ebx_007;
+     ebx_007.words[0] = x86_cpuid_ebx(0x7, 0);
+-- 
+2.55.0.windows.2
+

@@ -16,6 +16,8 @@ def create_source_zip(full=False):
             "__pycache__",
             ".idea",
             ".vscode",
+            "seL4-17.0.0",
+            "REPORT_PACKAGE",
         }
         excluded_exts = {".vdi", ".img", ".iso", ".zip"}
 
@@ -57,6 +59,7 @@ def create_source_zip(full=False):
             "esp",
             "build",
             "out",
+            "seL4-17.0.0",
             "REPORT_PACKAGE",
         }
         # Exact duplicates or superseded historical phase logs excluded to minimize tokens/bytes
@@ -119,10 +122,6 @@ def create_source_zip(full=False):
             ".sha256",
             ".pdf",
         }
-        sel4_keep_rel = {
-            "seL4-17.0.0/src/arch/x86/kernel/boot_sys.c",
-        }
-
         print(f"Creating minimal AI-ready {zip_path} from {root_dir}...")
         total_files = 0
         total_uncompressed_bytes = 0
@@ -130,16 +129,7 @@ def create_source_zip(full=False):
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9, strict_timestamps=False) as zf:
             for root, dirs, files in os.walk(root_dir):
                 rel_root = os.path.relpath(root, root_dir).replace(os.sep, "/")
-                if rel_root == ".":
-                    dirs[:] = [d for d in dirs if d not in excluded_dirs and not d.startswith("build-sel4-")]
-                elif rel_root == "seL4-17.0.0" or rel_root.startswith("seL4-17.0.0/"):
-                    dirs[:] = [
-                        d
-                        for d in dirs
-                        if any(k.startswith(f"{rel_root}/{d}/") for k in sel4_keep_rel)
-                    ]
-                else:
-                    dirs[:] = [d for d in dirs if d not in excluded_dirs and not d.startswith("build-sel4-")]
+                dirs[:] = [d for d in dirs if d not in excluded_dirs and not d.startswith("build-sel4-")]
 
                 for file in sorted(files):
                     abs_file = os.path.join(root, file)
@@ -152,7 +142,7 @@ def create_source_zip(full=False):
                         continue
                     if rel_norm in excluded_rel_files or (rel_root == "." and any(file.startswith(p) for p in excluded_prefixes)):
                         continue
-                    if rel_norm.startswith("seL4-17.0.0/") and rel_norm not in sel4_keep_rel:
+                    if rel_norm.startswith("seL4-17.0.0/"):
                         continue
                     ext = os.path.splitext(file)[1].lower()
                     if ext in {".img", ".iso", ".vdi", ".bin", ".ppm", ".webm", ".mp4"}:

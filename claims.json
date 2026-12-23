@@ -112,7 +112,7 @@
   },
   {
     "id": "C-09",
-    "title": "UEFI Loader Bounds & Arithmetic Fuzzing (11 corpus cases)",
+    "title": "UEFI Loader Bounds & Arithmetic Fuzzing ({val} corpus cases)",
     "status": "REAL-PROVEN",
     "file": "evidence/s/loader_fuzz_report.txt",
     "regex": "Total Fuzz Test Cases: (\\d+)",
@@ -278,7 +278,7 @@
   },
   {
     "id": "C-21",
-    "title": "Physical Security & Fast Memory Scrub (253 MB/s measured)",
+    "title": "Physical Security & Fast Memory Scrub ({val} MB/s measured)",
     "status": "REAL-PROVEN",
     "file": "evidence/b/physical_security_serial.log",
     "regex": "\\[bench\\] scrub_mb_s=(\\d+)",

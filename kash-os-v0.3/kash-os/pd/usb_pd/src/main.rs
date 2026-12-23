@@ -123,12 +123,58 @@ impl HardenedDescriptorParser {
     }
 }
 
+/// Descriptor-derived HID pointer report layout (`R15-2`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ReportLayout {
+    pub has_report_id: bool,
+    pub report_id: u8,
+    pub btn_off: u8,
+    pub btn_bits: u8,
+    pub x_off: u8,
+    pub x_bits: u8,
+    pub x_signed: bool,
+    pub y_off: u8,
+    pub y_bits: u8,
+    pub y_signed: bool,
+    pub wheel_off: u8,
+    pub wheel_bits: u8,
+    pub ac_pan_off: u8,
+    pub abs: bool,
+    pub logical_min: i32,
+    pub logical_max: u32,
+    pub is_multitouch: bool,
+}
+
+impl Default for ReportLayout {
+    fn default() -> Self {
+        Self {
+            has_report_id: false,
+            report_id: 0,
+            btn_off: 0,
+            btn_bits: 3,
+            x_off: 1,
+            x_bits: 16,
+            x_signed: false,
+            y_off: 3,
+            y_bits: 16,
+            y_signed: false,
+            wheel_off: 0,
+            wheel_bits: 0,
+            ac_pan_off: 0,
+            abs: false,
+            logical_min: 0,
+            logical_max: 32767,
+            is_multitouch: false,
+        }
+    }
+}
+
 /// Parsed HID Device Kind
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HidDeviceKind {
     Keyboard,
     RelativeMouse,
-    AbsoluteTablet { max_x: u32, max_y: u32, x_off: u8, y_off: u8 },
+    AbsoluteTablet { max_x: u32, max_y: u32, x_off: u8, y_off: u8, wheel_off: u8 },
     Unknown,
 }
 
@@ -273,12 +319,127 @@ impl HidReportParser {
         if is_keyboard {
             HidDeviceKind::Keyboard
         } else if is_digitizer || (is_mouse && is_absolute && peak_logical_max > 255) || peak_logical_max > 1024 {
-            HidDeviceKind::AbsoluteTablet { max_x, max_y, x_off: 1, y_off: 3 }
+            let lay = Self::parse_layout(desc);
+            HidDeviceKind::AbsoluteTablet {
+                max_x: max_x.max(1),
+                max_y: max_y.max(1),
+                x_off: lay.x_off,
+                y_off: lay.y_off,
+                wheel_off: lay.wheel_off,
+            }
         } else if is_mouse {
             HidDeviceKind::RelativeMouse
         } else {
             HidDeviceKind::Unknown
         }
+    }
+
+    /// Parse a raw USB HID report descriptor into byte/bit offsets without panicking on malformed input.
+    pub fn parse_layout(desc: &[u8]) -> ReportLayout {
+        let mut lay = ReportLayout::default();
+        let mut usage_page = 0u16;
+        let mut usages = [0u16; 8];
+        let mut u_count = 0usize;
+        let mut report_size = 0u32;
+        let mut report_count = 0u32;
+        let mut bit_pos = 0u32;
+        let mut logical_min = 0i32;
+        let mut logical_max = 0u32;
+        let mut i = 0usize;
+        let mut steps = 0usize;
+        while i < desc.len() && steps < 512 {
+            steps += 1;
+            let b = desc[i];
+            if b == 0xFE {
+                if i + 2 >= desc.len() { break; }
+                let data_len = desc[i + 1] as usize;
+                i = i.saturating_add(3 + data_len);
+                continue;
+            }
+            let b_size = (b & 0x03) as usize;
+            let size = if b_size == 3 { 4 } else { b_size };
+            let b_type = (b >> 2) & 0x03;
+            let b_tag = (b >> 4) & 0x0F;
+            let val: u32 = if i + 1 + size <= desc.len() {
+                let mut v = 0u32;
+                for j in 0..size {
+                    v |= (desc[i + 1 + j] as u32) << (j * 8);
+                }
+                v
+            } else {
+                0
+            };
+            match (b_type, b_tag) {
+                (1, 0) => {
+                    usage_page = val as u16;
+                    if usage_page == 0x0D {
+                        lay.is_multitouch = true;
+                    }
+                }
+                (1, 1) => {
+                    logical_min = match size {
+                        1 => val as u8 as i8 as i32,
+                        2 => val as u16 as i16 as i32,
+                        _ => val as i32,
+                    };
+                }
+                (1, 2) => { logical_max = val; }
+                (1, 7) => { report_size = val.min(64); }
+                (1, 8) => {
+                    if !lay.has_report_id {
+                        lay.has_report_id = true;
+                        lay.report_id = val as u8;
+                        bit_pos = bit_pos.saturating_add(8);
+                    }
+                }
+                (1, 9) => { report_count = val.min(32); }
+                (2, 0) => {
+                    if u_count < usages.len() {
+                        usages[u_count] = val as u16;
+                        u_count += 1;
+                    }
+                }
+                (0, 8) => {
+                    let is_const = (val & 0x01) != 0;
+                    let is_rel = (val & 0x04) != 0;
+                    if !is_const && report_size > 0 && report_count > 0 {
+                        if usage_page == 0x09 {
+                            lay.btn_off = (bit_pos / 8) as u8;
+                            lay.btn_bits = (report_size.saturating_mul(report_count)).min(16) as u8;
+                        } else {
+                            for idx in 0..(report_count as usize) {
+                                let u = if idx < u_count { usages[idx] } else if u_count > 0 { usages[u_count - 1] } else { 0 };
+                                let field_bit = bit_pos.saturating_add((idx as u32).saturating_mul(report_size));
+                                let field_byte = (field_bit / 8) as u8;
+                                if usage_page == 0x01 && u == 0x30 {
+                                    lay.x_off = field_byte;
+                                    lay.x_bits = report_size as u8;
+                                    lay.x_signed = logical_min < 0;
+                                    lay.abs = !is_rel;
+                                    if logical_max > 0 { lay.logical_max = logical_max; }
+                                    lay.logical_min = logical_min;
+                                } else if usage_page == 0x01 && u == 0x31 {
+                                    lay.y_off = field_byte;
+                                    lay.y_bits = report_size as u8;
+                                    lay.y_signed = logical_min < 0;
+                                } else if usage_page == 0x01 && u == 0x38 {
+                                    lay.wheel_off = field_byte;
+                                    lay.wheel_bits = report_size as u8;
+                                } else if usage_page == 0x0C && u == 0x0238 {
+                                    lay.ac_pan_off = field_byte;
+                                }
+                            }
+                        }
+                    }
+                    bit_pos = bit_pos.saturating_add(report_size.saturating_mul(report_count));
+                    u_count = 0;
+                }
+                (0, 10) | (0, 12) => { u_count = 0; }
+                _ => {}
+            }
+            i = i.saturating_add(1 + size);
+        }
+        lay
     }
 }
 
@@ -326,6 +487,24 @@ fn hid_to_ps2_scancode(hid: u8) -> u8 {
         0x2C => 0x39, // Space
         0x37 => 0x34, // '.'
         0x38 => 0x35, // '/'
+        0x39 => 0x3A, // Caps Lock
+        0x53 => 0x45, // Num Lock
+        0x54 => 0x35, // KP '/'
+        0x55 => 0x37, // KP '*'
+        0x56 => 0x4A, // KP '-'
+        0x57 => 0x4E, // KP '+'
+        0x58 => 0x1C, // KP Enter
+        0x59 => 0x4F, // KP '1'
+        0x5A => 0x50, // KP '2'
+        0x5B => 0x51, // KP '3'
+        0x5C => 0x4B, // KP '4'
+        0x5D => 0x4C, // KP '5'
+        0x5E => 0x4D, // KP '6'
+        0x5F => 0x47, // KP '7'
+        0x60 => 0x48, // KP '8'
+        0x61 => 0x49, // KP '9'
+        0x62 => 0x52, // KP '0'
+        0x63 => 0x53, // KP '.'
         _ => 0,
     }
 }
@@ -553,7 +732,7 @@ fn emit_hid_report(
         );
     }
     match hid.kind {
-        HidDeviceKind::AbsoluteTablet { max_x, max_y, x_off, y_off } => {
+        HidDeviceKind::AbsoluteTablet { max_x, max_y, x_off, y_off, wheel_off } => {
             let xo = x_off as usize;
             let yo = y_off as usize;
             if report.len() >= xo + 2 && report.len() >= yo + 2 {
@@ -562,7 +741,13 @@ fn emit_hid_report(
                 let raw_y = u16::from_le_bytes([report[yo], report[yo + 1]]) as u64;
                 let rx = ((raw_x * 32767) / (max_x.max(1) as u64)).min(32767) as usize;
                 let ry = ((raw_y * 32767) / (max_y.max(1) as u64)).min(32767) as usize;
-                if (rx, ry) != (hid.last_x, hid.last_y) || btn != hid.last_btn {
+                let wheel_i16: i16 = if wheel_off > 0 && report.len() > wheel_off as usize {
+                    report[wheel_off as usize] as i8 as i16
+                } else {
+                    0
+                };
+                let wheel_u16 = wheel_i16 as u16;
+                if (rx, ry) != (hid.last_x, hid.last_y) || btn != hid.last_btn || wheel_i16 != 0 {
                     hid.last_x = rx;
                     hid.last_y = ry;
                     hid.last_btn = btn;
@@ -570,7 +755,7 @@ fn emit_hid_report(
                         | ((rx as u64 & 0xFFFF) << 16)
                         | ((ry as u64 & 0xFFFF) << 32)
                         | ((btn as u64 & 0xFF) << 48);
-                    if ring.push_usb(w0, 0) {
+                    if ring.push_usb(w0, wheel_u16 as u64) {
                         // SAFETY: `EP_UI` send wakes `ui-pd` for ring drain.
                         unsafe {
                             let _ = sel4_nbsend(EP_UI, message_info_new(INPUT_LBL_RING_WAKE, 0, 0, 0), 0, 0, 0, 0);
@@ -578,7 +763,7 @@ fn emit_hid_report(
                     } else {
                         // SAFETY: Direct IPC fallback if shared ring is momentarily full.
                         unsafe {
-                            let _ = sel4_nbsend(EP_UI, message_info_new(INPUT_LBL_USB_ABS, 0, 0, 3), rx, ry, btn, 0);
+                            let _ = sel4_nbsend(EP_UI, message_info_new(INPUT_LBL_USB_ABS, 0, 0, 4), rx, ry, btn, wheel_u16 as usize);
                         }
                     }
                 }
@@ -589,14 +774,15 @@ fn emit_hid_report(
                 let btn = (report[0] & 0x07) as usize;
                 let dx = report[1] as i8 as usize;
                 let dy = report[2] as i8 as usize;
-                let wheel = if report.len() >= 4 { report[3] as i8 as usize } else { 0 };
-                if dx != 0 || dy != 0 || btn != hid.last_btn {
+                let wheel_i16: i16 = if report.len() >= 4 { report[3] as i8 as i16 } else { 0 };
+                let wheel_u16 = wheel_i16 as u16;
+                if dx != 0 || dy != 0 || btn != hid.last_btn || wheel_i16 != 0 {
                     hid.last_btn = btn;
                     let w0 = (INPUT_LBL_USB_REL as u64)
                         | ((dx as u16 as u64) << 16)
                         | ((dy as u16 as u64) << 32)
                         | ((btn as u64 & 0xFF) << 48);
-                    if ring.push_usb(w0, wheel as u64) {
+                    if ring.push_usb(w0, wheel_u16 as u64) {
                         // SAFETY: `EP_UI` send wakes `ui-pd` for ring drain.
                         unsafe {
                             let _ = sel4_nbsend(EP_UI, message_info_new(INPUT_LBL_RING_WAKE, 0, 0, 0), 0, 0, 0, 0);
@@ -604,7 +790,7 @@ fn emit_hid_report(
                     } else {
                         // SAFETY: Direct IPC fallback if shared ring is momentarily full.
                         unsafe {
-                            let _ = sel4_nbsend(EP_UI, message_info_new(INPUT_LBL_USB_REL, 0, 0, 4), dx, dy, btn, wheel);
+                            let _ = sel4_nbsend(EP_UI, message_info_new(INPUT_LBL_USB_REL, 0, 0, 4), dx, dy, btn, wheel_u16 as usize);
                         }
                     }
                 }
@@ -709,13 +895,13 @@ unsafe fn enumerate_xhci_hub(
                 let _ = xhci.control_out(cslot, 0x00, 0x09, 1, 0);
                 let _ = xhci.control_out(cslot, 0x21, 0x0A, 0, 0);
                 let kind = if dev.vid == 0x80ee && dev.pid == 0x0021 {
-                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6 }
+                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 0 }
                 } else if iface_proto == 1 {
                     HidDeviceKind::Keyboard
                 } else if iface_proto == 2 {
                     HidDeviceKind::RelativeMouse
                 } else if dev.vid == 0x0627 && dev.pid == 0x0001 {
-                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 1, y_off: 3 }
+                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 1, y_off: 3, wheel_off: 5 }
                 } else {
                     HidDeviceKind::RelativeMouse
                 };
@@ -812,13 +998,13 @@ unsafe fn enumerate_ehci_hub(
                 let _ = ehci.control_out_dev(caddr, 64, eps, hub_addr, hp as u8, 0x00, 0x09, 1, 0);
                 let _ = ehci.control_out_dev(caddr, 64, eps, hub_addr, hp as u8, 0x21, 0x0A, 0, 0);
                 let kind = if dev.vid == 0x80ee && dev.pid == 0x0021 {
-                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6 }
+                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 0 }
                 } else if iface_proto == 1 {
                     HidDeviceKind::Keyboard
                 } else if iface_proto == 2 {
                     HidDeviceKind::RelativeMouse
                 } else if dev.vid == 0x0627 && dev.pid == 0x0001 {
-                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 1, y_off: 3 }
+                    HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 1, y_off: 3, wheel_off: 5 }
                 } else {
                     HidDeviceKind::RelativeMouse
                 };
@@ -1094,7 +1280,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                                                 let mut hid_kind = HidDeviceKind::Unknown;
                                                 if dev.vid == 0x80ee && dev.pid == 0x0021 {
                                                     // VirtualBox USB Tablet: [btn, pad, pad, pad, x_lo, x_hi, y_lo, y_hi]
-                                                    hid_kind = HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6 };
+                                                    hid_kind = HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 0 };
                                                 } else if iface_proto == 1 {
                                                     // Boot-protocol HID Keyboard (including QEMU usb-kbd 0627:0001)
                                                     hid_kind = HidDeviceKind::Keyboard;
@@ -1103,7 +1289,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                                                     hid_kind = HidDeviceKind::RelativeMouse;
                                                 } else if dev.vid == 0x0627 && dev.pid == 0x0001 {
                                                     // QEMU USB Tablet (iface_proto == 0): [btn, x_lo, x_hi, y_lo, y_hi, wheel]
-                                                    hid_kind = HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 1, y_off: 3 };
+                                                    hid_kind = HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 1, y_off: 3, wheel_off: 5 };
                                                 } else {
                                                     // Try reading HID report descriptor for arbitrary USB HID devices
                                                     // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
@@ -1117,7 +1303,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                                                     } else if iface_proto == 1 || dev.pid == 0x0003 {
                                                         hid_kind = HidDeviceKind::Keyboard;
                                                     } else {
-                                                        hid_kind = HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 1, y_off: 3 };
+                                                        hid_kind = HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 1, y_off: 3, wheel_off: 5 };
                                                     }
                                                 }
                                                 if hid_kind == HidDeviceKind::Keyboard {
@@ -1303,7 +1489,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                                     ehci_hid = Some(ActiveHid {
                                         slot_id: dev_addr,
                                         kind: if dev.vid == 0x80ee && dev.pid == 0x0021 {
-                                            HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6 }
+                                            HidDeviceKind::AbsoluteTablet { max_x: 32767, max_y: 32767, x_off: 4, y_off: 6, wheel_off: 0 }
                                         } else {
                                             HidDeviceKind::RelativeMouse
                                         },
@@ -1520,6 +1706,8 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
         }
     };
 
+    let mut hid_log_count = 0usize;
+    let mut ehci_log_count = 0usize;
     loop {
         // 1. If no active HIDs need polling, block until an IPC arrives to prevent starvation
         if active_hid_count == 0 {
@@ -1546,7 +1734,6 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
 
         // 2. Drain pending interrupt IN reports from shared xHCI Event Ring across all active HID slots
         if let Some(ref mut xhci) = xhci_driver {
-            let mut hid_log_count = 0usize;
             for _ in 0..32 {
                 // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                 let Some((ev_slot, report)) = (unsafe { xhci.poll_next_ep1_in() }) else {
@@ -1562,7 +1749,6 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
         // 3. Poll active EHCI / Hub split-transaction Interrupt IN HID endpoint
         if let Some(ref mut ehci) = ehci_driver {
             if ehci.int_active {
-                let mut ehci_log_count = 0usize;
                 for _ in 0..8 {
                     // SAFETY: Driver owns EHCI controller exclusively inside `usb-pd`.
                     let Some(pkt) = (unsafe { ehci.poll_interrupt_in() }) else {

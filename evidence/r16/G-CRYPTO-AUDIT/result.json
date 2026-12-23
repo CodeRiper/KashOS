@@ -1,0 +1,16 @@
+{
+  "gate": "G-CRYPTO-AUDIT",
+  "status": "REAL-PROVEN",
+  "files_scanned": 115,
+  "metrics": {
+    "zeroize_refs": 26,
+    "constant_time_refs": 23,
+    "rng_source_refs": 84,
+    "xor_obfuscation_hits": 0,
+    "debug_on_secret_hits": 0
+  },
+  "xor_obfuscation_findings": [],
+  "debug_secret_findings": [],
+  "note": "Automated static hygiene check only; NOT a substitute for independent cryptographic review.",
+  "timestamp_utc": "2026-12-23T04:52:36.967599+00:00"
+}
