@@ -50,10 +50,10 @@
   {
     "id": "Q7",
     "title": ".deb -> .kapp install pipeline + kash-deb Rust crate + macOS-style install flow + Settings 13-permission wizard",
-    "status": "NOT-RUN",
-    "evidence_paths": ["tools/kash_deb_install.py"],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Python prototype exists; need Rust kash-deb crate (#![forbid(unsafe_code)]), malicious corpus, fuzzers, offline resolver, .kapp v2 linux-app/linux-vm, Files install sheet + Applications target, Settings per-app permissions, uninstall crypto-erase."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/q7/G-DEB-PARSE/result.json", "kash-os-v0.3/kash-os/crates/kash-deb/src/lib.rs", "tools/kash_deb_install.py"],
+    "last_update": "2026-12-23T06:03:00Z",
+    "blocker": "DONE: Rust kash-deb crate (#![forbid(unsafe_code)], clippy -D warnings clean, 16-case malicious corpus, amd64/all arch gate, tar safety, .desktop parser, 13 default-DENY permissions, SHA-256 dep verify, .kapp v2 linux-app manifest). G-DEB-PARSE REAL-PROVEN (pc=True). REMAINING: offline Debian snapshot resolver, Files DMG-style drag-to-Applications UI, Settings per-app 13-perm live wiring, crypto-erase uninstall, and dynamic glibc execution (Q6)."
   },
   {
     "id": "Q8",

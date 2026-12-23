@@ -350,6 +350,13 @@ name = "kash-app-abi"
 version = "0.3.0"
 
 [[package]]
+name = "kash-deb"
+version = "0.3.0"
+dependencies = [
+ "sha2",
+]
+
+[[package]]
 name = "kash-driver"
 version = "0.3.0"
 dependencies = [

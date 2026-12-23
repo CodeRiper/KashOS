@@ -1,0 +1,16 @@
+{
+  "gate": "G-DEB-PARSE",
+  "status": "REAL-PROVEN",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "cargo_test_rc": 0,
+  "cargo_clippy_rc": 0,
+  "malicious_corpus_cases": 16,
+  "forbid_unsafe_code": true,
+  "positive_control": {
+    "description": "Corrupt .deb passed to kash_deb_install.py must exit non-zero",
+    "rejected": true,
+    "rc": 1
+  },
+  "scope_note": "Parser, arch gate, tar safety rules, 16-case malicious corpus, .desktop parser, 13 default-DENY permissions, and .kapp v2 manifest generation are REAL-PROVEN. Live Files drag-to-Applications UI + dynamic glibc execution depend on Q6.",
+  "timestamp_utc": "2026-12-23T06:02:50.659741+00:00"
+}

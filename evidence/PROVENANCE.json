@@ -6390,6 +6390,17 @@
     "start_time": "2026-12-23T06:00:46Z",
     "end_time": "2026-12-23T06:00:46Z"
   },
+  "evidence/q7/G-DEB-PARSE/result.json": {
+    "file": "evidence/q7/G-DEB-PARSE/result.json",
+    "size_bytes": 727,
+    "sha256": "1ddf176bc997bdaadf96315f39dede0b88e75f9fa1a3a9884d18678ff4100e5b",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-23T06:02:50Z",
+    "end_time": "2026-12-23T06:02:50Z"
+  },
   "evidence/qemu_demo/frame_01_boot_staging.png": {
     "file": "evidence/qemu_demo/frame_01_boot_staging.png",
     "size_bytes": 15350,
