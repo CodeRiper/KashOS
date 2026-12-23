@@ -2,18 +2,18 @@
   {
     "id": "Q1",
     "title": "Scrolling on every real input path (VirtualBox first + Stage A touchpad fallbacks + SCROLL_MATRIX)",
-    "status": "REAL-PROVEN",
-    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
-    "last_update": "2026-12-23T05:54:30Z",
-    "blocker": "Fixed VBox 80ee:0021 wheel_off=1 (byte 1 = 0xfe/-2), 80ee:0022/0023 MultiTouch classification & allowlist, Stage A fallbacks (edge/Alt+drag/mid-drag), UiSyncState natural_scroll/speed. Verified live VBox usbtablet=4.19%, usbmultitouch=4.12%, usbmtscreenpluspad=4.15%, QEMU usb_tablet=7.08%. G-UI-FREEZE 0.0000%. Physical MacBook Stage B tracked in OWNER_TODO.md."
+    "status": "REAL-UNPROVEN",
+    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "evidence/r15_2/G-SCROLL-ALL/full_9apps.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
+    "last_update": "2026-12-23T06:38:00Z",
+    "blocker": "VBox usbtablet/usbmultitouch/usbmtscreenpluspad Settings REAL-PROVEN (4.12%-4.19%). VBox ps2 (0.14%) & usb (0.0%) REAL-UNPROVEN (relative mouse couldn't open Settings via abs click / no OHCI/EHCI). 9-app QEMU matrix: Terminal (1.31%), Settings (5.67%), Browser (6.86%) REAL-PROVEN; Files (0.25%) & Notes/Calc/Photos/Monitor/About (0.0%, non-overflowing default content) + 33 individual Settings panes stay REAL-UNPROVEN in docs/SCROLL_MATRIX.md."
   },
   {
     "id": "Q2",
     "title": "Real freeze fix (non-blocking ui_pd, watchdog, hang ring, Not responding, blocking idle waits, G-NO-FREEZE, G-IDLE-CPU, G-LOG-BUDGET)",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/q2/G-NO-FREEZE/result.json", "evidence/q2/G-LOG-BUDGET/result.json", "evidence/r15_3/G-INPUT-FLOOD/result.json"],
-    "last_update": "2026-12-23T06:01:00Z",
-    "blocker": "DONE: non-blocking nb_send_svc in ui_pd, RAM-only HANG_RING_MS (zeroized on lock/shutdown), app_host adaptive idle backoff + heartbeat seq, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=5.13ms, max=191.27ms, diff=45.2%, pc=1506.4ms), G-UI-FREEZE 0.0000%. REMAINING: arbitrary kashfs_pd/refmon TCB-suspend selftest hook and measured G-IDLE-CPU %."
+    "evidence_paths": ["evidence/q2/G-NO-FREEZE/result.json", "evidence/q2/G-IDLE-CPU/result.json", "evidence/q2/G-LOG-BUDGET/result.json", "evidence/r15_3/G-INPUT-FLOOD/result.json"],
+    "last_update": "2026-12-23T06:38:00Z",
+    "blocker": "DONE: 0 sel4_call remaining in ui_pd (14/14 converted to non-blocking nb_send_svc), RAM-only HANG_RING_MS, app_host adaptive backoff + heartbeat, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=6.48ms, max=202.37ms, diff=45.42%, pc=1509.8ms), G-IDLE-CPU measured 8.57% vs 96.32% busy control (target <3.0%), G-UI-FREEZE 0.0000%, HOSTILE_SUITE 9/9. REMAINING: real suspend-kashfs_pd/refmon TCB hook with old-build-fails control."
   },
   {
     "id": "Q3",
@@ -35,25 +35,25 @@
     "id": "Q5",
     "title": "Linux runtime decision (native CPL3 syscall trampoline vs VM cell + ADR with measurements)",
     "status": "REAL-PROVEN",
-    "evidence_paths": ["docs/ADR-linux-runtime.md", "tools/linux_cell_hw_test.sh"],
-    "last_update": "2026-12-23T06:01:00Z",
-    "blocker": "Decided: Native CPL3 Linux ABI primary (Hyper-V/VBS active, VirtualBox nested VT-x unavailable via NEM); VM cell kept as NOT-RUN(owner-hardware)."
+    "evidence_paths": ["docs/ADR-linux-runtime.md", "evidence/q5/native_probe.json", "tools/q5_linux_native_probe.py"],
+    "last_update": "2026-12-23T06:24:00Z",
+    "blocker": "Measured WSL binaries: hello_static=9144B/2 syscalls/0 fp; libc.so.6=2014248B/429 syscalls/12 false-positive 0f05/4533 %fs TLS ops; ld-linux=230200B/55 syscalls/62 %fs TLS ops; confirmed seL4 rdx=-1 vs Linux arg3 collision (pd_rt/syscall.rs:256). Conclusion: dynamic glibc requires Linux VM cell (NOT-RUN(owner-hardware) under Hyper-V/NEM)."
   },
   {
     "id": "Q6",
     "title": "Linux runtime implementation (dynamic glibc, ld-linux, threads, mmap, signals, zone FS, gateway net)",
-    "status": "NOT-RUN",
-    "evidence_paths": [],
-    "last_update": "2026-12-23T05:27:00Z",
-    "blocker": "Depends on Q5."
+    "status": "NOT-RUN(owner-hardware)",
+    "evidence_paths": ["docs/ADR-linux-runtime.md", "evidence/q5/native_probe.json", "tools/linux_cell_hw_test.sh"],
+    "last_update": "2026-12-23T06:24:00Z",
+    "blocker": "Per Q5 ADR measurements, dynamic glibc /bin/true requires either a full x86-64 decoder + FS-base MSR + ld-linux loader OR a real VT-x/EPT Linux VM cell. Nested VT-x is disabled under Windows Hyper-V/NEM; run tools/linux_cell_hw_test.sh on bare-metal VT-x host."
   },
   {
     "id": "Q7",
     "title": ".deb -> .kapp install pipeline + kash-deb Rust crate + macOS-style install flow + Settings 13-permission wizard",
     "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/q7/G-DEB-PARSE/result.json", "kash-os-v0.3/kash-os/crates/kash-deb/src/lib.rs", "tools/kash_deb_install.py"],
-    "last_update": "2026-12-23T06:03:00Z",
-    "blocker": "DONE: Rust kash-deb crate (#![forbid(unsafe_code)], clippy -D warnings clean, 16-case malicious corpus, amd64/all arch gate, tar safety, .desktop parser, 13 default-DENY permissions, SHA-256 dep verify, .kapp v2 linux-app manifest). G-DEB-PARSE REAL-PROVEN (pc=True). REMAINING: offline Debian snapshot resolver, Files DMG-style drag-to-Applications UI, Settings per-app 13-perm live wiring, crypto-erase uninstall, and dynamic glibc execution (Q6)."
+    "last_update": "2026-12-23T06:38:00Z",
+    "blocker": "DONE: Rust kash-deb crate (#![forbid(unsafe_code)], clippy -D warnings clean), 16-case malicious corpus, offline Debian Packages index transitive resolver (cycle guard + SHA-256), crypto-erase uninstall record, 13 default-DENY perms, .kapp v2 linux-app manifest; G-DEB-PARSE REAL-PROVEN (test_rc=0, clippy_rc=0, pc=True). REMAINING: Files DMG-style drag-to-Applications UI, Settings per-app 13-perm live wiring, and dynamic glibc execution (Q6)."
   },
   {
     "id": "Q8",

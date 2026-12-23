@@ -1,1 +1,1 @@
-[usb-policy] allowlist loaded: 8 explicit rules, default-deny enforced
+[usb-policy] allowlist loaded: 9 explicit rules, default-deny enforced

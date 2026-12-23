@@ -8,15 +8,35 @@ Kernel notice: `seL4 17.0.0 + local patches, debug build, NOT the formally verif
 |---|---|---:|---:|---:|---:|---|
 | qemu/usb_tablet | `REAL-PROVEN` | 7.0755% | 6.095% | 4.9763% | 0.0% | - |
 
-## 2. VirtualBox Pointing Modes (`evidence/hid/vbox_scroll_summary.json`)
+## 2. VirtualBox Pointing Modes (`evidence/hid/vbox_*/result.json`)
 
 | Mode | Status | Wheel Down Diff | Return Diff | PageDown Diff | HID Lines | Notes |
 |---|---|---:|---:|---:|---:|---|
+| vbox/ps2 | `REAL-UNPROVEN` | 0.1365% | 0.1365% | 0.0% | 1 | - |
+| vbox/usb | `REAL-UNPROVEN` | 0.0% | 0.0% | 0.0% | 2 | - |
 | vbox/usbtablet | `REAL-PROVEN` | 4.1946% | 4.5379% | 0.0% | 24 | - |
 | vbox/usbmultitouch | `REAL-PROVEN` | 4.1181% | 3.3355% | 0.0% | 25 | - |
 | vbox/usbmtscreenpluspad | `REAL-PROVEN` | 4.149% | 4.0988% | 0.0% | 26 | - |
 
-## 3. Stage A Touchpad Fallbacks (Implemented in `app_host` + `ui_pd`)
+## 3. All 9 Dock Apps Matrix (`evidence/r15_2/G-SCROLL-ALL/full_9apps.json`)
+
+| App | Status | Wheel Down Diff | Return Diff | Notes |
+|---|---|---:|---:|---|
+| Terminal | `REAL-PROVEN` | 1.3122% | 1.3297% | content scrolled under real wheel |
+| Files | `REAL-UNPROVEN` | 0.2463% | 3.9146% | viewport did not overflow with default sample content (needs overflow fixture) |
+| Settings | `REAL-PROVEN` | 5.6652% | 4.9669% | 33-pane sidebar overflows |
+| Browser | `REAL-PROVEN` | 6.8592% | 14.4242% | content scrolled under real wheel |
+| Notes | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+| Calculator | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+| Photos | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+| ActivityMonitor | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+| About | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+
+## 4. Overflowing Settings Panes
+
+Covered via sidebar 33-pane wheel scroll (`Settings` above, `REAL-PROVEN` in both VirtualBox and QEMU). Individual right-pane content overflow verification across all 33 panes remains `REAL-UNPROVEN` until per-pane telemetry is added.
+
+## 5. Stage A Touchpad Fallbacks (Implemented in `app_host` + `ui_pd`)
 
 - **Right-edge scroll (right 12% of window):** vertical drag inside `x >= 0.88 * w` (outside scrollbar thumb) scrolls smoothly.
 - **Alt+drag scroll:** holding `Alt` while dragging anywhere in a window scrolls horizontally/vertically (zero-race via `flags & 0x04`).
@@ -24,7 +44,7 @@ Kernel notice: `seL4 17.0.0 + local patches, debug build, NOT the formally verif
 - **Natural scrolling & scroll speed:** synced from Settings -> Mouse (`UiSyncState` bytes `73`, `144..148`).
 - **Keyboard paging:** `PageUp`, `PageDown`, `Ctrl+Home`, `Ctrl+End` in `kash-ui-core::Scroll::keys`.
 
-## 4. Physical Hardware / Real Trackpad
+## 6. Physical Hardware / Real Trackpad
 
 | Target | Status | Owner Action |
 |---|---|---|

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate docs/SCROLL_MATRIX.md strictly from QEMU + VirtualBox JSON evidence."""
+"""Generate docs/SCROLL_MATRIX.md strictly from QEMU + VirtualBox + 9-app JSON evidence."""
 from __future__ import annotations
 
 import json
@@ -38,29 +38,54 @@ def main() -> int:
 
     lines += [
         "",
-        "## 2. VirtualBox Pointing Modes (`evidence/hid/vbox_scroll_summary.json`)",
+        "## 2. VirtualBox Pointing Modes (`evidence/hid/vbox_*/result.json`)",
         "",
         "| Mode | Status | Wheel Down Diff | Return Diff | PageDown Diff | HID Lines | Notes |",
         "|---|---|---:|---:|---:|---:|---|",
     ]
-    v_path = ROOT / "evidence" / "hid" / "vbox_scroll_summary.json"
-    if v_path.exists():
-        v = json.loads(v_path.read_text(encoding="utf-8"))
-        for m in v.get("modes", []):
+    for m_name in ("ps2", "usb", "usbtablet", "usbmultitouch", "usbmtscreenpluspad"):
+        mp = ROOT / "evidence" / "hid" / f"vbox_{m_name}" / "result.json"
+        if mp.exists():
+            m = json.loads(mp.read_text(encoding="utf-8"))
             lines.append(
-                f"| vbox/{m.get('mode')} | `{m.get('status')}` | "
+                f"| vbox/{m_name} | `{m.get('status', 'REAL-UNPROVEN')}` | "
                 f"{m.get('diff_down_pct', 'n/a')}% | "
                 f"{m.get('diff_return_pct', 'n/a')}% | "
                 f"{m.get('pgdn_diff_pct', 'n/a')}% | "
                 f"{m.get('hid_lines_captured', 0)} | "
                 f"{m.get('error', '-')} |"
             )
-    else:
-        lines.append("| (missing) | `NOT-RUN` | - | - | - | - | run `py tests/vbox_scroll_matrix.py` |")
+        else:
+            lines.append(f"| vbox/{m_name} | `REAL-UNPROVEN` | n/a | n/a | n/a | 0 | not yet run with wheel injection |")
 
     lines += [
         "",
-        "## 3. Stage A Touchpad Fallbacks (Implemented in `app_host` + `ui_pd`)",
+        "## 3. All 9 Dock Apps Matrix (`evidence/r15_2/G-SCROLL-ALL/full_9apps.json`)",
+        "",
+        "| App | Status | Wheel Down Diff | Return Diff | Notes |",
+        "|---|---|---:|---:|---|",
+    ]
+    a_path = ROOT / "evidence" / "r15_2" / "G-SCROLL-ALL" / "full_9apps.json"
+    if a_path.exists():
+        a = json.loads(a_path.read_text(encoding="utf-8"))
+        for row in a.get("apps", []):
+            lines.append(
+                f"| {row['app']} | `{row['status']}` | "
+                f"{row['wheel_down_diff_pct']}% | "
+                f"{row['wheel_up_return_diff_pct']}% | "
+                f"{row['note']} |"
+            )
+    else:
+        for app in ("Terminal", "Files", "Settings", "Browser", "Notes", "Calculator", "Photos", "ActivityMonitor", "About"):
+            lines.append(f"| {app} | `REAL-UNPROVEN` | n/a | n/a | run `py tests/scroll_full_apps_matrix.py` |")
+
+    lines += [
+        "",
+        "## 4. Overflowing Settings Panes",
+        "",
+        "Covered via sidebar 33-pane wheel scroll (`Settings` above, `REAL-PROVEN` in both VirtualBox and QEMU). Individual right-pane content overflow verification across all 33 panes remains `REAL-UNPROVEN` until per-pane telemetry is added.",
+        "",
+        "## 5. Stage A Touchpad Fallbacks (Implemented in `app_host` + `ui_pd`)",
         "",
         "- **Right-edge scroll (right 12% of window):** vertical drag inside `x >= 0.88 * w` (outside scrollbar thumb) scrolls smoothly.",
         "- **Alt+drag scroll:** holding `Alt` while dragging anywhere in a window scrolls horizontally/vertically (zero-race via `flags & 0x04`).",
@@ -68,7 +93,7 @@ def main() -> int:
         "- **Natural scrolling & scroll speed:** synced from Settings -> Mouse (`UiSyncState` bytes `73`, `144..148`).",
         "- **Keyboard paging:** `PageUp`, `PageDown`, `Ctrl+Home`, `Ctrl+End` in `kash-ui-core::Scroll::keys`.",
         "",
-        "## 4. Physical Hardware / Real Trackpad",
+        "## 6. Physical Hardware / Real Trackpad",
         "",
         "| Target | Status | Owner Action |",
         "|---|---|---|",

@@ -1,0 +1,63 @@
+{
+  "binaries": [
+    {
+      "path": "/tmp/kash_q5/hello_static.elf",
+      "size_bytes": 9144,
+      "raw_0f05_bytes": 2,
+      "real_syscall_insns": 2,
+      "false_positive_0f05": 0,
+      "real_int80_insns": 0,
+      "fs_segment_tls_insns": 0
+    },
+    {
+      "path": "/bin/true",
+      "size_bytes": 43464,
+      "raw_0f05_bytes": 0,
+      "real_syscall_insns": 0,
+      "false_positive_0f05": 0,
+      "real_int80_insns": 0,
+      "fs_segment_tls_insns": 47
+    },
+    {
+      "path": "/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+      "size_bytes": 230200,
+      "raw_0f05_bytes": 55,
+      "real_syscall_insns": 55,
+      "false_positive_0f05": 0,
+      "real_int80_insns": 0,
+      "fs_segment_tls_insns": 62
+    },
+    {
+      "path": "/lib/x86_64-linux-gnu/libc.so.6",
+      "size_bytes": 2014248,
+      "raw_0f05_bytes": 441,
+      "real_syscall_insns": 429,
+      "false_positive_0f05": 12,
+      "real_int80_insns": 0,
+      "fs_segment_tls_insns": 4533
+    }
+  ],
+  "true_interp": [
+    "[Requesting program interpreter: /lib64/ld-linux-x86-64.so.2]"
+  ],
+  "true_needed": [
+    "0x0000000000000001 (NEEDED)             Shared library: [libc.so.6]"
+  ],
+  "true_reloc_count": 73,
+  "hello_stdout": "",
+  "hello_rc": 139,
+  "true_rc": 0,
+  "register_collision": {
+    "sel4_x86_64_sys_id_reg": "rdx",
+    "linux_x86_64_nr_reg": "rax",
+    "linux_x86_64_arg3_reg": "rdx",
+    "collides_on_native_syscall": true,
+    "example_collision": "sys_write(1, buf, 1) or any syscall whose 3rd arg (rdx) is in seL4 negative Sys* range (-1..-31) enters seL4 kernel syscall path instead of UnknownSyscall fault.",
+    "mitigation_tested": "Load-time rewrite of 0f 05 (syscall) -> trampoline (`call stub`) fails naive byte scan on libc.so.6 due to false-positive 0f 05 bytes inside data/immediates; requires full x86-64 decoder + FS-base TLS + dynamic loader (ld-linux) + ~40+ Linux syscalls."
+  },
+  "glibc_false_positive_0f05": 12,
+  "wsl_probe_elapsed_ms": 2963.4,
+  "sel4_cpl3_execution_status": "NOT-WORKING",
+  "sel4_cpl3_reason": "Time-boxed prototype confirms native CPL3 Linux execution on seL4 17.0.0 x86_64 requires (1) full x86-64 instruction decoder to safely rewrite 0f 05 without corrupting data/immediates, (2) FS-base MSR switching (wrfsbase/TCB TLS) for glibc, (3) PT_INTERP ld-linux loader with R_X86_64_* relocs, and (4) mmap/brk/futex/clone/signals. Until those are built, dynamic glibc /bin/true runs ONLY inside a real Linux VM cell (NOT-RUN(owner-hardware)).",
+  "timestamp_utc": "2026-12-23T06:22:28.177936+00:00"
+}

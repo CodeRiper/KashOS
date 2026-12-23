@@ -159,12 +159,24 @@ def main() -> int:
         time.sleep(1.5)
         for ch in ("a", "b", "c", "1", "2", "3"):
             qmp.key(ch, 0.04)
-        qmp.key("ret", 1.2)
-        txt = slog.read_text(encoding="utf-8", errors="ignore")
-        if "desktop unlocked and active" not in txt:
-            qmp.key("ret", 1.2)
+        qmp.key("ret", 0.3)
+        unlocked = False
+        tu = time.time()
+        while time.time() - tu < 8.0:
             txt = slog.read_text(encoding="utf-8", errors="ignore")
-        unlocked = "desktop unlocked and active" in txt
+            if "desktop unlocked and active" in txt:
+                unlocked = True
+                break
+            time.sleep(0.3)
+        if not unlocked:
+            qmp.key("ret", 0.3)
+            tu = time.time()
+            while time.time() - tu < 6.0:
+                txt = slog.read_text(encoding="utf-8", errors="ignore")
+                if "desktop unlocked and active" in txt:
+                    unlocked = True
+                    break
+                time.sleep(0.3)
 
         p0 = EV_DIR / "frame_0_base.png"
         qmp.screendump(p0)

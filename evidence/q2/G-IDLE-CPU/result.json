@@ -1,0 +1,15 @@
+{
+  "gate": "G-IDLE-CPU",
+  "status": "REAL-UNPROVEN",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "measured_idle_cpu_pct_1core": 8.57,
+  "target_pct": 3.0,
+  "sample_window_s": 10.76,
+  "positive_control": {
+    "description": "Synthetic busy-spin child process must measure >= 50% of 1 core",
+    "measured_busy_pct_1core": 96.32,
+    "detected": true
+  },
+  "scope_note": "Host-process CPU time of QEMU TCG (includes dynamic translation overhead). Hardware/KVM idle power measurement remains NOT-RUN(owner-hardware).",
+  "timestamp_utc": "2026-12-23T06:33:00.646943+00:00"
+}

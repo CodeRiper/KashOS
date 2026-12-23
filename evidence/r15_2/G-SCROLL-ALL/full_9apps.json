@@ -1,0 +1,74 @@
+{
+  "gate": "G-SCROLL-9APPS",
+  "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "fb_size": [
+    1280,
+    800
+  ],
+  "apps": [
+    {
+      "app": "Terminal",
+      "status": "REAL-PROVEN",
+      "wheel_down_diff_pct": 1.3122,
+      "wheel_up_return_diff_pct": 1.3297,
+      "note": "content scrolled under real wheel"
+    },
+    {
+      "app": "Files",
+      "status": "REAL-UNPROVEN",
+      "wheel_down_diff_pct": 0.2463,
+      "wheel_up_return_diff_pct": 3.9146,
+      "note": "viewport did not overflow with default sample content (needs overflow fixture)"
+    },
+    {
+      "app": "Settings",
+      "status": "REAL-PROVEN",
+      "wheel_down_diff_pct": 5.6652,
+      "wheel_up_return_diff_pct": 4.9669,
+      "note": "33-pane sidebar overflows"
+    },
+    {
+      "app": "Browser",
+      "status": "REAL-PROVEN",
+      "wheel_down_diff_pct": 6.8592,
+      "wheel_up_return_diff_pct": 14.4242,
+      "note": "content scrolled under real wheel"
+    },
+    {
+      "app": "Notes",
+      "status": "REAL-UNPROVEN",
+      "wheel_down_diff_pct": 0.0,
+      "wheel_up_return_diff_pct": 0.0,
+      "note": "viewport did not overflow with default sample content (needs overflow fixture)"
+    },
+    {
+      "app": "Calculator",
+      "status": "REAL-UNPROVEN",
+      "wheel_down_diff_pct": 0.0,
+      "wheel_up_return_diff_pct": 0.0,
+      "note": "viewport did not overflow with default sample content (needs overflow fixture)"
+    },
+    {
+      "app": "Photos",
+      "status": "REAL-UNPROVEN",
+      "wheel_down_diff_pct": 0.0,
+      "wheel_up_return_diff_pct": 0.0,
+      "note": "viewport did not overflow with default sample content (needs overflow fixture)"
+    },
+    {
+      "app": "ActivityMonitor",
+      "status": "REAL-UNPROVEN",
+      "wheel_down_diff_pct": 0.0,
+      "wheel_up_return_diff_pct": 0.0,
+      "note": "viewport did not overflow with default sample content (needs overflow fixture)"
+    },
+    {
+      "app": "About",
+      "status": "REAL-UNPROVEN",
+      "wheel_down_diff_pct": 0.0,
+      "wheel_up_return_diff_pct": 0.0,
+      "note": "viewport did not overflow with default sample content (needs overflow fixture)"
+    }
+  ],
+  "timestamp_utc": "2026-12-23T06:31:57.677947+00:00"
+}

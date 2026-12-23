@@ -6,6 +6,10 @@
     1024,
     768
   ],
+  "settings_dock_px": [
+    236,
+    723
+  ],
   "wheel_down_com": {
     "rc": 0,
     "stdout": "ABS=0 REL=1 MT=",
@@ -16,9 +20,9 @@
     "stdout": "ABS=0 REL=1 MT=",
     "stderr": ""
   },
-  "diff_down_pct": 0.0,
-  "diff_return_pct": 0.0,
+  "diff_down_pct": 0.1365,
+  "diff_return_pct": 0.1365,
   "pgdn_diff_pct": 0.0,
   "hid_lines_captured": 1,
-  "timestamp_utc": "2026-12-23T05:47:33.775735+00:00"
+  "timestamp_utc": "2026-12-23T06:36:05.153081+00:00"
 }

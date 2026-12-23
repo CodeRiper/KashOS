@@ -489,6 +489,108 @@ pub fn build_deb_kapp_manifest(
     )
 }
 
+/// Pinned offline Debian snapshot index record.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DebIndexEntry {
+    /// Package name.
+    pub package: String,
+    /// Package version.
+    pub version: String,
+    /// Architecture (`amd64` or `all`).
+    pub architecture: String,
+    /// SHA-256 digest of the `.deb` archive from the pinned snapshot.
+    pub sha256: String,
+    /// Direct dependencies parsed from `Depends:`.
+    pub depends: Vec<String>,
+}
+
+/// Installed `.deb` capsule record supporting safe crypto-erase uninstall.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InstallRecord {
+    /// App identifier (e.g. `deb.w3m`).
+    pub app_id: String,
+    /// Per-capsule encryption key material (wiped on uninstall).
+    pub zone_key: [u8; 32],
+    /// Live permission matrix (reset to deny-all on uninstall).
+    pub perms: CapsulePermMatrix,
+    /// True once crypto-erase completed.
+    pub erased: bool,
+}
+
+/// Parse an offline Debian `Packages` index stanza list.
+pub fn parse_packages_index(index_text: &str) -> Vec<DebIndexEntry> {
+    let mut out = Vec::new();
+    for stanza in index_text.split("\n\n") {
+        let s = stanza.trim();
+        if s.is_empty() {
+            continue;
+        }
+        let mut pkg = String::new();
+        let mut ver = String::new();
+        let mut arch = String::new();
+        let mut sha = String::new();
+        let mut deps = Vec::new();
+        for raw_ln in s.lines() {
+            let ln = raw_ln.trim_end_matches('\r');
+            if let Some((k, v)) = ln.split_once(':') {
+                match k.trim() {
+                    "Package" => pkg = v.trim().to_string(),
+                    "Version" => ver = v.trim().to_string(),
+                    "Architecture" => arch = v.trim().to_string(),
+                    "SHA256" => sha = v.trim().to_ascii_lowercase(),
+                    "Depends" => deps = parse_dep_list(v.trim()),
+                    _ => {}
+                }
+            }
+        }
+        if !pkg.is_empty() && !ver.is_empty() && (arch == "amd64" || arch == "all") && sha.len() == 64 {
+            out.push(DebIndexEntry { package: pkg, version: ver, architecture: arch, sha256: sha, depends: deps });
+        }
+    }
+    out
+}
+
+/// Resolve transitive dependencies offline from a pinned `Packages` index with cycle protection.
+pub fn resolve_deps_offline(root_pkg: &str, index_text: &str) -> Result<Vec<DebIndexEntry>, DebError> {
+    let idx = parse_packages_index(index_text);
+    let mut order: Vec<DebIndexEntry> = Vec::new();
+    let mut visited: Vec<String> = Vec::new();
+    let mut stack: Vec<String> = alloc::vec![root_pkg.to_string()];
+    let mut steps = 0usize;
+
+    while let Some(name) = stack.pop() {
+        steps = steps.saturating_add(1);
+        if steps > 512 {
+            return Err(DebError::Overflow);
+        }
+        if visited.iter().any(|v| v == &name) {
+            continue;
+        }
+        let Some(entry) = idx.iter().find(|e| e.package == name) else {
+            return Err(DebError::MissingMember);
+        };
+        visited.push(name);
+        for d in entry.depends.iter().rev() {
+            if !visited.iter().any(|v| v == d) {
+                stack.push(d.clone());
+            }
+        }
+        order.push(entry.clone());
+    }
+    Ok(order)
+}
+
+/// Crypto-erase an installed `.deb` capsule record and verify zero remaining key bytes.
+pub fn uninstall_crypto_erase(rec: &mut InstallRecord) -> usize {
+    for b in rec.zone_key.iter_mut() {
+        *b = 0;
+    }
+    core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
+    rec.perms = CapsulePermMatrix::deny_all();
+    rec.erased = true;
+    rec.zone_key.iter().filter(|&&b| b != 0).count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -625,5 +727,30 @@ mod tests {
         assert!(!p.is_allowed("camera"));
         assert!(p.set("net:host", false));
         assert!(!p.is_allowed("net:host"));
+    }
+
+    #[test]
+    fn offline_dep_resolver_and_crypto_erase_uninstall() {
+        let sha = "a".repeat(64);
+        let idx = format!(
+            "Package: w3m\nVersion: 0.5.3\nArchitecture: amd64\nDepends: libc6, libgc1\nSHA256: {sha}\n\n\
+             Package: libc6\nVersion: 2.36\nArchitecture: amd64\nSHA256: {sha}\n\n\
+             Package: libgc1\nVersion: 8.2.2\nArchitecture: amd64\nDepends: libc6\nSHA256: {sha}\n"
+        );
+        let plan = resolve_deps_offline("w3m", &idx).expect("resolve w3m");
+        assert_eq!(plan.len(), 3);
+        assert_eq!(resolve_deps_offline("missing-pkg", &idx), Err(DebError::MissingMember));
+
+        let mut perms = CapsulePermMatrix::deny_all();
+        assert!(perms.set("net:host", true));
+        let mut rec = InstallRecord {
+            app_id: String::from("deb.w3m"),
+            zone_key: [0x5Au8; 32],
+            perms,
+            erased: false,
+        };
+        assert_eq!(uninstall_crypto_erase(&mut rec), 0);
+        assert!(rec.erased);
+        assert!(!rec.perms.is_allowed("net:host"));
     }
 }
