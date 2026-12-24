@@ -1,0 +1,94 @@
+From aa3fdfd8d26e126f87e74f4153ba5ff67a87282f Mon Sep 17 00:00:00 2001
+From: KashOS <lead@kashos.org>
+Date: Thu, 24 Dec 2026 11:18:08 +0530
+Subject: [PATCH] x86_64: Add per-thread seL4_TCBFlag_linuxPersonality
+ preserving RSP/RCX/R11 via iretq
+
+---
+ include/arch/x86/arch/64/mode/model/statedata.h |  1 +
+ libsel4/include/sel4/constants.h                |  2 ++
+ src/arch/x86/64/model/statedata.c               |  1 +
+ src/arch/x86/64/traps.S                         |  3 +++
+ src/arch/x86/c_traps.c                          | 14 ++++++++++++++
+ 5 files changed, 21 insertions(+)
+
+diff --git a/include/arch/x86/arch/64/mode/model/statedata.h b/include/arch/x86/arch/64/mode/model/statedata.h
+index e5f4d8c..375d869 100644
+--- a/include/arch/x86/arch/64/mode/model/statedata.h
++++ b/include/arch/x86/arch/64/mode/model/statedata.h
+@@ -48,4 +48,5 @@ NODE_STATE_END(modeNodeState);
+  for us here */
+ #define IRQ_STACK_SIZE 6
+ extern word_t x64KSIRQStack[CONFIG_MAX_NUM_NODES][IRQ_STACK_SIZE + 2] ALIGN(64) VISIBLE SKIM_BSS;
++extern word_t x64KSLinuxSavedRSP[CONFIG_MAX_NUM_NODES] VISIBLE SKIM_BSS;
+ 
+diff --git a/libsel4/include/sel4/constants.h b/libsel4/include/sel4/constants.h
+index 921eff6..81d5d57 100644
+--- a/libsel4/include/sel4/constants.h
++++ b/libsel4/include/sel4/constants.h
+@@ -73,12 +73,14 @@ typedef enum {
+ typedef enum {
+     seL4_TCBFlag_NoFlag = 0x0,
+     seL4_TCBFlag_fpuDisabled = 0x1,
++    seL4_TCBFlag_linuxPersonality = 0x2,
+ 
+     SEL4_FORCE_LONG_ENUM(seL4_TCBFlag),
+     seL4_TCBFlag_MASK = seL4_TCBFlag_NoFlag
+ #ifdef CONFIG_HAVE_FPU
+                         | seL4_TCBFlag_fpuDisabled
+ #endif
++                        | seL4_TCBFlag_linuxPersonality
+ } seL4_TCBFlag;
+ 
+ #endif /* !__ASSEMBLER__ */
+diff --git a/src/arch/x86/64/model/statedata.c b/src/arch/x86/64/model/statedata.c
+index 7460595..2067c13 100644
+--- a/src/arch/x86/64/model/statedata.c
++++ b/src/arch/x86/64/model/statedata.c
+@@ -29,3 +29,4 @@ UP_STATE_DEFINE(cr3_t, x64KSCurrentCR3);
+ #endif
+ 
+ word_t x64KSIRQStack[CONFIG_MAX_NUM_NODES][IRQ_STACK_SIZE + 2] ALIGN(64) VISIBLE SKIM_BSS;
++word_t x64KSLinuxSavedRSP[CONFIG_MAX_NUM_NODES] VISIBLE SKIM_BSS;
+diff --git a/src/arch/x86/64/traps.S b/src/arch/x86/64/traps.S
+index 7bcc07f..0c09f5d 100644
+--- a/src/arch/x86/64/traps.S
++++ b/src/arch/x86/64/traps.S
+@@ -600,6 +600,9 @@ END_FUNC(kernel_exception)
+ # the current RFLAGS (after saving) have been masked
+ # with IA32_FMASK.
+ BEGIN_FUNC(handle_fastsyscall)
++#ifndef ENABLE_SMP_SUPPORT
++    movq    %rsp, x64KSLinuxSavedRSP(%rip)
++#endif
+     LOAD_KERNEL_AS(rsp)
+     MAYBE_SWAPGS
+     LOAD_USER_CONTEXT
+diff --git a/src/arch/x86/c_traps.c b/src/arch/x86/c_traps.c
+index 99ffc2a..72a77af 100644
+--- a/src/arch/x86/c_traps.c
++++ b/src/arch/x86/c_traps.c
+@@ -161,6 +161,20 @@ void VISIBLE NORETURN c_handle_syscall(word_t cptr, word_t msgInfo, syscall_t sy
+ 
+     c_entry_hook();
+ 
++#if defined(CONFIG_ARCH_X86_64) && !defined(ENABLE_SMP_SUPPORT)
++    if (unlikely(NODE_STATE(ksCurThread)->tcbFlags & seL4_TCBFlag_linuxPersonality)) {
++        tcb_t *linux_t = NODE_STATE(ksCurThread);
++        setRegister(linux_t, RSP, x64KSLinuxSavedRSP[CURRENT_CPU_INDEX()]);
++        x64KSLinuxSavedRSP[CURRENT_CPU_INDEX()] = 0;
++        setRegister(linux_t, Error, 0);
++        setRegister(linux_t, RCX, getRegister(linux_t, NextIP));
++        setRegister(linux_t, R11, getRegister(linux_t, FLAGS));
++        handleUnknownSyscall(getRegister(linux_t, RAX));
++        restore_user_context();
++        UNREACHABLE();
++    }
++#endif
++
+ #ifdef TRACK_KERNEL_ENTRIES
+     benchmark_debug_syscall_start(cptr, msgInfo, syscall);
+     ksKernelEntry.is_fastpath = 1;
+-- 
+2.53.0
+

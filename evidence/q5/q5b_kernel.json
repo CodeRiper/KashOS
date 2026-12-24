@@ -1,0 +1,26 @@
+{
+  "gate": "G-Q5B-KERNEL",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "patch": "seL4-patches/0005-x86_64-Add-per-thread-seL4_TCBFlag_linuxPersonality-.patch",
+  "base_kernel_sha256": "7c1889e7c4fcd1769025fbe2b0596bf4790936e3f8d42439c2a6f9b97ae66933",
+  "q5b_kernel_sha256": "7faf4f57329412752889da19d28c36b0aa46524170772945625bf4c58f7a44b4",
+  "patched_run": {
+    "ok": true,
+    "elapsed_s": 22.25,
+    "serial_bytes": 74209,
+    "q5b_lines": [
+      "[q5b] linux_personality=OK arch_prctl=true write_rdx10=true rdx_neg1_trapped=true fs_tls_magic=true rsp_preserved=true exit42=true"
+    ]
+  },
+  "positive_control_unpatched": {
+    "ok": true,
+    "elapsed_s": 26.79,
+    "serial_bytes": 74265,
+    "q5b_lines": [
+      "[q5b] unexpected fault lbl=4096 fip=0x1000030 rax=0",
+      "[q5b] linux_personality=FAIL arch_prctl=true write_rdx10=true rdx_neg1_trapped=false fs_tls_magic=true rsp_preserved=true exit42=false"
+    ]
+  },
+  "timestamp_utc": "2026-12-24T05:50:48.160939+00:00"
+}

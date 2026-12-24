@@ -30,6 +30,8 @@ mod elf_spawn;
 pub mod fonts_slab;
 #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
 mod hostile_apps_test;
+#[cfg(all(feature = "selftest", not(feature = "cli-only")))]
+mod q5b_probe;
 pub mod kapp_bundles;
 mod m4_ipc;
 mod manifest;
@@ -986,6 +988,12 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         unsafe {
             crate::meminfo::revoke_scratch_ut();
         }
+        }
+
+        #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
+        if ram_mib > 104 {
+            // SAFETY: Run Q5b CPL3 Linux personality probe cleanly right after M1 slot cleanup.
+            let _ = unsafe { q5b_probe::run_q5b_probe(untyped_cap, &mut dest_slot, ipc) };
         }
 
         // -----------------------------------------------------------------

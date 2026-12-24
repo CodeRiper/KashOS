@@ -35,9 +35,9 @@
     "id": "Q5",
     "title": "Linux runtime decision (native CPL3 syscall trampoline vs VM cell + ADR with measurements)",
     "status": "REAL-PROVEN",
-    "evidence_paths": ["docs/ADR-linux-runtime.md", "evidence/q5/native_probe.json", "tools/q5_linux_native_probe.py"],
-    "last_update": "2026-12-23T06:24:00Z",
-    "blocker": "Measured WSL binaries: hello_static=9144B/2 syscalls/0 fp; libc.so.6=2014248B/429 syscalls/12 false-positive 0f05/4533 %fs TLS ops; ld-linux=230200B/55 syscalls/62 %fs TLS ops; confirmed seL4 rdx=-1 vs Linux arg3 collision (pd_rt/syscall.rs:256). Conclusion: dynamic glibc requires Linux VM cell (NOT-RUN(owner-hardware) under Hyper-V/NEM)."
+    "evidence_paths": ["docs/ADR-linux-runtime.md", "evidence/q5/native_probe.json", "evidence/q5/q5b_kernel.json", "evidence/q5/q5b_serial.log", "evidence/q5/q5b_ctrl_serial.log", "seL4-patches/0005-x86_64-Add-per-thread-seL4_TCBFlag_linuxPersonality-.patch", "tools/q5b_run_gate.py"],
+    "last_update": "2026-12-24T05:51:00Z",
+    "blocker": "Q5b G-Q5B-KERNEL REAL-PROVEN! seL4 patch 0005 (5 files, +21 lines) traps unmodified Linux syscall at CPL3 with rdx=-1 zero collision, preserves RSP/RCX/R11 via iretq, and sets %fs: TLS via TCB_SetTLSBase (patched OK vs unpatched FAIL lbl=4096 rdx_neg1_trapped=false)."
   },
   {
     "id": "Q6",
@@ -114,10 +114,10 @@
   {
     "id": "Q15",
     "title": "Installer to internal disk, recovery entry, hwprobe at first boot",
-    "status": "REAL-PROVEN",
+    "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/r13_8/result.json"],
-    "last_update": "2026-12-23T09:44:30Z",
-    "blocker": "R13-8 REAL-PROVEN freshly on rebuilt kashos-uefi.img + kashos-bios.img (identical GPT+ESP+KashFS+MBR layout, SeaBIOS, USB Hub deny/approve/HID, parse_hwreport + malformed control, make_usb Disk 0 lockout). Bare-metal install remains NOT-RUN(owner-hardware)."
+    "last_update": "2026-12-24T05:25:00Z",
+    "blocker": "Reopened per autopilot correction: must test a real install to a second virtual disk in QEMU, boot from that installed disk, and exercise the recovery entry."
   },
   {
     "id": "Q16",

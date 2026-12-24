@@ -592,6 +592,41 @@ pub unsafe fn sel4_tcb_set_affinity(
     }
 }
 
+/// Set thread x86_64 `FS_BASE` (`TLS_BASE`) register via seL4 `TCBSetTLSBase`.
+// SAFETY: Caller must supply valid TCB capability slot and mapped IpcBuffer.
+pub unsafe fn sel4_tcb_set_tls_base(
+    tcb_cap: usize,
+    tls_base: usize,
+    _ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let label = if is_smp_enabled() { 16 } else { 15 };
+    let info = message_info_new(label, 0, 0, 1);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, tls_base, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(sel4_ret_err(ret_info, mr0))
+    }
+}
+
+/// Set/clear per-thread `seL4_TCBFlag` bits (requires kernel patch 0005 for `0x2` Linux personality).
+// SAFETY: Caller must supply valid TCB capability slot and mapped IpcBuffer.
+pub unsafe fn sel4_tcb_set_flags(
+    tcb_cap: usize,
+    clear_flags: usize,
+    set_flags: usize,
+    _ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    let label = if is_smp_enabled() { 17 } else { 16 };
+    let info = message_info_new(label, 0, 0, 2);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, clear_flags, set_flags, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(sel4_ret_err(ret_info, mr0))
+    }
+}
+
 /// Copy a capability from `src_root[src_index]` into `dest_cnode[dest_index]`.
 // SAFETY: Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_copy`.
 pub unsafe fn sel4_cnode_copy(

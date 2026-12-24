@@ -6577,6 +6577,39 @@
     "start_time": "2026-12-23T06:22:28Z",
     "end_time": "2026-12-23T06:22:28Z"
   },
+  "evidence/q5/q5b_ctrl_serial.log": {
+    "file": "evidence/q5/q5b_ctrl_serial.log",
+    "size_bytes": 75123,
+    "sha256": "3313aaf26e983d95afe8f78bb4622eeaa2a29e2484ca17006de11b38c80e934e",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q5/q5b_ctrl_serial.log",
+    "start_time": "2026-12-24T05:50:48Z",
+    "end_time": "2026-12-24T05:50:48Z"
+  },
+  "evidence/q5/q5b_kernel.json": {
+    "file": "evidence/q5/q5b_kernel.json",
+    "size_bytes": 1116,
+    "sha256": "97836e8d0faa4ba8a446ee4fea05c496e2a5fd252b00946d4f890b2691d7c941",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-24T05:50:48Z",
+    "end_time": "2026-12-24T05:50:48Z"
+  },
+  "evidence/q5/q5b_serial.log": {
+    "file": "evidence/q5/q5b_serial.log",
+    "size_bytes": 75066,
+    "sha256": "16b4819066408f3d365a26178cdb5d07530c4c2d730837bbbc9b6a9402120807",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q5/q5b_serial.log",
+    "start_time": "2026-12-24T05:50:21Z",
+    "end_time": "2026-12-24T05:50:21Z"
+  },
   "evidence/q7/G-DEB-PARSE/result.json": {
     "file": "evidence/q7/G-DEB-PARSE/result.json",
     "size_bytes": 727,
