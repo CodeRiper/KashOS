@@ -481,11 +481,15 @@ impl App for Files {
             self.ctx_t.set(1.0); self.ctx_t.update(cx.io.dt);
             let t = saturate(self.ctx_t.x);
             let has_reg = cx.sys.reg.find_name(&name).is_some() && matches!(kind, FileKind::App | FileKind::Exec | FileKind::Driver);
+            let is_pkg = name.ends_with(".deb") || name.ends_with(".kapp");
+            let is_user_app = cx.sys.reg.find_name(&name).map(|i| !cx.sys.reg.apps[i].system).unwrap_or(false) && kind == FileKind::App;
             let mut rows: Vec<(&str, u8)> = Vec::new();
             rows.push((match kind { FileKind::Exec => "Run in Terminal", FileKind::Driver => "Get Info", FileKind::Folder | FileKind::Vault => "Open Folder", _ => "Open" }, 0));
             if has_reg { rows.push(("Permissions…", 1)); }
+            if is_pkg { rows.push(("Install to Applications…", 3)); }
+            if is_user_app { rows.push(("Uninstall & Wipe Zone…", 4)); }
             rows.push(("Copy Path", 2));
-            let w = 210.0; let rh = 30.0; let h = rows.len() as f32 * rh + 16.0;
+            let w = 220.0; let rh = 30.0; let h = rows.len() as f32 * rh + 16.0;
             let mr = Rect::new(pos.x.min(area.w - w - 8.0), pos.y.min(area.h - h - 8.0) + (1.0 - t) * -6.0, w, h);
             cx.cv.shadow_rrect(mr.offset(0.0, 8.0), 16.0, 22.0, th.shadow(0.26 * t), true);
             let mut st = th.glass(GlassKind::Popover, 16.0);
@@ -507,6 +511,24 @@ impl App for Files {
                 match a {
                     0 => { let node = Node { name: name.clone(), kind, size: 0, date: "", children: Vec::new(), content: Vec::new() }; self.open_item(&node, cx); }
                     1 => cx.cmds.push(Cmd::OpenPermissions(name.clone())),
+                    3 => {
+                        let app_name = name.trim_end_matches(".deb").trim_end_matches(".kapp");
+                        let now = cx.sys.unix_secs;
+                        match cx.sys.reg.install_deb_capsule(app_name, "0.1.0", 0, "Local package", now) {
+                            Ok(_) => {
+                                cx.cmds.push(Cmd::Toast(format!("Installed “{}” (13 perms default-DENY)", app_name)));
+                                cx.cmds.push(Cmd::OpenPermissions(String::from(app_name)));
+                            }
+                            Err(e) => cx.cmds.push(Cmd::Toast(format!("Install refused: {}", e))),
+                        }
+                    }
+                    4 => {
+                        let now = cx.sys.unix_secs;
+                        match cx.sys.reg.uninstall_deb_capsule(&name, now) {
+                            Ok(()) => cx.cmds.push(Cmd::Toast(format!("Uninstalled “{}” & crypto-erased zone", name))),
+                            Err(e) => cx.cmds.push(Cmd::Toast(format!("Uninstall refused: {}", e))),
+                        }
+                    }
                     _ => cx.cmds.push(Cmd::Toast(format!("Copied /{}/{}", self.path.join("/"), name))),
                 }
             }

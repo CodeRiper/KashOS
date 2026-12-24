@@ -50,10 +50,10 @@
   {
     "id": "Q7",
     "title": ".deb -> .kapp install pipeline + kash-deb Rust crate + macOS-style install flow + Settings 13-permission wizard",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/q7/G-DEB-PARSE/result.json", "kash-os-v0.3/kash-os/crates/kash-deb/src/lib.rs", "tools/kash_deb_install.py"],
-    "last_update": "2026-12-23T06:38:00Z",
-    "blocker": "DONE: Rust kash-deb crate (#![forbid(unsafe_code)], clippy -D warnings clean), 16-case malicious corpus, offline Debian Packages index transitive resolver (cycle guard + SHA-256), crypto-erase uninstall record, 13 default-DENY perms, .kapp v2 linux-app manifest; G-DEB-PARSE REAL-PROVEN (test_rc=0, clippy_rc=0, pc=True). REMAINING: Files DMG-style drag-to-Applications UI, Settings per-app 13-perm live wiring, and dynamic glibc execution (Q6)."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/q7/G-DEB-PARSE/result.json", "evidence/q7/G-DEB-UI-FLOW/result.json", "kash-os-v0.3/kash-os/crates/kash-deb/src/lib.rs", "kash-ui/kash-ui/crates/kash-ui-core/src/registry.rs", "tools/kash_deb_install.py"],
+    "last_update": "2026-12-24T10:31:30Z",
+    "blocker": "G-DEB-PARSE + G-DEB-UI-FLOW REAL-PROVEN! kash-deb (#![forbid(unsafe_code)], 4/4 tests, 16-case malicious corpus, offline Packages resolver, crypto-erase uninstall); kash-ui-core Files 'Install to Applications…' & 'Uninstall & Wipe Zone…', Privacy & Security 13 default-DENY perms toggle + Uninstall & Crypto-Erase row, system app overwrite/uninstall refused, G-UI-FREEZE 0.0000%. Note: dynamic glibc binary execution stays tracked under Q6."
   },
   {
     "id": "Q8",

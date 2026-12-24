@@ -1,0 +1,18 @@
+{
+  "gate": "G-DEB-UI-FLOW",
+  "status": "REAL-PROVEN",
+  "ui_q7_test_rc": 0,
+  "ui_q7_test_pass": true,
+  "kash_deb_test_rc": 0,
+  "kash_deb_test_pass": true,
+  "g_ui_freeze_rc": 0,
+  "g_ui_freeze_0pct": true,
+  "positive_controls": [
+    "system app overwrite refused (install_deb_capsule('Terminal') -> Err)",
+    "system app uninstall refused (uninstall_deb_capsule('Terminal') -> Err)",
+    "granting Network keeps other 12 permissions strictly DENY",
+    "uninstalling wipes entry and fails closed on check_capsule_perm",
+    "16-case malicious .deb corpus rejected by kash-deb"
+  ],
+  "timestamp_utc": "2026-12-24T10:31:14.182928+00:00"
+}

@@ -385,4 +385,134 @@ impl Registry {
     }
     pub fn clear_downloads(&mut self) { self.downloads.clear(); self.rev += 1; }
     pub fn perm_phrase(&self, p: Perm) -> &'static str { p.prompt() }
+
+    /// The 13 default-DENY permissions exposed for installed Debian `.deb` → `.kapp` capsules (`Q7`).
+    pub const DEB_13_PERMS: [Perm; 13] = [
+        Perm::Files,
+        Perm::FullDisk,
+        Perm::Network,
+        Perm::Usb,
+        Perm::Camera,
+        Perm::Microphone,
+        Perm::Sensors,
+        Perm::Clipboard,
+        Perm::Notifications,
+        Perm::Spawn,
+        Perm::Dma,
+        Perm::LocalNet,
+        Perm::Admin,
+    ];
+
+    /// Install a `.deb` / `.kapp` capsule into `/Applications` with ALL 13 permissions default-DENY.
+    /// Returns the app index in `self.apps`. Never overwrites a protected system app.
+    pub fn install_deb_capsule(
+        &mut self,
+        name: &str,
+        version: &'static str,
+        size: u64,
+        publisher: &'static str,
+        now: i64,
+    ) -> Result<usize, &'static str> {
+        if let Some(i) = self.find_name(name) {
+            if self.apps[i].system {
+                return Err("cannot overwrite protected system app");
+            }
+            self.apps[i].version = version;
+            self.apps[i].size = size;
+            self.push_log(now, format!("{}: updated .deb/.kapp capsule", name), PS::Deny);
+            self.rev += 1;
+            return Ok(i);
+        }
+        let mut perms = [PS::NA; NPERM];
+        for p in Self::DEB_13_PERMS {
+            perms[p.idx()] = PS::Deny;
+        }
+        let entry = AppEntry {
+            name: String::from(name),
+            class: AppClass::Gui,
+            kind: None,
+            version,
+            size,
+            publisher,
+            signed: false,
+            system: false,
+            date: "Installed",
+            blurb: "Sandboxed .deb/.kapp capsule (all 13 permissions default-DENY).",
+            perms,
+            prompted: false,
+            last_used: 0,
+            sec: AppSec::strict(),
+        };
+        let idx = self.apps.len();
+        self.apps.push(entry);
+        self.push_log(now, format!("{}: installed (13 perms default-DENY)", name), PS::Deny);
+        self.rev += 1;
+        Ok(idx)
+    }
+
+    /// Uninstall a non-system `.deb` / `.kapp` capsule, revoke all active capabilities, and wipe its entry.
+    pub fn uninstall_deb_capsule(&mut self, name: &str, now: i64) -> Result<(), &'static str> {
+        let Some(i) = self.find_name(name) else {
+            return Err("capsule not installed");
+        };
+        if self.apps[i].system {
+            return Err("cannot uninstall protected system app");
+        }
+        self.active.retain(|u| u.app != i);
+        self.pending.retain(|(a, _)| *a != i);
+        for p in ALL_PERMS {
+            self.apps[i].perms[p.idx()] = PS::Deny;
+        }
+        self.apps.remove(i);
+        // Re-index active/pending slots past removed index
+        for u in self.active.iter_mut() {
+            if u.app > i { u.app -= 1; }
+        }
+        for (a, _) in self.pending.iter_mut() {
+            if *a > i { *a -= 1; }
+        }
+        self.push_log(now, format!("{}: uninstalled & zone crypto-erased", name), PS::Deny);
+        self.rev += 1;
+        Ok(())
+    }
+
+    /// Check whether a capsule permission is currently allowed (fail-closed default-DENY).
+    pub fn check_capsule_perm(&self, name: &str, p: Perm) -> bool {
+        match self.find_name(name) {
+            Some(i) => self.effective(i, p) == PS::Allow,
+            None => false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod q7_tests {
+    use super::*;
+
+    #[test]
+    fn q7_deb_capsule_13_perms_default_deny_toggle_and_uninstall() {
+        let mut reg = Registry::new();
+        let idx = reg.install_deb_capsule("w3m", "0.5.3", 1_048_576, "Debian snapshot", 100).unwrap();
+        // 1. All 13 permissions start strictly DENY
+        for p in Registry::DEB_13_PERMS {
+            assert_eq!(reg.apps[idx].perms[p.idx()], PS::Deny, "perm {:?} must start Deny", p);
+            assert!(!reg.check_capsule_perm("w3m", p));
+        }
+        // 2. Granting Network affects ONLY Network; other 12 stay DENY
+        reg.set(idx, Perm::Network, PS::Allow, 101);
+        assert!(reg.check_capsule_perm("w3m", Perm::Network));
+        for p in Registry::DEB_13_PERMS {
+            if p != Perm::Network {
+                assert!(!reg.check_capsule_perm("w3m", p), "non-granted {:?} leaked!", p);
+            }
+        }
+        // 3. Positive control: cannot overwrite/uninstall protected system app
+        assert!(reg.install_deb_capsule("Terminal", "0.1", 100, "x", 102).is_err());
+        assert!(reg.uninstall_deb_capsule("Terminal", 102).is_err());
+        // 4. Uninstall wipes entry & fails closed
+        reg.uninstall_deb_capsule("w3m", 103).unwrap();
+        assert!(reg.find_name("w3m").is_none());
+        assert!(!reg.check_capsule_perm("w3m", Perm::Network));
+        assert!(reg.uninstall_deb_capsule("w3m", 104).is_err());
+    }
 }

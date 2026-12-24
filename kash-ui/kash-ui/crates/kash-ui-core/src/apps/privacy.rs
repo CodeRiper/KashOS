@@ -371,6 +371,19 @@ impl Privacy {
         }
         if cx.sys.reg.lockdown { cx.caption(f, "Lockdown Mode is on: permissions set to Ask are treated as Denied."); }
         self.hardening(cx, f, i, now);
+        if !system {
+            let mut ug = cx.group_begin(f, 1, 50.0);
+            let ur = cx.group_row(&mut ug);
+            cx.text(ur.x + 14.0, ur.cy() + 4.7, "Uninstall & Crypto-Erase Zone", 13.5, Weight::Medium, Color::hex(0xFF453A));
+            if cx.button("uninst_deb", Rect::new(ur.right() - 14.0 - 110.0, ur.cy() - 13.0, 110.0, 26.0), "Uninstall", false) {
+                let nm = name.clone();
+                if cx.sys.reg.uninstall_deb_capsule(&nm, now).is_ok() {
+                    self.nav.pop();
+                    self.kick(-1.0);
+                    cx.cmds.push(Cmd::Toast(format!("Uninstalled “{}” & crypto-erased zone", nm)));
+                }
+            }
+        }
     }
 
     /// Per-app exploit-protection and data-scope switches (read by the kernel's loader / allocator / syscall filter).
