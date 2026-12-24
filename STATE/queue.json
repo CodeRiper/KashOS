@@ -115,9 +115,9 @@
     "id": "Q15",
     "title": "Installer to internal disk, recovery entry, hwprobe at first boot",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r13_8/result.json"],
-    "last_update": "2026-12-24T05:25:00Z",
-    "blocker": "Reopened per autopilot correction: must test a real install to a second virtual disk in QEMU, boot from that installed disk, and exercise the recovery entry."
+    "evidence_paths": ["evidence/q15/result.json", "evidence/m5/qemu_serial.log", "evidence/m5/reboot_serial.log", "evidence/m5/target_hexdump.txt", "evidence/r13_8/result.json"],
+    "last_update": "2026-12-24T10:41:30Z",
+    "blocker": "G-Q15-INSTALL-REBOOT REAL-PROVEN in QEMU (install_boot_test.py: absent target refused, ATA PIO GPT MATCH, header 7.9569 bpb, 0 plaintext hits, reboot from target_install.img alone rejects wrong pass Auth & mounts fs.verify() clean). Remaining: recovery menu entry & bare-metal hwprobe."
   },
   {
     "id": "Q16",

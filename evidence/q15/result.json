@@ -1,0 +1,16 @@
+{
+  "gate": "G-Q15-INSTALL-REBOOT",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "absent_target_refused": true,
+  "install_gpt_match": true,
+  "wrong_pass_rejected_install": true,
+  "header_entropy_bpb": 7.9569,
+  "zero_plaintext_hits": true,
+  "reboot_from_installed_disk_alone": true,
+  "wrong_pass_rejected_reboot": true,
+  "right_pass_fs_verify_clean": true,
+  "recovery_entry": "NOT-RUN (recovery menu entry pending)",
+  "bare_metal_hwprobe": "NOT-RUN(owner-hardware)",
+  "timestamp_utc": "2026-12-24T10:41:30.608907+00:00"
+}

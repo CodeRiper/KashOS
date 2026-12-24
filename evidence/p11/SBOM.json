@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.4",
-  "serialNumber": "urn:uuid:ac9f6df5-b0dd-44f0-b42e-f013144186b8",
+  "serialNumber": "urn:uuid:b8f9343a-7de3-43c7-acf2-c30f2dc8ea1e",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-23T09:32:34Z",
+    "timestamp": "2026-12-24T10:39:27Z",
     "tools": [
       {
         "vendor": "KashOS",
@@ -1004,6 +1004,19 @@
     },
     {
       "type": "application",
+      "name": "kash-archive",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-archive@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
       "name": "kash-deb",
       "version": "0.3.0",
       "purl": "pkg:cargo/kash-deb@0.3.0",
@@ -1030,6 +1043,19 @@
     },
     {
       "type": "application",
+      "name": "kash-editor",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-editor@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
       "name": "kash-fs-api",
       "version": "0.3.0",
       "purl": "pkg:cargo/kash-fs-api@0.3.0",
@@ -1046,6 +1072,19 @@
       "name": "kash-fuzz",
       "version": "0.3.0",
       "purl": "pkg:cargo/kash-fuzz@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
+      "name": "kash-hw-proto",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-hw-proto@0.3.0",
       "scope": "required",
       "supplier": {
         "name": "KashOS Authors",
@@ -1098,6 +1137,19 @@
       "name": "kash-lock",
       "version": "0.3.0",
       "purl": "pkg:cargo/kash-lock@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
+      "name": "kash-pdf",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-pdf@0.3.0",
       "scope": "required",
       "supplier": {
         "name": "KashOS Authors",
@@ -1163,6 +1215,19 @@
       "name": "kash-storage",
       "version": "0.3.0",
       "purl": "pkg:cargo/kash-storage@0.3.0",
+      "scope": "required",
+      "supplier": {
+        "name": "KashOS Authors",
+        "url": [
+          "https://kashos.org"
+        ]
+      }
+    },
+    {
+      "type": "application",
+      "name": "kash-tls",
+      "version": "0.3.0",
+      "purl": "pkg:cargo/kash-tls@0.3.0",
       "scope": "required",
       "supplier": {
         "name": "KashOS Authors",
