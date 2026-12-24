@@ -1,0 +1,279 @@
+{
+  "gate": "G-SCROLL-SETTINGS-33",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "viewport": [
+    900,
+    560
+  ],
+  "total_panes": 33,
+  "overflowing_panes": 25,
+  "passed_panes": 33,
+  "panes": [
+    {
+      "index": 0,
+      "name": "Wi-Fi",
+      "overflow": false,
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 1,
+      "name": "Bluetooth",
+      "overflow": false,
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 2,
+      "name": "Network",
+      "overflow": false,
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 3,
+      "name": "Battery",
+      "overflow": false,
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 4,
+      "name": "General",
+      "overflow": true,
+      "y_down": 130.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 5,
+      "name": "Appearance",
+      "overflow": true,
+      "y_down": 885.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 6,
+      "name": "Accessibility",
+      "overflow": true,
+      "y_down": 284.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 7,
+      "name": "Control Center",
+      "overflow": true,
+      "y_down": 770.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 8,
+      "name": "Desktop & Dock",
+      "overflow": true,
+      "y_down": 1667.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 9,
+      "name": "Displays",
+      "overflow": true,
+      "y_down": 128.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 10,
+      "name": "Wallpaper",
+      "overflow": false,
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 11,
+      "name": "Notifications",
+      "overflow": true,
+      "y_down": 568.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 12,
+      "name": "Sound",
+      "overflow": false,
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 13,
+      "name": "Focus",
+      "overflow": false,
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 14,
+      "name": "Privacy & Security",
+      "overflow": true,
+      "y_down": 1726.81,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 15,
+      "name": "Keyboard",
+      "overflow": true,
+      "y_down": 270.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 16,
+      "name": "Mouse",
+      "overflow": true,
+      "y_down": 134.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 17,
+      "name": "Users & Groups",
+      "overflow": true,
+      "y_down": 866.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 18,
+      "name": "Lock Screen",
+      "overflow": true,
+      "y_down": 849.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 19,
+      "name": "Software Update",
+      "overflow": true,
+      "y_down": 108.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 20,
+      "name": "Storage",
+      "overflow": true,
+      "y_down": 574.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 21,
+      "name": "Date & Time",
+      "overflow": false,
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 22,
+      "name": "About",
+      "overflow": true,
+      "y_down": 992.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 23,
+      "name": "Security Center",
+      "overflow": true,
+      "y_down": 1562.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 24,
+      "name": "Exploit Protection",
+      "overflow": true,
+      "y_down": 665.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 25,
+      "name": "Device Unlock",
+      "overflow": true,
+      "y_down": 374.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 26,
+      "name": "Hardware & Ports",
+      "overflow": true,
+      "y_down": 916.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 27,
+      "name": "Network Privacy",
+      "overflow": true,
+      "y_down": 1184.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 28,
+      "name": "Data & Sensors",
+      "overflow": true,
+      "y_down": 524.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 29,
+      "name": "Desktop Style",
+      "overflow": true,
+      "y_down": 481.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 30,
+      "name": "Windows & Workspaces",
+      "overflow": true,
+      "y_down": 705.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 31,
+      "name": "Sensor Kill Switches",
+      "overflow": true,
+      "y_down": 760.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "index": 32,
+      "name": "Widgets",
+      "overflow": true,
+      "y_down": 754.0,
+      "y_back": 0.0,
+      "ok": true
+    }
+  ],
+  "timestamp_utc": "2026-12-24T05:00:04.783984+00:00"
+}

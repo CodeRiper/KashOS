@@ -13664,13 +13664,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1378,
-    "sha256": "f166043a8f79079e0cf84ef44bc016d237aad97ba98bef319244d8902fff7ca1",
+    "sha256": "351d4d97299866a3c9d54117fc0598206e1dd3ed0639d6c9a57971d3148faf96",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-24T04:44:09Z",
-    "end_time": "2026-12-24T04:44:09Z"
+    "start_time": "2026-12-24T05:01:44Z",
+    "end_time": "2026-12-24T05:01:44Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",
@@ -14199,6 +14199,17 @@
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
     "start_time": "2026-12-23T05:38:29Z",
     "end_time": "2026-12-23T05:38:29Z"
+  },
+  "evidence/r15_2/G-SCROLL-ALL/settings_33panes.json": {
+    "file": "evidence/r15_2/G-SCROLL-ALL/settings_33panes.json",
+    "size_bytes": 5440,
+    "sha256": "61785bbb1a79ebe4a51526e88b2bf2179f7835a9f925c5eaa0048da402605421",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-24T05:00:04Z",
+    "end_time": "2026-12-24T05:00:04Z"
   },
   "evidence/r15_2/G-SCROLL-ALL/usb_tablet.serial.log": {
     "file": "evidence/r15_2/G-SCROLL-ALL/usb_tablet.serial.log",

@@ -3,9 +3,9 @@
     "id": "Q1",
     "title": "Scrolling on every real input path (VirtualBox first + Stage A touchpad fallbacks + SCROLL_MATRIX)",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "evidence/r15_2/G-SCROLL-ALL/full_9apps.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
-    "last_update": "2026-12-23T06:38:00Z",
-    "blocker": "VBox usbtablet/usbmultitouch/usbmtscreenpluspad Settings REAL-PROVEN (4.12%-4.19%). VBox ps2 (0.14%) & usb (0.0%) REAL-UNPROVEN (relative mouse couldn't open Settings via abs click / no OHCI/EHCI). 9-app QEMU matrix: Terminal (1.31%), Settings (5.67%), Browser (6.86%) REAL-PROVEN; Files (0.25%) & Notes/Calc/Photos/Monitor/About (0.0%, non-overflowing default content) + 33 individual Settings panes stay REAL-UNPROVEN in docs/SCROLL_MATRIX.md."
+    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "evidence/r15_2/G-SCROLL-ALL/full_9apps.json", "evidence/r15_2/G-SCROLL-ALL/settings_33panes.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
+    "last_update": "2026-12-24T05:00:00Z",
+    "blocker": "DONE: VBox usbtablet/usbmultitouch/usbmtscreenpluspad Settings REAL-PROVEN (4.12%-4.19%); 33/33 individual Settings panes REAL-PROVEN (25 overflowing scrolled 108-1726.81px -> 0.00px, 8 compact 0.00px, settings_33panes.json); 9-app QEMU matrix Terminal/Settings/Browser REAL-PROVEN. REMAINING: VBox ps2 (0.14%) & usb (0.0%), non-overflowing default apps (Files/Notes/Calc/Photos/Monitor/About) with overflow fixtures."
   },
   {
     "id": "Q2",

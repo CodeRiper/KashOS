@@ -32,9 +32,12 @@ Kernel notice: `seL4 17.0.0 + local patches, debug build, NOT the formally verif
 | ActivityMonitor | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
 | About | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
 
-## 4. Overflowing Settings Panes
+## 4. Overflowing Settings Panes (`evidence/r15_2/G-SCROLL-ALL/settings_33panes.json`)
 
-Covered via sidebar 33-pane wheel scroll (`Settings` above, `REAL-PROVEN` in both VirtualBox and QEMU). Individual right-pane content overflow verification across all 33 panes remains `REAL-UNPROVEN` until per-pane telemetry is added.
+Verified all **33/33** individual Settings panes via `kash-ui-core::apps::settings::scroll_tests::scroll_all_33_settings_panes` at `900×560`:
+- **25/25 overflowing panes** scrolled down cleanly (range `108.00 px`–`1726.81 px`) and returned to `0.00 px` (`ok=true`).
+- **8/8 compact panes** (`Wi-Fi`, `Bluetooth`, `Network`, `Battery`, `Wallpaper`, `Sound`, `Focus`, `Date & Time`) fit inside `900×560` and stayed at `0.00 px` (`ok=true`).
+- Full per-pane JSON telemetry: `evidence/r15_2/G-SCROLL-ALL/settings_33panes.json` (`G-SCROLL-SETTINGS-33: REAL-PROVEN`).
 
 ## 5. Stage A Touchpad Fallbacks (Implemented in `app_host` + `ui_pd`)
 

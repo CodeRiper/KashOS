@@ -650,3 +650,97 @@ impl Settings {
         cx.row_note(&mut g, "Subsystem status", "Needs dedicated kernel service");
     }
 }
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::*;
+    use crate::glass::GlassScratch;
+
+    #[test]
+    fn scroll_all_33_settings_panes() {
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let mut sys = SysState::new();
+        let th = Theme::new();
+        let area = Rect::new(0.0, 0.0, 900.0, 560.0);
+        let mut cv = Canvas::new(900, 560);
+        let mut overflowing = 0usize;
+        let mut scrolled_ok = 0usize;
+
+        for idx in 0..PANES.len() {
+            let mut app = Settings::new();
+            app.sel = idx;
+            app.pane_t = Spring::snappy(1.0);
+            let mut run_frame = |wheel_y: f32| {
+                let io = Io {
+                    mouse: Pt::new(560.0, 300.0),
+                    down: false,
+                    pressed: false,
+                    released: false,
+                    right_pressed: false,
+                    click_count: 0,
+                    wheel: Pt::new(0.0, wheel_y),
+                    keys: Vec::new(),
+                    dt: 0.05,
+                    time: 1.0,
+                    hot: true,
+                    focused: true,
+                };
+                let mut cmds = Vec::new();
+                let mut cursor = CursorShape::Arrow;
+                let mut over = false;
+                let mut cx = Ctx {
+                    cv: &mut cv,
+                    fonts: &mut fonts,
+                    scratch: &mut scratch,
+                    th: &th,
+                    io: &io,
+                    anims: &mut anims,
+                    sys: &mut sys,
+                    cmds: &mut cmds,
+                    bounds: area,
+                    cursor: &mut cursor,
+                    over_widget: &mut over,
+                };
+                app.draw(&mut cx, area);
+                app.scroll.y
+            };
+            // Initial layout pass (compute real content height)
+            let _ = run_frame(0.0);
+            let _ = run_frame(0.0);
+            // Wheel down (+5.0 in kash-ui-core) then let inertia/rubber-band settle
+            let mut y_down = 0.0f32;
+            for _ in 0..6 {
+                y_down = run_frame(5.0);
+            }
+            for _ in 0..30 {
+                y_down = run_frame(0.0);
+            }
+            let is_ov = y_down > 1.0;
+            // Wheel back up (-5.0) then let inertia/rubber-band settle
+            let mut y_back = y_down;
+            for _ in 0..10 {
+                y_back = run_frame(-5.0);
+            }
+            for _ in 0..30 {
+                y_back = run_frame(0.0);
+            }
+            let ok = if is_ov { y_back < y_down && y_back <= 1.0 } else { y_down.abs() <= 1.0 };
+            if is_ov {
+                overflowing += 1;
+            }
+            if ok {
+                scrolled_ok += 1;
+            }
+            assert!(ok, "pane {} ({}) failed scroll check: y_down={} y_back={}", idx, PANES[idx].0, y_down, y_back);
+            extern crate std;
+            std::println!(
+                "PANE_JSON:{{\"index\":{},\"name\":\"{}\",\"overflow\":{},\"y_down\":{:.2},\"y_back\":{:.2},\"ok\":{}}}",
+                idx, PANES[idx].0, is_ov, y_down, y_back, ok
+            );
+        }
+        assert_eq!(scrolled_ok, PANES.len());
+        assert!(overflowing > 0, "expected at least one overflowing Settings pane");
+    }
+}
