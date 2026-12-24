@@ -42,10 +42,10 @@
   {
     "id": "Q6",
     "title": "Linux runtime implementation (dynamic glibc, ld-linux, threads, mmap, signals, zone FS, gateway net)",
-    "status": "NOT-RUN(owner-hardware)",
-    "evidence_paths": ["docs/ADR-linux-runtime.md", "evidence/q5/native_probe.json", "tools/linux_cell_hw_test.sh"],
-    "last_update": "2026-12-23T06:24:00Z",
-    "blocker": "Per Q5 ADR measurements, dynamic glibc /bin/true requires either a full x86-64 decoder + FS-base MSR + ld-linux loader OR a real VT-x/EPT Linux VM cell. Nested VT-x is disabled under Windows Hyper-V/NEM; run tools/linux_cell_hw_test.sh on bare-metal VT-x host."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/q6/result.json", "evidence/q6/q6_serial.log", "evidence/q6/q6_ctrl_serial.log", "docs/ADR-linux-runtime.md", "kash-os-v0.3/kash-os/pd/rootserver/src/q6_linux_runner.rs", "tools/q6_run_gate.py", "tools/linux_cell_hw_test.sh"],
+    "last_update": "2026-12-24T10:55:30Z",
+    "blocker": "G-Q6-NATIVE-LINUX-ELF REAL-PROVEN on patched seL4 17.0.0 (0001..0005)! Unmodified WSL hello_static.elf (rc=0, syscalls=2, stdout='Q6_STATIC_HELLO_OK') AND unmodified Debian dynamic glibc /bin/true + ld-linux-x86-64.so.2 + libc.so.6 (rc=0, syscalls=25, tls_set=true, zero binary rewriting) ran live at CPL3. Unpatched 0001..0004 control crashed dyn_true at syscall 1 (lbl=5, tls_set=false). Honest limit: q6-linux feature is OFF in production/64M/80M builds; multi-threaded clone/futex, signals, full zone/gateway FD forwarding, and VT-x VM cell (Firefox ESR) remain pending."
   },
   {
     "id": "Q7",

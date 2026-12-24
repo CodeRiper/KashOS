@@ -48,6 +48,10 @@ Directly verified in `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:256`:
 
 ## 3. Honest Decision
 
-- **Native CPL3 Linux runtime (`Q6`):** UNBLOCKED by patch `0005` (no binary rewriting required, zero `rdx=-1` collision, `%fs:` TLS & `RSP` intact). Static musl hello and dynamic `/bin/true` remain `REAL-UNPROVEN` until `linux_pd` executes them live in `Q6`.
+- **Native CPL3 Linux runtime (`Q6` — `G-Q6-NATIVE-LINUX-ELF: REAL-PROVEN`):**
+  - Unmodified WSL-compiled `hello_static.elf` (`9.0 KiB`, `-static -nostdlib`) executed live at CPL3 on patched `seL4 17.0.0` (`0001..0005`): `[q6] static_hello stdout="Q6_STATIC_HELLO_OK"` / `[q6] static_hello=OK rc=0 syscalls=2 msg_ok=true`.
+  - Unmodified Debian dynamic glibc `/bin/true` (`43 KiB`) + `ld-linux-x86-64.so.2` (`225 KiB`) + `libc.so.6` (`2.0 MiB`) executed live at CPL3 with zero binary rewriting (`PT_INTERP`, `AT_*` auxv, `MAP_FIXED|MAP_ANONYMOUS` zero-fill, `TCB_SetTLSBase`): `[q6] dyn_true=OK rc=0 syscalls=25 tls_set=true`.
+  - Positive control (unpatched `0001..0004`): `dyn_true` faulted immediately at syscall 1 (`FAULT lbl=5 fip=0x2022b37 tls_set=false`).
+  - Honest scope limit: `q6-linux` is a proof feature (OFF in default/release/selftest/cli-only builds); full multi-threaded `clone`/`futex`, signal delivery, KashFS zone FD forwarding, and gateway socket forwarding for arbitrary `.deb` GUI apps remain future work.
 - **Full desktop Linux VM cell (Firefox ESR):** remains `NOT-RUN(owner-hardware)` on this Windows Hyper-V/NEM host (`tools/linux_cell_hw_test.sh`).
 - **Safe `.deb` ingestion, policy enforcement, and `.kapp` v2 packaging (`kash-deb`):** already built and `REAL-PROVEN` (`G-DEB-PARSE`, 16-case malicious corpus, 13 default-DENY permissions).

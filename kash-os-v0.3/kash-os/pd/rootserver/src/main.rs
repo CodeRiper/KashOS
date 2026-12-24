@@ -32,6 +32,8 @@ pub mod fonts_slab;
 mod hostile_apps_test;
 #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
 mod q5b_probe;
+#[cfg(feature = "q6-linux")]
+mod q6_linux_runner;
 pub mod kapp_bundles;
 mod m4_ipc;
 mod manifest;
@@ -994,6 +996,12 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         if ram_mib > 104 {
             // SAFETY: Run Q5b CPL3 Linux personality probe cleanly right after M1 slot cleanup.
             let _ = unsafe { q5b_probe::run_q5b_probe(untyped_cap, &mut dest_slot, ipc) };
+        }
+
+        #[cfg(feature = "q6-linux")]
+        if ram_mib > 104 {
+            // SAFETY: Run Q6 unmodified Linux ELF gate cleanly right after Q5b probe cleanup.
+            let _ = unsafe { q6_linux_runner::run_q6_linux_gate(&mut dest_slot, ipc) };
         }
 
         // -----------------------------------------------------------------

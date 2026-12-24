@@ -1,0 +1,32 @@
+{
+  "gate": "G-Q6-NATIVE-LINUX-ELF",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "patched_kernel_sha256": "7faf4f57329412752889da19d28c36b0aa46524170772945625bf4c58f7a44b4",
+  "base_kernel_sha256": "7c1889e7c4fcd1769025fbe2b0596bf4790936e3f8d42439c2a6f9b97ae66933",
+  "q6_rootserver_sha256": "641c10e226acdb29ce506588d665b92b457e2b55ac9ff9295a51765ae63a24cc",
+  "q6_rootserver_bytes": 7674192,
+  "hello_static_sha256": "a946cefdb2e96e9bdac9d227803fa9d9742cb788bd3161c3997c6292fb802908",
+  "true_dyn_sha256": "69745c15f1bbe866f4001a30b64081161a90dc8e669922e921296021ce55ebb3",
+  "ld_linux_sha256": "fc181016dc31c41f03ecb9014788006e0282616105740a58135641a0d9b7210e",
+  "libc_sha256": "38d7683f427c9ff265656bd35130d070afac1a58738607eacd70a268f7792063",
+  "static_hello_ok": true,
+  "dyn_true_ok": true,
+  "positive_control_failed_as_expected": true,
+  "ctrl_dyn_failed": true,
+  "ctrl_static_note": "static_ok_no_collision",
+  "patched_elapsed_s": 7.06,
+  "ctrl_elapsed_s": 9.06,
+  "q6_lines": [
+    "[q6] static_hello stdout=\"Q6_STATIC_HELLO_OK\"",
+    "[q6] static_hello=OK rc=0 syscalls=2 msg_ok=true",
+    "[q6] dyn_true=OK rc=0 syscalls=25 tls_set=true"
+  ],
+  "ctrl_lines": [
+    "[q6] static_hello stdout=\"Q6_STATIC_HELLO_OK\"",
+    "[q6] static_hello=OK rc=0 syscalls=2 msg_ok=true",
+    "[q6] dyn_true FAULT lbl=5 mr0=0x2022b45 mr1=0x0 mr2=0x0 mr3=0x4 fip=0x2022b37 rsp=0x7fffb20",
+    "[q6] dyn_true=FAIL rc=-1 syscalls=1 tls_set=false"
+  ],
+  "timestamp_utc": "2026-12-24T10:55:20.326821+00:00"
+}

@@ -9,6 +9,7 @@ default = []
 selftest = ["pd_rt/selftest"]
 cli-only = []
 lazy-kapp = []
+q6-linux = []
 
 [dependencies]
 pd_rt = { path = "../pd_rt" }
