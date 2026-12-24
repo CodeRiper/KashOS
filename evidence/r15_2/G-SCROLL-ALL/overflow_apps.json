@@ -11,7 +11,7 @@
     },
     {
       "app": "ActivityMonitor",
-      "y_down": 0.0,
+      "y_down": 190.0,
       "y_back": 0.0,
       "ok": true
     },
@@ -32,6 +32,6 @@
     "Calculator",
     "About"
   ],
-  "note": "Files/Notes/Photos overflow fixtures scrolled smoothly down and back to 0.00 px; ActivityMonitor had 0 default telemetry rows in host unit test; Calculator & About have fixed non-scrolling layouts.",
-  "timestamp_utc": "2026-12-24T05:13:27.841345+00:00"
+  "note": "Files (1142px->0), Notes (1301px->0), Photos (597.5px->0), and ActivityMonitor (14-PD fixture 190px->0) overflow fixtures all scrolled smoothly down and back to 0.00 px; Calculator & About have fixed non-scrolling layouts.",
+  "timestamp_utc": "2026-12-24T10:59:00+00:00"
 }

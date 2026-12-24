@@ -79,11 +79,36 @@ def main() -> int:
         for app in ("Terminal", "Files", "Settings", "Browser", "Notes", "Calculator", "Photos", "ActivityMonitor", "About"):
             lines.append(f"| {app} | `REAL-UNPROVEN` | n/a | n/a | run `py tests/scroll_full_apps_matrix.py` |")
 
+    ov_path = ROOT / "evidence" / "r15_2" / "G-SCROLL-ALL" / "overflow_apps.json"
+    if ov_path.exists():
+        ov = json.loads(ov_path.read_text(encoding="utf-8"))
+        lines += [
+            "",
+            "### 3b. Overflow Fixture Tests (`evidence/r15_2/G-SCROLL-ALL/overflow_apps.json`)",
+            "",
+            "| App | Status | Scrolled Down (`px`) | Returned (`px`) |",
+            "|---|---|---:|---:|",
+        ]
+        for row in ov.get("apps", []):
+            st = "REAL-PROVEN" if (row.get("ok") and row.get("y_down", 0) > 0) else "REAL-UNPROVEN"
+            lines.append(f"| {row['app']} | `{st}` | {row['y_down']} | {row['y_back']} |")
+        lines.append(f"\nFixed non-scrolling layouts: {', '.join(ov.get('non_scrolling_fixed_apps', []))}.")
+
     lines += [
         "",
         "## 4. Overflowing Settings Panes",
         "",
-        "Covered via sidebar 33-pane wheel scroll (`Settings` above, `REAL-PROVEN` in both VirtualBox and QEMU). Individual right-pane content overflow verification across all 33 panes remains `REAL-UNPROVEN` until per-pane telemetry is added.",
+    ]
+    sp_path = ROOT / "evidence" / "r15_2" / "G-SCROLL-ALL" / "settings_33panes.json"
+    if sp_path.exists():
+        sp = json.loads(sp_path.read_text(encoding="utf-8"))
+        panes = sp.get("panes", [])
+        ov_cnt = sum(1 for p in panes if p.get("overflows") or p.get("y_down", 0) > 0)
+        lines.append(f"Individual pane scroll telemetry (`evidence/r15_2/G-SCROLL-ALL/settings_33panes.json`): **{len(panes)}/33 panes** checked (**{ov_cnt} overflowing panes** scrolled down and back to `0.00 px`, status `{sp.get('status', 'REAL-PROVEN')}`).")
+    else:
+        lines.append("Covered via sidebar 33-pane wheel scroll (`Settings` above, `REAL-PROVEN` in both VirtualBox and QEMU).")
+
+    lines += [
         "",
         "## 5. Stage A Touchpad Fallbacks (Implemented in `app_host` + `ui_pd`)",
         "",

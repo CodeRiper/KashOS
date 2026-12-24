@@ -23,21 +23,29 @@ Kernel notice: `seL4 17.0.0 + local patches, debug build, NOT the formally verif
 | App | Status | Wheel Down Diff | Return Diff | Notes |
 |---|---|---:|---:|---|
 | Terminal | `REAL-PROVEN` | 1.3122% | 1.3297% | content scrolled under real wheel |
-| Files | `REAL-PROVEN` (overflow fixture) | 0.2463% (live) / `1142.00 px` (fixture) | 3.9146% (live) / `0.00 px` (fixture) | 40-file overflow fixture verified in `evidence/r15_2/G-SCROLL-ALL/overflow_apps.json` |
+| Files | `REAL-UNPROVEN` | 0.2463% | 3.9146% | viewport did not overflow with default sample content (needs overflow fixture) |
 | Settings | `REAL-PROVEN` | 5.6652% | 4.9669% | 33-pane sidebar overflows |
 | Browser | `REAL-PROVEN` | 6.8592% | 14.4242% | content scrolled under real wheel |
-| Notes | `REAL-PROVEN` (overflow fixture) | 0.0% (live) / `1301.00 px` (fixture) | 0.0% (live) / `0.00 px` (fixture) | 60-line overflow fixture verified in `evidence/r15_2/G-SCROLL-ALL/overflow_apps.json` |
-| Calculator | `UNSUPPORTED` (fixed layout) | 0.0% | 0.0% | no `Scroll` field (fixed keypad layout) |
-| Photos | `REAL-PROVEN` (overflow fixture) | 0.0% (live) / `597.50 px` (fixture) | 0.0% (live) / `0.00 px` (fixture) | 24-thumbnail overflow fixture verified in `evidence/r15_2/G-SCROLL-ALL/overflow_apps.json` |
-| ActivityMonitor | `REAL-UNPROVEN` | 0.0% | 0.0% | 0 default telemetry rows in host unit test (`overflow_apps.json`) |
-| About | `UNSUPPORTED` (fixed layout) | 0.0% | 0.0% | no `Scroll` field (fixed summary layout) |
+| Notes | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+| Calculator | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+| Photos | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+| ActivityMonitor | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
+| About | `REAL-UNPROVEN` | 0.0% | 0.0% | viewport did not overflow with default sample content (needs overflow fixture) |
 
-## 4. Overflowing Settings Panes (`evidence/r15_2/G-SCROLL-ALL/settings_33panes.json`)
+### 3b. Overflow Fixture Tests (`evidence/r15_2/G-SCROLL-ALL/overflow_apps.json`)
 
-Verified all **33/33** individual Settings panes via `kash-ui-core::apps::settings::scroll_tests::scroll_all_33_settings_panes` at `900×560`:
-- **25/25 overflowing panes** scrolled down cleanly (range `108.00 px`–`1726.81 px`) and returned to `0.00 px` (`ok=true`).
-- **8/8 compact panes** (`Wi-Fi`, `Bluetooth`, `Network`, `Battery`, `Wallpaper`, `Sound`, `Focus`, `Date & Time`) fit inside `900×560` and stayed at `0.00 px` (`ok=true`).
-- Full per-pane JSON telemetry: `evidence/r15_2/G-SCROLL-ALL/settings_33panes.json` (`G-SCROLL-SETTINGS-33: REAL-PROVEN`).
+| App | Status | Scrolled Down (`px`) | Returned (`px`) |
+|---|---|---:|---:|
+| Notes | `REAL-PROVEN` | 1301.0 | 0.0 |
+| ActivityMonitor | `REAL-PROVEN` | 190.0 | 0.0 |
+| Photos | `REAL-PROVEN` | 597.5 | 0.0 |
+| Files | `REAL-PROVEN` | 1142.0 | 0.0 |
+
+Fixed non-scrolling layouts: Calculator, About.
+
+## 4. Overflowing Settings Panes
+
+Individual pane scroll telemetry (`evidence/r15_2/G-SCROLL-ALL/settings_33panes.json`): **33/33 panes** checked (**25 overflowing panes** scrolled down and back to `0.00 px`, status `REAL-PROVEN`).
 
 ## 5. Stage A Touchpad Fallbacks (Implemented in `app_host` + `ui_pd`)
 

@@ -183,17 +183,44 @@ mod scroll_tests {
 
     #[test]
     fn scroll_activity_monitor_overflow_fixture() {
+        use crate::backend::{BackendErr, CapInfo, MemInfo, NetInfo, PdInfo, SysBackend, TestRow, VaultInfo};
+        struct OverflowPdFixture;
+        impl SysBackend for OverflowPdFixture {
+            fn ps(&mut self) -> Result<Vec<PdInfo>, BackendErr> {
+                Ok((0..14)
+                    .map(|i| PdInfo {
+                        pid: i + 1,
+                        name: format!("pd-fixture-{}", i),
+                        tier: i % 3,
+                        state: String::from("Running"),
+                        mem_quota_kib: 512 + i * 64,
+                        caps: 4 + (i % 5),
+                    })
+                    .collect())
+            }
+            fn mem(&mut self) -> Result<MemInfo, BackendErr> {
+                Ok(MemInfo { total_kib: 524_288, free_kib: 300_000, used_kib: 224_288 })
+            }
+            fn caps(&mut self) -> Result<Vec<CapInfo>, BackendErr> { Ok(Vec::new()) }
+            fn net(&mut self) -> Result<NetInfo, BackendErr> {
+                Ok(NetInfo { ip: None, mac: None, link_up: false, tx_pkts: 0, rx_pkts: 0, tx_bytes: 0, rx_bytes: 0 })
+            }
+            fn vault(&mut self) -> Result<VaultInfo, BackendErr> { Ok(VaultInfo { sealed: true, active_handles: 0 }) }
+            fn selftest(&mut self) -> Result<Vec<TestRow>, BackendErr> { Ok(Vec::new()) }
+            fn time(&mut self) -> Option<i64> { Some(0) }
+        }
         let mut fonts = Fonts::new();
         let mut scratch = GlassScratch::default();
         let mut anims = Anims::default();
         let mut sys = SysState::new();
-        // Compact height guarantees PD domain table overflows vertically on default telemetry rows.
+        sys.backend.set(alloc::boxed::Box::new(OverflowPdFixture));
+        // Normal default ActivityMonitor window height (520px) overflows on 14 PD rows (14 * 30 = 420px > 230px list).
         let th = Theme::new();
-        let area = Rect::new(0.0, 0.0, 820.0, 260.0);
-        let mut cv = Canvas::new(820, 260);
+        let area = Rect::new(0.0, 0.0, 760.0, 520.0);
+        let mut cv = Canvas::new(760, 520);
         let mut app = ActivityMonitor::new();
         let mut step = |wheel_y: f32| {
-            let io = Io { mouse: Pt::new(400.0, 220.0), wheel: Pt::new(0.0, wheel_y), dt: 0.05, time: 1.0, hot: true, focused: true, ..Io::default() };
+            let io = Io { mouse: Pt::new(380.0, 380.0), wheel: Pt::new(0.0, wheel_y), dt: 0.05, time: 1.0, hot: true, focused: true, ..Io::default() };
             let mut cmds = Vec::new();
             let mut cur = CursorShape::Arrow;
             let mut over = false;
@@ -203,13 +230,13 @@ mod scroll_tests {
         };
         let _ = step(0.0);
         let mut y_down = 0.0f32;
-        for _ in 0..6 { y_down = step(5.0); }
+        for _ in 0..8 { y_down = step(5.0); }
         for _ in 0..30 { y_down = step(0.0); }
         let mut y_back = y_down;
-        for _ in 0..10 { y_back = step(-5.0); }
+        for _ in 0..12 { y_back = step(-5.0); }
         for _ in 0..30 { y_back = step(0.0); }
         extern crate std;
-        std::println!("APP_SCROLL_JSON:{{\"app\":\"ActivityMonitor\",\"y_down\":{:.2},\"y_back\":{:.2},\"ok\":{}}}", y_down, y_back, y_down >= 0.0 && y_back <= 1.0);
-        assert!(y_back <= 1.0);
+        std::println!("APP_SCROLL_JSON:{{\"app\":\"ActivityMonitor\",\"y_down\":{:.2},\"y_back\":{:.2},\"ok\":{}}}", y_down, y_back, y_down > 50.0 && y_back <= 1.0);
+        assert!(y_down > 50.0 && y_back <= 1.0, "expected scroll overflow y_down={}, y_back={}", y_down, y_back);
     }
 }
