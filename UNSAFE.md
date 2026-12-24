@@ -3,7 +3,7 @@
 Generated and verified by `tools/audit_unsafe.py` and enforced by `tools/no_fake_check.py` (`UNSAFE-DOC-AUDIT`).
 Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd/` requires BOTH a local `// SAFETY:` (or `/// # Safety`) comment in source AND an exact `file:line` entry below.
 
-- **Total audited entries:** 1145 (`883` blocks, `260` unsafe fns, `2` unsafe impls)
+- **Total audited entries:** 1154 (`890` blocks, `262` unsafe fns, `2` unsafe impls)
 - **Files with `unsafe`:** 53
 - **Undocumented `unsafe` entries:** 0
 
@@ -32,7 +32,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs` | 23 | 20 | 0 | 43 |
 | `kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs` | 7 | 0 | 0 | 7 |
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs` | 12 | 0 | 0 | 12 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 56 | 11 | 0 | 67 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 59 | 13 | 0 | 72 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs` | 12 | 3 | 0 | 15 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/bootinfo.rs` | 3 | 1 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs` | 42 | 3 | 0 | 45 |
@@ -40,7 +40,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/driverbox.rs` | 0 | 2 | 0 | 2 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs` | 4 | 23 | 0 | 27 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs` | 11 | 3 | 0 | 14 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs` | 27 | 1 | 0 | 28 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs` | 30 | 1 | 0 | 31 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs` | 4 | 0 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs` | 6 | 3 | 0 | 9 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs` | 66 | 2 | 0 | 68 |
@@ -53,7 +53,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/protections.rs` | 0 | 2 | 0 | 2 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/q5b_probe.rs` | 0 | 1 | 0 | 1 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/refmon.rs` | 5 | 2 | 0 | 7 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs` | 82 | 8 | 0 | 90 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs` | 83 | 8 | 0 | 91 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs` | 4 | 41 | 0 | 45 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs` | 9 | 2 | 0 | 11 |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs` | 16 | 5 | 0 | 21 |
@@ -380,10 +380,10 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/lib.rs:49` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/lib.rs:56` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/lib.rs:68` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:333` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:351` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:369` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:387` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:336` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:354` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:372` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:390` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:208` | unsafe block | seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12. |
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:234` | unsafe fn | Caller must provide valid CPtr and configured IPC buffer if `length > 4` or `extra_caps > 0`. |
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:251` | unsafe block | Follows x86_64 seL4 `syscall` register ABI; `r12` preserves `rsp` across non-MCS fastsyscall. |
@@ -507,12 +507,17 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1079` | unsafe block | Non-destructive kernel probe copying slot `cslot` from live `app.dom.cnode`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1096` | unsafe block | Delete temporary probe copy immediately. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1139` | unsafe block | Clean up injected positive-control test capability. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1162` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1168` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1176` | unsafe block | Suspend, scrub surface, revoke 4 MiB untyped, notify UI. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1181` | unsafe block | Grant/revoke `SLOT_CELL_GW` in live child CNode. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1190` | unsafe block | Walk all live active app CNodes. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1200` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1165` | unsafe fn | Called once during single-threaded rootserver initialization. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1172` | unsafe fn | Single-threaded rootserver; temporarily maps `LAZY_SHM_BLK` at `ROOT_SURFACE_SCRATCH_VADDR`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1289` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1296` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1297` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1299` | unsafe block | Launch disk-loaded `.kapp` (SHA-256 + Ed25519 verified inside launch_kapp_bundle), then zero buffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1301` | unsafe block | Launch disk-loaded `.kapp` (SHA-256 + Ed25519 verified inside launch_kapp_bundle), then zero buffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1313` | unsafe block | Suspend, scrub surface, revoke 4 MiB untyped, notify UI. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1318` | unsafe block | Grant/revoke `SLOT_CELL_GW` in live child CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1327` | unsafe block | Walk all live active app CNodes. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1337` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:15` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_ep`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:42` | unsafe block | ep_coord holds rootserver Receive cap for app cell rendezvous; ipc is root IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:57` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `stop_and_cleanup`. |
@@ -626,31 +631,34 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:35` | unsafe block | Unprivileged x86_64 RDTSC instruction for frame-time distribution measurement. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:40` | unsafe block | `ep_coord` is valid root-owned Endpoint to `hostile_app`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:61` | unsafe block | `ep_ui_ready` receives kernel fault IPCs from child app domains. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:99` | unsafe fn | Must run single-threaded from rootserver selftest phase after `init_launcher`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:115` | unsafe block | Valid rootserver launcher call. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:117` | unsafe block | Valid rootserver launcher call. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:121` | unsafe block | Walks live child kernel CNodes via `sel4_cnode_copy`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:123` | unsafe block | Temporarily injects forbidden cross-app edge into slot 9 to verify detector fails cleanly. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:134` | unsafe block | Mint rootserver benchmark control badge (badge=5) onto `p2h.ep_ui`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:150` | unsafe block | Launch signed selftest hostile probe cell in isolated 4 MiB untyped. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:163` | unsafe block | Temporarily mint `EP_GW` to verify live dynamic grant + revocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:166` | unsafe block | Immediately revoke via `seL4_CNode_Revoke + Delete`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:182` | unsafe block | Fire asynchronous Send to `ep_coord`; child triggers `#PF` trapped cleanly on `p2h.ep_ui_ready`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:188` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:191` | unsafe block | Respawn clean hostile probe cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:199` | unsafe block | Fire asynchronous Send; child reads unmapped `UI_APP_SURF_BASE` -> `#PF`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:205` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:208` | unsafe block | Respawn clean hostile probe cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:216` | unsafe block | Fire asynchronous Send; child reads unmapped `INPUT_RING_VADDR` -> `#PF`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:222` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:226` | unsafe block | Respawn clean hostile probe cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:234` | unsafe block | Fire asynchronous Send; child writes past 4 MiB untyped quota -> `#PF`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:240` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:243` | unsafe block | Respawn clean hostile probe cell for infinite-spin UI latency check. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:255` | unsafe block | Request `ui-pd` (prio 235) composite + blit one live frame under 100% hostile app spin! |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:270` | unsafe block | Suspend & zeroize all remaining test app cells. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:272` | unsafe block | Suspend & zeroize test terminal app cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:274` | unsafe block | Suspend & zeroize test calculator app cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:73` | unsafe block | Single-threaded selftest reads signed Terminal .kapp from KAPPPAK1 on disk. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:112` | unsafe fn | Must run single-threaded from rootserver selftest phase after `init_launcher`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:130` | unsafe block | Single-threaded selftest reads signed Terminal .kapp lazily from disk. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:140` | unsafe block | Valid rootserver launcher call. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:145` | unsafe block | Single-threaded selftest reads signed Calculator .kapp lazily from disk. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:155` | unsafe block | Valid rootserver launcher call. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:160` | unsafe block | Walks live child kernel CNodes via `sel4_cnode_copy`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:162` | unsafe block | Temporarily injects forbidden cross-app edge into slot 9 to verify detector fails cleanly. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:173` | unsafe block | Mint rootserver benchmark control badge (badge=5) onto `p2h.ep_ui`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:189` | unsafe block | Launch signed selftest hostile probe cell in isolated 4 MiB untyped. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:202` | unsafe block | Temporarily mint `EP_GW` to verify live dynamic grant + revocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:205` | unsafe block | Immediately revoke via `seL4_CNode_Revoke + Delete`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:221` | unsafe block | Fire asynchronous Send to `ep_coord`; child triggers `#PF` trapped cleanly on `p2h.ep_ui_ready`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:227` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:230` | unsafe block | Respawn clean hostile probe cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:238` | unsafe block | Fire asynchronous Send; child reads unmapped `UI_APP_SURF_BASE` -> `#PF`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:244` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:247` | unsafe block | Respawn clean hostile probe cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:255` | unsafe block | Fire asynchronous Send; child reads unmapped `INPUT_RING_VADDR` -> `#PF`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:261` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:265` | unsafe block | Respawn clean hostile probe cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:273` | unsafe block | Fire asynchronous Send; child writes past 4 MiB untyped quota -> `#PF`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:279` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:282` | unsafe block | Respawn clean hostile probe cell for infinite-spin UI latency check. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:294` | unsafe block | Request `ui-pd` (prio 235) composite + blit one live frame under 100% hostile app spin! |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:309` | unsafe block | Suspend & zeroize all remaining test app cells. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:311` | unsafe block | Suspend & zeroize test terminal app cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:313` | unsafe block | Suspend & zeroize test calculator app cell. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs:119` | unsafe block | Unprivileged CPUID instruction saving/restoring rbx. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs:213` | unsafe block | Unprivileged x86_64 RDTSC timestamp counter read. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs:230` | unsafe block | RDRAND instruction guarded by live CPUID leaf 1 feature check. |
@@ -896,12 +904,13 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1526` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1531` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1544` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1550` | unsafe block | All children hold their own independent copied/mapped frame caps. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1552` | unsafe block | Walks rootserver dynamic CNode slots against kernel X86PageGetAddress and IOPort probes. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1577` | unsafe block | Record live USB/Network/Gateway/UI supervisor handles for Part 4 Hardware Gate & Lockdown. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1593` | unsafe block | Valid `ep_gw_ctl` capability minted once with `BADGE_SUP_TO_GW` into unique `*dest_slot`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1608` | unsafe block | Single-threaded rootserver init records Hardware Gate caps into `HW_GATE`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1644` | unsafe block | Runs P5 per-cell tunnel & capability-revoke killswitch after P1 audit. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1552` | unsafe block | Single-threaded rootserver copies live `shm_blk` cap into unused `dest_slot`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1572` | unsafe block | All children hold their own independent copied/mapped frame caps. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1574` | unsafe block | Walks rootserver dynamic CNode slots against kernel X86PageGetAddress and IOPort probes. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1599` | unsafe block | Record live USB/Network/Gateway/UI supervisor handles for Part 4 Hardware Gate & Lockdown. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1615` | unsafe block | Valid `ep_gw_ctl` capability minted once with `BADGE_SUP_TO_GW` into unique `*dest_slot`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1630` | unsafe block | Single-threaded rootserver init records Hardware Gate caps into `HW_GATE`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs:1666` | unsafe block | Runs P5 per-cell tunnel & capability-revoke killswitch after P1 audit. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:21` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:28` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:33` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |

@@ -66,8 +66,21 @@ fn await_fault_on_badge(ep_ui_ready: usize, expected_fault_badge: usize) -> Opti
     None
 }
 
-fn verify_signing_policies() -> bool {
-    let valid_term = bundle_for_app(AppIdKind::Terminal);
+fn verify_signing_policies(ipc: &mut IpcBuffer) -> bool {
+    let emb = bundle_for_app(AppIdKind::Terminal);
+    let lazy_buf = if emb.is_empty() {
+        // SAFETY: Single-threaded selftest reads signed Terminal .kapp from KAPPPAK1 on disk.
+        unsafe { crate::app_launcher::load_kapp_bundle_lazy(BADGE_APP_TERMINAL, ipc) }
+    } else {
+        None
+    };
+    let valid_term: &[u8] = if !emb.is_empty() {
+        emb
+    } else if let Some(ref b) = lazy_buf {
+        b.as_slice()
+    } else {
+        &[]
+    };
     let ok_signed = verify_kapp_bundle(valid_term, &KAPP_ROOT_PUBKEY, false).is_ok();
 
     // Positive control 1: tampered ELF byte MUST be rejected even in Dev Mode!
@@ -107,14 +120,40 @@ pub unsafe fn run_hostile_apps_suite(
     crate::println!("  KashOS R13-3: Signed .kapp, Live CNode Capgraph & Hostile Suite");
     crate::println!("-----------------------------------------------------------------");
 
-    let sign_ok = verify_signing_policies();
+    let sign_ok = verify_signing_policies(ipc);
     set_dev_mode(false);
 
     // Launch Terminal (10) & Calculator (16) side-by-side to prove multi-app isolation + CNode walk.
+    let term_emb = bundle_for_app(AppIdKind::Terminal);
+    let term_disk = if term_emb.is_empty() {
+        // SAFETY: Single-threaded selftest reads signed Terminal .kapp lazily from disk.
+        unsafe { crate::app_launcher::load_kapp_bundle_lazy(BADGE_APP_TERMINAL, ipc) }
+    } else {
+        None
+    };
+    let term_bytes: &[u8] = if !term_emb.is_empty() {
+        term_emb
+    } else {
+        term_disk.as_deref().unwrap_or(&[])
+    };
     // SAFETY: Valid rootserver launcher call.
-    let term_slot = unsafe { launch_kapp_bundle(BADGE_APP_TERMINAL, bundle_for_app(AppIdKind::Terminal), false, ipc) }.ok();
+    let term_slot = unsafe { launch_kapp_bundle(BADGE_APP_TERMINAL, term_bytes, false, ipc) }.ok();
+    drop(term_disk);
+    let calc_emb = bundle_for_app(AppIdKind::Calculator);
+    let calc_disk = if calc_emb.is_empty() {
+        // SAFETY: Single-threaded selftest reads signed Calculator .kapp lazily from disk.
+        unsafe { crate::app_launcher::load_kapp_bundle_lazy(BADGE_APP_CALCULATOR, ipc) }
+    } else {
+        None
+    };
+    let calc_bytes: &[u8] = if !calc_emb.is_empty() {
+        calc_emb
+    } else {
+        calc_disk.as_deref().unwrap_or(&[])
+    };
     // SAFETY: Valid rootserver launcher call.
-    let calc_slot = unsafe { launch_kapp_bundle(BADGE_APP_CALCULATOR, bundle_for_app(AppIdKind::Calculator), false, ipc) }.ok();
+    let calc_slot = unsafe { launch_kapp_bundle(BADGE_APP_CALCULATOR, calc_bytes, false, ipc) }.ok();
+    drop(calc_disk);
 
     // Live CNode capgraph audit (PASS) + positive control with injected forbidden edge (FAIL)
     // SAFETY: Walks live child kernel CNodes via `sel4_cnode_copy`.

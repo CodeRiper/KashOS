@@ -18,10 +18,10 @@
   {
     "id": "Q3",
     "title": "Lazy .kapp loading + low-RAM (64 MiB CLI, 80 MiB desktop 8/8, SeaBIOS 8/8, <8 MiB launch refusal)",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r14/session/result.json", "evidence/r14/DD-17-min-ram/result.json", "evidence/q3/cli64_result.json"],
-    "last_update": "2026-12-23T12:46:00Z",
-    "blocker": "G-CLI64-BOOT REAL-PROVEN! With cli-only feature (5,105,896 B stripped vs 8,505,576 B default, -3.40 MiB), legacy storage.elf omitted, and GUI/USB/net/gateway pool gated out, seL4 17.0.0 boots 64 MiB UEFI to 'Dropping to event dispatch' in 9.57s with 0 null-cap errors (Untyped_Retype=766, evidence/q3/cli64_result.json). Default desktop image: 512M/1024M=8/8, SeaBIOS 256M=6/8, 128M=2/8, 80M=1/8."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/q3/lazy_kapp_result.json", "evidence/q3/lazy_kapp_tamper_ctrl.serial.log", "evidence/q3/cli64_result.json", "evidence/apps/click_dock_result.json", "evidence/apps/click_dock_serial.log", "evidence/r14/session/result.json"],
+    "last_update": "2026-12-24T10:26:00Z",
+    "blocker": "G-LAZY-KAPP REAL-PROVEN (-3,198,976 B / -37.6% rootserver 8,509,672 -> 5,310,696 B; ALL 9/9 Dock badges [10,11,12,13,15,16,17,18,19] loaded on-demand from KAPPPAK1 LBA 200000+ via storage-pd, wipe_nz=0; tampered-disk ctrl at LBA 200001+1000 caught valid_signed=false & refused badge=10). Default desktop now boots 64 MiB (fatal=False, 1/8 m6_ui) and 80 MiB (57 MiB usable, 25.8 MiB free, 2/8 m1+m6); 512M/1024M REAL-PROVEN 8/8; cli-only rescue tier REAL-PROVEN (9.57s). Honest limits: <=104 MiB usable skips heavy M7-M12/hostile suites, SeaBIOS 256M 6/8 (no GOP)."
   },
   {
     "id": "Q4",

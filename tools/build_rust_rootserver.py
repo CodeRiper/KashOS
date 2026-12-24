@@ -73,7 +73,7 @@ def main():
 
     print("Compiling Rust seL4 Root Task (`kash-rootserver` - selftest feature)...")
     res_root = subprocess.run(
-        ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "-p", "kash-rootserver", "--offline", "--features", "selftest"],
+        ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "-p", "kash-rootserver", "--offline", "--features", "selftest,lazy-kapp"],
         cwd=pd_dir,
         capture_output=True,
         text=True,
@@ -115,7 +115,7 @@ def main():
 
     print("Compiling Rust seL4 Root Task (`kash-rootserver` - clean release, no selftest)...")
     res_release = subprocess.run(
-        ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "-p", "kash-rootserver", "--offline", "--no-default-features"],
+        ["cargo", "build", "--release", "--target", "x86_64-unknown-none", "-p", "kash-rootserver", "--offline", "--no-default-features", "--features", "lazy-kapp"],
         cwd=pd_dir,
         capture_output=True,
         text=True,

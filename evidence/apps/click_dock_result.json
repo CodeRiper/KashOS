@@ -11,8 +11,8 @@
         240,
         755
       ],
-      "open_px_diff": 468324,
-      "close_px_diff": 423801,
+      "open_px_diff": 445745,
+      "close_px_diff": 403241,
       "surface_zeroize_nonzero": 0,
       "pass": true
     },
@@ -23,8 +23,8 @@
         302,
         755
       ],
-      "open_px_diff": 622225,
-      "close_px_diff": 604345,
+      "open_px_diff": 622265,
+      "close_px_diff": 604385,
       "surface_zeroize_nonzero": 0,
       "pass": true
     },
@@ -35,8 +35,8 @@
         364,
         755
       ],
-      "open_px_diff": 613892,
-      "close_px_diff": 596513,
+      "open_px_diff": 613776,
+      "close_px_diff": 596397,
       "surface_zeroize_nonzero": 0,
       "pass": true
     },
@@ -47,8 +47,8 @@
         426,
         755
       ],
-      "open_px_diff": 650954,
-      "close_px_diff": 634988,
+      "open_px_diff": 651044,
+      "close_px_diff": 635078,
       "surface_zeroize_nonzero": 0,
       "pass": true
     },
@@ -59,8 +59,8 @@
         488,
         755
       ],
-      "open_px_diff": 363090,
-      "close_px_diff": 344617,
+      "open_px_diff": 363067,
+      "close_px_diff": 344594,
       "surface_zeroize_nonzero": 0,
       "pass": true
     },
@@ -71,8 +71,8 @@
         550,
         755
       ],
-      "open_px_diff": 215028,
-      "close_px_diff": 189573,
+      "open_px_diff": 222167,
+      "close_px_diff": 203523,
       "surface_zeroize_nonzero": 0,
       "pass": true
     },
@@ -83,8 +83,8 @@
         612,
         755
       ],
-      "open_px_diff": 555193,
-      "close_px_diff": 535623,
+      "open_px_diff": 555206,
+      "close_px_diff": 537198,
       "surface_zeroize_nonzero": 0,
       "pass": true
     },
@@ -95,7 +95,7 @@
         674,
         755
       ],
-      "open_px_diff": 455241,
+      "open_px_diff": 455251,
       "close_px_diff": 436425,
       "surface_zeroize_nonzero": 0,
       "pass": true
@@ -107,8 +107,8 @@
         736,
         755
       ],
-      "open_px_diff": 298657,
-      "close_px_diff": 258100,
+      "open_px_diff": 315084,
+      "close_px_diff": 286081,
       "surface_zeroize_nonzero": 0,
       "pass": true
     }

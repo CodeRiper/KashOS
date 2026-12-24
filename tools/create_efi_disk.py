@@ -399,6 +399,49 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
             disk[34 * SECTOR_SIZE : (34 + 63) * SECTOR_SIZE] = stage2_buf
             print(f"Installed Hybrid BIOS MBR (0..446) + Stage 2 (LBA 34..96, {len(tbl)} entries) into {os.path.basename(output_img_path)}")
 
+    # Embed signed lazy `.kapp` bundle pack (`KAPPPAK1`) at LBA 200_000 (100 MiB offset,
+    # inside unused tail of 127 MiB ESP gap before `kashfs_part_start = 262_144`).
+    if not raw_fat_only and total_sectors >= 262144:
+        import hashlib
+        pak_lba = 200000
+        pak_apps = [
+            (10, "dist/apps/terminal_app.kapp"),
+            (11, "dist/apps/files_app.kapp"),
+            (12, "dist/apps/settings_app.kapp"),
+            (13, "dist/apps/browser_app.kapp"),
+            (15, "dist/apps/notes_app.kapp"),
+            (16, "dist/apps/calculator_app.kapp"),
+            (17, "dist/apps/photos_app.kapp"),
+            (18, "dist/apps/monitor_app.kapp"),
+            (19, "dist/apps/about_app.kapp"),
+        ]
+        entries = []
+        blobs = bytearray()
+        cur_off = 512  # sector 0 = KAPPPAK1 header
+        for badge, rel_p in pak_apps:
+            if os.path.exists(rel_p):
+                bdata = open(rel_p, "rb").read()
+                h8 = hashlib.sha256(bdata).digest()[:8]
+                entries.append((badge, cur_off, len(bdata), h8))
+                blobs.extend(bdata)
+                pad = (512 - (len(bdata) % 512)) % 512
+                blobs.extend(b"\x00" * pad)
+                cur_off += len(bdata) + pad
+        if entries and (pak_lba + (cur_off // 512)) < kashfs_part_start:
+            hdr = bytearray(512)
+            hdr[0:8] = b"KAPPPAK1"
+            struct.pack_into("<I", hdr, 8, len(entries))
+            for idx, (badge, off_b, len_b, h8) in enumerate(entries):
+                base = 16 + idx * 32
+                struct.pack_into("<I", hdr, base, badge)
+                struct.pack_into("<Q", hdr, base + 4, off_b)
+                struct.pack_into("<Q", hdr, base + 12, len_b)
+                hdr[base + 20 : base + 28] = h8
+            pak_off = pak_lba * SECTOR_SIZE
+            disk[pak_off : pak_off + 512] = hdr
+            disk[pak_off + 512 : pak_off + 512 + len(blobs)] = blobs
+            print(f"Installed lazy KAPPPAK1 ({len(entries)} signed .kapp bundles, {cur_off} B) at LBA {pak_lba}")
+
     # Write to image file
     with open(output_img_path, "wb") as f:
         f.write(disk)

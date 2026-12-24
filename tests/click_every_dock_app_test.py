@@ -98,21 +98,33 @@ def parse_ppm_p6(path: str):
 
 def screendump_png(mon: socket.socket, png_path: str):
     ppm = png_path + ".ppm"
-    if os.path.exists(ppm):
-        os.remove(ppm)
     ppm_qmp = ppm.replace("\\", "/")
-    monitor_cmd(mon, f'screendump "{ppm_qmp}"')
-    for _ in range(30):
-        if os.path.exists(ppm) and os.path.getsize(ppm) > 100:
-            break
-        time.sleep(0.12)
-    w, h, rgb = parse_ppm_p6(ppm)
-    Image.frombytes("RGB", (w, h), rgb).save(png_path)
-    try:
-        os.remove(ppm)
-    except OSError:
-        pass
-    return w, h
+    for attempt in range(3):
+        if os.path.exists(ppm):
+            os.remove(ppm)
+        monitor_cmd(mon, f'screendump "{ppm_qmp}"')
+        prev_sz = -1
+        for _ in range(40):
+            if os.path.exists(ppm):
+                sz = os.path.getsize(ppm)
+                if sz > 10000 and sz == prev_sz:
+                    break
+                prev_sz = sz
+            time.sleep(0.12)
+        try:
+            w, h, rgb = parse_ppm_p6(ppm)
+            if len(rgb) >= w * h * 3:
+                Image.frombytes("RGB", (w, h), rgb).save(png_path)
+                try:
+                    os.remove(ppm)
+                except OSError:
+                    pass
+                return w, h
+        except Exception:
+            if attempt == 2:
+                raise
+            time.sleep(0.25)
+    raise RuntimeError(f"Failed to capture complete PPM into {png_path}")
 
 
 def pixel_diff_count(p1: str, p2: str) -> int:

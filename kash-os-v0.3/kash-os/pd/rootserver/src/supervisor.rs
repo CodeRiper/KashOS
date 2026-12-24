@@ -1545,6 +1545,28 @@ pub unsafe fn run_p1_drivers_and_ui(
         }
     }
 
+    // Retain a single dedicated copy of `shm_blk` for on-demand `lazy-kapp` disk reads
+    // before `drop_root_shared_templates()` deletes the temporary boot template slots.
+    #[cfg(feature = "lazy-kapp")]
+    // SAFETY: Single-threaded rootserver copies live `shm_blk` cap into unused `dest_slot`.
+    unsafe {
+        let lazy_shm = *dest_slot;
+        *dest_slot += 1;
+        if crate::syscall::sel4_cnode_copy(
+            CAP_INIT_THREAD_CNODE,
+            lazy_shm,
+            64,
+            CAP_INIT_THREAD_CNODE,
+            shm_blk,
+            64,
+            RIGHTS_ALL,
+            ipc,
+        )
+        .is_ok()
+        {
+            crate::app_launcher::set_lazy_kapp_disk(ep_block, lazy_shm);
+        }
+    }
     // 4e. Drop rootserver shared-frame templates and run kernel-verified CNode audit
     // SAFETY: All children hold their own independent copied/mapped frame caps.
     unsafe { drop_root_shared_templates() };

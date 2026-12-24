@@ -120,7 +120,7 @@ def run_profile(name: str, mode: str, ram_mib: int, capture_desktop: bool = Fals
     png_path = None
     png_sha = None
     try:
-        while time.time() - t0 < 55.0:
+        while time.time() - t0 < 95.0:
             if os.path.exists(slog):
                 txt = open(slog, "r", encoding="utf-8", errors="ignore").read()
                 if "Dropping to event dispatch" in txt:

@@ -18,7 +18,7 @@ use crate::elf_spawn::{
     RIGHTS_WRITE_SEND, SEL4_X86_EXECUTE_NEVER,
 };
 use crate::syscall::{
-    message_info_new, sel4_cnode_copy, sel4_cnode_delete, sel4_cnode_mint, sel4_cnode_revoke,
+    message_info_label, message_info_new, sel4_cnode_copy, sel4_cnode_delete, sel4_cnode_mint, sel4_cnode_revoke,
     sel4_send, sel4_tcb_resume, sel4_tcb_suspend, sel4_untyped_retype, sel4_x86_page_get_address,
     sel4_x86_page_map, sel4_x86_page_unmap, CAP_INIT_THREAD_CNODE, CAP_INIT_THREAD_VSPACE,
     OBJ_CNODE, OBJ_ENDPOINT, OBJ_X86_LARGE_PAGE, OBJ_X86_PAGE_TABLE,
@@ -1157,15 +1157,152 @@ pub unsafe fn audit_live_app_cnodes(inject_forbidden_edge: bool, ipc: &mut IpcBu
     (forbidden_edges == 0, forbidden_edges)
 }
 
+static mut LAZY_EP_BLOCK: usize = 0;
+static mut LAZY_SHM_BLK: usize = 0;
+
+/// Register `storage-pd` `EP_BLOCK` & `shm_blk` so `lazy-kapp` reads signed bundles from LBA `KAPP_PAK_LBA`.
+// SAFETY: Called once during single-threaded rootserver initialization.
+pub unsafe fn set_lazy_kapp_disk(ep_block: usize, shm_blk: usize) {
+    LAZY_EP_BLOCK = ep_block;
+    LAZY_SHM_BLK = shm_blk;
+}
+
+/// Read a signed `.kapp` v2 bundle lazily from `KAPPPAK1` at `KAPP_PAK_LBA` via `storage-pd`.
+// SAFETY: Single-threaded rootserver; temporarily maps `LAZY_SHM_BLK` at `ROOT_SURFACE_SCRATCH_VADDR`.
+pub unsafe fn load_kapp_bundle_lazy(badge: usize, ipc: &mut IpcBuffer) -> Option<alloc::vec::Vec<u8>> {
+    let ep_block = LAZY_EP_BLOCK;
+    let shm_blk = LAZY_SHM_BLK;
+    if ep_block == 0 || shm_blk == 0 {
+        return None;
+    }
+    let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+    let ep_blk_sup = st.dest_slot;
+    st.dest_slot += 1;
+    if sel4_cnode_mint(
+        CAP_INIT_THREAD_CNODE,
+        ep_blk_sup,
+        64,
+        CAP_INIT_THREAD_CNODE,
+        ep_block,
+        64,
+        RIGHTS_ALL,
+        BADGE_STORAGE_SUPERVISOR,
+        ipc,
+    )
+    .is_err()
+    {
+        st.dest_slot -= 1;
+        return None;
+    }
+    let mut out: Option<alloc::vec::Vec<u8>> = None;
+    let map_res = sel4_x86_page_map(shm_blk, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 3, 0, ipc);
+    if map_res.is_err() {
+        crate::println!("[kapp-lazy] map shm_blk failed err={:?}", map_res);
+    } else {
+        let shared = core::slice::from_raw_parts_mut(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 4096);
+        let read_chunk = |lba: u64, count: u32, shm: &mut [u8]| -> bool {
+            shm[0..4].copy_from_slice(&BLK_MAGIC.to_le_bytes());
+            shm[4..8].copy_from_slice(&BLK_OP_READ.to_le_bytes());
+            shm[8..12].copy_from_slice(&0u32.to_le_bytes());
+            shm[16..24].copy_from_slice(&lba.to_le_bytes());
+            shm[24..28].copy_from_slice(&count.to_le_bytes());
+            shm[28..32].copy_from_slice(&0u32.to_le_bytes());
+            compiler_fence(Ordering::SeqCst);
+            let (_d, info, _r0, _r1, _, _) = crate::syscall::sel4_syscall(
+                ep_blk_sup,
+                message_info_new(BLK_OP_READ as usize, 0, 0, 0),
+                0,
+                0,
+                0,
+                0,
+            );
+            compiler_fence(Ordering::SeqCst);
+            let st_code = u32::from_le_bytes([shm[28], shm[29], shm[30], shm[31]]);
+            let lbl = message_info_label(info);
+            if lbl != BLK_STATUS_OK as usize || st_code != BLK_STATUS_OK {
+                crate::println!("[kapp-lazy] read lba={} cnt={} failed lbl={} st={}", lba, count, lbl, st_code);
+                return false;
+            }
+            true
+        };
+
+        if read_chunk(KAPP_PAK_LBA, 1, shared) {
+            let hdr = &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 512];
+            if &hdr[0..8] != KAPP_PAK_MAGIC {
+                crate::println!("[kapp-lazy] bad magic at LBA={}: {:02x?}", KAPP_PAK_LBA, &hdr[0..8]);
+            } else {
+                let n = u32::from_le_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]) as usize;
+                let mut found: Option<(u64, usize)> = None;
+                for i in 0..n.min(15) {
+                    let b = 16 + i * 32;
+                    let ent_badge = u32::from_le_bytes([hdr[b], hdr[b + 1], hdr[b + 2], hdr[b + 3]]) as usize;
+                    if ent_badge == badge {
+                        let off_b = u64::from_le_bytes([
+                            hdr[b + 4], hdr[b + 5], hdr[b + 6], hdr[b + 7],
+                            hdr[b + 8], hdr[b + 9], hdr[b + 10], hdr[b + 11],
+                        ]);
+                        let len_b = u64::from_le_bytes([
+                            hdr[b + 12], hdr[b + 13], hdr[b + 14], hdr[b + 15],
+                            hdr[b + 16], hdr[b + 17], hdr[b + 18], hdr[b + 19],
+                        ]) as usize;
+                        if len_b > 0 && len_b <= 2 * 1024 * 1024 && (off_b % 512) == 0 {
+                            found = Some((off_b, len_b));
+                        }
+                        break;
+                    }
+                }
+                if let Some((off_b, len_b)) = found {
+                    let start_lba = KAPP_PAK_LBA + (off_b / 512);
+                    let total_secs = (len_b + 511) / 512;
+                    let mut buf = alloc::vec::Vec::with_capacity(len_b);
+                    let mut done = 0usize;
+                    let mut ok_all = true;
+                    while done < total_secs {
+                        let chunk = (total_secs - done).min(BLK_MAX_SECTORS_PER_IPC);
+                        if !read_chunk(start_lba + done as u64, chunk as u32, shared) {
+                            ok_all = false;
+                            break;
+                        }
+                        let take = (chunk * 512).min(len_b.saturating_sub(buf.len()));
+                        buf.extend_from_slice(&shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + take]);
+                        done += chunk;
+                    }
+                    if ok_all && buf.len() == len_b {
+                        crate::println!(
+                            "[kapp-lazy] loaded badge={} bytes={} from LBA={} (disk)",
+                            badge, len_b, start_lba
+                        );
+                        out = Some(buf);
+                    }
+                }
+            }
+        }
+        let _ = sel4_x86_page_unmap(shm_blk);
+    }
+    let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_blk_sup, 64);
+    st.dest_slot -= 1;
+    out
+}
+
 /// Dispatch `SUP_CMD_*` received on `p2h.ep_ui_ready` from `ui-pd`. Returns `true` if handled.
 // SAFETY: Single-threaded rootserver event loop.
 pub unsafe fn handle_supervisor_ipc(mr0: usize, mr1: usize, mr2: usize, _mr3: usize, ipc: &mut IpcBuffer) -> bool {
     match mr0 {
         SUP_CMD_LAUNCH_APP => {
             if let Some(kind) = AppIdKind::from_badge(mr1) {
-                let bundle = crate::kapp_bundles::bundle_for_app(kind);
-                // SAFETY: Launch signed embedded `.kapp` for `kind`.
-                let _ = unsafe { launch_kapp_bundle(mr1, bundle, true, ipc) };
+                let emb = crate::kapp_bundles::bundle_for_app(kind);
+                if !emb.is_empty() {
+                    // SAFETY: Launch signed embedded `.kapp` for `kind`.
+                    let _ = unsafe { launch_kapp_bundle(mr1, emb, true, ipc) };
+                } else if let Some(mut disk_buf) = unsafe { load_kapp_bundle_lazy(mr1, ipc) } {
+                    // SAFETY: Launch disk-loaded `.kapp` (SHA-256 + Ed25519 verified inside launch_kapp_bundle), then zero buffer.
+                    let _ = unsafe { launch_kapp_bundle(mr1, &disk_buf, true, ipc) };
+                    for b in disk_buf.iter_mut() {
+                        unsafe { core::ptr::write_volatile(b, 0) };
+                    }
+                } else {
+                    crate::println!("[kapp-lazy] FAILED loading badge={} from KAPPPAK1", mr1);
+                }
             } else {
                 crate::println!("[kapp-sup] unknown launch badge={}", mr1);
             }

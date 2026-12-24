@@ -151,6 +151,9 @@ pub const UI_CMD_SLOTS_SCRUBBED: usize = 14;
 /// Persistent unlock throttle sector inside GPT unused alignment gap (LBA 34..2047).
 pub const THROTTLE_LBA: u64 = 2040;
 pub const KASHFS_PART_START_LBA: u64 = 262144;
+/// Lazy signed `.kapp` bundle pack (`KAPPPAK1`) stored in ESP tail for on-demand ATA loading (Q3).
+pub const KAPP_PAK_LBA: u64 = 200_000;
+pub const KAPP_PAK_MAGIC: &[u8; 8] = b"KAPPPAK1";
 
 /// Pack boot telemetry word into `ui-pd` / `kashfs-pd` startup registers (`arg_rcx` / `arg_rsi`).
 pub const fn ui_heap_pages(ram_mib: usize) -> (usize, usize) {

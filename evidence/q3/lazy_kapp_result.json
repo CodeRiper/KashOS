@@ -1,0 +1,28 @@
+{
+  "gate": "G-LAZY-KAPP",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "rootserver_embedded_bytes": 8509672,
+  "rootserver_lazy_bytes": 5310696,
+  "rootserver_saved_bytes": 3198976,
+  "lazy_badges_seen": [
+    10,
+    11,
+    12,
+    13,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "all_9_apps_loaded_from_disk": true,
+  "positive_control_tampered_disk": {
+    "flipped_lba": 200001,
+    "flipped_offset": 1000,
+    "valid_signed_false": true,
+    "refused_badge_10": true,
+    "detected": true
+  },
+  "timestamp_utc": "2026-12-24T10:25:35.492625+00:00"
+}
