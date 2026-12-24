@@ -1,0 +1,20 @@
+{
+  "gate": "G-NO-FREEZE-PRE-FIX-CTRL",
+  "pre_q2_commit": "bf331ac",
+  "pre_q2_ipc_counts": {
+    "sel4_call": 6,
+    "sel4_send": 28,
+    "nb_send_svc": 0
+  },
+  "head_ipc_counts": {
+    "sel4_call": 0,
+    "sel4_send": 2,
+    "nb_send_svc": 36
+  },
+  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "timestamp_utc": "2026-12-24T06:12:48.256363+00:00",
+  "saw_kashfs_suspended": true,
+  "cursor_moved_diff_pct_while_frozen": 0.0,
+  "pre_q2_froze_as_expected": true,
+  "status": "REAL-PROVEN"
+}

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -82,17 +83,33 @@ class Qmp:
             {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / max(1, h - 1))}},
         ]})
 
+    def click_abs(self, x: int, y: int, w: int = 1280, h: int = 800):
+        self.move_abs(x, y, w, h)
+        time.sleep(0.08)
+        self.cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": True, "button": "left"}}]})
+        time.sleep(0.08)
+        self.cmd("input-send-event", {"events": [{"type": "btn", "data": {"down": False, "button": "left"}}]})
+        time.sleep(0.15)
+
     def screendump(self, path: Path):
         self.cmd("screendump", {"filename": str(path), "format": "png"})
         time.sleep(0.05)
 
 
-def sweep_6s(qmp: Qmp) -> tuple[float, float, int]:
+def sweep_6s(qmp: Qmp, clicks: list[tuple[int, int]] | None = None) -> tuple[float, float, int]:
     t0 = time.monotonic()
     gaps = []
     steps = 0
     last = t0
+    did_clicks = set()
     while time.monotonic() - t0 < 6.0:
+        elapsed = time.monotonic() - t0
+        if clicks:
+            for ci, (cx, cy) in enumerate(clicks):
+                if ci not in did_clicks and elapsed >= (1.5 + ci * 1.5):
+                    qmp.click_abs(cx, cy)
+                    did_clicks.add(ci)
+                    last = time.monotonic()
         x = 220 + ((steps * 29) % 820)
         y = 180 + ((steps * 17) % 440)
         qmp.move_abs(x, y)
@@ -139,35 +156,65 @@ def main() -> int:
         qmp.key_combo(["ret"], 1.0)
         time.sleep(1.5)
 
+        # Parse live Dock icon centers from serial log
+        txt_u = serial_log.read_text(encoding="utf-8", errors="replace")
+
         results = {}
-        for label, susp_key, res_key, svc_id in [
-            ("kashfs_pd", "f9", "f10", 1),
-            ("refmon_pd", "f11", "f12", 2),
+        for label, susp_key, res_key, svc_id, apps in [
+            ("kashfs_pd", "f9", "f10", 1, [("Files", "Files"), ("Settings", "Settings")]),
+            ("refmon_pd", "f11", "f12", 2, [("Terminal", "Terminal"), ("Browser", "Browser")]),
         ]:
+            click_xys = []
+            for nm, _ in apps:
+                mm = re.search(rf"{nm}=\((\d+),(\d+)\)", txt_u.split("unlocked dock centers:")[-1])
+                click_xys.append((int(mm.group(1)), int(mm.group(2))) if mm else (302, 755))
             before_png = tmp / f"{label}_before.png"
             mid_png = tmp / f"{label}_mid.png"
             qmp.move_abs(220, 180)
             time.sleep(0.2)
             qmp.screendump(before_png)
+            win_start = len(serial_log.read_text(encoding="utf-8", errors="replace"))
             # Trigger real seL4_TCB_Suspend via Ctrl+Alt+Shift+F9 / F11
             qmp.key_combo(["ctrl", "alt", "shift", susp_key], 0.3)
-            p95, mx, steps = sweep_6s(qmp)
+            # Sweep cursor for 6 s AND click two Dock apps during the suspend window
+            p95, mx, steps = sweep_6s(qmp, clicks=click_xys)
             qmp.screendump(mid_png)
             dp = diff_pct(before_png, mid_png)
-            # Trigger real seL4_TCB_Resume via Ctrl+Alt+Shift+F10 / F12
-            qmp.key_combo(["ctrl", "alt", "shift", res_key], 0.3)
-            txt = serial_log.read_text(encoding="utf-8", errors="replace")
-            saw_susp = f"[selftest-suspend] svc={svc_id}" in txt and "suspended" in txt
-            saw_res = f"[selftest-suspend] svc={svc_id}" in txt and "resumed" in txt
+            # Trigger real seL4_TCB_Resume via Ctrl+Alt+Shift+F10 / F12 and wait up to 6s for serial flush
+            qmp.key_combo(["ctrl", "alt", "shift", res_key], 0.4)
+            t_res = time.monotonic()
+            win_txt = ""
+            saw_res = False
+            retried = False
+            while time.monotonic() - t_res < 6.0:
+                txt = serial_log.read_text(encoding="utf-8", errors="replace")
+                win_txt = txt[win_start:]
+                if f"[selftest-suspend] svc={svc_id}" in win_txt and "resumed" in win_txt:
+                    saw_res = True
+                    break
+                if not retried and (time.monotonic() - t_res) > 2.0:
+                    qmp.key_combo(["ctrl", "alt", "shift", res_key], 0.3)
+                    retried = True
+                time.sleep(0.25)
+            saw_susp = f"[selftest-suspend] svc={svc_id}" in win_txt and "suspended" in win_txt
+            launched = {}
+            for nm, _ in apps:
+                launched[nm] = (
+                    (f"window opened kind={nm.lower()}" in win_txt.lower())
+                    or (f"launched {nm.lower()}" in win_txt.lower())
+                    or (f"{nm.lower()}_app" in win_txt.lower())
+                )
             results[label] = {
                 "svc_id": svc_id,
                 "saw_tcb_suspend": saw_susp,
                 "saw_tcb_resume": saw_res,
+                "clicked_apps": {apps[i][0]: list(click_xys[i]) for i in range(len(apps))},
+                "apps_launched_during_suspend": launched,
                 "sweep_steps": steps,
                 "qmp_gap_p95_ms": p95,
                 "qmp_gap_max_ms": mx,
                 "cursor_moved_diff_pct": dp,
-                "ok": saw_susp and saw_res and p95 < 100.0 and dp >= 0.02,
+                "ok": saw_susp and saw_res and p95 < 100.0 and dp >= 0.02 and all(launched.values()),
             }
 
         # Positive control: QMP vCPU stop for 1500 ms MUST trigger gap > 1000 ms

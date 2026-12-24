@@ -159,9 +159,9 @@ pub const fn ui_heap_pages(ram_mib: usize) -> (usize, usize) {
     } else if ram_mib <= 256 {
         (6, 0) // 12 MiB 2M pages
     } else if ram_mib <= 512 {
-        (20, 0) // 40 MiB 2M pages
+        (36, 0) // 72 MiB 2M pages (multiple concurrent 920x640 windows + glass/shadow layers)
     } else {
-        (28, 0) // 56 MiB 2M pages (supports up to 2560x1600 scaling)
+        (48, 0) // 96 MiB 2M pages (supports up to 2560x1600 scaling + all 9 apps open)
     }
 }
 

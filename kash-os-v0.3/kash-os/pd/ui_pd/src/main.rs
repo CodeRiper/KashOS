@@ -2023,7 +2023,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         } else if ctrl_down && alt_down && (sc == 0x40 || sc == 0x07) {
                             #[cfg(feature = "selftest")]
                             run_bench_600(&mut comp, &mut fb, tsc_mhz);
-                        } else if sc == 0x58 {
+                        } else if sc == 0x58 && !(cfg!(feature = "selftest") && ctrl_down && alt_down && eff_shift) {
                             comp.desktop.lock_now();
                             comp.desktop.lock.show.snap(1.0);
                             comp.desktop.windows_force_dirty = true;

@@ -1584,7 +1584,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
             let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x70, 0x0A);
             let old_a = sel4_x86_ioport_in8(IOPORT_RTC, 0x71).unwrap_or(0x26);
             let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x70, 0x0A);
-            let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x71, (old_a & 0xF0) | 0x09); // 128 Hz (7.8 ms)
+            let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x71, (old_a & 0xF0) | 0x0A); // 64 Hz (15.6 ms, 60 FPS cadence)
             let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x70, 0x0B);
             let old_b = sel4_x86_ioport_in8(IOPORT_RTC, 0x71).unwrap_or(0x02);
             let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x70, 0x0B);
@@ -1593,7 +1593,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
             let _ = sel4_x86_ioport_in8(IOPORT_RTC, 0x71);
             let _ = sel4_irq_handler_ack(IRQ_HANDLER_RTC);
         }
-        println!("[usb-pd] 128 Hz hardware RTC IRQ 8 timer armed for interrupt-paced xHCI HID polling");
+        println!("[usb-pd] 64 Hz hardware RTC IRQ 8 timer armed for interrupt-paced xHCI HID polling");
         true
     } else {
         false

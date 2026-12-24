@@ -10,10 +10,10 @@
   {
     "id": "Q2",
     "title": "Real freeze fix (non-blocking ui_pd, watchdog, hang ring, Not responding, blocking idle waits, G-NO-FREEZE, G-IDLE-CPU, G-LOG-BUDGET)",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/q2/G-NO-FREEZE-SUSPEND/result.json", "evidence/q2/G-NO-FREEZE/result.json", "evidence/q2/G-IDLE-CPU/result.json", "evidence/q2/G-LOG-BUDGET/result.json", "evidence/r15_3/G-INPUT-FLOOD/result.json"],
-    "last_update": "2026-12-24T04:45:00Z",
-    "blocker": "DONE: 0 sel4_call remaining in ui_pd (14/14 converted to non-blocking nb_send_svc), 60 Hz animation cap in ui_pd, RAM-only HANG_RING_MS, app_host deep-idle backoff + heartbeat, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=2.88ms, max=185.02ms, diff=47.57%, pc=1507.5ms), G-NO-FREEZE-SUSPEND REAL-PROVEN (live seL4_TCB_Suspend 6s on kashfs_pd p95=35.6ms & refmon_pd p95=35.45ms, cursor=0.0412%, pc=1507.1ms), G-IDLE-CPU improved 8.57% -> 5.89% -> 4.07% vs 96.54% busy control (target <3.0%), G-UI-FREEZE 0.0000%, HOSTILE_SUITE 9/9. REMAINING: blocking IPC/timer wake to drop TCG idle <3.0%."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/q2/G-NO-FREEZE-SUSPEND/result.json", "evidence/q2/G-NO-FREEZE-PRE-FIX-CTRL/result.json", "evidence/q2/G-NO-FREEZE/result.json", "evidence/q2/G-IDLE-CPU/result.json", "evidence/q2/G-LOG-BUDGET/result.json", "evidence/r15_3/G-INPUT-FLOOD/result.json"],
+    "last_update": "2026-12-24T06:15:30Z",
+    "blocker": "NONE: G-NO-FREEZE-PRE-FIX-CTRL REAL-PROVEN (bf331ac 6 sel4_call/28 sel4_send froze at 0.0% cursor diff under kashfs_pd suspend + F12); G-NO-FREEZE-SUSPEND REAL-PROVEN (kashfs_pd p95=34.91ms Files+Settings launched, refmon_pd p95=35.02ms Terminal+Browser launched, QMP stop 1541.2ms); G-IDLE-CPU REAL-PROVEN (2.08% < 3.0% via 64Hz RTC, pc_busy=98.45%); G-LOG-BUDGET REAL-PROVEN (3474/16384B); 72 MiB ui-pd heap fixes multi-window OOM; boot_smoke/usb_test/click_every_dock_app 9/9/G-UI-FREEZE 0.0000% PASS."
   },
   {
     "id": "Q3",
