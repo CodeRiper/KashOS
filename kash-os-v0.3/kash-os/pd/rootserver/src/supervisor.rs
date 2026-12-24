@@ -345,6 +345,27 @@ pub unsafe fn handle_hw_gate_ipc(mr0: usize, mr1: usize, mr2: usize, ipc: &mut I
             }
             true
         }
+        #[cfg(feature = "selftest")]
+        SUP_CMD_SUSPEND_SVC => {
+            let target_tcb = match mr1 {
+                SUSPEND_SVC_KASHFS => crate::m4_ipc::get_kashfs_tcb(),
+                SUSPEND_SVC_REFMON => crate::m4_ipc::get_refmon_tcb(),
+                _ => 0,
+            };
+            let suspend = mr2 != 0;
+            if target_tcb != 0 {
+                if suspend {
+                    let _ = sel4_tcb_suspend(target_tcb);
+                    println!("[selftest-suspend] svc={} tcb=#{} suspended", mr1, target_tcb);
+                } else {
+                    let _ = sel4_tcb_resume(target_tcb);
+                    println!("[selftest-suspend] svc={} tcb=#{} resumed", mr1, target_tcb);
+                }
+            } else {
+                println!("[selftest-suspend] svc={} missing tcb", mr1);
+            }
+            true
+        }
         _ => false,
     }
 }

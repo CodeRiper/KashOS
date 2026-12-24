@@ -684,6 +684,12 @@ pub const SUP_CMD_USB_APPROVE: usize = 109;
 pub const SUP_CMD_USB_SCRATCH_QUERY: usize = 110;
 pub const SUP_CMD_LINK_FLAP: usize = 111;
 pub const SUP_CMD_HUB_APPROVE: usize = 112;
+#[cfg(feature = "selftest")]
+pub const SUP_CMD_SUSPEND_SVC: usize = 113;
+#[cfg(feature = "selftest")]
+pub const SUSPEND_SVC_KASHFS: usize = 1;
+#[cfg(feature = "selftest")]
+pub const SUSPEND_SVC_REFMON: usize = 2;
 
 pub const UI_CMD_TICK_SECS: usize = 29;
 pub const UI_CMD_USB_AIRLOCK_STATE: usize = 30;

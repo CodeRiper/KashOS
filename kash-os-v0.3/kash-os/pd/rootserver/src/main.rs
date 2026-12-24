@@ -28,7 +28,7 @@ mod cells;
 mod driverbox;
 mod elf_spawn;
 pub mod fonts_slab;
-#[cfg(feature = "selftest")]
+#[cfg(all(feature = "selftest", not(feature = "cli-only")))]
 mod hostile_apps_test;
 pub mod kapp_bundles;
 mod m4_ipc;
@@ -754,7 +754,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             ALLOC.init(heap_base, heap_bytes);
         }
 
-        #[cfg(feature = "selftest")]
+        #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
         if ram_mib >= 52 {
         let slot_start_m1 = dest_slot;
         let scratch_ut = crate::meminfo::get_scratch_ut();
@@ -1004,6 +1004,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         // -----------------------------------------------------------------
         // Phase P1 + P2/M5/M6/M7: Manifest-driven Unprivileged Drivers & UI
         // -----------------------------------------------------------------
+        #[cfg(not(feature = "cli-only"))]
         // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
         unsafe {
             supervisor::run_p1_drivers_and_ui(
@@ -1035,6 +1036,8 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 ipc,
             );
         }
+        #[cfg(feature = "cli-only")]
+        println!("[cli-only] low-RAM CLI profile: skipping GUI/USB/net/gateway PD pool (ram={} MiB)", ram_mib);
 
         let scratch_ut = crate::meminfo::get_scratch_ut();
 
@@ -1044,7 +1047,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
         let ui_available =
             fb_paddr != 0 && fb_w != 0 && fb_h != 0 && fb_stride_px != 0 && fb_bpp == 32;
         // SAFETY: Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers.
-        #[cfg(feature = "selftest")]
+        #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
         let m8_ctx = if ram_mib > 104 {
             unsafe {
                 cells::run_milestone_m8(bi, untyped_cap, &p2h, ui_available, &mut dest_slot, ipc)
@@ -1053,10 +1056,10 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             println!("[selftest] low-RAM mode (ram={} MiB <= 104 MiB): skipping heavy/gateway M8-M12 & hostile suites", ram_mib);
             None
         };
-        #[cfg(not(feature = "selftest"))]
+        #[cfg(any(not(feature = "selftest"), feature = "cli-only"))]
         let m8_ctx: Option<cells::M8LiveContext> = None;
 
-        #[cfg(feature = "selftest")]
+        #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
         if ram_mib > 104 {
             let slot_p4 = dest_slot;
             // SAFETY: Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots.
@@ -1074,7 +1077,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             }
         }
 
-        #[cfg(feature = "selftest")]
+        #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
         if ram_mib > 104 {
             // -----------------------------------------------------------------
             // Milestone M9: Real Driver Domain Fault Recovery
@@ -1236,7 +1239,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 ipc,
             );
         }
-        #[cfg(feature = "selftest")]
+        #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
         if ram_mib > 104 {
             // SAFETY: Run hostile-app containment, live CNode capgraph & 120-frame UI latency suite cleanly.
             unsafe {

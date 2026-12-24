@@ -12,16 +12,16 @@
     "title": "Real freeze fix (non-blocking ui_pd, watchdog, hang ring, Not responding, blocking idle waits, G-NO-FREEZE, G-IDLE-CPU, G-LOG-BUDGET)",
     "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/q2/G-NO-FREEZE/result.json", "evidence/q2/G-IDLE-CPU/result.json", "evidence/q2/G-LOG-BUDGET/result.json", "evidence/r15_3/G-INPUT-FLOOD/result.json"],
-    "last_update": "2026-12-23T12:41:00Z",
-    "blocker": "DONE: 0 sel4_call remaining in ui_pd (14/14 converted to non-blocking nb_send_svc), RAM-only HANG_RING_MS, app_host deep-idle backoff + heartbeat, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=2.88ms, max=185.02ms, diff=47.57%, pc=1507.5ms), G-IDLE-CPU improved 8.57% -> 5.89% vs 99.99% busy control (target <3.0%), G-UI-FREEZE 0.0000%, HOSTILE_SUITE 9/9. REMAINING: real suspend-kashfs_pd/refmon TCB hook with old-build-fails control."
+    "last_update": "2026-12-23T12:46:00Z",
+    "blocker": "DONE: 0 sel4_call remaining in ui_pd (14/14 converted to non-blocking nb_send_svc), RAM-only HANG_RING_MS, app_host deep-idle backoff + heartbeat, selftest-only SUP_CMD_SUSPEND_SVC hook wired in rootserver (kashfs_pd/refmon_pd TCB suspend/resume), G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=2.88ms, max=185.02ms, diff=47.57%, pc=1507.5ms), G-IDLE-CPU improved 8.57% -> 5.89% vs 99.99% busy control (target <3.0%), G-UI-FREEZE 0.0000%, HOSTILE_SUITE 9/9. REMAINING: automated old-build-fails test exercising SUP_CMD_SUSPEND_SVC."
   },
   {
     "id": "Q3",
     "title": "Lazy .kapp loading + low-RAM (64 MiB CLI, 80 MiB desktop 8/8, SeaBIOS 8/8, <8 MiB launch refusal)",
     "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/r14/session/result.json", "evidence/r14/DD-17-min-ram/result.json", "evidence/q3/cli64_result.json"],
-    "last_update": "2026-12-23T12:08:00Z",
-    "blocker": "Added cli-only feature in rootserver (4,897,000 B stripped vs 8,476,904 B default, -3.58 MiB); omitting legacy storage.elf lets seL4 boot into rootserver user space on 64 MiB UEFI before hitting null cap #1682 (GUI/device PD pool not yet trimmed). Default image: 512M/1024M=8/8, SeaBIOS 256M=6/8, 128M=2/8, 80M=1/8."
+    "last_update": "2026-12-23T12:46:00Z",
+    "blocker": "G-CLI64-BOOT REAL-PROVEN! With cli-only feature (5,105,896 B stripped vs 8,505,576 B default, -3.40 MiB), legacy storage.elf omitted, and GUI/USB/net/gateway pool gated out, seL4 17.0.0 boots 64 MiB UEFI to 'Dropping to event dispatch' in 9.57s with 0 null-cap errors (Untyped_Retype=766, evidence/q3/cli64_result.json). Default desktop image: 512M/1024M=8/8, SeaBIOS 256M=6/8, 128M=2/8, 80M=1/8."
   },
   {
     "id": "Q4",

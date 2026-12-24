@@ -15,3 +15,4 @@
 2026-12-23T12:17:00Z | Q14/Q17 | Q14 live QEMU -device nvme + -device e1000e reached Dropping to event dispatch; verify_reproducible_build.py 12/12 SHA-256 MATCH; no_fake_check 423 files PASS; verify_claims 51/51 PASS; running package_final_r15_r18.py.
 2026-12-23T12:40:00Z | Q12 | G-ATTACK-LAB-FORENSICS REAL-PROVEN on populated 1 MiB encrypted KashFS image (ent=7.9998 bpb, real_hits=(0,0,0,0), ctrl=(1,1)); docs/ATTACK_LAB_RESULTS.md updated.
 2026-12-23T12:41:00Z | Q2 | Escalated app_host deep-idle backoff; rebuilt kapps/rootserver/UEFI/BIOS images; G-IDLE-CPU 8.57% -> 5.89% (pc=99.99%), G-UI-FREEZE 0.0000%.
+2026-12-23T12:46:00Z | Q3/Q2 | G-CLI64-BOOT REAL-PROVEN on 64 MiB UEFI (9.57s, 5,105,896 B stripped, 0 null caps, Untyped_Retype=766, reached Dropping to event dispatch); SUP_CMD_SUSPEND_SVC wired in rootserver (selftest-only).

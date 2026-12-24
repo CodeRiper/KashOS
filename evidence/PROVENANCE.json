@@ -6535,14 +6535,14 @@
   },
   "evidence/q3/cli64_result.json": {
     "file": "evidence/q3/cli64_result.json",
-    "size_bytes": 2218,
-    "sha256": "cedae671c4b34a55ada773b224c1366495f2e68b76d5c85465fd90194959a14d",
+    "size_bytes": 3138,
+    "sha256": "1838ca6a05cdead1b9c20926c1d155dbd1f860274897055e1bff504f449ada90",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-23T12:06:33Z",
-    "end_time": "2026-12-23T12:06:33Z"
+    "start_time": "2026-12-23T12:45:48Z",
+    "end_time": "2026-12-23T12:45:48Z"
   },
   "evidence/q5/native_probe.json": {
     "file": "evidence/q5/native_probe.json",

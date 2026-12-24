@@ -60,6 +60,25 @@ unsafe fn step_cell(
 }
 
 // SAFETY: Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m4`.
+#[cfg(feature = "selftest")]
+static mut KASHFS_TCB: usize = 0;
+#[cfg(feature = "selftest")]
+static mut REFMON_TCB: usize = 0;
+
+/// Returns the live `kashfs-pd` TCB CPtr recorded during M4 spawn (selftest-only).
+#[cfg(feature = "selftest")]
+pub fn get_kashfs_tcb() -> usize {
+    // SAFETY: Single-threaded rootserver init writes `KASHFS_TCB` once before event loop.
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!(KASHFS_TCB)) }
+}
+
+/// Returns the live `refmon-pd` TCB CPtr recorded during M4 spawn (selftest-only).
+#[cfg(feature = "selftest")]
+pub fn get_refmon_tcb() -> usize {
+    // SAFETY: Single-threaded rootserver init writes `REFMON_TCB` once before event loop.
+    unsafe { core::ptr::read_volatile(core::ptr::addr_of!(REFMON_TCB)) }
+}
+
 pub unsafe fn run_milestone_m4(
     bi: &BootInfo,
     untyped_cap: usize,
@@ -186,6 +205,11 @@ pub unsafe fn run_milestone_m4(
         println!("[MILESTONE M4] Services reference monitor and verified isolation: FAIL");
         return;
     };
+    #[cfg(feature = "selftest")]
+    // SAFETY: Single-threaded rootserver init records `kashfs-pd` TCB handle.
+    unsafe {
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(KASHFS_TCB), _kfs_pd.tcb);
+    }
 
     let Ok(_ref_pd) = spawn_elf_domain(
         bi,
@@ -206,6 +230,11 @@ pub unsafe fn run_milestone_m4(
         println!("[MILESTONE M4] Services reference monitor and verified isolation: FAIL");
         return;
     };
+    #[cfg(feature = "selftest")]
+    // SAFETY: Single-threaded rootserver init records `refmon-pd` TCB handle.
+    unsafe {
+        core::ptr::write_volatile(core::ptr::addr_of_mut!(REFMON_TCB), _ref_pd.tcb);
+    }
 
     #[cfg(feature = "selftest")]
     {
