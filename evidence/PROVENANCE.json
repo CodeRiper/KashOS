@@ -6447,25 +6447,25 @@
   },
   "evidence/q2/G-IDLE-CPU/idle_cpu.serial.log": {
     "file": "evidence/q2/G-IDLE-CPU/idle_cpu.serial.log",
-    "size_bytes": 98794,
-    "sha256": "928db6d51ac11e102d8f90d45db848e7403ddf49a197a9c257743d3eaadb181b",
+    "size_bytes": 98796,
+    "sha256": "2a3cce54291737b2f1e01caa1fa81f5834bc917d67e7e1273cb3a03210d29b66",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "q2/G-IDLE-CPU/idle_cpu.serial.log",
-    "start_time": "2026-12-23T12:39:51Z",
-    "end_time": "2026-12-23T12:39:51Z"
+    "start_time": "2026-12-24T04:43:48Z",
+    "end_time": "2026-12-24T04:43:48Z"
   },
   "evidence/q2/G-IDLE-CPU/result.json": {
     "file": "evidence/q2/G-IDLE-CPU/result.json",
     "size_bytes": 644,
-    "sha256": "171dbc154b353fb511f591f768802a573dab2c6bb28f73daa2f5188bf9eca485",
+    "sha256": "6c6355e64e30d5c87eb02b2bc9502f884c1f40a884db4845e3af2d33139501da",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-23T12:40:07Z",
-    "end_time": "2026-12-23T12:40:07Z"
+    "start_time": "2026-12-24T04:44:05Z",
+    "end_time": "2026-12-24T04:44:05Z"
   },
   "evidence/q2/G-LOG-BUDGET/result.json": {
     "file": "evidence/q2/G-LOG-BUDGET/result.json",
@@ -13664,13 +13664,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1378,
-    "sha256": "cb1ccef1fcc4212a7a1d057a793ea8f7ae03bdcf48a6cbb06b7a224ef062b23c",
+    "sha256": "f166043a8f79079e0cf84ef44bc016d237aad97ba98bef319244d8902fff7ca1",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-24T04:37:33Z",
-    "end_time": "2026-12-24T04:37:33Z"
+    "start_time": "2026-12-24T04:44:09Z",
+    "end_time": "2026-12-24T04:44:09Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",

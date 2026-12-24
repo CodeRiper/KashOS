@@ -12,8 +12,8 @@
     "title": "Real freeze fix (non-blocking ui_pd, watchdog, hang ring, Not responding, blocking idle waits, G-NO-FREEZE, G-IDLE-CPU, G-LOG-BUDGET)",
     "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/q2/G-NO-FREEZE-SUSPEND/result.json", "evidence/q2/G-NO-FREEZE/result.json", "evidence/q2/G-IDLE-CPU/result.json", "evidence/q2/G-LOG-BUDGET/result.json", "evidence/r15_3/G-INPUT-FLOOD/result.json"],
-    "last_update": "2026-12-24T04:38:00Z",
-    "blocker": "DONE: 0 sel4_call remaining in ui_pd (14/14 converted to non-blocking nb_send_svc), RAM-only HANG_RING_MS, app_host deep-idle backoff + heartbeat, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=2.88ms, max=185.02ms, diff=47.57%, pc=1507.5ms), G-NO-FREEZE-SUSPEND REAL-PROVEN (live seL4_TCB_Suspend 6s on kashfs_pd p95=35.6ms max=36.86ms & refmon_pd p95=35.45ms max=36.28ms, cursor=0.0412%, pc=1507.1ms), G-UI-FREEZE 0.0000%, HOSTILE_SUITE 9/9. REMAINING: G-IDLE-CPU measured 5.89% vs <3.0% target (needs blocking IPC/timer wake)."
+    "last_update": "2026-12-24T04:45:00Z",
+    "blocker": "DONE: 0 sel4_call remaining in ui_pd (14/14 converted to non-blocking nb_send_svc), 60 Hz animation cap in ui_pd, RAM-only HANG_RING_MS, app_host deep-idle backoff + heartbeat, G-LOG-BUDGET REAL-PROVEN (82 files, 0 viol, 3474/16384B, pc=True), G-NO-FREEZE REAL-PROVEN (p95=2.88ms, max=185.02ms, diff=47.57%, pc=1507.5ms), G-NO-FREEZE-SUSPEND REAL-PROVEN (live seL4_TCB_Suspend 6s on kashfs_pd p95=35.6ms & refmon_pd p95=35.45ms, cursor=0.0412%, pc=1507.1ms), G-IDLE-CPU improved 8.57% -> 5.89% -> 4.07% vs 96.54% busy control (target <3.0%), G-UI-FREEZE 0.0000%, HOSTILE_SUITE 9/9. REMAINING: blocking IPC/timer wake to drop TCG idle <3.0%."
   },
   {
     "id": "Q3",

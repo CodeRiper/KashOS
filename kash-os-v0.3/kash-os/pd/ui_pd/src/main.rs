@@ -2112,6 +2112,14 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     if msg.0 == 0 && msg.1 == 0 {
                         let now_tsc = rdtsc();
                         let elapsed = now_tsc.wrapping_sub(last_render_tsc);
+                        if elapsed < frame_cycles {
+                            for _ in 0..4096 {
+                                core::hint::spin_loop();
+                            }
+                            // SAFETY: Yield timeslice until next 60 Hz frame deadline.
+                            unsafe { sel4_yield(); }
+                            continue;
+                        }
                         let was_backoff = comp.desktop.lock.is_backoff_active();
                         let clk_elapsed = now_tsc.wrapping_sub(last_tsc);
                         last_tsc = now_tsc;

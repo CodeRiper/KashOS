@@ -72,8 +72,8 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 [mmap] 0x1DD13000..0x1DD2E000 (108 KiB) ty=LOADER_CODE -> RESERVED (Active UEFI Loader Code)
 [mmap] 0x1DD2E000..0x1DD43000 (84 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
 [mmap] 0x1DD43000..0x1DE36000 (972 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
-[mmap] 0x1DE36000..0x1DE3A000 (16 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
-[mmap] 0x1DE3A000..0x1E403000 (5924 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
+[mmap] 0x1DE36000..0x1DE39000 (12 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
+[mmap] 0x1DE39000..0x1E403000 (5928 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x1E403000..0x1E4AB000 (672 KiB) ty=BOOT_SERVICES_CODE -> USABLE (Reclaimed BootServicesCode after ExitBootServices)
 [mmap] 0x1E4AB000..0x1E4C3000 (96 KiB) ty=BOOT_SERVICES_DATA -> USABLE (Reclaimed BootServicesData after ExitBootServices)
 [mmap] 0x1E4C3000..0x1E4C7000 (16 KiB) ty=CONVENTIONAL -> USABLE (Conventional RAM)
@@ -161,7 +161,7 @@ BdsDxe: starting Boot0001 "UEFI QEMU HARDDISK QM00001 " from PciRoot(0x0)/Pci(0x
 [mmap] 0x1FF78000..0x20000000 (544 KiB) ty=ACPI_NON_VOLATILE -> RESERVED (ACPI Non-Volatile Storage (NVS))
 [mmap] 0xE0000000..0xF0000000 (262144 KiB) ty=RESERVED -> RESERVED (Hardware/Firmware Reserved)
 [mmap] 0xFD00000000..0x10000000000 (12582912 KiB) ty=RESERVED -> RESERVED (Hardware/Firmware Reserved)
-[ INFO]: src\loader.rs@994: [mmap] conventional=461468 KiB reclaimed_bs=45180 KiB total_usable=506648 KiB
+[ INFO]: src\loader.rs@994: [mmap] conventional=461464 KiB reclaimed_bs=45184 KiB total_usable=506648 KiB
 [mmap] --- END OF UEFI MEMORY MAP ---
 [ INFO]: src\loader.rs@1180: [seL4] Multiboot 1 struct active at physical 0x000000001E4C9000
 [ INFO]: src\loader.rs@1181: [seL4] Module 0 (rootserver.elf): 0x1D23C000..0x1DA588E8 (8306 KB)
@@ -283,8 +283,8 @@ Booting all finished, dropped to user space
 [ROOTSERVER] VBE/GOP Framebuffer: phys=0x80000000 1280x800 stride_px=1280 bpp=32
 [ROOTSERVER] ACPI RSDP: Signature 'RSD PTR ' verified, OEM: 'BOCHS ', Rev: 0, RSDT: 0x1f77d000
 [ROOTSERVER] Multiboot Memory Map table detected (1204 bytes)
-[ROOTSERVER] Calibrated TSC frequency: 2497 MHz
-[tsc] calibrated 2497 MHz via PIT/HPET
+[ROOTSERVER] Calibrated TSC frequency: 2495 MHz
+[tsc] calibrated 2495 MHz via PIT/HPET
 [ROOTSERVER] seL4 Kernel Printing is ACTIVE (debug build).
 [ROOTSERVER] IPC Buffer memory test: PASSED (magic 0x53454c345f4b4153)
 [console] COM1 UART IOPort driver registered (0x3F8..0x3FF); release serial output active.
@@ -296,7 +296,7 @@ Booting all finished, dropped to user space
 [hwprobe] cpu=AuthenticAMD fam=15 model=0x6b (K8 / Opteron) nx=1 smep=0 smap=0 rdrand=0 vtx=0 svm=1 ept=0
 [hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1280x800x32 ram=482MiB
 [tier] DMA unprotected | No hardware root of trust | Software entropy | Native cells only
-[boot-guard] software root of trust: boot fingerprint="juice-flush-ring" (sealed under boot secret)
+[boot-guard] software root of trust: boot fingerprint="pistol-floor-wood" (sealed under boot secret)
 [boot-guard] cold-boot mitigation: RAM scrub enabled on lock/power-off, zeroization verified
 [sel4-config] KernelEnableSMPSupport=OFF (CONFIG_MAX_NUM_NODES=1) -> SMP: single-core mode
 [sel4-config] KernelIsMCS=OFF -> MCS (periodic real-time threads): disabled in seL4 cmake
@@ -381,9 +381,9 @@ Booting all finished, dropped to user space
 [refmon-pd] transfer staged -> work_mailbox (64 B), bounce scrubbed (nonzero=0)
 [refmon-ipc] gesture+transfer personal->work (64 B match=1, bounce_nonzero=0)
 [entropy] source=TSC-jitter+PIT/HPET-drift (no-RDRAND fallback, 256-bit pool, SP 800-90B verified)
-[kashfs] calibrate m=32768KiB t=4 1pass=728ms floor=16384KiB/3
-[bench] argon2_ms=2912 mem_kib=32768 t=4 p=1
-[bench] unlock_total_ms=2924
+[kashfs] calibrate m=32768KiB t=4 1pass=841ms floor=16384KiB/3
+[bench] argon2_ms=3364 mem_kib=32768 t=4 p=1
+[bench] unlock_total_ms=3376
 [kashfs-pd] Zone::Personal formatted (Argon2id 512KiB+XChaCha20-Poly1305); wrong-pass=Some(Auth), ro-zone=Some(ReadOnly)
 [kashfs-pd] encrypted write /personal/vault.bin (24 B) by cell=3
 [kashfs-pd] cell=4 attempt to read zone 0: DENIED (NotPermitted)
@@ -448,10 +448,10 @@ Booting all finished, dropped to user space
 [fonts] shared RO KFNT slab ready: 1x2M + 180x4K (2768 KiB, payload=2820800 B)
 [m6-ui] spawned ui-pd tcb=#2596 caps=522 (FB 0x80000000 2m=21 4k=844 + ep_ui Recv + ep_kashfs Send ONLY, 0 IOPorts)
 [ui] desktop 1280x800 == fb 1280x800 (scale=1x)
-[ui] frame_ms=28.6 dirty_px=1024000
+[ui] frame_ms=37.8 dirty_px=1024000
 [ui-pd] Kash UI compositor online (1280x800, single_buf=false, spans=800, px=1024000)
 [ui-pd] dock centers: Terminal=(640,760) Files=(640,760) Settings=(640,760) Browser=(640,760) Notes=(640,760) Calculator=(640,760) Photos=(640,760) ActivityMonitor=(640,760) About=(640,760)
-[rtc] CMOS hardware time synced to ui-pd: unix_secs=1798087078
+[rtc] CMOS hardware time synced to ui-pd: unix_secs=1798087479
 [c2-irq] IRQControl_Get: IRQ 1 (keyboard) -> Ok(()), IRQ 12 (mouse) -> Ok(())
 [c2-irq] PS/2 IRQ 1 & IRQ 12 bound to seL4_Notification cap #3215 (acked)
 [elf-spawn] input-pd ok entry=0x1000000 tcb=#3217 caps=7 elf_4k=37 2m=0
@@ -460,7 +460,7 @@ Booting all finished, dropped to user space
 [elf-spawn] net-pd ok entry=0x20179b tcb=#3261 caps=77 elf_4k=111 2m=0
 [elf-spawn] gateway-pd ok entry=0x213ab3 tcb=#3387 caps=5 elf_4k=152 2m=0
 [net-pd] started (e1000 BAR0 MMIO=0x30000000, DMA=64x4K@0x38000000, PCI 0xCF8..=0xCFF)
-[ui-pd] hardware CMOS RTC clock synced: unix_secs=1798087078
+[ui-pd] hardware CMOS RTC clock synced: unix_secs=1798087479
 [input-pd] PS/2 scancode loop online (caps: ep_input Send + ioport 0x60..=0x64 only)
 [input-pd] PS/2 aux mouse enabled (0xD4/0xF4 ack=0xfa, dev_id=3, wheel=true)
 [gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)
@@ -470,7 +470,7 @@ Booting all finished, dropped to user space
 -----------------------------------------------------------------
 [network] NIC probe: e1000 (8086:10d3) detected on PCI 00:02.0 BAR0=0x81060000 BAR1=0x81040000
 [entropy] source=TSC-jitter+PIT/HPET-drift (no-RDRAND fallback, 256-bit pool, SP 800-90B verified)
-[network] random MAC per boot: b2:14:ca:10:0a:f0 (source=rdtsc+jitter)
+[network] random MAC per boot: c2:10:47:b7:46:c4 (source=rdtsc+jitter)
 [network] No peer configured
 [MILESTONE M7] Network and privacy gateway: NOT-RUN (No peer configured)
 [supervisor] usb-pd dormant (no xHCI/EHCI BAR0 detected on PCI)
@@ -488,12 +488,12 @@ Booting all finished, dropped to user space
 [ahci] port 0 detected: SATA SSD/HDD model='QEMU HARDDISK' sectors=327680 (160 MB)
 [storage-pd] restarted (generation=1)
 [supervisor] storage-pd fault caught (label=3, ip=0x201ce1) -> restarted (gen=1) -> block IPC ok
-[bench] storage_pd_restart_us=23244
+[bench] storage_pd_restart_us=38209
 [debug] net-pd fault: fbadge=0xf201 flbl=3 fip=0x2015d7
 [elf-spawn] net-pd-v1 ok entry=0x20179b tcb=#3492 caps=69 elf_4k=103 2m=0
 [net-pd] restarted (generation=1)
 [supervisor] net-pd fault caught (label=3, ip=0x2015d7) -> restarted (gen=1) -> frame IPC ok
-[bench] net_pd_restart_us=22897
+[bench] net_pd_restart_us=29879
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff801feec400 "rootserver" @100cc14]: Attempted to invoke a null cap #2582.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff801feec400 "rootserver" @100cc14]: Attempted to invoke a null cap #2665.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff801feec400 "rootserver" @100cc14]: Attempted to invoke a null cap #2672.>>
@@ -520,8 +520,8 @@ Booting all finished, dropped to user space
 [cell-pd] online role=4
 [cell-pd] online role=3
 [cell-pd] online role=6
-[ui] frame_ms=3.1 dirty_px=0
-[bench] frame_ms=3.1
+[ui] frame_ms=3.4 dirty_px=0
+[bench] frame_ms=3.4
 [alloc_2m] ut[0]: cap=0x8c1 sz=131072 KiB wm=98096 KiB
 [alloc_2m] ut[0]: cap=0x8c1 sz=131072 KiB wm=100352 KiB
 [alloc_2m] ut[0]: cap=0x8c1 sz=131072 KiB wm=102400 KiB
@@ -690,7 +690,7 @@ coreutils: getpid returned cell pid
 [linux-abi:syscall] nr=1 arg0=0x1 ret=1
 [linux-abi:trap] rip=0x40115e opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=1
 [linux-abi:syscall] nr=1 arg0=0x1 ret=1
-[linux-abi:stdout] busybox-l2-l3: PASS brk=256 ts=1765032117 rand=61217 wc=2 6 34
+[linux-abi:stdout] busybox-l2-l3: PASS brk=256 ts=1765030746 rand=47096 wc=2 6 34
 [linux-abi] app_id=5 exit_code=0 traces=5
 [linux-abi:trap] rip=0x401059 opcode=0f 05 vspace=0x1025000 cpl=3 nr=1 ret=15
 [linux-abi:syscall] nr=1 arg0=0x1 ret=15
@@ -953,9 +953,9 @@ coreutils: getpid returned cell pid
 -----------------------------------------------------------------
 [elf-spawn] opsec-verifier ok entry=0x1000000 tcb=#3797 caps=3 elf_4k=107 2m=0
 [cell-pd] online role=80
-[opsec] scrub 2 MiB in 8 ms (250 MB/s tsc) readback 0 nonzero
-[wipe] scrubbed 2 MB in 8 ms (250 MB/s), cold-boot window closed
-[bench] scrub_mb_s=250
+[opsec] scrub 2 MiB in 3 ms (666 MB/s tsc) readback 0 nonzero
+[wipe] scrubbed 2 MB in 3 ms (666 MB/s), cold-boot window closed
+[bench] scrub_mb_s=666
 [stateless] RAM-only mode verified: pre-boot hash == post-session hash (0 disk writes)
 [opsec] stateless mode: storage write_ops=0 (pre-boot hash == post-session hash)
 [throttle] persistent unlock throttle active on LBA 2040 (HMAC verified, power-cycle immune)
@@ -977,7 +977,7 @@ coreutils: getpid returned cell pid
 [input-probe] USB HID policy: keyboard/mouse only, mass storage default-deny (never auto-mounted), attach on gesture
 [network] active NIC: e1000 (native Ethernet driver active)
 [storage-tier] active controller: ahci | DMA unprotected | bounded DMA pool active | safe mode ATA PIO available
-[entropy] Jitter entropy sampled from TSC (variance=0x7ffff): estimated_entropy=256bits health_test=PASS tier=Software entropy
+[entropy] Jitter entropy sampled from TSC (variance=0x3ffff): estimated_entropy=256bits health_test=PASS tier=Software entropy
 [tpm] Root of Trust: Software Root of Trust (SHA-256 PCR Bank) | assurance: "No hardware root of trust" | pcr0_extended=true key_sealed=true key_unsealed=true
 [tier] Overall Platform Assurance: DMA unprotected | No hardware root of trust | Software entropy | Native cells only | GUI available
 [capability] TPM2: absent -> fallback: software root of trust with prompt-derived secret
@@ -1002,7 +1002,7 @@ coreutils: getpid returned cell pid
 
 [meter] ==================== seL4 Syscall & Invocation Meter ====================
 [meter] SYSCALL                 COUNT   STATUS/REASON
-[meter] Call                    89985   ACTIVE
+[meter] Call                    89986   ACTIVE
 [meter] Send                        7   ACTIVE
 [meter] NBSend                      0   UNUSED (synchronous IPC used)
 [meter] Recv                      164   ACTIVE
@@ -1134,11 +1134,11 @@ coreutils: getpid returned cell pid
 [alloc_2m] ut[1]: cap=0x8c2 sz=131072 KiB wm=16384 KiB
 [elf-spawn] hostile-app ok entry=0x201410 tcb=#3933 caps=6 elf_4k=102 2m=1
 [kapp-sup] launched hostile-app badge=99 pid=102 slot=2 tcb=#3933 surf_pa=0x11000000 dev_mode=false
-[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 454 us)
+[kashfs-pd] PANIC LOCK: zones + session keys zeroized (0 nonzero, 374 us)
 [kashfs-pd] crypto-erase: device wipe skipped (unmounted/no device)
-[bench] panic_wipe_ms=0.4
+[bench] panic_wipe_ms=0.3
 [ui-pd] volatile RAM caches & clipboard zeroized (nz=0)
-[opsec] panic hotkey -> zone keys zeroized in 0.4 ms (0 nonzero), ui locked
+[opsec] panic hotkey -> zone keys zeroized in 0.3 ms (0 nonzero), ui locked
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @20152d]: Attempted to invoke a null cap #85.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @202784]: Attempted to invoke a null cap #85.>>
 <<seL4(CPU 0) [decodeInvocation/643 T0xffffff8011204400 "child of: 'rootserver'" @2027c7]: Attempted to invoke a null cap #85.>>
@@ -1173,5 +1173,5 @@ coreutils: getpid returned cell pid
 [kapp-sup] closed hostile-app badge=99 pid=106 mem_wiped=4194304 nonzero=0
 [kapp-sup] closed terminal-app badge=10 pid=100 mem_wiped=8388608 nonzero=0
 [kapp-sup] closed calculator-app badge=16 pid=101 mem_wiped=8388608 nonzero=0
-[HOSTILE_SUITE] pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=2.8ms ui_p95=6.2ms wipe_nz=0
+[HOSTILE_SUITE] pass=true sign=true capgraph=true c1=true c2=true c3=true c4=true c5=true c6=true c7=true c8=true c9=true ui_p50=3.1ms ui_p95=4.8ms wipe_nz=0
 [ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.
