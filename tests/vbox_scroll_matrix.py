@@ -174,9 +174,23 @@ def test_mode(mode: str) -> dict:
             m_set = re.search(r"Settings=\((\d+),(\d+)\)", txt)
         sx, sy = (int(m_set.group(1)), int(m_set.group(2))) if m_set else (int(fb_w * 0.23), fb_h - 45)
 
-        # Open Settings via keyboard or absolute click (fallback Alt+click works for tablet/MT modes; for ps2/usb try F-key or Dock click)
-        com_mouse_click_abs(sx, sy)
-        time.sleep(2.8)
+        # Open Settings: absolute modes click Dock icon; relative modes (ps2/usb) use keyboard F3 shortcut!
+        if mode in ("ps2", "usb"):
+            send_scancodes([0x3D, 0xBD])  # F3 opens Settings directly
+            time.sleep(2.8)
+            # Move relative pointer cleanly to Settings sidebar area
+            ps_com(
+                f'$vb=New-Object -ComObject VirtualBox.VirtualBox;$m=$vb.FindMachine("{VM_NAME}");'
+                f'$s=New-Object -ComObject VirtualBox.Session;$m.LockMachine($s,1);'
+                f'try{{$ms=$s.Console.Mouse;'
+                f'for($i=0;$i -lt 18;$i++){{$ms.PutMouseEvent(-100,-100,0,0,0);Start-Sleep -Milliseconds 15}}'
+                f'for($i=0;$i -lt 6;$i++){{$ms.PutMouseEvent(45,45,0,0,0);Start-Sleep -Milliseconds 20}}'
+                f'}}finally{{if($s.State -eq 2){{$s.UnlockMachine()}}}}'
+            )
+            time.sleep(0.3)
+        else:
+            com_mouse_click_abs(sx, sy)
+            time.sleep(2.8)
         # Also press Cmd/Win? Wait: check if Settings opened; if ps2/usb relative didn't move, mark accurately.
         before = out_dir / "settings_before.png"
         down = out_dir / "settings_after_down.png"
@@ -242,13 +256,20 @@ def main() -> int:
     finally:
         poweroff_vm()
         run_vbox("modifyvm", VM_NAME, "--mouse", "usbtablet")
+    out = EV_ROOT / "vbox_scroll_summary.json"
+    merged = {}
+    if out.exists():
+        old = json.loads(out.read_text(encoding="utf-8"))
+        for row in old.get("modes", []):
+            merged[row["mode"]] = row
+    for row in results:
+        merged[row["mode"]] = row
     summary = {
         "gate": "G-SCROLL-VBOX-MATRIX",
         "note": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
-        "modes": results,
+        "modes": [merged[m] for m in MODES if m in merged],
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
     }
-    out = EV_ROOT / "vbox_scroll_summary.json"
     out.write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(f"[G-SCROLL-VBOX-MATRIX] wrote {out}")
     return 0

@@ -24,11 +24,11 @@
         "stdout": "ABS=0 REL=1 MT=",
         "stderr": ""
       },
-      "diff_down_pct": 0.1365,
-      "diff_return_pct": 0.1365,
-      "pgdn_diff_pct": 0.0,
+      "diff_down_pct": 0.4552,
+      "diff_return_pct": 0.4552,
+      "pgdn_diff_pct": 50.2821,
       "hid_lines_captured": 1,
-      "timestamp_utc": "2026-12-23T06:36:05.153081+00:00"
+      "timestamp_utc": "2026-12-24T11:08:32.751834+00:00"
     },
     {
       "mode": "usb",
@@ -52,12 +52,12 @@
         "stdout": "ABS=0 REL=1 MT=",
         "stderr": ""
       },
-      "diff_down_pct": 0.0,
-      "diff_return_pct": 0.0,
-      "pgdn_diff_pct": 0.0,
+      "diff_down_pct": 0.4522,
+      "diff_return_pct": 0.4522,
+      "pgdn_diff_pct": 47.9676,
       "hid_lines_captured": 2,
-      "timestamp_utc": "2026-12-23T06:37:28.650422+00:00"
+      "timestamp_utc": "2026-12-24T11:09:33.480360+00:00"
     }
   ],
-  "timestamp_utc": "2026-12-23T06:37:29.676899+00:00"
+  "timestamp_utc": "2026-12-24T11:09:34.233929+00:00"
 }

@@ -12,8 +12,8 @@ Kernel notice: `seL4 17.0.0 + local patches, debug build, NOT the formally verif
 
 | Mode | Status | Wheel Down Diff | Return Diff | PageDown Diff | HID Lines | Notes |
 |---|---|---:|---:|---:|---:|---|
-| vbox/ps2 | `REAL-UNPROVEN` | 0.1365% | 0.1365% | 0.0% | 1 | - |
-| vbox/usb | `REAL-UNPROVEN` | 0.0% | 0.0% | 0.0% | 2 | - |
+| vbox/ps2 | `REAL-UNPROVEN` | 0.4552% | 0.4552% | 50.2821% | 1 | - |
+| vbox/usb | `REAL-UNPROVEN` | 0.4522% | 0.4522% | 47.9676% | 2 | - |
 | vbox/usbtablet | `REAL-PROVEN` | 4.1946% | 4.5379% | 0.0% | 24 | - |
 | vbox/usbmultitouch | `REAL-PROVEN` | 4.1181% | 3.3355% | 0.0% | 25 | - |
 | vbox/usbmtscreenpluspad | `REAL-PROVEN` | 4.149% | 4.0988% | 0.0% | 26 | - |
