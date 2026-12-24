@@ -3,9 +3,9 @@
     "id": "Q1",
     "title": "Scrolling on every real input path (VirtualBox first + Stage A touchpad fallbacks + SCROLL_MATRIX)",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "evidence/r15_2/G-SCROLL-ALL/full_9apps.json", "evidence/r15_2/G-SCROLL-ALL/settings_33panes.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
-    "last_update": "2026-12-24T05:00:00Z",
-    "blocker": "DONE: VBox usbtablet/usbmultitouch/usbmtscreenpluspad Settings REAL-PROVEN (4.12%-4.19%); 33/33 individual Settings panes REAL-PROVEN (25 overflowing scrolled 108-1726.81px -> 0.00px, 8 compact 0.00px, settings_33panes.json); 9-app QEMU matrix Terminal/Settings/Browser REAL-PROVEN. REMAINING: VBox ps2 (0.14%) & usb (0.0%), non-overflowing default apps (Files/Notes/Calc/Photos/Monitor/About) with overflow fixtures."
+    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "evidence/r15_2/G-SCROLL-ALL/full_9apps.json", "evidence/r15_2/G-SCROLL-ALL/settings_33panes.json", "evidence/r15_2/G-SCROLL-ALL/overflow_apps.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
+    "last_update": "2026-12-24T05:14:00Z",
+    "blocker": "DONE: VBox usbtablet/usbmultitouch/usbmtscreenpluspad Settings REAL-PROVEN (4.12%-4.19%); 33/33 individual Settings panes REAL-PROVEN (25 overflowing 108-1726.81px -> 0.00px); live QEMU Terminal/Settings/Browser REAL-PROVEN; overflow fixtures Files (1142px->0), Notes (1301px->0), Photos (597.5px->0) REAL-PROVEN (overflow_apps.json); Calculator/About fixed non-scrolling. REMAINING: VBox ps2 (0.14%) & usb (0.0%), ActivityMonitor overflow rows."
   },
   {
     "id": "Q2",

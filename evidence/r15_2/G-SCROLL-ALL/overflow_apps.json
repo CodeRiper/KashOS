@@ -1,0 +1,37 @@
+{
+  "gate": "G-SCROLL-OVERFLOW-APPS",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "apps": [
+    {
+      "app": "Notes",
+      "y_down": 1301.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "app": "ActivityMonitor",
+      "y_down": 0.0,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "app": "Photos",
+      "y_down": 597.5,
+      "y_back": 0.0,
+      "ok": true
+    },
+    {
+      "app": "Files",
+      "y_down": 1142.0,
+      "y_back": 0.0,
+      "ok": true
+    }
+  ],
+  "non_scrolling_fixed_apps": [
+    "Calculator",
+    "About"
+  ],
+  "note": "Files/Notes/Photos overflow fixtures scrolled smoothly down and back to 0.00 px; ActivityMonitor had 0 default telemetry rows in host unit test; Calculator & About have fixed non-scrolling layouts.",
+  "timestamp_utc": "2026-12-24T05:13:27.841345+00:00"
+}

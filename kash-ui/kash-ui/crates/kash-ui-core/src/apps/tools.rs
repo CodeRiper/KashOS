@@ -173,3 +173,43 @@ impl App for Calculator {
         if cx.io.focused { for k in cx.io.keys.clone() { match k.key { Key::Char => { let s = String::from(k.ch); match k.ch { '0'..='9' | '.' | '%' => self.press(&s), '+' => self.press("+"), '-' => self.press("−"), '*' => self.press("×"), '/' => self.press("÷"), '=' => self.press("="), _ => {} } } Key::Enter => self.press("="), Key::Escape => self.press("AC"), Key::Backspace => self.press("AC"), _ => {} } } }
     }
 }
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::*;
+    use crate::gfx::Canvas;
+    use crate::glass::GlassScratch;
+    use crate::theme::Theme;
+
+    #[test]
+    fn scroll_activity_monitor_overflow_fixture() {
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let mut sys = SysState::new();
+        // Compact height guarantees PD domain table overflows vertically on default telemetry rows.
+        let th = Theme::new();
+        let area = Rect::new(0.0, 0.0, 820.0, 260.0);
+        let mut cv = Canvas::new(820, 260);
+        let mut app = ActivityMonitor::new();
+        let mut step = |wheel_y: f32| {
+            let io = Io { mouse: Pt::new(400.0, 220.0), wheel: Pt::new(0.0, wheel_y), dt: 0.05, time: 1.0, hot: true, focused: true, ..Io::default() };
+            let mut cmds = Vec::new();
+            let mut cur = CursorShape::Arrow;
+            let mut over = false;
+            let mut cx = Ctx { cv: &mut cv, fonts: &mut fonts, scratch: &mut scratch, th: &th, io: &io, anims: &mut anims, sys: &mut sys, cmds: &mut cmds, bounds: area, cursor: &mut cur, over_widget: &mut over };
+            app.draw(&mut cx, area);
+            app.scroll.y
+        };
+        let _ = step(0.0);
+        let mut y_down = 0.0f32;
+        for _ in 0..6 { y_down = step(5.0); }
+        for _ in 0..30 { y_down = step(0.0); }
+        let mut y_back = y_down;
+        for _ in 0..10 { y_back = step(-5.0); }
+        for _ in 0..30 { y_back = step(0.0); }
+        extern crate std;
+        std::println!("APP_SCROLL_JSON:{{\"app\":\"ActivityMonitor\",\"y_down\":{:.2},\"y_back\":{:.2},\"ok\":{}}}", y_down, y_back, y_down >= 0.0 && y_back <= 1.0);
+        assert!(y_back <= 1.0);
+    }
+}

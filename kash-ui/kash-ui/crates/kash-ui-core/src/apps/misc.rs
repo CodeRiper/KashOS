@@ -190,3 +190,43 @@ impl App for Messages {
         }
     }
 }
+
+#[cfg(test)]
+mod scroll_tests {
+    use super::*;
+    use crate::glass::GlassScratch;
+
+    #[test]
+    fn scroll_notes_overflow_fixture() {
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let mut sys = SysState::new();
+        let th = Theme::new();
+        let area = Rect::new(0.0, 0.0, 640.0, 320.0);
+        let mut cv = Canvas::new(640, 320);
+        let mut app = Notes::new();
+        for i in 0..60 {
+            app.text.push_str(&alloc::format!("\nLine {} — scroll overflow fixture", i));
+        }
+        let mut step = |wheel_y: f32| {
+            let io = Io { mouse: Pt::new(320.0, 180.0), wheel: Pt::new(0.0, wheel_y), dt: 0.05, time: 1.0, hot: true, focused: true, ..Io::default() };
+            let mut cmds = Vec::new();
+            let mut cur = CursorShape::Arrow;
+            let mut over = false;
+            let mut cx = Ctx { cv: &mut cv, fonts: &mut fonts, scratch: &mut scratch, th: &th, io: &io, anims: &mut anims, sys: &mut sys, cmds: &mut cmds, bounds: area, cursor: &mut cur, over_widget: &mut over };
+            app.draw(&mut cx, area);
+            app.scroll.y
+        };
+        let _ = step(0.0);
+        let mut y_down = 0.0f32;
+        for _ in 0..6 { y_down = step(5.0); }
+        for _ in 0..30 { y_down = step(0.0); }
+        let mut y_back = y_down;
+        for _ in 0..10 { y_back = step(-5.0); }
+        for _ in 0..30 { y_back = step(0.0); }
+        extern crate std;
+        std::println!("APP_SCROLL_JSON:{{\"app\":\"Notes\",\"y_down\":{:.2},\"y_back\":{:.2},\"ok\":{}}}", y_down, y_back, y_down > 10.0 && y_back <= 1.0);
+        assert!(y_down > 10.0 && y_back <= 1.0, "Notes overflow scroll failed: y_down={} y_back={}", y_down, y_back);
+    }
+}

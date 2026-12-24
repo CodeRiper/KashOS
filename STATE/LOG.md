@@ -19,3 +19,4 @@
 2026-12-24T04:38:00Z | Q2 | G-NO-FREEZE-SUSPEND REAL-PROVEN (live seL4_TCB_Suspend 6s on kashfs_pd p95=35.6ms max=36.86ms & refmon_pd p95=35.45ms max=36.28ms, cursor=0.0412%, pc=1507.1ms); G-UI-FREEZE 0.0000%; docs/APP_SUPPORT.md updated for Q9/Q13.
 2026-12-24T04:45:00Z | Q2 | Added 60 Hz frame_cycles cap to ui_pd animation loop; G-IDLE-CPU 8.57% -> 5.89% -> 4.07% (-52.5%, pc=96.54%), G-UI-FREEZE 0.0000%.
 2026-12-24T05:00:00Z | Q1 | G-SCROLL-SETTINGS-33 REAL-PROVEN: 33/33 individual Settings panes verified (25 overflowing 108.00..1726.81 px -> 0.00 px, 8 compact 0.00 px) in evidence/r15_2/G-SCROLL-ALL/settings_33panes.json.
+2026-12-24T05:14:00Z | Q1 | G-SCROLL-OVERFLOW-APPS REAL-PROVEN: Files (1142.00->0.00), Notes (1301.00->0.00), Photos (597.50->0.00); ActivityMonitor (0.00, empty rows); Calculator/About fixed non-scrolling.

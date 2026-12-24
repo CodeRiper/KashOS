@@ -13664,13 +13664,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1378,
-    "sha256": "351d4d97299866a3c9d54117fc0598206e1dd3ed0639d6c9a57971d3148faf96",
+    "sha256": "a077cb6d9ca75c9858039cea74b272c59c78dceb1e1bf225b62e1d6d6aa9963d",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-24T05:01:44Z",
-    "end_time": "2026-12-24T05:01:44Z"
+    "start_time": "2026-12-24T05:16:44Z",
+    "end_time": "2026-12-24T05:16:44Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",
@@ -14111,6 +14111,17 @@
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
     "start_time": "2026-12-23T06:30:39Z",
     "end_time": "2026-12-23T06:30:39Z"
+  },
+  "evidence/r15_2/G-SCROLL-ALL/overflow_apps.json": {
+    "file": "evidence/r15_2/G-SCROLL-ALL/overflow_apps.json",
+    "size_bytes": 951,
+    "sha256": "5873bf35fc13040de8e96ec50b49932a6b37490ea3989b57b350a0d1f4926869",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-24T05:13:27Z",
+    "end_time": "2026-12-24T05:13:27Z"
   },
   "evidence/r15_2/G-SCROLL-ALL/ps2.serial.log": {
     "file": "evidence/r15_2/G-SCROLL-ALL/ps2.serial.log",

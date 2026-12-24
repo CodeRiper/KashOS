@@ -607,4 +607,44 @@ mod tests {
         assert!(!sys.vault_unlocked);
         assert!(sys.vault_buf.is_empty());
     }
+
+    #[test]
+    fn scroll_files_overflow_fixture() {
+        use super::*;
+        use crate::gfx::Canvas;
+        use crate::glass::GlassScratch;
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let mut sys = SysState::new();
+        // Populate 40 synthetic files inside Documents so list view genuinely overflows 900x360.
+        for i in 0..40 {
+            let name = alloc::format!("doc_{:02}.txt", i);
+            let _ = sys.fs.write_file(&[String::from("Documents")], &name, alloc::vec![b'x'; 16]);
+        }
+        let th = Theme::new();
+        let area = Rect::new(0.0, 0.0, 900.0, 360.0);
+        let mut cv = Canvas::new(900, 360);
+        let mut app = Files::new();
+        app.list_view = 1;
+        let mut step = |wheel_y: f32| {
+            let io = Io { mouse: Pt::new(500.0, 200.0), wheel: Pt::new(0.0, wheel_y), dt: 0.05, time: 1.0, hot: true, focused: true, ..Io::default() };
+            let mut cmds = Vec::new();
+            let mut cur = CursorShape::Arrow;
+            let mut over = false;
+            let mut cx = Ctx { cv: &mut cv, fonts: &mut fonts, scratch: &mut scratch, th: &th, io: &io, anims: &mut anims, sys: &mut sys, cmds: &mut cmds, bounds: area, cursor: &mut cur, over_widget: &mut over };
+            app.draw(&mut cx, area);
+            app.scroll.y
+        };
+        let _ = step(0.0);
+        let mut y_down = 0.0f32;
+        for _ in 0..6 { y_down = step(5.0); }
+        for _ in 0..30 { y_down = step(0.0); }
+        let mut y_back = y_down;
+        for _ in 0..10 { y_back = step(-5.0); }
+        for _ in 0..30 { y_back = step(0.0); }
+        extern crate std;
+        std::println!("APP_SCROLL_JSON:{{\"app\":\"Files\",\"y_down\":{:.2},\"y_back\":{:.2},\"ok\":{}}}", y_down, y_back, y_down > 10.0 && y_back <= 1.0);
+        assert!(y_down > 10.0 && y_back <= 1.0, "Files overflow scroll failed: y_down={} y_back={}", y_down, y_back);
+    }
 }
