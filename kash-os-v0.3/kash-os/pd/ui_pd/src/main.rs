@@ -2035,6 +2035,20 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                             comp.step_frames(&[], 0.05, 5);
                             comp.dirty_blit(&mut fb);
                             drain_desktop_events(&mut comp);
+                        } else if cfg!(feature = "selftest") && ctrl_down && alt_down && eff_shift && matches!(sc, 0x43 | 0x44 | 0x57 | 0x58) {
+                            #[cfg(feature = "selftest")]
+                            {
+                                let (svc, susp) = match sc {
+                                    0x43 => (SUSPEND_SVC_KASHFS, 1usize),
+                                    0x44 => (SUSPEND_SVC_KASHFS, 0usize),
+                                    0x57 => (SUSPEND_SVC_REFMON, 1usize),
+                                    _ => (SUSPEND_SVC_REFMON, 0usize),
+                                };
+                                // SAFETY: Non-blocking selftest-only Send cap `EP_UI_READY` to rootserver supervisor.
+                                unsafe {
+                                    nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_SUSPEND_SVC, 0, 0, 3), SUP_CMD_SUSPEND_SVC, svc, susp, 0);
+                                }
+                            }
                         } else if let Some(kev) = decode_key_ev(sc, eff_shift, ctrl_down, alt_down, caps_lock, num_lock, is_ext) {
                             if sc == 0x1C {
                                 need_submit = true;

@@ -10,7 +10,8 @@
 | Debian `.deb` ingestion & `.kapp` v2 capsule packaging | **`REAL-PROVEN` (parser/policy only)** | `kash-deb` Rust crate (`#![forbid(unsafe_code)]`, clippy clean) | `G-DEB-PARSE`: 16-case malicious corpus, `amd64`/`all` arch gate, tar safety, offline `Packages` resolver, crypto-erase uninstall, 13 default-DENY perms; Files DMG-style UI + dynamic glibc execution remain open |
 | Linux GUI / `.deb` apps (GTK/Qt, NetSurf, Firefox ESR) | **`NOT-RUN(owner-hardware)`** | Isolated Linux VM cell (VT-x + EPT) + Qubes-style GUI bridge + per-permission prompt | Windows Hyper-V/VBS NEM disables nested VT-x; owner hardware test required (`tools/linux_cell_hw_test.sh`) |
 | Native KashOS Browser (HTTP) | **Partial** | Isolated `browser_app` + `gateway_pd` (`net:host` prompt) | HTTP subset; JS `UNSUPPORTED` |
-| Native KashOS Browser (HTTPS / TLS 1.3) | **`NOT-RUN` (planned Q9)** | Separate `tls_pd` with `rustls` (pinned CA store) | No `tls_pd` / `rustls` crate integrated yet |
+| Native KashOS Browser (HTTPS / TLS 1.3) | **`REAL-UNPROVEN` (core Q9)** | `kash-tls` (`#![forbid(unsafe_code)]`) record/downgrade/SAN/Ed25519/HSTS core | `evidence/q9/result.json` passes unit tests + clippy + 7 positive controls; live X25519/RSA `rustls` socket integration pending offline crate vendoring |
+| First-party `.kapp` SDK cores (Archive, Editor, PDF) | **`REAL-UNPROVEN` (core Q13)** | `kash-archive`, `kash-editor`, `kash-pdf` (`#![forbid(unsafe_code)]`) | `evidence/q13/result.json` passes unit tests + clippy + 7 positive controls; `.kapp` GUI packaging wiring pending |
 | Windows `.exe` / PE binaries | **`UNSUPPORTED`** | Out of scope | Do not promise |
 | Android `.apk` / Dalvik / ART | **`UNSUPPORTED`** | Out of scope | Do not promise |
 | DRM video (Widevine/PlayReady), anti-cheat games | **`UNSUPPORTED`** | Out of scope | Do not promise |

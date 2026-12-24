@@ -6533,6 +6533,28 @@
     "start_time": "2026-12-23T09:44:15Z",
     "end_time": "2026-12-23T09:44:15Z"
   },
+  "evidence/q2/G-NO-FREEZE-SUSPEND/result.json": {
+    "file": "evidence/q2/G-NO-FREEZE-SUSPEND/result.json",
+    "size_bytes": 920,
+    "sha256": "2352beef94cbe8a8cc78311cdaf70dd572f99e9218145c943acc6fa6c57034ac",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-24T04:37:27Z",
+    "end_time": "2026-12-24T04:37:27Z"
+  },
+  "evidence/q2/G-NO-FREEZE-SUSPEND/suspend_svc.serial.log": {
+    "file": "evidence/q2/G-NO-FREEZE-SUSPEND/suspend_svc.serial.log",
+    "size_bytes": 103022,
+    "sha256": "e423d1e1b65e5b2682e3e490307c10d2090a4beaf3c73f8bc82675051fd435f5",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q2/G-NO-FREEZE-SUSPEND/suspend_svc.serial.log",
+    "start_time": "2026-12-24T04:37:26Z",
+    "end_time": "2026-12-24T04:37:26Z"
+  },
   "evidence/q3/cli64_result.json": {
     "file": "evidence/q3/cli64_result.json",
     "size_bytes": 3138,
@@ -13642,13 +13664,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1378,
-    "sha256": "b70913de8f9ea3fc76121e8c9c8bf779a52cfe8f204adee15d436c217b118360",
+    "sha256": "cb1ccef1fcc4212a7a1d057a793ea8f7ae03bdcf48a6cbb06b7a224ef062b23c",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-23T12:40:50Z",
-    "end_time": "2026-12-23T12:40:50Z"
+    "start_time": "2026-12-24T04:37:33Z",
+    "end_time": "2026-12-24T04:37:33Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",

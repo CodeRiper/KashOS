@@ -16,3 +16,4 @@
 2026-12-23T12:40:00Z | Q12 | G-ATTACK-LAB-FORENSICS REAL-PROVEN on populated 1 MiB encrypted KashFS image (ent=7.9998 bpb, real_hits=(0,0,0,0), ctrl=(1,1)); docs/ATTACK_LAB_RESULTS.md updated.
 2026-12-23T12:41:00Z | Q2 | Escalated app_host deep-idle backoff; rebuilt kapps/rootserver/UEFI/BIOS images; G-IDLE-CPU 8.57% -> 5.89% (pc=99.99%), G-UI-FREEZE 0.0000%.
 2026-12-23T12:46:00Z | Q3/Q2 | G-CLI64-BOOT REAL-PROVEN on 64 MiB UEFI (9.57s, 5,105,896 B stripped, 0 null caps, Untyped_Retype=766, reached Dropping to event dispatch); SUP_CMD_SUSPEND_SVC wired in rootserver (selftest-only).
+2026-12-24T04:38:00Z | Q2 | G-NO-FREEZE-SUSPEND REAL-PROVEN (live seL4_TCB_Suspend 6s on kashfs_pd p95=35.6ms max=36.86ms & refmon_pd p95=35.45ms max=36.28ms, cursor=0.0412%, pc=1507.1ms); G-UI-FREEZE 0.0000%; docs/APP_SUPPORT.md updated for Q9/Q13.
