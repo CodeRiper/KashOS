@@ -1,0 +1,21 @@
+{
+  "gate": "G-Q14-LIVE-IO",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "reached_dispatch": true,
+  "elapsed_s": 67.76,
+  "e1000e": {
+    "pci_8086_10d3_detected": true,
+    "net_pd_bound_and_spawned": true,
+    "dma_tx_rx_seen": true,
+    "pcap_bytes": 14393,
+    "real_frames_emitted": true
+  },
+  "nvme": {
+    "pci_1b36_0010_detected": true,
+    "live_lba0_read": false,
+    "honest_note": "BAR0 detected; live NVMe Admin/IO queue MMIO driver in storage_pd not yet wired (kash-hw-proto codecs verified offline)"
+  },
+  "bare_metal_hardware": "NOT-RUN(owner-hardware)",
+  "timestamp_utc": "2026-12-24T10:33:28.379114+00:00"
+}

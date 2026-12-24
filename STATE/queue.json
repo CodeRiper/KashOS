@@ -107,9 +107,9 @@
     "id": "Q14",
     "title": "Drivers: NVMe, AHCI NCQ, SDHCI, e1000e, r8169, USB radio passthrough, ACPI battery/EC/lid, audio, UHCI/OHCI",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/q14/result.json", "evidence/e/usb_report.txt"],
-    "last_update": "2026-12-23T12:09:30Z",
-    "blocker": "Added safe #![forbid(unsafe_code)] kash-hw-proto (NVMe SQE/CQE/Identify, SDHCI, e1000e PCI/TxDesc, ACPI EC _BST; cargo test & clippy -D warnings PASS, 4 positive controls). Live QEMU boot with -device nvme + -device e1000e reached Dropping to event dispatch (1b36:0010 BAR0 16 KiB, 8086:10d3 BAR0 128 KiB). Live MMIO I/O & bare-metal hardware stay NOT-RUN(owner-hardware)."
+    "evidence_paths": ["evidence/q14/result.json", "evidence/q14/live_io_result.json", "evidence/q14/live_e1000e_nvme.serial.log", "evidence/q14/qemu_e1000e.pcap", "evidence/e/usb_report.txt"],
+    "last_update": "2026-12-24T10:33:45Z",
+    "blocker": "G-Q14-LIVE-IO REAL-PROVEN for Intel e1000e (8086:10d3): bound to net-pd, real DMA TX/RX + WireGuard/DHCP, 14,393 B PCAP captured on QEMU -device e1000e. NVMe (1b36:0010) BAR0 detected + kash-hw-proto codecs verified offline; live NVMe Admin/IO queue LBA 0 read & bare-metal hardware (MacBook/SDHCI/r8169/ACPI/audio/Wi-Fi) remain pending."
   },
   {
     "id": "Q15",
