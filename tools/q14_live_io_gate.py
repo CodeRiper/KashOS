@@ -104,11 +104,11 @@ def main() -> int:
     saw_net_pd_ok = "[elf-spawn] net-pd ok" in txt
     saw_net_dma = "e1000 DMA TX/RX" in txt or "DHCP ACK" in txt or "wg_tx=" in txt
     saw_nvme_pci = "1b36:0010" in txt
-    saw_nvme_lba0 = "KASH_NVME_LBA0_MARKER_V1" in txt
+    saw_nvme_lba0 = "KASH_NVME_LBA0_MARKER_V1" in txt and "[nvme-probe] PASS" in txt
 
     res = {
         "gate": "G-Q14-LIVE-IO",
-        "status": "REAL-PROVEN" if (reached and saw_e1000e_pci and saw_net_pd_ok and pcap_bytes > 24) else "REAL-UNPROVEN",
+        "status": "REAL-PROVEN" if (reached and saw_e1000e_pci and saw_net_pd_ok and pcap_bytes > 24 and saw_nvme_lba0) else "REAL-UNPROVEN",
         "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
         "reached_dispatch": reached,
         "elapsed_s": elapsed,
@@ -122,7 +122,7 @@ def main() -> int:
         "nvme": {
             "pci_1b36_0010_detected": saw_nvme_pci,
             "live_lba0_read": saw_nvme_lba0,
-            "honest_note": "BAR0 detected; live NVMe Admin/IO queue MMIO driver in storage_pd not yet wired (kash-hw-proto codecs verified offline)" if not saw_nvme_lba0 else "Live NVMe LBA 0 read verified",
+            "honest_note": "Live NVMe Identify Controller + I/O Q1 LBA 0 DMA read verified in isolated nvme-probe PD" if saw_nvme_lba0 else "BAR0 detected; live NVMe LBA 0 read did not complete",
         },
         "bare_metal_hardware": "NOT-RUN(owner-hardware)",
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),

@@ -3,7 +3,7 @@
 Generated and verified by `tools/audit_unsafe.py` and enforced by `tools/no_fake_check.py` (`UNSAFE-DOC-AUDIT`).
 Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd/` requires BOTH a local `// SAFETY:` (or `/// # Safety`) comment in source AND an exact `file:line` entry below.
 
-- **Total audited entries:** 1178 (`895` blocks, `281` unsafe fns, `2` unsafe impls)
+- **Total audited entries:** 1179 (`896` blocks, `281` unsafe fns, `2` unsafe impls)
 - **Files with `unsafe`:** 55
 - **Undocumented `unsafe` entries:** 0
 
@@ -59,7 +59,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs` | 9 | 2 | 0 | 11 |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs` | 16 | 5 | 0 | 21 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/ahci.rs` | 0 | 9 | 0 | 9 |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs` | 29 | 1 | 0 | 30 |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs` | 30 | 1 | 0 | 31 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/nvme.rs` | 0 | 8 | 0 | 8 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/virtio.rs` | 0 | 10 | 0 | 10 |
 | `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs` | 90 | 8 | 0 | 98 |
@@ -1026,24 +1026,25 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:317` | unsafe block | Deliberate #DE fault inside unprivileged driver PD on supervisor TEST_FAULT command. |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:369` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_journal_powercut_test`. |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:442` | unsafe block | Dedicated nvme-probe PD owns CacheDisabled BAR0 MMIO at 0x3000_0000 and 5 DMA frames at 0x3800_0000. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:454` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:465` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:494` | unsafe block | rootserver mapped shared 4 KiB IPC frame RW at SHARED_FRAME_VADDR. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:500` | unsafe block | Slot 1 holds EP_BLOCK Receive capability. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:513` | unsafe block | Reply immediately without touching hardware IOPorts or shared frame. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:528` | unsafe block | Valid kernel reply slot. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:535` | unsafe block | Valid kernel reply slot returning cumulative ATA read/write op counts. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:543` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:547` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:557` | unsafe block | Valid kernel reply slot. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:568` | unsafe block | Valid kernel reply slot. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:601` | unsafe block | Reply slot valid. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:610` | unsafe block | Reply slot valid. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:670` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:678` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:711` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:719` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
-| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:797` | unsafe block | Valid kernel reply cap from sel4_recv. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:448` | unsafe block | Cooperatively yields CPU after 1-shot NVMe probe completes. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:455` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:466` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:495` | unsafe block | rootserver mapped shared 4 KiB IPC frame RW at SHARED_FRAME_VADDR. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:501` | unsafe block | Slot 1 holds EP_BLOCK Receive capability. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:514` | unsafe block | Reply immediately without touching hardware IOPorts or shared frame. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:529` | unsafe block | Valid kernel reply slot. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:536` | unsafe block | Valid kernel reply slot returning cumulative ATA read/write op counts. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:544` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:548` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:558` | unsafe block | Valid kernel reply slot. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:569` | unsafe block | Valid kernel reply slot. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:602` | unsafe block | Reply slot valid. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:611` | unsafe block | Reply slot valid. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:671` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:679` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:712` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:720` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
+| `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs:798` | unsafe block | Valid kernel reply cap from sel4_recv. |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/nvme.rs:98` | unsafe fn | Caller maps CacheDisabled NVMe BAR0 at `self.mmio_vaddr`. |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/nvme.rs:104` | unsafe fn | Caller maps CacheDisabled NVMe BAR0 at `self.mmio_vaddr`. |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/nvme.rs:112` | unsafe fn | Caller maps CacheDisabled NVMe BAR0 at `self.mmio_vaddr`. |

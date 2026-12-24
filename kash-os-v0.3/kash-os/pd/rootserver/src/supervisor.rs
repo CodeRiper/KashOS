@@ -723,15 +723,56 @@ pub unsafe fn run_p1_drivers_and_ui(
     println!("[supervisor] discovered net BAR0 paddr=0x{:x}", bar0_paddr);
 
     // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
-    let (storage_mode, virtio_io, ahci_bar5) = unsafe {
-        if crate::p9_hardware::RECORDED_PCI.has_virtio_blk && crate::p9_hardware::RECORDED_PCI.virtio_blk_io != 0 {
-            (2usize, crate::p9_hardware::RECORDED_PCI.virtio_blk_io, 0u64)
-        } else if crate::p9_hardware::RECORDED_PCI.has_ahci && crate::p9_hardware::RECORDED_PCI.ahci_bar5 != 0 {
-            (1usize, 0u16, crate::p9_hardware::RECORDED_PCI.ahci_bar5)
+    let (storage_mode, virtio_io, ahci_bar5, nvme_bar0) = unsafe {
+        let nb = if crate::p9_hardware::RECORDED_PCI.has_nvme {
+            crate::p9_hardware::RECORDED_PCI.nvme_bar0
         } else {
-            (0usize, 0u16, 0u64)
+            0u64
+        };
+        if crate::p9_hardware::RECORDED_PCI.has_virtio_blk && crate::p9_hardware::RECORDED_PCI.virtio_blk_io != 0 {
+            (2usize, crate::p9_hardware::RECORDED_PCI.virtio_blk_io, 0u64, nb)
+        } else if crate::p9_hardware::RECORDED_PCI.has_ahci && crate::p9_hardware::RECORDED_PCI.ahci_bar5 != 0 {
+            (1usize, 0u16, crate::p9_hardware::RECORDED_PCI.ahci_bar5, nb)
+        } else {
+            (0usize, 0u16, 0u64, nb)
         }
     };
+    if nvme_bar0 != 0 && ram_mib > 104 {
+        println!("[supervisor] spawning nvme-probe BAR0=0x{:x}", nvme_bar0);
+        // SAFETY: Spawns isolated 1-shot nvme-probe PD owning only NVMe BAR0 MMIO (0x4000) + 5 DMA frames.
+        if let Ok(nvme_dom) = unsafe {
+            spawn_elf_domain(
+                bi,
+                &SpawnConfig {
+                    name: "nvme-probe",
+                    elf_bytes: STORAGE_PD_ELF,
+                    fault_ep: ep_driver_fault,
+                    fault_badge: 0x0000_00F9,
+                    heap_2m_pages: 0,
+                    mmio_paddr: nvme_bar0,
+                    mmio_bytes: 0x4000,
+                    dma_4k_pages: 5,
+                    dma_child_slot_base: 32,
+                    priority: 255,
+                    arg_rdi: 0,
+                    arg_rsi: 3,
+                    arg_rdx: 0,
+                    ..Default::default()
+                },
+                untyped_cap,
+                dest_slot,
+                ipc,
+            )
+        } {
+            // Brief cooperative wait for isolated nvme-probe to run Identify + LBA0 Read
+            for _ in 0..80 {
+                // SAFETY: Yielding to let nvme-probe execute against NVMe BAR0 MMIO.
+                unsafe { pd_rt::syscall::sel4_yield() };
+            }
+            // SAFETY: Stop 1-shot probe after completion.
+            let _ = unsafe { sel4_tcb_suspend(nvme_dom.tcb) };
+        }
+    }
     let virtio_ioport = [IoPortGrant {
         child_slot: 10,
         first_port: virtio_io,

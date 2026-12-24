@@ -133,6 +133,7 @@ pub struct PciDeviceInventory {
     pub e1000_bar0: u64,
     pub xhci_bar0: u64,
     pub ehci_bar0: u64,
+    pub nvme_bar0: u64,
 }
 
 pub static mut RECORDED_PCI: PciDeviceInventory = PciDeviceInventory {
@@ -155,6 +156,7 @@ pub static mut RECORDED_PCI: PciDeviceInventory = PciDeviceInventory {
     e1000_bar0: 0,
     xhci_bar0: 0,
     ehci_bar0: 0,
+    nvme_bar0: 0,
 };
 
 pub static mut RECORDED_STORAGE_SECTORS: u64 = 0;
@@ -244,7 +246,23 @@ pub unsafe fn enumerate_pci(tmp_io: usize) -> PciDeviceInventory {
                             let _ = pci_write32(tmp_io, bus, dev, func, 0x04, pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0) | 0x07);
                         }
                     }
-                    (0x01, 0x08) => inv.has_nvme = true,
+                    (0x01, 0x08) => {
+                        inv.has_nvme = true;
+                        if !bar0_io && inv.nvme_bar0 == 0 {
+                            let bar_addr = if (bar0_orig & 0xFFFF_FFF0) != 0 {
+                                (bar0_orig & 0xFFFF_FFF0) as u64
+                            } else {
+                                let assigned = 0x8112_0000u32;
+                                let _ = pci_write32(tmp_io, bus, dev, func, 0x10, assigned | (bar0_orig & 0x0F));
+                                if (bar0_orig & 0x06) == 0x04 {
+                                    let _ = pci_write32(tmp_io, bus, dev, func, 0x14, 0);
+                                }
+                                assigned as u64
+                            };
+                            inv.nvme_bar0 = bar_addr;
+                            let _ = pci_write32(tmp_io, bus, dev, func, 0x04, pci_read32(tmp_io, bus, dev, func, 0x04).unwrap_or(0) | 0x06);
+                        }
+                    }
                     (0x01, 0x00) if vendor == 0x1AF4 => {
                         inv.has_virtio_blk = true;
                         if bar0_io && bar0_orig != 0 {

@@ -7,9 +7,11 @@
 #![no_main]
 
 mod ahci;
+mod nvme;
 mod virtio;
 
 use ahci::AhciDriver;
+use nvme::NvmeDriver;
 use virtio::VirtioBlkDriver;
 use core::panic::PanicInfo;
 use core::sync::atomic::{compiler_fence, Ordering};
@@ -434,6 +436,18 @@ unsafe fn run_journal_powercut_test(backend: &mut ActiveStorageBackend) {
 #[no_mangle]
 #[link_section = ".text._start"]
 pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> ! {
+    if driver_mode == 3 {
+        let mut drv = NvmeDriver::new(0x3000_0000, 0x3800_0000, 32);
+        // SAFETY: Dedicated nvme-probe PD owns CacheDisabled BAR0 MMIO at 0x3000_0000 and 5 DMA frames at 0x3800_0000.
+        match unsafe { drv.init_and_probe_lba0() } {
+            Ok(_) => println!("[nvme-probe] PASS"),
+            Err(()) => println!("[nvme-probe] FAIL"),
+        }
+        loop {
+            // SAFETY: Cooperatively yields CPU after 1-shot NVMe probe completes.
+            unsafe { pd_rt::syscall::sel4_yield() };
+        }
+    }
     let mut backend = match driver_mode {
         1 => {
             let mut drv = AhciDriver::new();
