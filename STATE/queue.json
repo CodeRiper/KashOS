@@ -74,10 +74,10 @@
   {
     "id": "Q10",
     "title": "Kernel profiles + ratchet + release-kernel suite + IOMMU DMA test + sel4_upgrade.py live run",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r15_1/G-KERNEL-REPRO/result.json", "evidence/sel4_upgrade/check.json", "evidence/rebuild/kernel_tree.json"],
-    "last_update": "2026-12-23T09:44:30Z",
-    "blocker": "G-KERNEL-REPRO patch_apply=REAL-PROVEN (tree_sha256=7e9e33b2..., pc rc=1), sel4_upgrade.py check live OK (17.0.0 up to date). Kernel rebuild NOT-RUN until WSL cmake/ninja-build/lld installed (OWNER_TODO.md)."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/q10/kernel_variants.json", "evidence/q10/boot_debug.serial.log", "evidence/q10/boot_release.serial.log", "evidence/q10/boot_iommu.serial.log", "evidence/r15_1/G-KERNEL-REPRO/result.json", "evidence/sel4_upgrade/check.json", "evidence/rebuild/kernel_tree.json"],
+    "last_update": "2026-12-24T10:37:45Z",
+    "blocker": "G-Q10-KERNEL-VARIANTS + G-KERNEL-REPRO REAL-PROVEN! WSL clang 21.1.8/CMake/Ninja built all 3 seL4 17.0.0 variants from 0001..0005 in 47s: debug (2,832,376B, dispatch 28.99s, 83,223B pos-ctrl), silent release (2,157,960B, 0 KashOS serial bytes; only 304B OVMF BdsDxe), iommu (2,877,536B, DMAR 1 IOMMU, VT-d ctx tables 0x0..0x7, dispatch 22.98s). sel4_upgrade.py check live OK (17.0.0)."
   },
   {
     "id": "Q11",

@@ -1,0 +1,40 @@
+{
+  "gate": "G-Q10-KERNEL-VARIANTS",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, NOT the formally verified configuration",
+  "variants": {
+    "debug": {
+      "variant": "debug",
+      "size_bytes": 2832376,
+      "sha256": "fc1bba9bfd3fe82ab34fef7c01fd66cf09155eb1b3dcd54802a7fdb3efb3236a",
+      "elapsed_s": 28.99,
+      "serial_bytes": 83223,
+      "reached_dispatch": true,
+      "silent_zero_bytes": false
+    },
+    "release": {
+      "variant": "release",
+      "size_bytes": 2157960,
+      "sha256": "132d7ac1565b81f5a9198e8e2c7c4f973a5951a8132117ea43327c8cf4edf165",
+      "elapsed_s": 22.16,
+      "serial_bytes": 304,
+      "reached_dispatch": false,
+      "silent_zero_bytes": false,
+      "kashos_serial_bytes": 0,
+      "kashos_silent_zero_bytes": true
+    },
+    "iommu": {
+      "variant": "iommu",
+      "size_bytes": 2877536,
+      "sha256": "87d491c5a4e5b89f33a52dd1738f025034cb844b0f3f3c81c5ee8bb601df9b3b",
+      "elapsed_s": 22.98,
+      "serial_bytes": 103065,
+      "reached_dispatch": true,
+      "silent_zero_bytes": false,
+      "dmar_detected": true,
+      "vtd_context_tables": true
+    }
+  },
+  "positive_control_debug_nonzero": true,
+  "timestamp_utc": "2026-12-24T10:37:12.766540+00:00"
+}

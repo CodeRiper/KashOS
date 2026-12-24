@@ -2526,19 +2526,19 @@
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "m5/qemu_debug.log",
-    "start_time": "2026-12-02T12:00:04Z",
-    "end_time": "2026-12-02T12:00:04Z"
+    "start_time": "2026-12-24T10:34:05Z",
+    "end_time": "2026-12-24T10:34:05Z"
   },
   "evidence/m5/qemu_serial.log": {
     "file": "evidence/m5/qemu_serial.log",
-    "size_bytes": 70158,
-    "sha256": "2f1a94ce2e65bc2496dcbd4c4dd80d719bb4ae335be6781f0846cb686fd72d11",
+    "size_bytes": 34287,
+    "sha256": "44f4f1467496f5e53c0f4e8f6d28878fede103a5d4c68989a5b490e4c16173dd",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "m5/qemu_serial.log",
-    "start_time": "2026-12-02T12:07:38Z",
-    "end_time": "2026-12-02T12:07:38Z"
+    "start_time": "2026-12-24T10:34:34Z",
+    "end_time": "2026-12-24T10:34:34Z"
   },
   "evidence/m5/reboot_debug.log": {
     "file": "evidence/m5/reboot_debug.log",
@@ -2575,14 +2575,14 @@
   },
   "evidence/m5/target_install.img": {
     "file": "evidence/m5/target_install.img",
-    "size_bytes": 145076224,
-    "sha256": "61b5d2e238243a70dd9e9ad76225379515134a2531f374f960f5c6b5cf42519d",
+    "size_bytes": 167772160,
+    "sha256": "f5a42afdaca69989baf79a80a826d429de9d2b039be2772bf2277d01f02ee73b",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-24T10:34:05Z",
-    "end_time": "2026-12-24T10:34:05Z"
+    "start_time": "2026-12-24T10:37:21Z",
+    "end_time": "2026-12-24T10:37:21Z"
   },
   "evidence/m6/REPORT.md": {
     "file": "evidence/m6/REPORT.md",
@@ -6400,6 +6400,116 @@
     "serial_capture_path": "powercut/vbox_kashfs_recovery_serial.log",
     "start_time": "2026-12-18T08:39:01Z",
     "end_time": "2026-12-18T08:39:01Z"
+  },
+  "evidence/q10/boot_debug.serial.log": {
+    "file": "evidence/q10/boot_debug.serial.log",
+    "size_bytes": 84355,
+    "sha256": "504a42a6a780a96b00c62f6d26ff5368eed40e0d73087b7635f2c8d1673af3e8",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/boot_debug.serial.log",
+    "start_time": "2026-12-24T10:36:27Z",
+    "end_time": "2026-12-24T10:36:27Z"
+  },
+  "evidence/q10/boot_iommu.serial.log": {
+    "file": "evidence/q10/boot_iommu.serial.log",
+    "size_bytes": 104464,
+    "sha256": "9fec56143cfeb0340bb9c28bf0d5090b464b8423388e284ab44d8b5801733933",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/boot_iommu.serial.log",
+    "start_time": "2026-12-24T10:37:12Z",
+    "end_time": "2026-12-24T10:37:12Z"
+  },
+  "evidence/q10/boot_release.serial.log": {
+    "file": "evidence/q10/boot_release.serial.log",
+    "size_bytes": 306,
+    "sha256": "0c5f91ad56dd48610fccda240b922e9f2e94670992bf5e56c53e36a1ff87a2a4",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/boot_release.serial.log",
+    "start_time": "2026-12-24T10:36:33Z",
+    "end_time": "2026-12-24T10:36:33Z"
+  },
+  "evidence/q10/debug.cmake.log": {
+    "file": "evidence/q10/debug.cmake.log",
+    "size_bytes": 505,
+    "sha256": "98aae3893fff20ab6b665889df0a5af65938d4f582cff50dc0bf42b7db01d59f",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/debug.cmake.log",
+    "start_time": "2026-12-24T10:35:06Z",
+    "end_time": "2026-12-24T10:35:06Z"
+  },
+  "evidence/q10/debug.ninja.log": {
+    "file": "evidence/q10/debug.ninja.log",
+    "size_bytes": 2773,
+    "sha256": "7013b5c10e3b82d4a4d885143bd310172070bfbe154cdda354c5d387dceb8acc",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/debug.ninja.log",
+    "start_time": "2026-12-24T10:35:12Z",
+    "end_time": "2026-12-24T10:35:12Z"
+  },
+  "evidence/q10/iommu.cmake.log": {
+    "file": "evidence/q10/iommu.cmake.log",
+    "size_bytes": 504,
+    "sha256": "491225ea6cf1b9007303268b8a00441a11ff9291e32546f530d5ca8f48b6a75a",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/iommu.cmake.log",
+    "start_time": "2026-12-24T10:35:34Z",
+    "end_time": "2026-12-24T10:35:34Z"
+  },
+  "evidence/q10/iommu.ninja.log": {
+    "file": "evidence/q10/iommu.ninja.log",
+    "size_bytes": 2773,
+    "sha256": "1bdca54179075fbdccaeea126fb245b7c59e2a36148d7dfd559ae45b171538fc",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/iommu.ninja.log",
+    "start_time": "2026-12-24T10:35:40Z",
+    "end_time": "2026-12-24T10:35:40Z"
+  },
+  "evidence/q10/kernel_variants.json": {
+    "file": "evidence/q10/kernel_variants.json",
+    "size_bytes": 1306,
+    "sha256": "54c968f47927cbd1d401cdfaedce5e5e19064b83bf369914b0853143ad958119",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-24T10:38:18Z",
+    "end_time": "2026-12-24T10:38:18Z"
+  },
+  "evidence/q10/release.cmake.log": {
+    "file": "evidence/q10/release.cmake.log",
+    "size_bytes": 508,
+    "sha256": "24bfd94bbe2ba323e4bea5dad3f1232d098b505dc4d8a2b254238f02d3b4fd1d",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/release.cmake.log",
+    "start_time": "2026-12-24T10:35:21Z",
+    "end_time": "2026-12-24T10:35:21Z"
+  },
+  "evidence/q10/release.ninja.log": {
+    "file": "evidence/q10/release.ninja.log",
+    "size_bytes": 2777,
+    "sha256": "d531c6038d3d5ba104a726d31fd6946cb894f4c9af90b298e306c35607157f47",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/release.ninja.log",
+    "start_time": "2026-12-24T10:35:24Z",
+    "end_time": "2026-12-24T10:35:24Z"
   },
   "evidence/q11/P1_UNIFIED/result.json": {
     "file": "evidence/q11/P1_UNIFIED/result.json",
