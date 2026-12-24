@@ -40,6 +40,9 @@ version = "0.1.0"
 dependencies = [
  "kash-abi",
  "kash-app-abi",
+ "kash-archive",
+ "kash-editor",
+ "kash-pdf",
  "kashfs",
  "pd_rt",
 ]
@@ -335,6 +338,7 @@ name = "gateway_pd"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "kash-tls",
  "kash-wg",
  "pd_rt",
  "smoltcp",
@@ -403,12 +407,20 @@ name = "kash-app-abi"
 version = "0.3.0"
 
 [[package]]
+name = "kash-archive"
+version = "0.3.0"
+
+[[package]]
 name = "kash-driver"
 version = "0.3.0"
 dependencies = [
  "kash-abi",
  "kash-policy",
 ]
+
+[[package]]
+name = "kash-editor"
+version = "0.3.0"
 
 [[package]]
 name = "kash-kapp"
@@ -421,6 +433,10 @@ dependencies = [
 
 [[package]]
 name = "kash-linux-abi"
+version = "0.3.0"
+
+[[package]]
+name = "kash-pdf"
 version = "0.3.0"
 
 [[package]]
@@ -438,6 +454,14 @@ dependencies = [
  "kash-kapp",
  "kash-trust",
  "pd_rt",
+]
+
+[[package]]
+name = "kash-tls"
+version = "0.3.0"
+dependencies = [
+ "ed25519-dalek",
+ "sha2",
 ]
 
 [[package]]

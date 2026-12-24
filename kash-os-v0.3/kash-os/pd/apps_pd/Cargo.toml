@@ -13,6 +13,9 @@ pd_rt = { path = "../pd_rt" }
 kash-abi = { path = "../../crates/kash-abi" }
 kash-app-abi = { path = "../../crates/kash-app-abi" }
 kashfs = { path = "../../crates/kashfs", default-features = false }
+kash-archive = { path = "../../crates/kash-archive" }
+kash-editor = { path = "../../crates/kash-editor" }
+kash-pdf = { path = "../../crates/kash-pdf" }
 
 [[bin]]
 name = "terminal_app"
@@ -53,3 +56,15 @@ path = "src/bin/about.rs"
 [[bin]]
 name = "hostile_app"
 path = "src/bin/hostile.rs"
+
+[[bin]]
+name = "archive_app"
+path = "src/bin/archive.rs"
+
+[[bin]]
+name = "editor_app"
+path = "src/bin/editor.rs"
+
+[[bin]]
+name = "pdf_app"
+path = "src/bin/pdf.rs"

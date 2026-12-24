@@ -1,27 +1,44 @@
 {
-  "gate": "G-FIRST-PARTY-CORES",
-  "timestamp_utc": "2026-12-23T12:08:03.703973+00:00",
-  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
-  "status": "REAL-UNPROVEN",
-  "scope_note": "Safe #![forbid(unsafe_code)] core crates (kash-archive, kash-editor, kash-pdf) verified via unit tests and strict clippy; .kapp GUI packaging wiring remains pending.",
-  "checks": {
-    "packages": [
-      "kash-archive",
-      "kash-editor",
-      "kash-pdf"
-    ],
-    "test_rc": 0,
-    "clippy_rc": 0,
-    "test_summaries": [
-      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
-      "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
-      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
-      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
-      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
-      "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
-    ],
-    "ok": true
-  },
+  "gate": "G-FIRST-PARTY-KAPP-PACK",
+  "timestamp_utc": "2026-12-24T11:10:35.334323+00:00",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "status": "REAL-PROVEN",
+  "scope_note": "All 3 #![forbid(unsafe_code)] no_std first-party apps (archive, editor, pdf) compiled to x86_64-unknown-none ELFs, stripped, signed as .kapp v2 bundles, verified, and tamper-checked. Interactive GUI launch/menu wiring into Dock remains optional (kept separate to preserve G-UI-FREEZE).",
+  "apps": [
+    {
+      "name": "archive_app",
+      "app_id": "com.kashos.archive",
+      "path": "dist/apps/archive_app.kapp",
+      "elf_bytes": 9480,
+      "kapp_bytes": 9918,
+      "sha256": "24684baec4ad104eee4e8e1071c9ace7ffbfdad7f464c53367d90f042d72a828",
+      "verify_rc": 0,
+      "tamper_ctrl_rc": 1,
+      "ok": true
+    },
+    {
+      "name": "editor_app",
+      "app_id": "com.kashos.editor",
+      "path": "dist/apps/editor_app.kapp",
+      "elf_bytes": 16368,
+      "kapp_bytes": 16821,
+      "sha256": "287fbb92954b1a7b918dcaddf6fcc5fb90aab627596c0e39367bbe8dacb4968e",
+      "verify_rc": 0,
+      "tamper_ctrl_rc": 1,
+      "ok": true
+    },
+    {
+      "name": "pdf_app",
+      "app_id": "com.kashos.pdf",
+      "path": "dist/apps/pdf_app.kapp",
+      "elf_bytes": 13920,
+      "kapp_bytes": 14369,
+      "sha256": "4a018c3a57f382b2a05817f722f4aa97fa62445e9c7150cd8d873f88c7b93900",
+      "verify_rc": 0,
+      "tamper_ctrl_rc": 1,
+      "ok": true
+    }
+  ],
   "positive_controls": [
     "tar_path_traversal",
     "tar_symlink_rejected",
@@ -29,6 +46,9 @@
     "zip_compression_bomb",
     "pdf_javascript_blocked",
     "pdf_missing_header",
-    "pdf_missing_eof"
+    "pdf_missing_eof",
+    "tampered_kapp_archive",
+    "tampered_kapp_editor",
+    "tampered_kapp_pdf"
   ]
 }

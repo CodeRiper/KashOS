@@ -765,14 +765,26 @@ pub fn stage_sel4_system(gop: &mut GraphicsOutput) -> Result<StageResult, &'stat
     }
     let k_end_aligned = ((k_max_paddr as usize) + 4095) & !4095;
 
-    // 2. Stream Root Task: ROOTSERVER.ELF (Module 0) directly into physical pages above `k_end_aligned`
+    // 2. Stream Root Task: check optional RECOVERY.FLAG first (loads cli-only RECOVERY.ELF rescue image),
+    //    otherwise load ROOTSERVER.ELF (Module 0) directly into physical pages above `k_end_aligned`
     //    so UEFI AllocatePool never needs an 8+ MiB contiguous heap buffer on 64 MiB VMs.
-    let (rs_raw_ptr, rootserver_len) = read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\ROOTSERVER.ELF"), k_end_aligned, 0x7FFF_FFFF)
-        .or_else(|_| read_boot_file_to_pages(cstr16!("EFI\\BOOT\\rootserver.elf"), k_end_aligned, 0x7FFF_FFFF))
-        .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\ROOTSRV.ELF"), k_end_aligned, 0x7FFF_FFFF))
-        .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\rootsrv.elf"), k_end_aligned, 0x7FFF_FFFF))
-        .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\CELLMGR.ELF"), k_end_aligned, 0x7FFF_FFFF))
-        .map_err(|_| "Failed to load /EFI/BOOT/rootserver.elf from boot volume")?;
+    let recovery_requested = read_boot_file(cstr16!("\\EFI\\BOOT\\RECOVERY.FLAG"))
+        .or_else(|_| read_boot_file(cstr16!("EFI\\BOOT\\recovery.flag")))
+        .is_ok();
+    let (rs_raw_ptr, rootserver_len) = if recovery_requested {
+        klog_serial!("[BOOTLOADER] RECOVERY MODE requested via RECOVERY.FLAG -> loading RECOVERY.ELF\n");
+        read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\RECOVERY.ELF"), k_end_aligned, 0x7FFF_FFFF)
+            .or_else(|_| read_boot_file_to_pages(cstr16!("EFI\\BOOT\\recovery.elf"), k_end_aligned, 0x7FFF_FFFF))
+            .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\ROOTSERVER.ELF"), k_end_aligned, 0x7FFF_FFFF))
+            .map_err(|_| "Failed to load /EFI/BOOT/recovery.elf from boot volume")?
+    } else {
+        read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\ROOTSERVER.ELF"), k_end_aligned, 0x7FFF_FFFF)
+            .or_else(|_| read_boot_file_to_pages(cstr16!("EFI\\BOOT\\rootserver.elf"), k_end_aligned, 0x7FFF_FFFF))
+            .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\ROOTSRV.ELF"), k_end_aligned, 0x7FFF_FFFF))
+            .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\rootsrv.elf"), k_end_aligned, 0x7FFF_FFFF))
+            .or_else(|_| read_boot_file_to_pages(cstr16!("\\EFI\\BOOT\\CELLMGR.ELF"), k_end_aligned, 0x7FFF_FFFF))
+            .map_err(|_| "Failed to load /EFI/BOOT/rootserver.elf from boot volume")?
+    };
     let rootserver_slice = unsafe { core::slice::from_raw_parts(rs_raw_ptr, rootserver_len) };
 
     let (r_hdr, _r_phdrs) = parse_elf64(rootserver_slice, "seL4 Root Server (Initial Task)")?;

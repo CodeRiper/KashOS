@@ -1,0 +1,10 @@
+{
+  "gate": "G-Q15-RECOVERY-ENTRY",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "recovery_flag_boot_ok": true,
+  "recovery_elapsed_s": 18.09,
+  "normal_control_no_recovery": true,
+  "normal_elapsed_s": 24.93,
+  "timestamp_utc": "2026-12-24T11:12:53.895350+00:00"
+}

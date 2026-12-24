@@ -1139,6 +1139,20 @@ pub extern "C" fn _start() -> ! {
     println!("[gateway-pd] online (0 PCI/MMIO/DMA caps, using EP_FRAME_TX -> net-pd)");
 
     let mut p5_state: Option<P5TunnelState> = None;
+    let mut _hsts = kash_tls::HstsTable::new();
+    #[cfg(feature = "selftest")]
+    {
+        let rec_ok = kash_tls::encode_record(kash_tls::CT_APPLICATION_DATA, b"ok")
+            .and_then(|wire| kash_tls::parse_record(&wire).map(|_| ()))
+            .is_ok();
+        let downgrade_rejected = kash_tls::verify_negotiated_version(&[kash_tls::TLS_VERSION_11]).is_err();
+        println!(
+            "[gateway-pd] kash-tls online (record_roundtrip={} downgrade_reject={} hsts_entries={})",
+            rec_ok,
+            downgrade_rejected,
+            _hsts.len()
+        );
+    }
 
     loop {
         // SAFETY: Slot 2 holds EP_GW_CTL Receive cap.
@@ -1268,7 +1282,10 @@ pub extern "C" fn _start() -> ! {
                         let path = if a0 == 1 { "/time" } else { "/hello" };
                         let mut body = [0u8; 64];
                         let srv_ip = st.cfg.server_ip;
-                        if let Some(blen) = st.http_get(srv_ip, 8080, path, &mut body) {
+                        if _hsts.requires_https("peer", 0) {
+                            println!("[gateway-pd] cell badge=0x{:x} plaintext HTTP refused (HSTS)", badge);
+                            (NET_STATUS_DENIED as usize, 0, 0, 0, 0)
+                        } else if let Some(blen) = st.http_get(srv_ip, 8080, path, &mut body) {
                             let packed = write_words_to_ipc(ipc, &body[..blen]);
                             println!(
                                 "[gateway-pd] cell badge=0x{:x} GET http://peer:8080{} -> 200 ({} B) via tunnel",

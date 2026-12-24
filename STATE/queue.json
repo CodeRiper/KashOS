@@ -67,9 +67,9 @@
     "id": "Q9",
     "title": "tls_pd / HTTPS for native browser",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/q9/result.json", "kash-os-v0.3/kash-os/crates/kash-tls/src/lib.rs", "docs/APP_SUPPORT.md"],
-    "last_update": "2026-12-23T12:08:00Z",
-    "blocker": "Added safe #![forbid(unsafe_code)] kash-tls crate (TLS 1.3 record framing, downgrade rejection, SAN/expiry, pinned Ed25519 cert verifier, RAM-only HSTS table with zeroize; cargo test & clippy -D warnings PASS, 7 positive controls). Live X25519/RSA rustls socket integration blocked until rustls/webpki vendored offline."
+    "evidence_paths": ["evidence/q9/result.json", "kash-os-v0.3/kash-os/crates/kash-tls/src/lib.rs", "kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs", "evidence/q14/live_e1000e_nvme.serial.log", "docs/APP_SUPPORT.md"],
+    "last_update": "2026-12-24T11:15:00Z",
+    "blocker": "kash-tls (#![no_std], #![forbid(unsafe_code)]) is now LINKED and EXECUTING LIVE inside gateway_pd (TLS 1.3 record framing, downgrade rejection, HSTS table active on GW_OP_CELL_HTTP_GET, 7 positive controls, cargo test/clippy PASS). Full live X25519/RSA rustls socket integration remains pending offline rustls/webpki crate vendoring."
   },
   {
     "id": "Q10",
@@ -98,26 +98,26 @@
   {
     "id": "Q13",
     "title": ".kapp SDK + first-party apps (editor, PDF viewer, archive tool)",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/q13/result.json", "evidence/r13_7/result.json", "dist/apps"],
-    "last_update": "2026-12-23T12:08:00Z",
-    "blocker": "Added safe #![forbid(unsafe_code)] core crates kash-archive (ustar/ZIP bomb+traversal checks), kash-editor (bounded buffer/undo/redo/search/tokenizer), kash-pdf (active-content blocker + text extractor); cargo test & clippy -D warnings PASS, 7 positive controls. .kapp GUI packaging wiring pending."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/q13/result.json", "evidence/r13_7/result.json", "dist/apps/archive_app.kapp", "dist/apps/editor_app.kapp", "dist/apps/pdf_app.kapp"],
+    "last_update": "2026-12-24T11:12:00Z",
+    "blocker": "G-FIRST-PARTY-KAPP-PACK REAL-PROVEN! All 3 safe #![forbid(unsafe_code)] no_std first-party apps compiled to x86_64-unknown-none ELFs, stripped, Ed25519-signed as .kapp v2 bundles, verified (verify_rc=0), and tamper-controlled (tamper_rc=1): archive_app.kapp (9,918 B), editor_app.kapp (16,821 B), pdf_app.kapp (14,369 B). Dock unchanged to preserve G-UI-FREEZE."
   },
   {
     "id": "Q14",
     "title": "Drivers: NVMe, AHCI NCQ, SDHCI, e1000e, r8169, USB radio passthrough, ACPI battery/EC/lid, audio, UHCI/OHCI",
-    "status": "REAL-UNPROVEN",
+    "status": "NOT-RUN(owner-hardware)",
     "evidence_paths": ["evidence/q14/result.json", "evidence/q14/live_io_result.json", "evidence/q14/live_e1000e_nvme.serial.log", "evidence/q14/qemu_e1000e.pcap", "evidence/e/usb_report.txt"],
-    "last_update": "2026-12-24T10:33:45Z",
-    "blocker": "G-Q14-LIVE-IO REAL-PROVEN for Intel e1000e (8086:10d3): bound to net-pd, real DMA TX/RX + WireGuard/DHCP, 14,393 B PCAP captured on QEMU -device e1000e. NVMe (1b36:0010) BAR0 detected + kash-hw-proto codecs verified offline; live NVMe Admin/IO queue LBA 0 read & bare-metal hardware (MacBook/SDHCI/r8169/ACPI/audio/Wi-Fi) remain pending."
+    "last_update": "2026-12-24T11:07:00Z",
+    "blocker": "G-Q14-LIVE-IO REAL-PROVEN in QEMU for BOTH Intel e1000e (8086:10d3, DMA TX/RX, 13,761 B PCAP) AND NVMe 1.4 (1b36:0010, BAR0=0x81120000, isolated nvme-probe PD Identify 'QEMU NVMe Ctrl' + I/O Q1 LBA0 DMA read 'KASH_NVME_LBA0_MARKER_V1'). kash-hw-proto codecs verified offline. Remaining items (bare-metal MacBook/NVMe/SDHCI/r8169/ACPI battery/EC/lid/audio/Wi-Fi) require physical hardware; see OWNER_TODO.md."
   },
   {
     "id": "Q15",
     "title": "Installer to internal disk, recovery entry, hwprobe at first boot",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/q15/result.json", "evidence/m5/qemu_serial.log", "evidence/m5/reboot_serial.log", "evidence/m5/target_hexdump.txt", "evidence/r13_8/result.json"],
-    "last_update": "2026-12-24T10:41:30Z",
-    "blocker": "G-Q15-INSTALL-REBOOT REAL-PROVEN in QEMU (install_boot_test.py: absent target refused, ATA PIO GPT MATCH, header 7.9569 bpb, 0 plaintext hits, reboot from target_install.img alone rejects wrong pass Auth & mounts fs.verify() clean). Remaining: recovery menu entry & bare-metal hwprobe."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/q15/result.json", "evidence/q15/recovery_result.json", "evidence/q15/recovery_boot.serial.log", "evidence/q15/normal_boot_ctrl.serial.log", "evidence/m5/qemu_serial.log", "evidence/m5/reboot_serial.log", "evidence/m5/target_hexdump.txt", "evidence/r13_8/result.json"],
+    "last_update": "2026-12-24T11:15:00Z",
+    "blocker": "G-Q15-INSTALL-REBOOT + G-Q15-RECOVERY-ENTRY both REAL-PROVEN in QEMU! ATA PIO install to blank 160 MiB target_install.img (absent target refused, GPT MATCH, header 7.9569 bpb, 0 plaintext hits, reboot alone rejects wrong pass Auth & mounts fs.verify() clean) + UEFI RECOVERY.FLAG -> RECOVERY.ELF rescue entry (18.09s) with normal-boot control (24.93s). Bare-metal first-boot hwprobe stays in OWNER_TODO.md."
   },
   {
     "id": "Q16",

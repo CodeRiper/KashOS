@@ -11,7 +11,8 @@ selftest = ["pd_rt/selftest"]
 [dependencies]
 pd_rt = { path = "../pd_rt" }
 kash-wg = { path = "../../crates/kash-wg" }
-blake3 = { version = "1.8.2", default-features = false }
+kash-tls = { path = "../../crates/kash-tls" }
+blake3 = { version = "1.8.2", default-features = false, features = ["pure"] }
 smoltcp = { version = "0.14.0", default-features = false, features = [
     "alloc",
     "medium-ip",
