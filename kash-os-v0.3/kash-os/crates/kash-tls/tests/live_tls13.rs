@@ -15,36 +15,66 @@ const SERVER_SCRIPT: &str = r#"
 import os, socket, ssl, subprocess, sys, tempfile, threading
 
 tmp = tempfile.mkdtemp(prefix="kash_tls13_")
-ext_path = os.path.join(tmp, "ext.cnf")
-with open(ext_path, "w") as f:
+ext_ca = os.path.join(tmp, "ext_ca.cnf")
+with open(ext_ca, "w") as f:
+    f.write("basicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\n")
+ext_bad_ca = os.path.join(tmp, "ext_bad_ca.cnf")
+with open(ext_bad_ca, "w") as f:
+    f.write("basicConstraints=critical,CA:FALSE\n")
+ext_leaf = os.path.join(tmp, "ext_leaf.cnf")
+with open(ext_leaf, "w") as f:
     f.write("basicConstraints=CA:FALSE\nsubjectAltName=DNS:localhost\n")
 
-ca_key = os.path.join(tmp, "ca.key")
-ca_crt = os.path.join(tmp, "ca.crt")
-ca_der = os.path.join(tmp, "ca.der")
+root_key = os.path.join(tmp, "root.key")
+root_crt = os.path.join(tmp, "root.crt")
+root_der = os.path.join(tmp, "root.der")
+inter_key = os.path.join(tmp, "inter.key")
+inter_csr = os.path.join(tmp, "inter.csr")
+inter_crt = os.path.join(tmp, "inter.crt")
+bad_inter_crt = os.path.join(tmp, "bad_inter.crt")
 srv_key = os.path.join(tmp, "srv.key")
 srv_csr = os.path.join(tmp, "srv.csr")
 srv_crt = os.path.join(tmp, "srv.crt")
+bad_srv_crt = os.path.join(tmp, "bad_srv.crt")
+chain_pem = os.path.join(tmp, "chain.pem")
+bad_chain_pem = os.path.join(tmp, "bad_chain.pem")
 
 def run(args):
     subprocess.check_call(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", ca_key])
-run(["openssl", "req", "-x509", "-new", "-key", ca_key, "-subj", "/CN=KashOS-Test-CA", "-days", "2", "-out", ca_crt])
-run(["openssl", "x509", "-in", ca_crt, "-outform", "DER", "-out", ca_der])
+run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", root_key])
+run(["openssl", "req", "-x509", "-new", "-key", root_key, "-subj", "/CN=KashOS-Root-CA", "-days", "2", "-out", root_crt])
+run(["openssl", "x509", "-in", root_crt, "-outform", "DER", "-out", root_der])
+run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", inter_key])
+run(["openssl", "req", "-new", "-key", inter_key, "-subj", "/CN=KashOS-Inter-CA", "-out", inter_csr])
+run(["openssl", "x509", "-req", "-in", inter_csr, "-CA", root_crt, "-CAkey", root_key, "-CAcreateserial", "-days", "2", "-extfile", ext_ca, "-out", inter_crt])
+run(["openssl", "x509", "-req", "-in", inter_csr, "-CA", root_crt, "-CAkey", root_key, "-CAcreateserial", "-days", "2", "-extfile", ext_bad_ca, "-out", bad_inter_crt])
 run(["openssl", "genpkey", "-algorithm", "ED25519", "-out", srv_key])
 run(["openssl", "req", "-new", "-key", srv_key, "-subj", "/CN=localhost", "-out", srv_csr])
-run(["openssl", "x509", "-req", "-in", srv_csr, "-CA", ca_crt, "-CAkey", ca_key, "-CAcreateserial", "-days", "2", "-extfile", ext_path, "-out", srv_crt])
+run(["openssl", "x509", "-req", "-in", srv_csr, "-CA", inter_crt, "-CAkey", inter_key, "-CAcreateserial", "-days", "2", "-extfile", ext_leaf, "-out", srv_crt])
+run(["openssl", "x509", "-req", "-in", srv_csr, "-CA", bad_inter_crt, "-CAkey", inter_key, "-CAcreateserial", "-days", "2", "-extfile", ext_leaf, "-out", bad_srv_crt])
+
+with open(chain_pem, "wb") as out:
+    out.write(open(srv_crt, "rb").read())
+    out.write(open(inter_crt, "rb").read())
+with open(bad_chain_pem, "wb") as out:
+    out.write(open(bad_srv_crt, "rb").read())
+    out.write(open(bad_inter_crt, "rb").read())
 
 ctx13 = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx13.minimum_version = ssl.TLSVersion.TLSv1_3
 ctx13.maximum_version = ssl.TLSVersion.TLSv1_3
-ctx13.load_cert_chain(srv_crt, srv_key)
+ctx13.load_cert_chain(chain_pem, srv_key)
+
+ctx_bad_ca = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+ctx_bad_ca.minimum_version = ssl.TLSVersion.TLSv1_3
+ctx_bad_ca.maximum_version = ssl.TLSVersion.TLSv1_3
+ctx_bad_ca.load_cert_chain(bad_chain_pem, srv_key)
 
 ctx12 = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 ctx12.minimum_version = ssl.TLSVersion.TLSv1_2
 ctx12.maximum_version = ssl.TLSVersion.TLSv1_2
-ctx12.load_cert_chain(srv_crt, srv_key)
+ctx12.load_cert_chain(chain_pem, srv_key)
 
 def serve(ctx):
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -77,16 +107,19 @@ def serve(ctx):
     return port, srv
 
 p13, s13 = serve(ctx13)
+pbad, sbad = serve(ctx_bad_ca)
 p12, s12 = serve(ctx12)
-print(f"{p13} {p12} {ca_der}", flush=True)
+print(f"{p13} {pbad} {p12} {root_der}", flush=True)
 sys.stdin.readline()
 s13.close()
+sbad.close()
 s12.close()
 "#;
 
 struct LiveServer {
     child: Child,
     port_13: u16,
+    port_bad_ca: u16,
     port_12: u16,
     ca_pubkey: [u8; 32],
 }
@@ -121,7 +154,7 @@ fn start_server() -> LiveServer {
         .read_line(&mut line)
         .expect("read server ready line");
     let parts: Vec<&str> = line.trim().split_whitespace().collect();
-    if parts.len() != 3 {
+    if parts.len() != 4 {
         let mut err_s = String::new();
         if let Some(mut se) = child.stderr.take() {
             let _ = se.read_to_string(&mut err_s);
@@ -129,24 +162,26 @@ fn start_server() -> LiveServer {
         panic!("unexpected server banner: {line:?} stderr={err_s:?}");
     }
     let port_13: u16 = parts[0].parse().unwrap();
-    let port_12: u16 = parts[1].parse().unwrap();
+    let port_bad_ca: u16 = parts[1].parse().unwrap();
+    let port_12: u16 = parts[2].parse().unwrap();
     let ca_der = if cfg!(windows) {
         let out = Command::new("wsl")
-            .args(["cat", parts[2]])
+            .args(["cat", parts[3]])
             .output()
-            .expect("read ca.der from wsl");
-        assert!(out.status.success(), "wsl cat ca.der failed");
+            .expect("read root.der from wsl");
+        assert!(out.status.success(), "wsl cat root.der failed");
         out.stdout
     } else {
-        std::fs::read(parts[2]).expect("read ca.der")
+        std::fs::read(parts[3]).expect("read root.der")
     };
-    let parsed = parse_x509(&ca_der).expect("parse ca.der");
+    let parsed = parse_x509(&ca_der).expect("parse root.der");
     assert_eq!(parsed.spki_alg_oid, OID_ED25519);
     let ca_pubkey: [u8; 32] = parsed.spki_pubkey.try_into().expect("32-byte ed25519 pubkey");
 
     LiveServer {
         child,
         port_13,
+        port_bad_ca,
         port_12,
         ca_pubkey,
     }
@@ -276,4 +311,10 @@ fn live_openssl_tls13_handshake_http_and_positive_controls() {
         .err()
         .expect("TLS 1.2 server must be rejected");
     let _ = err_12;
+
+    // 7. Positive control: intermediate cert with basicConstraints CA:FALSE MUST be rejected
+    let err_non_ca = drive_handshake(srv.port_bad_ca, "localhost", srv.ca_pubkey, now, false)
+        .err()
+        .expect("non-CA intermediate must be rejected");
+    assert_eq!(err_non_ca, TlsError::BadSignature);
 }

@@ -10,7 +10,7 @@ use x25519_dalek::{PublicKey, StaticSecret};
 use zeroize::Zeroize;
 
 use crate::crypto::{hkdf_expand_label, hkdf_extract, hmac_sha256, TrafficKeys};
-use crate::x509::verify_x509_ed25519;
+use crate::x509::verify_x509_chain_ed25519;
 use crate::{
     encode_record, parse_record, TlsError, CT_ALERT, CT_APPLICATION_DATA,
     CT_CHANGE_CIPHER_SPEC, CT_HANDSHAKE, TLS_LEGACY_VERSION_12, TLS_VERSION_13,
@@ -367,13 +367,28 @@ impl Tls13Client {
                 off += 3;
                 let list_len = (usize::from(b0) << 16) | (usize::from(b1) << 8) | usize::from(b2);
                 let list = body.get(off..off + list_len).ok_or(TlsError::Truncated)?;
-                let Some(&[c0, c1, c2]) = list.get(..3).and_then(|s| <&[u8; 3]>::try_from(s).ok()) else {
-                    return Err(TlsError::Truncated);
-                };
-                let cert_len = (usize::from(c0) << 16) | (usize::from(c1) << 8) | usize::from(c2);
-                let leaf_der = list.get(3..3 + cert_len).ok_or(TlsError::Truncated)?;
-                let leaf_pk = verify_x509_ed25519(
-                    leaf_der,
+                let mut chain: Vec<&[u8]> = Vec::new();
+                let mut loff = 0usize;
+                while loff < list.len() {
+                    let Some(&[c0, c1, c2]) = list.get(loff..loff + 3).and_then(|s| <&[u8; 3]>::try_from(s).ok()) else {
+                        return Err(TlsError::Truncated);
+                    };
+                    loff += 3;
+                    let cert_len = (usize::from(c0) << 16) | (usize::from(c1) << 8) | usize::from(c2);
+                    let cert_der = list.get(loff..loff + cert_len).ok_or(TlsError::Truncated)?;
+                    loff += cert_len;
+                    let ext_len = usize::from(read_u16(list, &mut loff)?);
+                    loff = loff.checked_add(ext_len).ok_or(TlsError::Truncated)?;
+                    if loff > list.len() {
+                        return Err(TlsError::Truncated);
+                    }
+                    chain.push(cert_der);
+                    if chain.len() > 8 {
+                        return Err(TlsError::BadSignature);
+                    }
+                }
+                let leaf_pk = verify_x509_chain_ed25519(
+                    &chain,
                     &self.hostname,
                     self.now_unix,
                     &self.pinned_ca_pubkey,

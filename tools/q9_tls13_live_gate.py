@@ -52,11 +52,12 @@ def main() -> int:
         "overall_q9_status": "REAL-UNPROVEN",
         "scope_note": (
             "Pure-Rust #![no_std] #![forbid(unsafe_code)] RFC 8446 TLS 1.3 client "
-            "(TLS_CHACHA20_POLY1305_SHA256, X25519, Ed25519 X.509v3) completed a real "
-            "TCP loopback handshake + encrypted HTTP/1.1 GET/200 against OpenSSL 3.5.7 "
-            "with 5 live positive controls and passed strict clippy (-D warnings). "
-            "Parent Q9 remains REAL-UNPROVEN until RSA/ECDSA web PKI chains and "
-            "in-guest port-443 browser socket bridging are implemented."
+            "(TLS_CHACHA20_POLY1305_SHA256, X25519, Ed25519 X.509v3 3-cert chain "
+            "Root->Intermediate[CA:TRUE]->Leaf) completed a real TCP loopback handshake "
+            "+ encrypted HTTP/1.1 GET/200 against OpenSSL 3.5.7 with 6 live positive "
+            "controls (incl. CA:FALSE intermediate rejection) and passed strict clippy "
+            "(-D warnings). Parent Q9 remains REAL-UNPROVEN until RSA/ECDSA web PKI "
+            "chains and in-guest port-443 browser socket bridging are implemented."
         ),
         "checks": {
             "packages": ["kash-tls"],
@@ -72,6 +73,7 @@ def main() -> int:
             "live_expired_cert_rejected",
             "live_tampered_encrypted_handshake_record_rejected",
             "live_tls12_downgrade_server_rejected",
+            "live_non_ca_intermediate_rejected",
             "tls_1_1_record_downgrade",
             "tls_1_2_negotiation_downgrade",
             "multi_label_wildcard",

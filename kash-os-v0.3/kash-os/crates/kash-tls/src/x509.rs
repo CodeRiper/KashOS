@@ -15,6 +15,8 @@ use crate::{hostname_matches, TlsError};
 pub const OID_ED25519: &[u8] = &[0x2B, 0x65, 0x70];
 /// ASN.1 OID bytes for X.509v3 `subjectAltName` (`2.5.29.17`).
 pub const OID_SUBJECT_ALT_NAME: &[u8] = &[0x55, 0x1D, 0x11];
+/// ASN.1 OID bytes for X.509v3 `basicConstraints` (`2.5.29.19`).
+pub const OID_BASIC_CONSTRAINTS: &[u8] = &[0x55, 0x1D, 0x13];
 
 const TAG_BOOLEAN: u8 = 0x01;
 const TAG_INTEGER: u8 = 0x02;
@@ -47,6 +49,8 @@ pub struct ParsedX509<'a> {
     pub spki_pubkey: &'a [u8],
     /// Extracted `dNSName` entries from `subjectAltName`.
     pub san_dns: Vec<String>,
+    /// `true` if `basicConstraints` extension specifies `cA = TRUE`.
+    pub is_ca: bool,
 }
 
 /// Strict definite-length DER element reader.
@@ -242,6 +246,20 @@ fn parse_san_extension(ext_value: &[u8], out: &mut Vec<String>) -> Result<(), Tl
     Ok(())
 }
 
+fn parse_basic_constraints(ext_value: &[u8]) -> Result<bool, TlsError> {
+    let mut outer = DerReader::new(ext_value);
+    let (seq, _) = outer.expect_tag(TAG_SEQUENCE)?;
+    let mut r = DerReader::new(seq);
+    if r.is_empty() {
+        return Ok(false);
+    }
+    if r.peek_tag() == Some(TAG_BOOLEAN) {
+        let (val, _) = r.expect_tag(TAG_BOOLEAN)?;
+        return Ok(val.first().copied().unwrap_or(0) != 0);
+    }
+    Ok(false)
+}
+
 /// Parse a DER-encoded X.509v3 certificate.
 pub fn parse_x509(der: &[u8]) -> Result<ParsedX509<'_>, TlsError> {
     let mut top = DerReader::new(der);
@@ -281,6 +299,7 @@ pub fn parse_x509(der: &[u8]) -> Result<ParsedX509<'_>, TlsError> {
     let spki_pubkey = parse_bit_string(spki_bits)?;
 
     let mut san_dns = Vec::new();
+    let mut is_ca = false;
     while !tbs.is_empty() {
         let (tag, val, _) = tbs.read_tlv()?;
         if tag == TAG_CTX_3 {
@@ -297,6 +316,8 @@ pub fn parse_x509(der: &[u8]) -> Result<ParsedX509<'_>, TlsError> {
                 let (oct, _) = e.expect_tag(TAG_OCTET_STRING)?;
                 if oid == OID_SUBJECT_ALT_NAME {
                     parse_san_extension(oct, &mut san_dns)?;
+                } else if oid == OID_BASIC_CONSTRAINTS {
+                    is_ca = parse_basic_constraints(oct)?;
                 }
             }
         }
@@ -311,6 +332,7 @@ pub fn parse_x509(der: &[u8]) -> Result<ParsedX509<'_>, TlsError> {
         spki_alg_oid,
         spki_pubkey,
         san_dns,
+        is_ca,
     })
 }
 
@@ -364,4 +386,108 @@ pub fn verify_x509_ed25519(
         .verify(parsed.tbs_der, &sig)
         .map_err(|_| TlsError::BadSignature)?;
     Ok(leaf_pk)
+}
+
+/// Verify an Ed25519 X.509v3 certificate chain ordered `[leaf, intermediate_1, ..., intermediate_n]`
+/// against a pinned `root_ca_pubkey`. Every intermediate MUST carry `basicConstraints cA=TRUE`
+/// and be valid at `now_unix`. Returns the leaf's 32-byte Ed25519 public key on success.
+pub fn verify_x509_chain_ed25519(
+    chain: &[&[u8]],
+    expected_host: &str,
+    now_unix: u64,
+    root_ca_pubkey: &[u8; 32],
+) -> Result<[u8; 32], TlsError> {
+    if chain.is_empty() || chain.len() > 8 {
+        return Err(TlsError::BadSignature);
+    }
+    if expected_host.is_empty()
+        || expected_host.bytes().any(|b| b <= 0x20 || b == 0x7F)
+    {
+        return Err(TlsError::InvalidHost);
+    }
+    // Walk from highest intermediate down to the leaf so each issuer key is verified first.
+    let mut issuer_pk = *root_ca_pubkey;
+    let mut leaf_pk = [0u8; 32];
+    for (rev_idx, &cert_der) in chain.iter().rev().enumerate() {
+        let is_leaf = rev_idx + 1 == chain.len();
+        let parsed = parse_x509(cert_der)?;
+        if parsed.sig_alg_oid != OID_ED25519 || parsed.spki_alg_oid != OID_ED25519 {
+            return Err(TlsError::BadPublicKey);
+        }
+        if now_unix < parsed.not_before {
+            return Err(TlsError::CertNotYetValid {
+                not_before: parsed.not_before,
+                now: now_unix,
+            });
+        }
+        if now_unix > parsed.not_after {
+            return Err(TlsError::CertExpired {
+                not_after: parsed.not_after,
+                now: now_unix,
+            });
+        }
+        if !is_leaf && !parsed.is_ca {
+            // Non-CA certificate cannot sign child certificates.
+            return Err(TlsError::BadSignature);
+        }
+        if is_leaf
+            && !parsed
+                .san_dns
+                .iter()
+                .any(|san| hostname_matches(san, expected_host))
+        {
+            return Err(TlsError::HostnameMismatch);
+        }
+        let sig_arr: [u8; 64] = parsed
+            .signature
+            .try_into()
+            .map_err(|_| TlsError::BadSignature)?;
+        let vk = VerifyingKey::from_bytes(&issuer_pk).map_err(|_| TlsError::BadPublicKey)?;
+        let sig = Signature::from_bytes(&sig_arr);
+        vk.verify(parsed.tbs_der, &sig)
+            .map_err(|_| TlsError::BadSignature)?;
+        let subj_pk: [u8; 32] = parsed
+            .spki_pubkey
+            .try_into()
+            .map_err(|_| TlsError::BadPublicKey)?;
+        issuer_pk = subj_pk;
+        if is_leaf {
+            leaf_pk = subj_pk;
+        }
+    }
+    Ok(leaf_pk)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::parse_record;
+
+    #[test]
+    fn der_and_record_parsers_never_panic_on_mutated_inputs() {
+        let mut state = 0x9E37_79B9_7F4A_7C15u64;
+        let mut buf = [0u8; 256];
+        let mut handled = 0usize;
+        for i in 0..20_000usize {
+            let len = i % buf.len();
+            if let Some(slice) = buf.get_mut(..len) {
+                for b in slice.iter_mut() {
+                    state ^= state << 13;
+                    state ^= state >> 7;
+                    state ^= state << 17;
+                    *b = (state & 0xFF) as u8;
+                }
+                if i % 3 == 0 {
+                    if let Some(first) = slice.first_mut() {
+                        *first = 0x30;
+                    }
+                }
+                if parse_x509(slice).is_err() {
+                    handled += 1;
+                }
+                let _ = parse_record(slice);
+            }
+        }
+        assert!(handled > 19_000);
+    }
 }

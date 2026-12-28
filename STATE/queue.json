@@ -68,8 +68,8 @@
     "title": "tls_pd / HTTPS for native browser",
     "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/q9/result.json", "evidence/q9/kash_tls_test.log", "kash-os-v0.3/kash-os/crates/kash-tls/src/lib.rs", "kash-os-v0.3/kash-os/crates/kash-tls/src/crypto.rs", "kash-os-v0.3/kash-os/crates/kash-tls/src/x509.rs", "kash-os-v0.3/kash-os/crates/kash-tls/src/handshake.rs", "kash-os-v0.3/kash-os/crates/kash-tls/tests/live_tls13.rs", "tools/q9_tls13_live_gate.py", "kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs", "docs/APP_SUPPORT.md"],
-    "last_update": "2026-12-28T06:01:00Z",
-    "blocker": "G-TLS13-LOOPBACK REAL-PROVEN! kash-tls (#![no_std], #![forbid(unsafe_code)], clippy -D warnings clean) now includes full pure-Rust RFC 8446 TLS 1.3 client handshake (TLS_CHACHA20_POLY1305_SHA256, X25519, ed25519) + strict DER X.509v3 Ed25519 parser/verifier, verified LIVE over loopback TCP against OpenSSL 3.5.7 HTTPS server (HTTP/1.1 GET -> 200 OK 'KASHOS_TLS13_LIVE_OK') with 5 live positive controls (wrong host, valid wrong CA key, expired cert, tampered encrypted handshake record, TLS 1.2 downgrade server) + 5 unit tests. gateway_pd compiles cleanly with kash-tls on x86_64-unknown-none. Remaining for REAL-PROVEN: RSA/ECDSA web PKI chains & in-guest port-443 browser socket bridging."
+    "last_update": "2026-12-28T06:04:00Z",
+    "blocker": "G-TLS13-LOOPBACK REAL-PROVEN! kash-tls (#![no_std], #![forbid(unsafe_code)], clippy -D warnings clean) implements full pure-Rust RFC 8446 TLS 1.3 client (TLS_CHACHA20_POLY1305_SHA256, X25519, ed25519) + strict DER X.509v3 Ed25519 3-cert chain verifier (Root->Intermediate[CA:TRUE]->Leaf), verified LIVE over loopback TCP against OpenSSL 3.5.7 HTTPS server (HTTP/1.1 GET -> 200 OK 'KASHOS_TLS13_LIVE_OK') with 6 live positive controls (incl. CA:FALSE intermediate rejection) + 5 unit tests. gateway_pd compiles cleanly with kash-tls on x86_64-unknown-none. Remaining for REAL-PROVEN: RSA/ECDSA web PKI chains & in-guest port-443 browser socket bridging."
   },
   {
     "id": "Q10",

@@ -1,21 +1,38 @@
-# Starter config for `cargo deny check` (https://github.com/EmbarkStudios/cargo-deny).
-# Run it, read the messages, adjust. The goal: no unknown registries, no wildcard versions,
-# no known-vulnerable or unlicensed dependencies in a security-critical project.
+# KashOS cargo-deny supply-chain policy (Q17)
+# Run online or with a mirrored RustSec advisory DB:
+#   cargo deny check
+
 [advisories]
-version = 2
+db-path = "~/.cargo/advisory-db"
+vulnerability = "deny"
+unmaintained = "warn"
+yanked = "deny"
+notice = "warn"
 
 [licenses]
-version = 2
-allow = ["MIT", "Apache-2.0", "Apache-2.0 WITH LLVM-exception", "BSD-2-Clause", "BSD-3-Clause",
-         "ISC", "CC0-1.0", "MIT-0", "Zlib", "Unicode-3.0"]
-
-[licenses.private]
-ignore = true
+unlicensed = "deny"
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "BSL-1.0",
+]
+copyleft = "deny"
+confidence-threshold = 0.8
 
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+deny = []
 
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

@@ -6535,14 +6535,14 @@
   },
   "evidence/q12/G-PRIVACY-IDLE/idle_egress.pcap": {
     "file": "evidence/q12/G-PRIVACY-IDLE/idle_egress.pcap",
-    "size_bytes": 24,
-    "sha256": "653932defd05743054207942b60e946cfd591200e6ab808d058e382a8999d9fc",
+    "size_bytes": 150,
+    "sha256": "ca6d0f818c3767db437fd42065597a65964d96cbb9a6275379e962d5436fac89",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-28T05:56:00Z",
-    "end_time": "2026-12-28T05:56:00Z"
+    "start_time": "2026-12-28T06:02:07Z",
+    "end_time": "2026-12-28T06:02:07Z"
   },
   "evidence/q12/G-PRIVACY-IDLE/idle_serial.log": {
     "file": "evidence/q12/G-PRIVACY-IDLE/idle_serial.log",
@@ -7063,25 +7063,25 @@
   },
   "evidence/q9/kash_tls_test.log": {
     "file": "evidence/q9/kash_tls_test.log",
-    "size_bytes": 1163,
-    "sha256": "aada54ef3e678e3841f86eb2315e5a973da62081fc5411159611dfed047b4d6f",
+    "size_bytes": 1458,
+    "sha256": "e48f3de62ec6e4e8272948bd805d9da75ad8031a85d8a1711384aab363fbd5e0",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "q9/kash_tls_test.log",
-    "start_time": "2026-12-28T06:00:50Z",
-    "end_time": "2026-12-28T06:00:50Z"
+    "start_time": "2026-12-28T06:04:29Z",
+    "end_time": "2026-12-28T06:04:29Z"
   },
   "evidence/q9/result.json": {
     "file": "evidence/q9/result.json",
-    "size_bytes": 1705,
-    "sha256": "02a52c27079ca48e35efa473a1af7ef9287c62ff43f727be87f154acd2a91352",
+    "size_bytes": 1834,
+    "sha256": "3264cb44ef7941c4049a0714e4dba5c1b6aabdfab214ef64585336abc3ccdf54",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-28T06:00:50Z",
-    "end_time": "2026-12-28T06:00:50Z"
+    "start_time": "2026-12-28T06:04:29Z",
+    "end_time": "2026-12-28T06:04:29Z"
   },
   "evidence/qemu_demo/frame_01_boot_staging.png": {
     "file": "evidence/qemu_demo/frame_01_boot_staging.png",

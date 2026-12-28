@@ -1,29 +1,32 @@
 === cargo test --offline -p kash-tls ===
 
-running 5 tests
+running 6 tests
 test crypto::tests::rfc5869_hkdf_sha256_vector_1 ... ok
 test tests::hsts_table_and_zeroize ... ok
 test tests::record_roundtrip_and_downgrade_rejection ... ok
 test crypto::tests::x25519_aead_roundtrip_and_tamper_controls ... ok
+test x509::tests::der_and_record_parsers_never_panic_on_mutated_inputs ... ok
 test tests::cert_verification_and_positive_controls ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
 
 running 1 test
 test live_openssl_tls13_handshake_http_and_positive_controls ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.33s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.11s
 
 
 running 0 tests
 
 test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.52s
+   Compiling kash-tls v0.3.0 (C:\Users\Akash.J\Documents\Os Kash Try\kash-os-v0.3\kash-os\crates\kash-tls)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.91s
      Running unittests src\lib.rs (target\debug\deps\kash_tls-69ad6b28b4af7ce2.exe)
      Running tests\live_tls13.rs (target\debug\deps\live_tls13-9203a6dcc697dbb8.exe)
    Doc-tests kash_tls
 
 === cargo clippy --offline -p kash-tls --lib -- -D warnings ===
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.56s
+    Checking kash-tls v0.3.0 (C:\Users\Akash.J\Documents\Os Kash Try\kash-os-v0.3\kash-os\crates\kash-tls)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.01s
