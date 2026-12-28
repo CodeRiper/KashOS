@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.4",
-  "serialNumber": "urn:uuid:4eb2adc5-5e9b-4b7f-b348-9eb8e0e7f3b9",
+  "serialNumber": "urn:uuid:5fbd0c8f-0ea1-490d-b207-1469f0eff287",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-28T05:44:28Z",
+    "timestamp": "2026-12-28T06:33:08Z",
     "tools": [
       {
         "vendor": "KashOS",

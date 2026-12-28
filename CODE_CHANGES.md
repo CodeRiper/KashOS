@@ -1,8 +1,63 @@
 # KashOS Code Changes (`CODE_CHANGES.md`)
 
-Generated UTC: `2026-12-28T05:46:56.457894+00:00`
+Generated UTC: `2026-12-28T06:36:00.305950+00:00`
 
 Derived strictly from `git log -n 25 --stat`.
+
+### 56ef1a2 — Q12/Q17: refresh AUDIT_PACK.md (0001..0005, 1179 unsafe, kash-tls/deny.toml) and add Q12/Q16 gates to gen_final_reports.py (2026-12-28)
+ docs/AUDIT_PACK.md         | 12 +++++++-----
+ tools/gen_final_reports.py |  8 +++++++-
+ 2 files changed, 14 insertions(+), 6 deletions(-)
+
+### 900e71f — Q9/Q17: X.509v3 3-cert Ed25519 chain (basicConstraints CA:TRUE + 20k DER fuzz), live OpenSSL 3.5.7 test (7/7), cargo-deny policy (2026-12-28)
+ STATE/queue.json                                   |   4 +-
+ evidence/PROVENANCE.json                           |  24 ++--
+ evidence/q9/kash_tls_test.log                      |  13 ++-
+ evidence/q9/result.json                            |   9 +-
+ .../kash-os/crates/kash-tls/src/handshake.rs       |  31 +++--
+ kash-os-v0.3/kash-os/crates/kash-tls/src/x509.rs   | 126 +++++++++++++++++++++
+ .../kash-os/crates/kash-tls/tests/live_tls13.rs    |  79 +++++++++----
+ kash-os-v0.3/kash-os/deny.toml                     |  37 ++++--
+ tools/q9_tls13_live_gate.py                        |  12 +-
+ 9 files changed, 270 insertions(+), 65 deletions(-)
+
+### 19a0c7d — Q9: pure-Rust RFC 8446 TLS 1.3 client + DER X.509v3 Ed25519 verifier, live OpenSSL 3.5.7 TCP handshake (G-TLS13-LOOPBACK REAL-PROVEN) (2026-12-28)
+ STATE/queue.json                                   |   6 +-
+ UNSAFE.md                                          |  20 +-
+ docs/APP_SUPPORT.md                                |  10 +-
+ evidence/PROVENANCE.json                           |  31 +-
+ evidence/q9/kash_tls_test.log                      |  29 +
+ evidence/q9/result.json                            |  21 +-
+ kash-os-v0.3/kash-os/crates/kash-tls/src/crypto.rs |  46 +-
+ .../kash-os/crates/kash-tls/src/handshake.rs       | 583 +++++++++++++++++++++
+ kash-os-v0.3/kash-os/crates/kash-tls/src/lib.rs    |  15 +-
+ kash-os-v0.3/kash-os/crates/kash-tls/src/x509.rs   | 367 +++++++++++++
+ .../kash-os/crates/kash-tls/tests/live_tls13.rs    | 279 ++++++++++
+ kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs     |  17 +-
+ tools/q9_tls13_live_gate.py                        |  92 ++++
+ 13 files changed, 1453 insertions(+), 63 deletions(-)
+
+### 41afe18 — Q9/Q16: pure-Rust RFC 8446 TLS 1.3 AEAD+X25519+HKDF in kash-tls/gateway_pd (5/5), 10/10 QEMU boot cycles (0 panics), verified package (1566/0/0) (2026-12-28)
+ CLAIMS.md                                          |   4 +-
+ CODE_CHANGES.md                                    | 101 ++-----
+ FINAL_REPORT.md                                    |   8 +-
+ STATE/queue.json                                   |  12 +-
+ UNSAFE.md                                          |  18 +-
+ evidence/MANIFEST.sha256                           |  21 +-
+ evidence/PROVENANCE.json                           | 147 +++++++++-
+ evidence/p11/SBOM.json                             |   4 +-
+ evidence/p11/TCB_REPORT.md                         |   6 +-
+ evidence/q16/boot_cycles/result.json               |  14 +
+ evidence/q9/result.json                            |  13 +-
+ evidence/r14/G-UI-FREEZE/result.json               |   2 +-
+ kash-os-v0.3/kash-os/Cargo.lock                    |   3 +
+ kash-os-v0.3/kash-os/crates/kash-tls/Cargo.toml    |   3 +
+ kash-os-v0.3/kash-os/crates/kash-tls/src/crypto.rs | 307 +++++++++++++++++++++
+ kash-os-v0.3/kash-os/crates/kash-tls/src/lib.rs    |   2 +
+ kash-os-v0.3/kash-os/pd/Cargo.lock                 |   3 +
+ kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs     |  11 +-
+ tools/q16_boot_cycles.py                           | 114 ++++++++
+ 19 files changed, 668 insertions(+), 125 deletions(-)
 
 ### c022fb0 — Q1/Q12: 5/5 VBox pointing modes REAL-PROVEN (80ee:0020 allowlist + PS/2 w=+/-2), Q12 60s idle 0 packets, verified package (1555/0/0) (2026-12-28)
  CODE_CHANGES.md                               |  161 +---
@@ -382,175 +437,3 @@ Derived strictly from `git log -n 25 --stat`.
  tools/package_final_r15_r18.py                     |   6 +-
  tools/q9_q13_q14_gate.py                           | 153 +++++++
  28 files changed, 2605 insertions(+), 86 deletions(-)
-
-### b55a484 — Q3..Q17: <8 MiB launch refusal, WSL forensic carvers, USB/claims/R13-8/G-NO-FREEZE/session refresh, SBOM/TCB/docs (2026-12-23)
- CLAIMS.md                                          |   4 +-
- OWNER_TODO.md                                      |  38 +-
- STATE/LOG.md                                       |   1 +
- STATE/queue.json                                   |  88 +--
- UNSAFE.md                                          |  91 +--
- build-sel4-test/rootserver-release.elf             | Bin 7911656 -> 7911656 bytes
- build-sel4-test/rootserver-selftest.elf            | Bin 8505576 -> 8505576 bytes
- build-sel4-test/rootserver.elf                     | Bin 8505576 -> 8505576 bytes
- docs/APP_SUPPORT.md                                |   7 +-
- docs/ATTACK_LAB_RESULTS.md                         |  17 +
- esp/EFI/BOOT/rootserver.elf                        | Bin 8505576 -> 8505576 bytes
- evidence/MANIFEST.sha256                           |  55 +-
- evidence/PROVENANCE.json                           | 217 ++---
- evidence/e/usb_neg_serial.log                      | 589 +++++++-------
- evidence/e/usb_report.txt                          |   4 +-
- evidence/e/usb_serial.log                          | 592 +++++++-------
- evidence/p11/SBOM.json                             |  95 ++-
- evidence/p11/TCB_REPORT.md                         |  24 +-
- evidence/q12/G-ATTACK-LAB-FORENSICS/result.json    |  35 +
- evidence/q2/G-NO-FREEZE/frame_0_base.png           | Bin 348341 -> 347543 bytes
- evidence/q2/G-NO-FREEZE/frame_1_settings_open.png  | Bin 274997 -> 308033 bytes
- evidence/q2/G-NO-FREEZE/frame_2_after_sweep.png    | Bin 240362 -> 240029 bytes
- evidence/q2/G-NO-FREEZE/no_freeze_serial.log       | 862 ++++++++++----------
- evidence/q2/G-NO-FREEZE/result.json                |  14 +-
- evidence/r13_8/qemu_ehci_hub_serial.log            | 870 ++++++++++-----------
- evidence/r13_8/result.json                         |  10 +-
- evidence/r13_8/seabios_hybrid_serial.log           | 450 +++++------
- evidence/r14/G-UI-FREEZE/result.json               |   2 +-
- evidence/r14/session/result.json                   |  30 +-
- evidence/r14/session/seabios_256m.serial.log       | 362 ++++-----
- evidence/r14/session/uefi_1024m.serial.log         | 836 ++++++++++----------
- evidence/r14/session/uefi_128m.serial.log          | 256 +++---
- evidence/r14/session/uefi_512m.serial.log          | 798 ++++++++++---------
- evidence/r14/session/uefi_512m_boot.png            | Bin 90190 -> 90189 bytes
- evidence/r14/session/uefi_64m.serial.log           |  18 +-
- evidence/r14/session/uefi_80m.serial.log           | 280 ++++---
- evidence/r14/session/uefi_80m_boot.png             | Bin 38338 -> 37620 bytes
- evidence/r15_1/G-KERNEL-REPRO/result.json          |   2 +-
- evidence/r16/G-CRYPTO-AUDIT/result.json            |   2 +-
- evidence/rebuild/kernel_tree.json                  |   2 +-
- .../kash-os/pd/rootserver/src/app_launcher.rs      |  24 +
- tests/g_no_freeze_test.py                          |   2 +-
- tools/gen_attack_lab_doc.py                        |  86 ++
- tools/q12_wsl_forensic_carve.py                    | 148 ++++
- 44 files changed, 3730 insertions(+), 3181 deletions(-)
-
-### 29f94ac — Q1+Q2+Q5+Q6+Q7: WSL syscall probe & ADR, 0 sel4_call in ui_pd, G-IDLE-CPU, 9-app + VBox ps2/usb scroll matrix, kash-deb resolver/uninstall (2026-12-23)
- STATE/LOG.md                                       |    3 +
- STATE/queue.json                                   |   32 +-
- UNSAFE.md                                          |  122 +-
- build-sel4-test/rootserver-release.elf             |  Bin 7911656 -> 7911656 bytes
- build-sel4-test/rootserver-selftest.elf            |  Bin 8505576 -> 8505576 bytes
- build-sel4-test/rootserver.elf                     |  Bin 8505576 -> 8505576 bytes
- docs/ADR-linux-runtime.md                          |   65 +-
- docs/SCROLL_MATRIX.md                              |   26 +-
- esp/EFI/BOOT/rootserver.elf                        |  Bin 8505576 -> 8505576 bytes
- evidence/MANIFEST.sha256                           |   76 +-
- evidence/PROVENANCE.json                           |  570 +++++++-
- evidence/hid/vbox_ps2/hid_reports.txt              |    2 +-
- evidence/hid/vbox_ps2/probe.png                    |  Bin 316698 -> 318422 bytes
- evidence/hid/vbox_ps2/result.json                  |   10 +-
- evidence/hid/vbox_ps2/serial.log                   |  411 +++---
- evidence/hid/vbox_ps2/settings_after_down.png      |  Bin 316698 -> 318690 bytes
- evidence/hid/vbox_ps2/settings_after_pgdn.png      |  Bin 316698 -> 318690 bytes
- evidence/hid/vbox_ps2/settings_after_up.png        |  Bin 316698 -> 318690 bytes
- evidence/hid/vbox_ps2/settings_before.png          |  Bin 316698 -> 318422 bytes
- evidence/hid/vbox_scroll_summary.json              |   62 +-
- evidence/hid/vbox_usb/hid_reports.txt              |    2 +
- evidence/hid/vbox_usb/probe.png                    |  Bin 0 -> 317882 bytes
- evidence/hid/vbox_usb/result.json                  |   28 +
- evidence/hid/vbox_usb/serial.log                   |  623 ++++-----
- evidence/hid/vbox_usb/settings_after_down.png      |  Bin 0 -> 317882 bytes
- evidence/hid/vbox_usb/settings_after_pgdn.png      |  Bin 0 -> 317882 bytes
- evidence/hid/vbox_usb/settings_after_up.png        |  Bin 0 -> 317882 bytes
- evidence/hid/vbox_usb/settings_before.png          |  Bin 0 -> 317882 bytes
- evidence/q2/G-IDLE-CPU/idle_cpu.serial.log         | 1222 +++++++++++++++++
- evidence/q2/G-IDLE-CPU/result.json                 |   15 +
- evidence/q2/G-NO-FREEZE/frame_0_base.png           |  Bin 347900 -> 348341 bytes
- evidence/q2/G-NO-FREEZE/frame_1_settings_open.png  |  Bin 274192 -> 274997 bytes
- evidence/q2/G-NO-FREEZE/frame_2_after_sweep.png    |  Bin 239959 -> 240362 bytes
- evidence/q2/G-NO-FREEZE/no_freeze_serial.log       |  465 ++++---
- evidence/q2/G-NO-FREEZE/result.json                |   14 +-
- evidence/q5/native_probe.json                      |   63 +
- evidence/q7/G-DEB-PARSE/result.json                |    2 +-
- evidence/r14/G-UI-FREEZE/result.json               |    2 +-
- evidence/r15_2/G-SCROLL-ALL/app_About_before.png   |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_About_down.png     |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_About_up.png       |  Bin 0 -> 235047 bytes
- .../G-SCROLL-ALL/app_ActivityMonitor_before.png    |  Bin 0 -> 235047 bytes
- .../G-SCROLL-ALL/app_ActivityMonitor_down.png      |  Bin 0 -> 235047 bytes
- .../r15_2/G-SCROLL-ALL/app_ActivityMonitor_up.png  |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Browser_before.png |  Bin 0 -> 220719 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Browser_down.png   |  Bin 0 -> 241020 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Browser_up.png     |  Bin 0 -> 242835 bytes
- .../r15_2/G-SCROLL-ALL/app_Calculator_before.png   |  Bin 0 -> 235047 bytes
- .../r15_2/G-SCROLL-ALL/app_Calculator_down.png     |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Calculator_up.png  |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Files_before.png   |  Bin 0 -> 240606 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Files_down.png     |  Bin 0 -> 228397 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Files_up.png       |  Bin 0 -> 229305 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Notes_before.png   |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Notes_down.png     |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Notes_up.png       |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Photos_before.png  |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Photos_down.png    |  Bin 0 -> 235047 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Photos_up.png      |  Bin 0 -> 235047 bytes
- .../r15_2/G-SCROLL-ALL/app_Settings_before.png     |  Bin 0 -> 285850 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Settings_down.png  |  Bin 0 -> 293398 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Settings_up.png    |  Bin 0 -> 291040 bytes
- .../r15_2/G-SCROLL-ALL/app_Terminal_before.png     |  Bin 0 -> 250398 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Terminal_down.png  |  Bin 0 -> 254991 bytes
- evidence/r15_2/G-SCROLL-ALL/app_Terminal_up.png    |  Bin 0 -> 255013 bytes
- evidence/r15_2/G-SCROLL-ALL/full_9apps.json        |   74 ++
- evidence/r15_2/G-SCROLL-ALL/full_9apps.serial.log  | 1366 ++++++++++++++++++++
- evidence/r15_2/G-SCROLL-ALL/matrix_probe.png       |  Bin 0 -> 348694 bytes
- kash-os-v0.3/kash-os/crates/kash-deb/src/lib.rs    |  127 ++
- kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs          |  108 +-
- tests/g_idle_cpu_test.py                           |  120 ++
- tests/g_no_freeze_test.py                          |   22 +-
- tests/scroll_full_apps_matrix.py                   |  262 ++++
- tools/gen_scroll_matrix.py                         |   45 +-
- tools/q5_linux_native_probe.py                     |  161 +++
- 75 files changed, 5031 insertions(+), 1069 deletions(-)
-
-### abed5b3 — Q7: add safe #![forbid(unsafe_code)] kash-deb crate, 16-case corpus, 13 default-DENY perms, G-DEB-PARSE (2026-12-23)
- STATE/HANDOFF.md                                |  22 +
- STATE/LOG.md                                    |   1 +
- STATE/queue.json                                |   8 +-
- evidence/MANIFEST.sha256                        |   3 +-
- evidence/PROVENANCE.json                        |  11 +
- evidence/q7/G-DEB-PARSE/result.json             |  16 +
- kash-os-v0.3/kash-os/Cargo.lock                 |   7 +
- kash-os-v0.3/kash-os/Cargo.toml                 |   1 +
- kash-os-v0.3/kash-os/crates/kash-deb/Cargo.toml |  13 +
- kash-os-v0.3/kash-os/crates/kash-deb/src/lib.rs | 629 ++++++++++++++++++++++++
- tools/deb_gate.py                               |  75 +++
- 11 files changed, 781 insertions(+), 5 deletions(-)
-
-### 4e0f893 — Q2+Q5: non-blocking ui_pd, HANG_RING_MS, app_host backoff/hb, G-LOG-BUDGET, G-NO-FREEZE, ADR-linux-runtime (2026-12-23)
- STATE/LOG.md                                      |    2 +
- STATE/queue.json                                  |   16 +-
- UNSAFE.md                                         |  185 +--
- build-sel4-test/rootserver-release.elf            |  Bin 7911656 -> 7911656 bytes
- build-sel4-test/rootserver-selftest.elf           |  Bin 8505576 -> 8505576 bytes
- build-sel4-test/rootserver.elf                    |  Bin 8505576 -> 8505576 bytes
- dist/apps/about_app.kapp                          |  Bin 211646 -> 211710 bytes
- dist/apps/browser_app.kapp                        |  Bin 458049 -> 458145 bytes
- dist/apps/calculator_app.kapp                     |  Bin 137312 -> 137472 bytes
- dist/apps/files_app.kapp                          |  Bin 329236 -> 329348 bytes
- dist/apps/monitor_app.kapp                        |  Bin 175424 -> 175440 bytes
- dist/apps/notes_app.kapp                          |  Bin 147028 -> 147124 bytes
- dist/apps/photos_app.kapp                         |  Bin 351663 -> 351887 bytes
- dist/apps/settings_app.kapp                       |  Bin 788657 -> 788689 bytes
- dist/apps/terminal_app.kapp                       |  Bin 367396 -> 367508 bytes
- docs/ADR-linux-runtime.md                         |   32 +
- esp/EFI/BOOT/rootserver.elf                       |  Bin 8505576 -> 8505576 bytes
- evidence/MANIFEST.sha256                          |   10 +-
- evidence/PROVENANCE.json                          |   72 +-
- evidence/q2/G-LOG-BUDGET/result.json              |   17 +
- evidence/q2/G-NO-FREEZE/frame_0_base.png          |  Bin 0 -> 347900 bytes
- evidence/q2/G-NO-FREEZE/frame_1_settings_open.png |  Bin 0 -> 274192 bytes
- evidence/q2/G-NO-FREEZE/frame_2_after_sweep.png   |  Bin 0 -> 239959 bytes
- evidence/q2/G-NO-FREEZE/no_freeze_serial.log      | 1309 +++++++++++++++++++++
- evidence/q2/G-NO-FREEZE/result.json               |   25 +
- evidence/r14/G-UI-FREEZE/result.json              |    2 +-
- kash-os-v0.3/kash-os/pd/app_host/src/lib.rs       |   17 +-
- kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs         |   87 +-
- tests/g_no_freeze_test.py                         |  258 ++++
- tools/log_budget_audit.py                         |   95 ++
- 30 files changed, 2000 insertions(+), 127 deletions(-)

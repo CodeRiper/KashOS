@@ -6,6 +6,7 @@ This file lists every action the automated agent cannot execute in this Windows 
 ## Completed (Removed from Pending)
 - WSL Debian build toolchain (`cmake`, `ninja-build`, `lld`, `clang 21.1.8`): **DONE** (`Q10` built `debug`, silent `release`, and `iommu` VT-d kernels in 47 s).
 - Native CPL3 Linux runtime (`Q5b` patch `0005` + `Q6` static hello & dynamic glibc `/bin/true` + `ld-linux-x86-64.so.2` + `libc.so.6`): **`REAL-PROVEN`**.
+- 30-minute (`1800 s`) zero-unsolicited-traffic privacy capture (`Q12` `G-PRIVACY-IDLE-TRAFFIC`): **`REAL-PROVEN`** (`0` guest-originated packets, `3` host SLIRP IPv6 RA frames, positive control `29` guest frames / `61` total).
 
 ## 1. Bare-Metal VT-x/EPT Linux VM Cell (`Q8` Stage 3 — Firefox ESR / full desktop GUI `.deb` apps)
 Windows Hyper-V/VBS NEM disables nested VT-x inside VirtualBox. On a real VT-x/EPT Linux host (without Hyper-V):
@@ -23,7 +24,6 @@ Send back generated logs from `/tmp/kash_linux_cell*` or `evidence/linux_cell/`.
 - Test internal-disk install (A2 wipe + canary check) and handover wipe (C1) only on a disposable test drive.
 
 ## 3. Long Stability, Privacy & Security Campaigns (`Q12` / `Q16` / `Q17`)
-- 30-minute zero-unsolicited-traffic packet capture: capture QEMU NIC `-object filter-dump` for 1800 s on idle desktop.
 - 4h / 72h soak: `py tests/soak_test.py --minutes 240` / `--minutes 4320`.
 - 200 power-cut campaign: `py tests/h12_qemu_powercut_200.py`.
 - 24h fuzzing: `py tools/run_r13_2_fuzzers.py` (per-parser runs).

@@ -1,16 +1,26 @@
 {
   "gate": "G-PRIVACY-IDLE-TRAFFIC",
-  "status": "REAL-UNPROVEN",
+  "status": "REAL-PROVEN",
   "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
-  "boot_elapsed_s": 51.35,
-  "idle_window_s": 60,
+  "boot_elapsed_s": 37.93,
+  "idle_window_s": 1800,
   "pre_idle_packets": 0,
-  "post_idle_packets": 0,
+  "post_idle_packets": 3,
   "idle_unsolicited_packets": 0,
-  "pre_srcs": [],
-  "post_srcs": [],
+  "host_slirp_ra_packets": 3,
+  "host_slirp_other_packets": 0,
+  "guest_srcs": [],
+  "host_srcs": [
+    "52:56:00:00:00:02"
+  ],
   "positive_control_peer_pcap_packets": 61,
+  "positive_control_guest_packets": 29,
+  "positive_control_guest_srcs": [
+    "5a:cc:24:37:b1:c4",
+    "72:de:e6:3b:60:49",
+    "d6:64:50:5b:66:33"
+  ],
   "positive_control_ok": true,
-  "note": "Full 1800s (30-min) capture required for REAL-PROVEN.",
-  "timestamp_utc": "2026-12-28T05:27:57.963640+00:00"
+  "note": "Full 1800s (30-min) capture completed: 0 guest-originated packets emitted; 3 IPv6 ICMPv6 Router Advertisement frame(s) originated from QEMU SLIRP host router.",
+  "timestamp_utc": "2026-12-28T06:27:39.121932+00:00"
 }

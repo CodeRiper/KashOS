@@ -91,9 +91,9 @@
     "id": "Q12",
     "title": "Privacy gate (30-min zero unsolicited traffic), crypto audit, attack lab (WSL forensic carvers), audit pack",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r16/G-CRYPTO-AUDIT/result.json", "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json", "evidence/q12/G-PRIVACY-IDLE-TRAFFIC/result.json", "docs/ATTACK_LAB_RESULTS.md", "docs/AUDIT_PACK.md"],
-    "last_update": "2026-12-28T05:28:30Z",
-    "blocker": "G-CRYPTO-AUDIT REAL-PROVEN (0 xor/debug hits). G-ATTACK-LAB-FORENSICS REAL-PROVEN (ent=7.9998 bpb, real_hits=(0,0,0,0), pos_ctrl=(1,1)). G-PRIVACY-IDLE-TRAFFIC 60s capture verified 0 unsolicited packets (positive control=61 packets on configured peer PCAP). Remaining: full 1800s (30-min) capture & third-party audit (OWNER_TODO.md)."
+    "evidence_paths": ["evidence/r16/G-CRYPTO-AUDIT/result.json", "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json", "evidence/q12/G-PRIVACY-IDLE/result.json", "evidence/q12/G-PRIVACY-IDLE/idle_egress.pcap", "evidence/q12/G-PRIVACY-IDLE/idle_serial.log", "docs/ATTACK_LAB_RESULTS.md", "docs/AUDIT_PACK.md"],
+    "last_update": "2026-12-28T06:28:00Z",
+    "blocker": "All 3 automated Q12 gates REAL-PROVEN: G-CRYPTO-AUDIT (0 xor/debug hits), G-ATTACK-LAB-FORENSICS (ent=7.9998 bpb, real_hits=(0,0,0,0), pos_ctrl=(1,1)), AND full 1800s (30-min) G-PRIVACY-IDLE-TRAFFIC (0 guest-originated packets, 3 QEMU SLIRP host IPv6 RA frames, pos_ctrl=29 guest / 61 total frames). Remaining: independent third-party human security audit (OWNER_TODO.md)."
   },
   {
     "id": "Q13",
@@ -131,8 +131,8 @@
     "id": "Q17",
     "title": "Release: reproducible double-build, cargo vendor/deny/SBOM, 2-of-2 signing, final docs & verified zips",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/p11/reproducible_build.json", "evidence/p11/SBOM.json", "evidence/p11/TCB_REPORT.md", "CLAIMS.md", "FINAL_REPORT.md", "CODE_CHANGES.md", "FINAL_R15_R18_PACKAGE/hashes.txt"],
-    "last_update": "2026-12-28T05:13:30Z",
-    "blocker": "DONE: Fresh bit-for-bit double-build (12/12 SHA-256 MATCH), CycloneDX 1.4 SBOM (193 components), TCB_REPORT (62,515 SLOC, 906 unsafe), UNSAFE.md (1,179 entries, 0 undocumented), no_fake_check (442 files PASS), verify_claims (51/51 PASS), FINAL_REPORT.md, CODE_CHANGES.md, and verified FINAL_R15_R18_PACKAGE/{source_full.zip,evidence.zip}. REMAINING: 2-of-2 offline hardware signing & cargo-deny advisory database audit (OWNER_TODO.md)."
+    "evidence_paths": ["evidence/p11/reproducible_build.json", "evidence/p11/SBOM.json", "evidence/p11/TCB_REPORT.md", "kash-os-v0.3/kash-os/deny.toml", "CLAIMS.md", "FINAL_REPORT.md", "CODE_CHANGES.md", "FINAL_R15_R18_PACKAGE/hashes.txt"],
+    "last_update": "2026-12-28T06:34:00Z",
+    "blocker": "DONE: Fresh bit-for-bit double-build (12/12 SHA-256 MATCH), CycloneDX 1.4 SBOM (193 components), cargo-deny policy (deny.toml), TCB_REPORT (62,541 SLOC, 906 unsafe), UNSAFE.md (1,179 entries, 0 undocumented), no_fake_check (449 files PASS), verify_claims (51/51 PASS), FINAL_REPORT.md, CODE_CHANGES.md, and verified FINAL_R15_R18_PACKAGE/{source_full.zip,evidence.zip}. REMAINING: 2-of-2 offline hardware signing & online cargo-deny advisory DB audit (OWNER_TODO.md)."
   }
 ]
