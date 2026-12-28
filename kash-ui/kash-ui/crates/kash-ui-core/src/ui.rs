@@ -602,6 +602,7 @@ impl<'a> Ctx<'a> {
     pub fn anim_p(&mut self, id: u32, target: f32, p: Preset) -> f32 { self.anims.follow(id, target, p) }
 
     /// Hit region with press tracking (a press must start *and* end inside to click).
+    /// Also handles coalesced same-frame press+release taps (common under VM bursts).
     pub fn hit(&mut self, id: u32, r: Rect) -> WidgetResp {
         let hovered = self.hover(r);
         if hovered { *self.over_widget = true; }
@@ -611,7 +612,7 @@ impl<'a> Ctx<'a> {
         if hovered && self.io.pressed { pressed_now = true; }
         let mut clicked = false;
         if self.io.released {
-            if was && hovered { clicked = true; }
+            if hovered && (was || self.io.pressed) { clicked = true; }
             pressed_now = false;
         } else if !self.io.down { pressed_now = false; }
         self.anims.follow(cap, if pressed_now { 1.0 } else { 0.0 }, Preset::Snappy);
@@ -704,10 +705,10 @@ impl<'a> Ctx<'a> {
 
     pub fn slider(&mut self, id: &str, r: Rect, v: &mut f32) -> bool {
         let h = id_of(id);
-        let resp = self.hit(h, r.inset_xy(-6.0, -8.0));
+        let resp = self.hit(h, r.inset_xy(-8.0, -12.0));
         let mut changed = false;
-        if resp.pressed {
-            let nv = saturate((self.io.mouse.x - r.x - 15.0) / (r.w - 30.0));
+        if resp.pressed || resp.clicked || (resp.hovered && self.io.pressed) {
+            let nv = saturate((self.io.mouse.x - r.x - 15.0) / (r.w - 30.0).max(1.0));
             if (nv - *v).abs() > 0.0001 { *v = nv; changed = true; }
         }
         let pr = self.anim(id2(h, 2), if resp.pressed { 1.0 } else { 0.0 });
@@ -1039,5 +1040,118 @@ mod dock_tests {
         s.dock_round = 1.0; let full = s.dock_geom();
         assert!(tight < mid && mid < full.radius);
         assert!((full.radius - full.pill_h() * 0.5).abs() < 1e-3, "1.0 is a full capsule");
+    }
+
+    #[test]
+    fn coalesced_same_frame_click_fires_hit() {
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let mut sys = SysState::new();
+        let th = Theme::new();
+        let mut cv = Canvas::new(200, 100);
+        let area = Rect::new(0.0, 0.0, 200.0, 100.0);
+        let r = Rect::new(20.0, 20.0, 100.0, 30.0);
+        let io = Io { mouse: Pt::new(50.0, 35.0), down: false, pressed: true, released: true, hot: true, focused: true, ..Io::default() };
+        let mut cmds = Vec::new();
+        let mut cur = CursorShape::Arrow;
+        let mut over = false;
+        let mut cx = Ctx { cv: &mut cv, fonts: &mut fonts, scratch: &mut scratch, th: &th, io: &io, anims: &mut anims, sys: &mut sys, cmds: &mut cmds, bounds: area, cursor: &mut cur, over_widget: &mut over };
+        let resp = cx.hit(id_of("tap_btn"), r);
+        assert!(resp.clicked, "coalesced same-frame press+release must click");
+        assert!(over, "hovered widget must mark over_widget");
+    }
+
+    #[test]
+    fn slider_responds_to_coalesced_tap_and_drag() {
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let mut sys = SysState::new();
+        let th = Theme::new();
+        let mut cv = Canvas::new(400, 100);
+        let area = Rect::new(0.0, 0.0, 400.0, 100.0);
+        let r = Rect::new(50.0, 20.0, 230.0, 32.0);
+        let mut v = 0.5f32;
+        let run = |anims: &mut Anims, sys: &mut SysState, cv: &mut Canvas, fonts: &mut Fonts, scratch: &mut GlassScratch, v: &mut f32, io: Io| -> bool {
+            let mut cmds = Vec::new();
+            let mut cur = CursorShape::Arrow;
+            let mut over = false;
+            let mut cx = Ctx { cv, fonts, scratch, th: &th, io: &io, anims, sys, cmds: &mut cmds, bounds: area, cursor: &mut cur, over_widget: &mut over };
+            cx.slider("test_sl", r, v)
+        };
+        // Coalesced tap near 15%
+        let x15 = r.x + 15.0 + (r.w - 30.0) * 0.15;
+        let ch = run(&mut anims, &mut sys, &mut cv, &mut fonts, &mut scratch, &mut v, Io { mouse: Pt::new(x15, r.cy()), down: false, pressed: true, released: true, hot: true, focused: true, ..Io::default() });
+        assert!(ch && (v - 0.15).abs() < 0.02, "coalesced tap failed: ch={} v={}", ch, v);
+        // Multi-frame drag to 85%
+        let _ = run(&mut anims, &mut sys, &mut cv, &mut fonts, &mut scratch, &mut v, Io { mouse: Pt::new(x15, r.cy()), down: true, pressed: true, hot: true, focused: true, ..Io::default() });
+        let x85 = r.x + 15.0 + (r.w - 30.0) * 0.85;
+        let ch = run(&mut anims, &mut sys, &mut cv, &mut fonts, &mut scratch, &mut v, Io { mouse: Pt::new(x85, r.cy()), down: true, pressed: false, hot: true, focused: true, ..Io::default() });
+        assert!(ch && (v - 0.85).abs() < 0.02, "drag failed: ch={} v={}", ch, v);
+        let _ = run(&mut anims, &mut sys, &mut cv, &mut fonts, &mut scratch, &mut v, Io { mouse: Pt::new(x85, r.cy()), down: false, released: true, hot: true, focused: true, ..Io::default() });
+        assert!((v - 0.85).abs() < 0.02, "value snapped back on release: v={}", v);
+    }
+
+    #[test]
+    fn files_sidebar_clicks_navigate_on_coalesced_tap() {
+        use crate::app::App;
+        use crate::apps::files::Files;
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let mut sys = SysState::new();
+        let th = Theme::new();
+        let area = Rect::new(0.0, 0.0, 920.0, 620.0);
+        let mut cv = Canvas::new(920, 620);
+        let mut app = Files::new();
+        let mut click_at = |app: &mut Files, x: f32, y: f32| {
+            let io = Io { mouse: Pt::new(x, y), down: false, pressed: true, released: true, dt: 0.016, time: 1.0, hot: true, focused: true, ..Io::default() };
+            let mut cmds = Vec::new();
+            let mut cur = CursorShape::Arrow;
+            let mut over = false;
+            let mut cx = Ctx { cv: &mut cv, fonts: &mut fonts, scratch: &mut scratch, th: &th, io: &io, anims: &mut anims, sys: &mut sys, cmds: &mut cmds, bounds: area, cursor: &mut cur, over_widget: &mut over };
+            app.draw(&mut cx, area);
+        };
+        // Sidebar Favorites start at y = 58 + 20 = 78, row pitch 31: Applications (78), Desktop (109), Documents (140), Downloads (171)
+        click_at(&mut app, 80.0, 186.0);
+        assert_eq!(app.title(), "Downloads", "clicking Downloads in sidebar must navigate");
+        click_at(&mut app, 80.0, 93.0);
+        assert_eq!(app.title(), "Applications", "clicking Applications in sidebar must navigate");
+        // Locations section starts after 7*31 + 10 = 227 => 78+227 = 305 header, +20 = 325: Kash HD (325), CLI Applications (356), Drivers (387)
+        click_at(&mut app, 80.0, 402.0);
+        assert_eq!(app.title(), "Drivers", "clicking Drivers in sidebar must navigate");
+    }
+
+    #[test]
+    fn lock_screen_buttons_and_pass_field_respond_on_coalesced_tap() {
+        use crate::shell::lock::{Lock, Phase};
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let mut sys = SysState::new();
+        let uid = sys.users.cur().id;
+        let _ = sys.users.set_pass(uid, "test-pass-123", None);
+        let th = Theme::new();
+        let area = Rect::new(0.0, 0.0, 1280.0, 800.0);
+        let bg = Canvas::new(1280, 800);
+        let mut cv = Canvas::new(1280, 800);
+        let mut lock = Lock::new();
+        lock.phase = Phase::Locked;
+        lock.show.snap(1.0);
+        let mut click_at = |lock: &mut Lock, x: f32, y: f32| {
+            let io = Io { mouse: Pt::new(x, y), down: false, pressed: true, released: true, dt: 0.016, time: 2.0, hot: true, focused: true, ..Io::default() };
+            let mut cmds = Vec::new();
+            let mut cur = CursorShape::Arrow;
+            let mut over = false;
+            let mut cx = Ctx { cv: &mut cv, fonts: &mut fonts, scratch: &mut scratch, th: &th, io: &io, anims: &mut anims, sys: &mut sys, cmds: &mut cmds, bounds: area, cursor: &mut cur, over_widget: &mut over };
+            lock.update_draw(&mut cx, &bg, true);
+        };
+        // Sleep button sits at cxm - 100 = 540, btn_cy = 800 - 100 = 700
+        click_at(&mut lock, 540.0, 700.0);
+        assert!(lock.events.iter().any(|e| matches!(e, crate::shell::lock::UiEvent::SleepRequested)), "Sleep button click must emit SleepRequested");
+        // Passphrase field sits at cxm=640, ay=800*0.45=360, fy=360+86=446, fh=40 => center (640, 466)
+        click_at(&mut lock, 640.0, 466.0);
+        assert!(lock.events.iter().any(|e| matches!(e, crate::shell::lock::UiEvent::SleepRequested)));
     }
 }

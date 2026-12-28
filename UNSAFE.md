@@ -80,7 +80,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:103` | unsafe block | `APP_SURFACE_VADDR + APP_SURF_PIX_OFFSET` holds `MAX_SURF_PIX_BYTES` writable bytes. |
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:124` | unsafe block | `dst` is 4096-aligned and holds `w*h*4 <= MAX_SURF_PIX_BYTES`. |
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:149` | unsafe block | `EP_UI` holds Send-only cap badged with this app's kernel identity; non-blocking avoids stalling app. |
-| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:623` | unsafe block | Voluntarily yield CPU slice back to scheduler when idle. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:641` | unsafe block | Voluntarily yield CPU slice back to scheduler when idle. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:30` | unsafe block | `IPC_BUFFER_VADDR` is mapped RW in child PD. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:35` | unsafe block | `EP_COORD` receives deterministic hostile command opcodes from rootserver selftest. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:39` | unsafe block | Valid `EP_COORD` reply capability. |

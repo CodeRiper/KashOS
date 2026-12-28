@@ -1,0 +1,11 @@
+{
+  "lock_sleep_diff_pct": 4.0503,
+  "lock_passfield_diff_pct": 3.2872,
+  "lock_sleep_serial": true,
+  "unlocked": true,
+  "files_open_diff_pct": 79.77,
+  "files_downloads_diff_pct": 87.02,
+  "files_apps_diff_pct": 0.0,
+  "files_drivers_diff_pct": 0.0,
+  "settings_open_diff_pct": 1.5738
+}

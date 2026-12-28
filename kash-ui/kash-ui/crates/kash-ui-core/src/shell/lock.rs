@@ -639,9 +639,15 @@ impl Lock {
         } else {
             let (fw, fh) = if compact { (220.0, 32.0) } else { (256.0, 40.0) };
             let fr = Rect::new(cxm - fw * 0.5 + shake, fy, fw, fh);
-            // field
+            // field (clickable so clicking shows active focus highlight & feedback)
+            let fhv = if live { cx.hit(id_of("lock_pass_field"), fr) } else { WidgetResp::none() };
             cx.glass(fr, GlassKind::Control, fh * 0.5);
+            if fhv.hovered { *cx.cursor = CursorShape::IBeam; }
+            if fhv.clicked {
+                self.notice = Some((String::from("Passphrase field active — type your passphrase and press Enter"), 3.0));
+            }
             if failing { let a = (0.6 * (1.0 - saturate(self.fail_t / 1.4)) * 255.0) as u8; cx.cv.stroke_rrect(fr, fh * 0.5, 1.6, Color::rgba(255, 90, 80, a)); }
+            else if fhv.hovered || fhv.pressed { cx.cv.stroke_rrect(fr, fh * 0.5, 1.2, Color::rgba(255, 255, 255, 110)); }
             let n = self.pass_str().chars().count();
             let sub_btn = Rect::new(fr.right() - 34.0, fr.cy() - 14.0, 28.0, 28.0);
             if n == 0 {

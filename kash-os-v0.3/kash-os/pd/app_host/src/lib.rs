@@ -388,6 +388,8 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
     let mut last_set_sig = settings_sig(&sys);
     let mut mouse = Pt::new(-10.0, -10.0);
     let mut mouse_down = false;
+    let mut last_over_widget = false;
+    let mut settings_dirty_grace: u8 = 0;
     let mut time_s = 0.0f32;
     let mut idle_spins = 0u32;
     let mut hb_seq = 0u32;
@@ -401,7 +403,9 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                      io: &Io,
                      surf_seq: &mut u32,
                      cmd_seq: &mut u32,
-                     last_set_sig: &mut u64| {
+                     last_set_sig: &mut u64,
+                     last_over_widget: &mut bool,
+                     settings_dirty_grace: &mut u8| {
         let th = theme_from_sys(sys);
         fonts.bold = sys.bold_text;
         cv.clear(th.window_bg());
@@ -425,6 +429,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             };
             app.draw(&mut cx, area);
         }
+        *last_over_widget = over;
         flush_canvas(badge, cv, surf_seq, over);
 
         for c in cmds {
@@ -448,6 +453,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             let ns = settings_sig(sys);
             if ns != *last_set_sig {
                 *last_set_sig = ns;
+                *settings_dirty_grace = 4;
                 *cmd_seq = cmd_seq.wrapping_add(1).max(1);
                 let mut out = AppCmdOut::empty(*cmd_seq, APP_CMD_SETTINGS_SYNC);
                 encode_settings_sync_payload(sys, &mut out.data);
@@ -459,7 +465,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
 
     // Initial full frame immediately on launch.
     let init_io = Io { mouse, down: false, pressed: false, released: false, right_pressed: false, click_count: 0, wheel: Pt::new(0.0, 0.0), keys: Vec::new(), dt: 0.016, time: 0.0, hot: true, focused: true };
-    draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &init_io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig);
+    draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &init_io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig, &mut last_over_widget, &mut settings_dirty_grace);
     #[cfg(feature = "selftest")]
     pd_rt::println!("[app-host] initial flush badge={} {}x{} seq={}", badge, w, h, surf_seq);
 
@@ -472,13 +478,21 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
         let mut wheel = Pt::new(0.0, 0.0);
         let mut keys = Vec::new();
 
+        settings_dirty_grace = settings_dirty_grace.saturating_sub(1);
         if let Some(st) = read_ui_sync() {
             if st.sync_seq != last_sync_seq {
                 last_sync_seq = st.sync_seq;
-                apply_sync_to_sys(&mut sys, &st);
+                if badge == BADGE_APP_SETTINGS && (mouse_down || settings_dirty_grace > 0) {
+                    // Never clobber local Settings sliders/toggles while the user is actively dragging
+                    // or waiting for ui-pd to apply the just-emitted APP_CMD_SETTINGS_SYNC.
+                    sys.unix_secs = st.unix_secs;
+                    UNIX_SECS_SHARED.store(st.unix_secs, Ordering::Relaxed);
+                } else {
+                    apply_sync_to_sys(&mut sys, &st);
+                    last_set_sig = settings_sig(&sys);
+                }
                 host_alt_down = st.alt_down != 0;
                 stage_a_mask = st.stage_a_scroll;
-                last_set_sig = settings_sig(&sys);
                 if st.win_w >= 160 && st.win_h >= 120 {
                     let nw = (st.win_w as usize).min(MAX_SURF_W);
                     let nh = (st.win_h as usize).min(MAX_SURF_H);
@@ -522,7 +536,8 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                         mid_down = true;
                         drag_scroll_last = np;
                     } else {
-                        let in_edge_strip = (stage_a_mask & 0x01) != 0
+                        let in_edge_strip = !last_over_widget
+                            && (stage_a_mask & 0x01) != 0
                             && np.x >= (w as f32) * 0.88
                             && np.x < (w as f32) - 18.0
                             && np.y > 40.0;
@@ -536,6 +551,8 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                             pressed = true;
                             let cc = if ev.key_code >= 2 { ev.key_code as u32 } else { 1 };
                             click_count = click_count.max(cc);
+                            // Render DOWN on its own frame so subsequent UP never coalesces away press state.
+                            break;
                         }
                     }
                 }
@@ -545,6 +562,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                     mid_down = false;
                     edge_scroll_active = false;
                     released = true;
+                    break;
                 }
                 INPUT_KIND_WHEEL => {
                     wheel.x += (ev.x_or_ch as f32 / 100.0) * scroll_mul;
@@ -605,7 +623,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 hot: true,
                 focused: true,
             };
-            draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig);
+            draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig, &mut last_over_widget, &mut settings_dirty_grace);
         } else {
             idle_spins = idle_spins.saturating_add(1);
             // Adaptive backoff avoids hot busy-spinning across 9 idle app PDs on 1-core hardware.

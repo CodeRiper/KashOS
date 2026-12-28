@@ -2686,25 +2686,26 @@ impl Desktop {
             // Forward pointer move / click / release / scroll directly in full-window coords (0..w, 0..h).
             if let Some(slot_idx) = w.remote.slot_idx {
                 let bdg = w.remote.badge;
-                if io.hot {
-                    let cx_px = io.mouse.x as i32;
-                    let cy_px = io.mouse.y as i32;
+                let cx_px = io.mouse.x as i32;
+                let cy_px = io.mouse.y as i32;
+                if io.hot || (is_focus && io_base.down) {
                     if w.remote.last_mouse_i != (cx_px, cy_px) {
                         w.remote.last_mouse_i = (cx_px, cy_px);
                         this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 1, flags: 0, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
                     }
-                    if io.pressed && w.light_down.is_none() {
-                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 0, x: cx_px, y: cy_px, key_code: click_count as u16, ch: 0 });
-                    } else if io.right_pressed {
-                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 1, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
-                    } else if io.released {
-                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 3, flags: 0, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
-                    }
-                    if io.wheel.x.abs() > 0.001 || io.wheel.y.abs() > 0.001 {
-                        this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 4, flags: 0, x: (io.wheel.x * 100.0) as i32, y: (io.wheel.y * 100.0) as i32, key_code: 0, ch: 0 });
-                    }
-                    if w.remote.over_widget { over_widget = true; }
                 }
+                if io.hot && io.pressed && w.light_down.is_none() {
+                    this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 0, x: cx_px, y: cy_px, key_code: click_count as u16, ch: 0 });
+                } else if io.hot && io.right_pressed {
+                    this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 2, flags: 1, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                }
+                if io.released && (io.hot || is_focus) {
+                    this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 3, flags: 0, x: cx_px, y: cy_px, key_code: 0, ch: 0 });
+                }
+                if io.hot && (io.wheel.x.abs() > 0.001 || io.wheel.y.abs() > 0.001) {
+                    this.lock.events.push(UiEvent::AppInput { badge: bdg, slot_idx, kind: 4, flags: 0, x: (io.wheel.x * 100.0) as i32, y: (io.wheel.y * 100.0) as i32, key_code: 0, ch: 0 });
+                }
+                if io.hot && w.remote.over_widget { over_widget = true; }
             }
             if hot { want_cursor = Some(cursor); w.last_cursor = cursor; }
             // titlebar drag / double-click zoom
