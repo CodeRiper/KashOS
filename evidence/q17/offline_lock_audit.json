@@ -1,0 +1,34 @@
+{
+  "gate": "G-OFFLINE-LOCK-AUDIT",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "workspaces": {
+    "crates_win": {
+      "rc": 0,
+      "platform": "x86_64-pc-windows-msvc",
+      "packages": 81,
+      "stderr": ""
+    },
+    "crates_none": {
+      "rc": 0,
+      "platform": "x86_64-unknown-none",
+      "packages": 81,
+      "stderr": ""
+    },
+    "pd_none": {
+      "rc": 0,
+      "platform": "x86_64-unknown-none",
+      "packages": 91,
+      "stderr": ""
+    },
+    "ui_win": {
+      "rc": 0,
+      "platform": "x86_64-pc-windows-msvc",
+      "packages": 21,
+      "stderr": ""
+    }
+  },
+  "deny_toml_present": true,
+  "note": "Offline --locked metadata verified for OS/host target triples (all-target metadata fails on unused wasm32/wasi target crate). Online RustSec advisory DB & 2-of-2 hardware signing stay in OWNER_TODO.md.",
+  "timestamp_utc": "2026-12-28T06:59:35.436664+00:00"
+}

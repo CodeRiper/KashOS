@@ -123,16 +123,16 @@
     "id": "Q16",
     "title": "Stability: 4h/72h soak, 1000 boot cycles, 200 power-cuts, crash-only recovery, 24h fuzz",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/H-12/result.json", "evidence/q16/boot_cycles/result.json", "evidence/r15_3/soak/result.json"],
-    "last_update": "2026-12-28T05:40:30Z",
-    "blocker": "H-12 200/200 real QEMU power-cuts REAL-PROVEN (1760.99s, positive_control_corrupt_rejected=true) + 10/10 real QEMU boot cycles (0 panics, p50=37.59s, p95=51.93s) + 30s smoke soak done. Multi-hour/day campaigns (4h/72h soak, 1000 boot cycles, 24h fuzz) listed in OWNER_TODO.md."
+    "evidence_paths": ["evidence/H-12/result.json", "evidence/q16/boot_cycles/result.json", "evidence/q16/crash_recovery_result.json", "evidence/q16/soak_5m/result.json", "evidence/r15_3/soak/result.json"],
+    "last_update": "2026-12-28T07:05:30Z",
+    "blocker": "H-12 200/200 real QEMU power-cuts REAL-PROVEN (1760.99s, pos_ctrl=true) + G-Q16-CRASH-ONLY-RECOVERY REAL-PROVEN (7/7: netvm fault caught, scrub_nonzero=0, restarted, quarantined 6/5, storage-peer isolated) + 10/10 real QEMU boot cycles (0 panics, p50=37.59s, p95=51.93s) + 5-min seeded soak REAL-PROVEN (2,078 actions, 0 panics). Remaining: multi-hour/day campaigns (4h/72h soak, 1000 boot cycles, 24h fuzz) in OWNER_TODO.md."
   },
   {
     "id": "Q17",
     "title": "Release: reproducible double-build, cargo vendor/deny/SBOM, 2-of-2 signing, final docs & verified zips",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/p11/reproducible_build.json", "evidence/p11/SBOM.json", "evidence/p11/TCB_REPORT.md", "kash-os-v0.3/kash-os/deny.toml", "CLAIMS.md", "FINAL_REPORT.md", "CODE_CHANGES.md", "FINAL_R15_R18_PACKAGE/hashes.txt"],
-    "last_update": "2026-12-28T06:34:00Z",
-    "blocker": "DONE: Fresh bit-for-bit double-build (12/12 SHA-256 MATCH), CycloneDX 1.4 SBOM (193 components), cargo-deny policy (deny.toml), TCB_REPORT (62,541 SLOC, 906 unsafe), UNSAFE.md (1,179 entries, 0 undocumented), no_fake_check (449 files PASS), verify_claims (51/51 PASS), FINAL_REPORT.md, CODE_CHANGES.md, and verified FINAL_R15_R18_PACKAGE/{source_full.zip,evidence.zip}. REMAINING: 2-of-2 offline hardware signing & online cargo-deny advisory DB audit (OWNER_TODO.md)."
+    "evidence_paths": ["evidence/p11/reproducible_build.json", "evidence/p11/SBOM.json", "evidence/p11/TCB_REPORT.md", "evidence/q17/offline_lock_audit.json", "kash-os-v0.3/kash-os/deny.toml", "CLAIMS.md", "FINAL_REPORT.md", "CODE_CHANGES.md", "FINAL_R15_R18_PACKAGE/hashes.txt"],
+    "last_update": "2026-12-28T07:05:30Z",
+    "blocker": "DONE: Fresh bit-for-bit double-build (12/12 SHA-256 MATCH), G-OFFLINE-LOCK-AUDIT REAL-PROVEN (crates_win 81, crates_none 81, pd_none 91, ui_win 21), CycloneDX 1.4 SBOM (193 components), cargo-deny policy (deny.toml), TCB_REPORT (62,541 SLOC, 906 unsafe), UNSAFE.md (1,179 entries, 0 undocumented), no_fake_check (449 files PASS), verify_claims (51/51 PASS), FINAL_REPORT.md, CODE_CHANGES.md, and verified FINAL_R15_R18_PACKAGE/{source_full.zip,evidence.zip}. REMAINING: 2-of-2 offline hardware signing & online cargo-deny advisory DB audit (OWNER_TODO.md)."
   }
 ]

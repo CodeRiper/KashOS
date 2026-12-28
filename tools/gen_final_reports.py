@@ -45,6 +45,9 @@ def main() -> int:
         ("G-Q15-RECOVERY-ENTRY", "evidence/q15/recovery_result.json"),
         ("H-12-POWERCUT-200", "evidence/H-12/result.json"),
         ("G-Q16-BOOT-CYCLES", "evidence/q16/boot_cycles/result.json"),
+        ("G-Q16-CRASH-ONLY-RECOVERY", "evidence/q16/crash_recovery_result.json"),
+        ("G-SOAK-5M", "evidence/q16/soak_5m/result.json"),
+        ("G-OFFLINE-LOCK-AUDIT", "evidence/q17/offline_lock_audit.json"),
         ("G-REPRODUCIBLE-BUILD", "evidence/p11/reproducible_build.json"),
         ("G-SCROLL-OVERFLOW-APPS", "evidence/r15_2/G-SCROLL-ALL/overflow_apps.json"),
         ("G-SCROLL-VBOX-MATRIX", "evidence/hid/vbox_scroll_summary.json"),
@@ -93,6 +96,13 @@ def main() -> int:
             summary = f"window={d.get('idle_window_s')}s unsolicited={d.get('idle_unsolicited_packets')} ctrl_pkts={d.get('positive_control_peer_pcap_packets')}"
         elif label == "G-Q16-BOOT-CYCLES":
             summary = f"cycles={d.get('passed_cycles')}/{d.get('requested_cycles')} panics={d.get('panics')} p50={d.get('p50_boot_s')}s"
+        elif label == "G-Q16-CRASH-ONLY-RECOVERY":
+            summary = f"checks={d.get('checks_passed')}/{d.get('checks_total')} scrub_zeroed={d.get('scrub_zeroed')} quarantine={d.get('quarantine_after_6_of_5')}"
+        elif label == "G-SOAK-5M":
+            summary = f"min={d.get('minutes_run')} actions={d.get('actions_executed')} panic={d.get('has_panic_or_fatal')}"
+        elif label == "G-OFFLINE-LOCK-AUDIT":
+            ws = d.get("workspaces", {})
+            summary = f"crates={ws.get('crates_none',{}).get('packages')} pd={ws.get('pd_none',{}).get('packages')} ui={ws.get('ui_win',{}).get('packages')}"
         else:
             note = str(d.get("note", d.get("scope_note", d.get("timestamp_utc", ""))))[:90].replace("|", "/")
             summary = note if note else "see evidence JSON"

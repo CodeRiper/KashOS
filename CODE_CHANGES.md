@@ -1,8 +1,24 @@
 # KashOS Code Changes (`CODE_CHANGES.md`)
 
-Generated UTC: `2026-12-28T06:36:00.305950+00:00`
+Generated UTC: `2026-12-28T07:08:02.658170+00:00`
 
 Derived strictly from `git log -n 25 --stat`.
+
+### 0097302 — Q12/Q9/Q17: 1800s (30-min) QEMU idle capture REAL-PROVEN (0 guest pkts, 3 SLIRP RA, pos_ctrl 29 guest/61 total), live gateway_pd kash-tls, verified package (1567/0/0) (2026-12-28)
+ CLAIMS.md                                   |   4 +-
+ CODE_CHANGES.md                             | 229 +++------
+ FINAL_REPORT.md                             |  12 +-
+ OWNER_TODO.md                               |   2 +-
+ STATE/queue.json                            |  12 +-
+ evidence/MANIFEST.sha256                    |  17 +-
+ evidence/PROVENANCE.json                    |  34 +-
+ evidence/p11/SBOM.json                      |   4 +-
+ evidence/p11/TCB_REPORT.md                  |   4 +-
+ evidence/q12/G-PRIVACY-IDLE/idle_serial.log | 708 ++++++++++++++--------------
+ evidence/q12/G-PRIVACY-IDLE/result.json     |  26 +-
+ evidence/r14/G-UI-FREEZE/result.json        |   2 +-
+ tools/q12_idle_privacy_gate.py              | 161 ++++---
+ 13 files changed, 588 insertions(+), 627 deletions(-)
 
 ### 56ef1a2 — Q12/Q17: refresh AUDIT_PACK.md (0001..0005, 1179 unsafe, kash-tls/deny.toml) and add Q12/Q16 gates to gen_final_reports.py (2026-12-28)
  docs/AUDIT_PACK.md         | 12 +++++++-----
@@ -406,34 +422,3 @@ Derived strictly from `git log -n 25 --stat`.
  reports/FINAL_R15_R18_REPORT.md                 |   6 +-
  tools/q12_wsl_forensic_carve.py                 |   9 +-
  25 files changed, 325 insertions(+), 317 deletions(-)
-
-### c497ae6 — Q3/Q9/Q11/Q13/Q14/Q17: pure-Rust crates, NVMe/e1000e probe, cli-only 64M boot, 12/12 double-build, verified package (2026-12-23)
- CLAIMS.md                                          |   2 +-
- STATE/LOG.md                                       |   2 +
- STATE/queue.json                                   |  38 +-
- evidence/MANIFEST.sha256                           |   9 +-
- evidence/PROVENANCE.json                           |  63 ++-
- evidence/p11/reproducible_build.json               |  92 ++--
- evidence/q11/P1_UNIFIED/result.json                |  71 +++
- evidence/q13/result.json                           |  34 ++
- evidence/q14/result.json                           |  44 ++
- evidence/q3/cli64_result.json                      |  39 ++
- evidence/q9/result.json                            |  28 ++
- kash-os-v0.3/kash-os/Cargo.lock                    |  24 +
- kash-os-v0.3/kash-os/Cargo.toml                    |   5 +
- .../kash-os/crates/kash-archive/Cargo.toml         |  10 +
- .../kash-os/crates/kash-archive/src/lib.rs         | 363 +++++++++++++++
- kash-os-v0.3/kash-os/crates/kash-editor/Cargo.toml |  10 +
- kash-os-v0.3/kash-os/crates/kash-editor/src/lib.rs | 403 +++++++++++++++++
- .../kash-os/crates/kash-hw-proto/Cargo.toml        |  10 +
- .../kash-os/crates/kash-hw-proto/src/lib.rs        | 469 +++++++++++++++++++
- kash-os-v0.3/kash-os/crates/kash-pdf/Cargo.toml    |  10 +
- kash-os-v0.3/kash-os/crates/kash-pdf/src/lib.rs    | 200 +++++++++
- kash-os-v0.3/kash-os/crates/kash-tls/Cargo.toml    |  14 +
- kash-os-v0.3/kash-os/crates/kash-tls/src/lib.rs    | 495 +++++++++++++++++++++
- kash-os-v0.3/kash-os/pd/rootserver/Cargo.toml      |   1 +
- reports/FINAL_R15_R18_REPORT.md                    |  25 +-
- tests/q11_p1_security_unified.py                   |  71 +++
- tools/package_final_r15_r18.py                     |   6 +-
- tools/q9_q13_q14_gate.py                           | 153 +++++++
- 28 files changed, 2605 insertions(+), 86 deletions(-)

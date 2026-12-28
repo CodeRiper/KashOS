@@ -1,0 +1,13 @@
+{
+  "gate": "G-Q16-CRASH-ONLY-RECOVERY",
+  "status": "REAL-PROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "serial_log": "evidence/m9/qemu_serial.log",
+  "checks_passed": 7,
+  "checks_total": 7,
+  "positive_control_fault_caught": true,
+  "scrub_zeroed": true,
+  "quarantine_after_6_of_5": true,
+  "peer_isolated": true,
+  "timestamp_utc": "2026-12-28T06:59:52.010432+00:00"
+}
