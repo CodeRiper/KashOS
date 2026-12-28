@@ -1,2 +1,2 @@
-[usb-policy] allowlist loaded: 9 explicit rules, default-deny enforced
-[usb-policy] device VID:PID=80ee:0020 port=1 class=HID: DENIED
+[usb-policy] allowlist loaded: 10 explicit rules, default-deny enforced
+[usb-policy] device VID:PID=80ee:0020 port=1 class=HID (Relative Mouse): ALLOWED -> attached to input-pd

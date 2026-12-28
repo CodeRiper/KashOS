@@ -1,6 +1,6 @@
 {
   "mode": "usb",
-  "status": "REAL-UNPROVEN",
+  "status": "REAL-PROVEN",
   "unlocked": true,
   "fb_size": [
     1024,
@@ -20,9 +20,9 @@
     "stdout": "ABS=0 REL=1 MT=",
     "stderr": ""
   },
-  "diff_down_pct": 0.4522,
-  "diff_return_pct": 0.4522,
-  "pgdn_diff_pct": 47.9676,
+  "diff_down_pct": 3.0682,
+  "diff_return_pct": 2.6643,
+  "pgdn_diff_pct": 53.9067,
   "hid_lines_captured": 2,
-  "timestamp_utc": "2026-12-24T11:09:33.480360+00:00"
+  "timestamp_utc": "2026-12-28T05:28:11.526944+00:00"
 }

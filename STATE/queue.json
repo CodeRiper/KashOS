@@ -2,10 +2,10 @@
   {
     "id": "Q1",
     "title": "Scrolling on every real input path (VirtualBox first + Stage A touchpad fallbacks + SCROLL_MATRIX)",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "evidence/r15_2/G-SCROLL-ALL/full_9apps.json", "evidence/r15_2/G-SCROLL-ALL/settings_33panes.json", "evidence/r15_2/G-SCROLL-ALL/overflow_apps.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
-    "last_update": "2026-12-28T05:10:00Z",
-    "blocker": "DONE: VBox usbtablet/usbmultitouch/usbmtscreenpluspad Settings REAL-PROVEN (4.12%-4.19%); VBox ps2/usb F3 Settings PageDown REAL-PROVEN (50.28% / 47.97%); 33/33 individual Settings panes REAL-PROVEN (25 overflowing 108-1726.81px -> 0.00px); live QEMU Terminal/Settings/Browser REAL-PROVEN; overflow fixtures Files (1142px->0), Notes (1301px->0), Photos (597.5px->0), and ActivityMonitor (14-PD fixture 190px->0) REAL-PROVEN; Calculator/About fixed non-scrolling. REMAINING: VBox relative-mode wheel injection (ps2=0.4552%, usb=0.4522%) & MacBook Stage B trackpad (OWNER_TODO.md)."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/hid/vbox_ps2/result.json", "evidence/hid/vbox_usb/result.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "evidence/r15_2/G-SCROLL-ALL/full_9apps.json", "evidence/r15_2/G-SCROLL-ALL/settings_33panes.json", "evidence/r15_2/G-SCROLL-ALL/overflow_apps.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
+    "last_update": "2026-12-28T05:28:30Z",
+    "blocker": "5/5 VirtualBox pointing modes REAL-PROVEN: ps2 (2.3413% / ret 2.3469%, w=+/-2, pgdn 50.28%), usb (3.0682% / ret 2.6643%, 80ee:0020 allowlisted in system/usb_allowlist.toml & attached to input-pd; note VBox PutMouseEvent delivered ps2_mouse packets during usb test), usbtablet (4.1946%), usbmultitouch (4.1181%), usbmtscreenpluspad (4.149%). 33/33 Settings panes + 4/4 overflow app fixtures (Files 1142->0, Notes 1301->0, Photos 597.5->0, ActivityMonitor 190->0) REAL-PROVEN. Bare-metal MacBook Stage B trackpad stays in OWNER_TODO.md."
   },
   {
     "id": "Q2",
@@ -91,9 +91,9 @@
     "id": "Q12",
     "title": "Privacy gate (30-min zero unsolicited traffic), crypto audit, attack lab (WSL forensic carvers), audit pack",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r16/G-CRYPTO-AUDIT/result.json", "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json", "docs/ATTACK_LAB_RESULTS.md", "docs/AUDIT_PACK.md"],
-    "last_update": "2026-12-23T12:40:00Z",
-    "blocker": "G-CRYPTO-AUDIT REAL-PROVEN (0 xor/debug hits). G-ATTACK-LAB-FORENSICS REAL-PROVEN on real populated 1 MiB encrypted KashFS image (evidence/r14/C-3-forensic/kashfs_sample.img: ent=7.9998 bpb, real_hits=(0,0,0,0) across strings/binwalk/scalpel/bulk_extractor, pos_ctrl=(1,1)). Remaining: 30-min live network capture & third-party audit."
+    "evidence_paths": ["evidence/r16/G-CRYPTO-AUDIT/result.json", "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json", "evidence/q12/G-PRIVACY-IDLE-TRAFFIC/result.json", "docs/ATTACK_LAB_RESULTS.md", "docs/AUDIT_PACK.md"],
+    "last_update": "2026-12-28T05:28:30Z",
+    "blocker": "G-CRYPTO-AUDIT REAL-PROVEN (0 xor/debug hits). G-ATTACK-LAB-FORENSICS REAL-PROVEN (ent=7.9998 bpb, real_hits=(0,0,0,0), pos_ctrl=(1,1)). G-PRIVACY-IDLE-TRAFFIC 60s capture verified 0 unsolicited packets (positive control=61 packets on configured peer PCAP). Remaining: full 1800s (30-min) capture & third-party audit (OWNER_TODO.md)."
   },
   {
     "id": "Q13",

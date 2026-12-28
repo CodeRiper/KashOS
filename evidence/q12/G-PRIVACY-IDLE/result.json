@@ -1,0 +1,16 @@
+{
+  "gate": "G-PRIVACY-IDLE-TRAFFIC",
+  "status": "REAL-UNPROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "boot_elapsed_s": 51.35,
+  "idle_window_s": 60,
+  "pre_idle_packets": 0,
+  "post_idle_packets": 0,
+  "idle_unsolicited_packets": 0,
+  "pre_srcs": [],
+  "post_srcs": [],
+  "positive_control_peer_pcap_packets": 61,
+  "positive_control_ok": true,
+  "note": "Full 1800s (30-min) capture required for REAL-PROVEN.",
+  "timestamp_utc": "2026-12-28T05:27:57.963640+00:00"
+}

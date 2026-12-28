@@ -1884,8 +1884,10 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                                 comp.ptr.feed(&pkt, &comp.desktop.sys);
                                 {
                                     static PS2_LOG_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
-                                    if PS2_LOG_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 20 {
-                                        println!("[ui-pd] ps2_mouse px=({},{}) btn={}", comp.ptr.x as i32, comp.ptr.y as i32, if comp.ptr.left { 1 } else { 0 });
+                                    if (pkt.wheel != 0 || PS2_LOG_CNT.load(core::sync::atomic::Ordering::Relaxed) < 10)
+                                        && PS2_LOG_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 20
+                                    {
+                                        println!("[ui-pd] ps2_mouse px=({},{}) btn={} w={}", comp.ptr.x as i32, comp.ptr.y as i32, if comp.ptr.left { 1 } else { 0 }, pkt.wheel);
                                     }
                                 }
                                 if old_l != comp.ptr.left || old_r != comp.ptr.right {

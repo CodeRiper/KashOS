@@ -1,8 +1,26 @@
 # KashOS Code Changes (`CODE_CHANGES.md`)
 
-Generated UTC: `2026-12-28T05:16:44.165895+00:00`
+Generated UTC: `2026-12-28T05:32:14.327034+00:00`
 
 Derived strictly from `git log -n 25 --stat`.
+
+### a25df9a — Q11/Q17: 9/10 P1 unified, 12/12 reproducible build, 51/51 claims, FINAL_REPORT + CODE_CHANGES + verified package (1552/0/0) (2026-12-28)
+ CLAIMS.md                            |   8 +-
+ CODE_CHANGES.md                      | 726 +++++++++++++++++++++++++++++++++++
+ FINAL_REPORT.md                      |  57 +++
+ STATE/queue.json                     |  32 +-
+ UNSAFE.md                            | 154 ++++----
+ evidence/MANIFEST.sha256             |  58 +--
+ evidence/PROVENANCE.json             | 272 ++++++++-----
+ evidence/p11/SBOM.json               |   4 +-
+ evidence/p11/TCB_REPORT.md           |  10 +-
+ evidence/p11/reproducible_build.json |  44 +--
+ evidence/q11/P1_UNIFIED/result.json  |  14 +-
+ tests/q11_p1_security_unified.py     |  10 +-
+ tools/gen_final_reports.py           | 129 +++++++
+ tools/package_final_r15_r18.py       |  78 +---
+ tools/q15_recovery_test.py           |   4 +-
+ 15 files changed, 1265 insertions(+), 335 deletions(-)
 
 ### 3b51fae — Q9/Q13/Q15: kash-tls live in gateway_pd, signed archive/editor/pdf .kapp v2, G-Q15-RECOVERY-ENTRY REAL-PROVEN, G-Q14-LIVE-IO full clean build (2026-12-24)
  OWNER_TODO.md                                      |   29 +-
@@ -583,144 +601,3 @@ Derived strictly from `git log -n 25 --stat`.
  tests/vbox_scroll_matrix.py                        |  258 ++++
  tools/gen_scroll_matrix.py                         |   83 ++
  70 files changed, 9452 insertions(+), 560 deletions(-)
-
-### bf331ac — pre-Q1: R15-1 truth/repro baseline, input ring/scroll S-1..S-5, UART cap, STATE/queue bootstrap (2026-12-23)
- .gitattributes                                     |    6 +
- .gitignore                                         |    2 +
- CLAIMS.md                                          |    6 +-
- OWNER_TODO.md                                      |   27 +
- STATE/LOG.md                                       |    5 +
- STATE/queue.json                                   |  138 ++
- UNSAFE.md                                          |  276 ++--
- build-sel4-test/rootserver-release.elf             |  Bin 7895272 -> 7899368 bytes
- build-sel4-test/rootserver-selftest.elf            |  Bin 8481000 -> 8489192 bytes
- build-sel4-test/rootserver.elf                     |  Bin 8481000 -> 8489192 bytes
- claims.json                                        |    4 +-
- dist/apps/about_app.kapp                           |  Bin 210270 -> 210366 bytes
- dist/apps/browser_app.kapp                         |  Bin 456673 -> 456785 bytes
- dist/apps/calculator_app.kapp                      |  Bin 135904 -> 136016 bytes
- dist/apps/files_app.kapp                           |  Bin 327844 -> 327956 bytes
- dist/apps/monitor_app.kapp                         |  Bin 173936 -> 174064 bytes
- dist/apps/notes_app.kapp                           |  Bin 145636 -> 145748 bytes
- dist/apps/photos_app.kapp                          |  Bin 350399 -> 350495 bytes
- dist/apps/settings_app.kapp                        |  Bin 787201 -> 787313 bytes
- dist/apps/terminal_app.kapp                        |  Bin 366004 -> 366116 bytes
- docs/ADR-kernel-patches.md                         |   11 +
- docs/APP_SUPPORT.md                                |   16 +
- docs/AUDIT_PACK.md                                 |   27 +
- docs/IA32_EVAL.md                                  |   77 +-
- docs/PERFORMANCE.md                                |   17 +
- docs/SECURITY_LEVELS.md                            |   14 +
- docs/USER_MANUAL.md                                |   34 +
- docs/WHAT_THIS_CANNOT_PROTECT.md                   |   22 +
- esp/EFI/BOOT/rootserver.elf                        |  Bin 8481000 -> 8489192 bytes
- evidence.zip                                       |  Bin 3237536 -> 74209771 bytes
- evidence/MANIFEST.sha256                           |  165 +--
- evidence/PROVENANCE.json                           |  635 +++++++---
- evidence/apps/click_dock_result.json               |   34 +-
- evidence/apps/click_dock_serial.log                |  965 +++++++-------
- evidence/apps/dock_About_before.png                |  Bin 360445 -> 362290 bytes
- evidence/apps/dock_About_closed.png                |  Bin 359005 -> 360890 bytes
- evidence/apps/dock_About_open.png                  |  Bin 312372 -> 340309 bytes
- evidence/apps/dock_ActivityMonitor_before.png      |  Bin 359306 -> 361086 bytes
- evidence/apps/dock_ActivityMonitor_closed.png      |  Bin 360445 -> 362290 bytes
- evidence/apps/dock_ActivityMonitor_open.png        |  Bin 274395 -> 275824 bytes
- evidence/apps/dock_Browser_before.png              |  Bin 362094 -> 363884 bytes
- evidence/apps/dock_Browser_closed.png              |  Bin 361279 -> 362936 bytes
- evidence/apps/dock_Browser_open.png                |  Bin 220216 -> 220686 bytes
- evidence/apps/dock_Calculator_before.png           |  Bin 358302 -> 359984 bytes
- evidence/apps/dock_Calculator_closed.png           |  Bin 359279 -> 361172 bytes
- evidence/apps/dock_Calculator_open.png             |  Bin 356522 -> 358490 bytes
- evidence/apps/dock_Files_before.png                |  Bin 359970 -> 361666 bytes
- evidence/apps/dock_Files_closed.png                |  Bin 359544 -> 361209 bytes
- evidence/apps/dock_Files_open.png                  |  Bin 207053 -> 207380 bytes
- evidence/apps/dock_Notes_before.png                |  Bin 361279 -> 362936 bytes
- evidence/apps/dock_Notes_closed.png                |  Bin 358302 -> 359984 bytes
- evidence/apps/dock_Notes_open.png                  |  Bin 262203 -> 263182 bytes
- evidence/apps/dock_Photos_before.png               |  Bin 359279 -> 361172 bytes
- evidence/apps/dock_Photos_closed.png               |  Bin 359306 -> 361086 bytes
- evidence/apps/dock_Photos_open.png                 |  Bin 197829 -> 198870 bytes
- evidence/apps/dock_Settings_before.png             |  Bin 359544 -> 361209 bytes
- evidence/apps/dock_Settings_closed.png             |  Bin 362094 -> 363884 bytes
- evidence/apps/dock_Settings_open.png               |  Bin 272621 -> 273638 bytes
- evidence/apps/dock_Terminal_before.png             |  Bin 347456 -> 348508 bytes
- evidence/apps/dock_Terminal_closed.png             |  Bin 359970 -> 361666 bytes
- evidence/apps/dock_Terminal_commands.png           |  Bin 322908 -> 324251 bytes
- evidence/apps/dock_Terminal_open.png               |  Bin 248582 -> 249648 bytes
- evidence/apps/dock_desktop_base.png                |  Bin 347456 -> 348508 bytes
- evidence/apps/fuzz_r13_3.json                      |    8 +-
- evidence/apps/hostile_result.json                  |    8 +-
- evidence/e/usb_neg_serial.log                      |  885 +++++++------
- evidence/e/usb_report.txt                          |    4 +-
- evidence/e/usb_serial.log                          |  897 +++++++------
- evidence/r14/G-UI-FREEZE/result.json               |    2 +-
- evidence/r14/session/result.json                   |  106 +-
- evidence/r14/session/seabios_256m.serial.log       |  408 +++---
- evidence/r14/session/uefi_1024m.serial.log         |  806 ++++++------
- evidence/r14/session/uefi_128m.serial.log          |  222 ++--
- evidence/r14/session/uefi_512m.serial.log          |  782 ++++++------
- evidence/r14/session/uefi_512m_boot.png            |  Bin 89019 -> 90190 bytes
- evidence/r14/session/uefi_80m.serial.log           |  234 ++--
- evidence/r14/session/uefi_80m_boot.png             |  Bin 35470 -> 38338 bytes
- evidence/r15_1/G-KERNEL-REPRO/result.json          |   62 +
- evidence/r15_2/G-SCROLL-ALL/ps2.serial.log         | 1248 ++++++++++++++++++
- evidence/r15_2/G-SCROLL-ALL/ps2_desktop_after.png  |  Bin 0 -> 348812 bytes
- evidence/r15_2/G-SCROLL-ALL/ps2_desktop_before.png |  Bin 0 -> 348812 bytes
- .../r15_2/G-SCROLL-ALL/ps2_settings_after_down.png |  Bin 0 -> 348812 bytes
- .../r15_2/G-SCROLL-ALL/ps2_settings_after_pgdn.png |  Bin 0 -> 348812 bytes
- .../r15_2/G-SCROLL-ALL/ps2_settings_after_up.png   |  Bin 0 -> 348812 bytes
- .../r15_2/G-SCROLL-ALL/ps2_settings_before.png     |  Bin 0 -> 348812 bytes
- evidence/r15_2/G-SCROLL-ALL/result.json            |   56 +
- evidence/r15_2/G-SCROLL-ALL/usb_tablet.serial.log  | 1322 ++++++++++++++++++++
- .../G-SCROLL-ALL/usb_tablet_desktop_after.png      |  Bin 0 -> 348083 bytes
- .../G-SCROLL-ALL/usb_tablet_desktop_before.png     |  Bin 0 -> 348110 bytes
- evidence/r15_2/G-SCROLL-ALL/usb_tablet_probe.png   |  Bin 0 -> 347972 bytes
- .../usb_tablet_settings_after_down.png             |  Bin 0 -> 292696 bytes
- .../usb_tablet_settings_after_pgdn.png             |  Bin 0 -> 292060 bytes
- .../G-SCROLL-ALL/usb_tablet_settings_after_up.png  |  Bin 0 -> 292489 bytes
- .../G-SCROLL-ALL/usb_tablet_settings_before.png    |  Bin 0 -> 280632 bytes
- evidence/r15_3/G-INPUT-FLOOD/freeze_serial.log     | 1280 +++++++++++++++++++
- evidence/r15_3/G-INPUT-FLOOD/result.json           |   21 +
- evidence/r15_3/soak/result.json                    |   10 +
- evidence/r15_3/soak/result.serial.log              | 1277 +++++++++++++++++++
- evidence/r16/G-CRYPTO-AUDIT/result.json            |   16 +
- evidence/rebuild/kernel_tree.json                  |   32 +
- evidence/sel4_upgrade/attempts.txt                 |   23 +
- evidence/sel4_upgrade/check.json                   |   14 +
- hashes.txt                                         |    2 +-
- .../kash-os/crates/kash-app-abi/Cargo.toml         |    5 +
- .../kash-os/crates/kash-app-abi/src/surface.rs     |  160 +++
- kash-os-v0.3/kash-os/pd/app_host/src/lib.rs        |   33 +-
- kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs          |  249 ++--
- kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs         |  226 +++-
- kash-ui/kash-ui/crates/kash-ui-core/src/desktop.rs |    2 +-
- kash-ui/kash-ui/crates/kash-ui-core/src/pointer.rs |   32 +-
- .../kash-ui/crates/kash-ui-core/src/shell/style.rs |    4 +-
- reports/FINAL_R15_R18_REPORT.md                    |   50 +
- reports/R15_1_REPORT.md                            |   56 +
- seL4-patches/0001-boot_sys-acpi-config-table.patch |   38 -
- ...s-Add-UEFI-ACPI-RSDP-pass-through-via-Mul.patch |   33 +
- seL4-patches/0002-print-cpu-protections.patch      |  Bin 7280 -> 0 bytes
- ...port-measured-CR0-CR4-EFER-CPU-protection.patch |   92 ++
- seL4-patches/0003-x86-nxe-and-pte-xd.patch         |  Bin 6612 -> 0 bytes
- ...le-IA32_EFER.NXE-and-honor-x86ExecuteNeve.patch |   98 ++
- ...rt-native-Windows-CMake-Ninja-LLVM-host-b.patch |  190 +++
- tests/freeze_injection_test.py                     |  189 +++
- tests/qemu_full_session.py                         |   73 +-
- tests/scroll_all_test.py                           |  357 ++++++
- tests/soak_test.py                                 |  129 ++
- tests/usb_test.py                                  |    2 +-
- tools/capture_hid_reports.py                       |   50 +
- tools/create_source_zip.py                         |   20 +-
- tools/crypto_audit.py                              |   82 ++
- tools/fetch_sel4.py                                |  191 ++-
- tools/kash_deb_install.py                          |  155 +++
- tools/kernel_repro_gate.py                         |  243 ++++
- tools/linux_cell_hw_test.sh                        |   19 +
- tools/package_final_r15_r18.py                     |  162 +++
- tools/package_r15_1.py                             |  166 +++
- tools/queue_summary.py                             |   39 +
- tools/sel4_upgrade.py                              |  175 +++
- tools/verify_claims.py                             |   19 +-
- tools/verify_evidence.py                           |   17 +-
- 138 files changed, 12186 insertions(+), 3376 deletions(-)

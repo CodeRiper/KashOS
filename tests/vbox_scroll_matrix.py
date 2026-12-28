@@ -178,13 +178,13 @@ def test_mode(mode: str) -> dict:
         if mode in ("ps2", "usb"):
             send_scancodes([0x3D, 0xBD])  # F3 opens Settings directly
             time.sleep(2.8)
-            # Move relative pointer cleanly to Settings sidebar area
+            # Move relative pointer cleanly into Settings window (small linear steps avoid pointer acceleration overshoot!)
             ps_com(
                 f'$vb=New-Object -ComObject VirtualBox.VirtualBox;$m=$vb.FindMachine("{VM_NAME}");'
                 f'$s=New-Object -ComObject VirtualBox.Session;$m.LockMachine($s,1);'
                 f'try{{$ms=$s.Console.Mouse;'
                 f'for($i=0;$i -lt 18;$i++){{$ms.PutMouseEvent(-100,-100,0,0,0);Start-Sleep -Milliseconds 15}}'
-                f'for($i=0;$i -lt 6;$i++){{$ms.PutMouseEvent(45,45,0,0,0);Start-Sleep -Milliseconds 20}}'
+                f'for($i=0;$i -lt 1;$i++){{$ms.PutMouseEvent(30,30,0,0,0);Start-Sleep -Milliseconds 25}}'
                 f'}}finally{{if($s.State -eq 2){{$s.UnlockMachine()}}}}'
             )
             time.sleep(0.3)
