@@ -33,16 +33,18 @@ def main() -> int:
         ("G-LAZY-KAPP", "evidence/q3/lazy_kapp_result.json"),
         ("G-DEB-PARSE", "evidence/q7/G-DEB-PARSE/result.json"),
         ("G-DEB-UI-FLOW", "evidence/q7/G-DEB-UI-FLOW/result.json"),
-        ("G-TLS-CORE", "evidence/q9/result.json"),
+        ("G-TLS13-LOOPBACK", "evidence/q9/result.json"),
         ("G-Q10-KERNEL-VARIANTS", "evidence/q10/kernel_variants.json"),
         ("G-P1-SECURITY-UNIFIED", "evidence/q11/P1_UNIFIED/result.json"),
         ("G-CRYPTO-AUDIT", "evidence/r16/G-CRYPTO-AUDIT/result.json"),
         ("G-ATTACK-LAB-FORENSICS", "evidence/q12/G-ATTACK-LAB-FORENSICS/result.json"),
+        ("G-PRIVACY-IDLE-TRAFFIC", "evidence/q12/G-PRIVACY-IDLE/result.json"),
         ("G-FIRST-PARTY-KAPP-PACK", "evidence/q13/result.json"),
         ("G-Q14-LIVE-IO", "evidence/q14/live_io_result.json"),
         ("G-Q15-INSTALL-REBOOT", "evidence/q15/result.json"),
         ("G-Q15-RECOVERY-ENTRY", "evidence/q15/recovery_result.json"),
         ("H-12-POWERCUT-200", "evidence/H-12/result.json"),
+        ("G-Q16-BOOT-CYCLES", "evidence/q16/boot_cycles/result.json"),
         ("G-REPRODUCIBLE-BUILD", "evidence/p11/reproducible_build.json"),
         ("G-SCROLL-OVERFLOW-APPS", "evidence/r15_2/G-SCROLL-ALL/overflow_apps.json"),
         ("G-SCROLL-VBOX-MATRIX", "evidence/hid/vbox_scroll_summary.json"),
@@ -87,6 +89,10 @@ def main() -> int:
             summary = f"recovery_ok={d.get('recovery_flag_boot_ok')} normal_ctrl={d.get('normal_control_no_recovery')}"
         elif label == "G-IDLE-CPU":
             summary = f"idle_cpu_pct={d.get('idle_cpu_pct', d.get('cpu_pct', 'see json'))}"
+        elif label == "G-PRIVACY-IDLE-TRAFFIC":
+            summary = f"window={d.get('idle_window_s')}s unsolicited={d.get('idle_unsolicited_packets')} ctrl_pkts={d.get('positive_control_peer_pcap_packets')}"
+        elif label == "G-Q16-BOOT-CYCLES":
+            summary = f"cycles={d.get('passed_cycles')}/{d.get('requested_cycles')} panics={d.get('panics')} p50={d.get('p50_boot_s')}s"
         else:
             note = str(d.get("note", d.get("scope_note", d.get("timestamp_utc", ""))))[:90].replace("|", "/")
             summary = note if note else "see evidence JSON"
