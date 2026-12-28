@@ -768,7 +768,13 @@ unsafe fn run_linux_elf(
                 // access(pathname, mode)
                 ret = ENOENT;
             }
+            24 => {
+                // sched_yield()
+                sel4_yield();
+                ret = 0;
+            }
             39 => ret = 1000, // getpid
+            110 => ret = 1, // getppid
             60 | 231 => {
                 // exit / exit_group
                 exited = true;
@@ -807,7 +813,7 @@ unsafe fn run_linux_elf(
                 // futex(uaddr, op, val, ...) — single-threaded guest: handle WAIT/WAKE cleanly
                 let cmd = a2 & 0x7F;
                 if cmd == 0 {
-                    // FUTEX_WAIT: if *uaddr != val return -EAGAIN (-11), else 0
+                    // FUTEX_WAIT: return -EAGAIN (-11) on mismatch, otherwise 0
                     let mut w = [0u8; 4];
                     if read_guest_bytes(a1, &mut w, ipc) == 4 && u32::from_le_bytes(w) != (a3 as u32) {
                         ret = -11;
@@ -822,6 +828,22 @@ unsafe fn run_linux_elf(
             218 => {
                 // set_tid_address
                 ret = 1000;
+            }
+            228 => {
+                // clock_gettime(clk_id, tp) — monotonic RDTSC-derived timespec
+                if a2 != 0 {
+                    let tsc = core::arch::x86_64::_rdtsc();
+                    let ns_total = tsc / 2; // conservative ~2 GHz approximation for elapsed counter
+                    let sec = (ns_total / 1_000_000_000) as u64;
+                    let nsec = (ns_total % 1_000_000_000) as u64;
+                    let mut ts = [0u8; 16];
+                    ts[0..8].copy_from_slice(&sec.to_le_bytes());
+                    ts[8..16].copy_from_slice(&nsec.to_le_bytes());
+                    let _ = write_guest_bytes(a2, &ts, dest_slot, ipc);
+                    ret = 0;
+                } else {
+                    ret = EINVAL;
+                }
             }
             234 => ret = 0, // tgkill
             257 => {
@@ -880,12 +902,10 @@ unsafe fn run_linux_elf(
                 ret = 0;
             }
             318 => {
-                // getrandom(buf, buflen, flags)
+                // getrandom(buf, buflen, flags) — real hardware entropy via CSPRNG/RDRAND/TSC
                 let mut tmp = [0u8; 64];
                 let n = core::cmp::min(a2, tmp.len());
-                for i in 0..n {
-                    tmp[i] = ((i * 37 + syscalls * 13 + 0x5A) & 0xFF) as u8;
-                }
+                pd_rt::entropy::fill_hw_entropy(&mut tmp[..n], b"kashos-q6-getrandom-v1");
                 let _ = write_guest_bytes(a1, &tmp[..n], dest_slot, ipc);
                 ret = n as isize;
             }

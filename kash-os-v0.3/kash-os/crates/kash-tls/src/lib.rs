@@ -2,8 +2,9 @@
 //! `X25519`, `ed25519`), ASN.1/DER X.509v3 Ed25519 verifier, record framing, version downgrade
 //! rejection, hostname/SAN validation, and RAM-only HSTS enforcement table for KashOS.
 //!
-//! Honest scope note: supports Ed25519 X.509v3 certificates + pinned issuer keys and
-//! `TLS_CHACHA20_POLY1305_SHA256` with `X25519`. RSA/ECDSA web PKI chains and live
+//! Honest scope note: supports Ed25519 and ECDSA P-256 (`prime256v1`/`SHA-256`) X.509v3
+//! certificate chains (including mixed chains) + pinned issuer keys and
+//! `TLS_CHACHA20_POLY1305_SHA256` with `X25519`. RSA web PKI chains and live
 //! gateway socket bridging over external port-443 TCP remain pending.
 
 #![no_std]
@@ -19,6 +20,7 @@ use sha2::{Digest, Sha256};
 
 pub mod crypto;
 pub mod handshake;
+pub mod p256;
 pub mod x509;
 
 /// TLS record content types (RFC 8446 §5.1).

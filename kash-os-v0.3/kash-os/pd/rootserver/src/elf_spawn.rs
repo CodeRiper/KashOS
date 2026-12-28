@@ -2026,6 +2026,9 @@ pub struct AcpiSecInfo {
     pub fadt_present: bool,
     pub hpet_present: bool,
     pub mcfg_present: bool,
+    pub pm1a_cnt_blk: u32,
+    pub dsdt_paddr: u32,
+    pub fadt_reset_sup: bool,
     pub tables_scanned: usize,
 }
 
@@ -2156,6 +2159,18 @@ pub unsafe fn probe_acpi_tables(
                                 out.madt_present = true;
                             } else if sig == b"FACP" {
                                 out.fadt_present = true;
+                                if tp_off + 116 <= 4096 {
+                                    let fadt_raw = core::slice::from_raw_parts((tva + tp_off) as *const u8, 4096 - tp_off);
+                                    let tbl_len = u32::from_le_bytes([fadt_raw[4], fadt_raw[5], fadt_raw[6], fadt_raw[7]]) as usize;
+                                    if tbl_len >= 68 {
+                                        out.dsdt_paddr = u32::from_le_bytes([fadt_raw[40], fadt_raw[41], fadt_raw[42], fadt_raw[43]]);
+                                        out.pm1a_cnt_blk = u32::from_le_bytes([fadt_raw[64], fadt_raw[65], fadt_raw[66], fadt_raw[67]]);
+                                    }
+                                    if tbl_len >= 116 {
+                                        let flags = u32::from_le_bytes([fadt_raw[112], fadt_raw[113], fadt_raw[114], fadt_raw[115]]);
+                                        out.fadt_reset_sup = (flags & (1 << 10)) != 0;
+                                    }
+                                }
                             } else if sig == b"HPET" {
                                 out.hpet_present = true;
                             } else if sig == b"MCFG" {

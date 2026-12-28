@@ -186,16 +186,16 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1054` | unsafe block | Low-level capability, MMIO, or raw pointer operation with caller-verified bounds. |
 | `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1135` | unsafe block | GW_HEAP is 256 KiB BSS owned exclusively by gateway-pd. |
 | `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1138` | unsafe block | GW_HEAP is 256 KiB BSS owned exclusively by gateway-pd. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1183` | unsafe block | Slot 2 holds EP_GW_CTL Receive cap. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1208` | unsafe block | Single-threaded event loop owns PEER_CFG exclusively. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1226` | unsafe block | Read-only snapshot in single-threaded loop. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1234` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1235` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1244` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1248` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1374` | unsafe block | Single-threaded gateway-pd updates active MAC + leak audit. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1391` | unsafe block | Single-threaded event loop reads active link MAC & leak audit. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1402` | unsafe block | Valid kernel reply slot. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1185` | unsafe block | Slot 2 holds EP_GW_CTL Receive cap. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1210` | unsafe block | Single-threaded event loop owns PEER_CFG exclusively. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1228` | unsafe block | Read-only snapshot in single-threaded loop. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1236` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1237` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1246` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1250` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1376` | unsafe block | Single-threaded gateway-pd updates active MAC + leak audit. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1393` | unsafe block | Single-threaded event loop reads active link MAC & leak audit. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1404` | unsafe block | Valid kernel reply slot. |
 | `kash-os-v0.3/kash-os/pd/input_pd/src/main.rs:36` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `ps2_wait_write`. |
 | `kash-os-v0.3/kash-os/pd/input_pd/src/main.rs:39` | unsafe block | Caller ensures slot 2 holds IOPORT 0x60..=0x64. |
 | `kash-os-v0.3/kash-os/pd/input_pd/src/main.rs:48` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `ps2_wait_read_aux`. |
@@ -619,7 +619,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1135` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_range_into_vspace`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1215` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_2m_ram_page`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1289` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_elf_domain`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:2036` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `probe_acpi_tables`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:2039` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `probe_acpi_tables`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:97` | unsafe fn | Single-threaded rootserver initialization with valid untyped & IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:102` | unsafe block | Single-threaded rootserver initialization with valid untyped & IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:107` | unsafe block | Single-threaded rootserver init ensures root high VSpace scratch PD/PDPT exists. |
@@ -813,10 +813,10 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:30` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `pci_read32`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:36` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `pci_write32`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:49` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `pci_size_bar`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:186` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:193` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `enumerate_pci`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:333` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_phase_p9`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:502` | unsafe block | Unprivileged x86_64 RDTSC timestamp counter read. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:189` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:196` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `enumerate_pci`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:336` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_phase_p9`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/p9_hardware.rs:511` | unsafe block | Unprivileged x86_64 RDTSC timestamp counter read. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/protections.rs:58` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_single_fault_probe`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/protections.rs:150` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m10`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/q5b_probe.rs:55` | unsafe fn | Single-threaded rootserver init with valid `untyped_cap`, `dest_slot`, and `ipc`. |
@@ -830,7 +830,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/q6_linux_runner.rs:315` | unsafe fn | Single-threaded rootserver init; loads all PT_LOAD segments of an ELF64 at `load_bias`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/q6_linux_runner.rs:383` | unsafe fn | Single-threaded rootserver init; writes minimal Linux x86_64 struct stat (144 B). |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/q6_linux_runner.rs:396` | unsafe fn | Single-threaded rootserver init; runs one unmodified Linux ELF binary at CPL3. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/q6_linux_runner.rs:925` | unsafe fn | Single-threaded rootserver init with clean `dest_slot` and valid `ipc`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/q6_linux_runner.rs:945` | unsafe fn | Single-threaded rootserver init with clean `dest_slot` and valid `ipc`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/refmon.rs:298` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/refmon.rs:307` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/refmon.rs:338` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |

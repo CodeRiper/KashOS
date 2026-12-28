@@ -13,6 +13,12 @@ use crate::{hostname_matches, TlsError};
 
 /// ASN.1 OID bytes for Ed25519 (`1.3.101.112`, RFC 8410).
 pub const OID_ED25519: &[u8] = &[0x2B, 0x65, 0x70];
+/// ASN.1 OID bytes for `id-ecPublicKey` (`1.2.840.10045.2.1`, RFC 5480).
+pub const OID_EC_PUBLIC_KEY: &[u8] = &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01];
+/// ASN.1 OID bytes for NIST P-256 / `prime256v1` (`1.2.840.10045.3.1.7`, RFC 5480).
+pub const OID_PRIME256V1: &[u8] = &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07];
+/// ASN.1 OID bytes for `ecdsa-with-SHA256` (`1.2.840.10045.4.3.2`, RFC 5758).
+pub const OID_ECDSA_WITH_SHA256: &[u8] = &[0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02];
 /// ASN.1 OID bytes for X.509v3 `subjectAltName` (`2.5.29.17`).
 pub const OID_SUBJECT_ALT_NAME: &[u8] = &[0x55, 0x1D, 0x11];
 /// ASN.1 OID bytes for X.509v3 `basicConstraints` (`2.5.29.19`).
@@ -45,7 +51,9 @@ pub struct ParsedX509<'a> {
     pub not_after: u64,
     /// Subject public key algorithm OID.
     pub spki_alg_oid: &'a [u8],
-    /// Raw subject public key bytes (32 bytes for Ed25519).
+    /// Optional subject public key parameter OID (e.g. `OID_PRIME256V1` for EC keys).
+    pub spki_param_oid: Option<&'a [u8]>,
+    /// Raw subject public key bytes (32 B for Ed25519, 65 B uncompressed SEC1 for P-256).
     pub spki_pubkey: &'a [u8],
     /// Extracted `dNSName` entries from `subjectAltName`.
     pub san_dns: Vec<String>,
@@ -214,10 +222,20 @@ fn parse_asn1_time(tag: u8, bytes: &[u8]) -> Result<u64, TlsError> {
     }
 }
 
-fn parse_algorithm_oid(seq_bytes: &[u8]) -> Result<&[u8], TlsError> {
+fn parse_algorithm_oid_pair(seq_bytes: &[u8]) -> Result<(&[u8], Option<&[u8]>), TlsError> {
     let mut r = DerReader::new(seq_bytes);
     let (oid, _) = r.expect_tag(TAG_OID)?;
-    Ok(oid)
+    let param = if r.peek_tag() == Some(TAG_OID) {
+        let (poid, _) = r.expect_tag(TAG_OID)?;
+        Some(poid)
+    } else {
+        None
+    };
+    Ok((oid, param))
+}
+
+fn parse_algorithm_oid(seq_bytes: &[u8]) -> Result<&[u8], TlsError> {
+    Ok(parse_algorithm_oid_pair(seq_bytes)?.0)
 }
 
 fn parse_bit_string(bytes: &[u8]) -> Result<&[u8], TlsError> {
@@ -294,7 +312,7 @@ pub fn parse_x509(der: &[u8]) -> Result<ParsedX509<'_>, TlsError> {
     let (spki_val, _) = tbs.expect_tag(TAG_SEQUENCE)?;
     let mut spki_r = DerReader::new(spki_val);
     let (spki_alg_val, _) = spki_r.expect_tag(TAG_SEQUENCE)?;
-    let spki_alg_oid = parse_algorithm_oid(spki_alg_val)?;
+    let (spki_alg_oid, spki_param_oid) = parse_algorithm_oid_pair(spki_alg_val)?;
     let (spki_bits, _) = spki_r.expect_tag(TAG_BIT_STRING)?;
     let spki_pubkey = parse_bit_string(spki_bits)?;
 
@@ -330,6 +348,7 @@ pub fn parse_x509(der: &[u8]) -> Result<ParsedX509<'_>, TlsError> {
         not_before,
         not_after,
         spki_alg_oid,
+        spki_param_oid,
         spki_pubkey,
         san_dns,
         is_ca,
@@ -450,6 +469,120 @@ pub fn verify_x509_chain_ed25519(
             .spki_pubkey
             .try_into()
             .map_err(|_| TlsError::BadPublicKey)?;
+        issuer_pk = subj_pk;
+        if is_leaf {
+            leaf_pk = subj_pk;
+        }
+    }
+    Ok(leaf_pk)
+}
+
+/// Verified root/leaf public key kind for mixed Ed25519 + ECDSA P-256 X.509v3 chains.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CertPubKey {
+    /// 32-byte Ed25519 public key (`1.3.101.112`).
+    Ed25519([u8; 32]),
+    /// 65-byte uncompressed SEC1 NIST P-256 public key (`0x04 || X || Y`).
+    EcdsaP256([u8; 65]),
+}
+
+/// Verify an ECDSA P-256 (`ecdsa-with-SHA256`) X.509v3 certificate chain ordered
+/// `[leaf, intermediate_1, ..., intermediate_n]` against a pinned 65-byte SEC1 `root_ca_pubkey`.
+/// Every intermediate MUST carry `basicConstraints cA=TRUE` and be valid at `now_unix`.
+pub fn verify_x509_chain_ecdsa_p256(
+    chain: &[&[u8]],
+    expected_host: &str,
+    now_unix: u64,
+    root_ca_pubkey: &[u8; 65],
+) -> Result<[u8; 65], TlsError> {
+    match verify_x509_chain_any(chain, expected_host, now_unix, CertPubKey::EcdsaP256(*root_ca_pubkey))? {
+        CertPubKey::EcdsaP256(k) => Ok(k),
+        CertPubKey::Ed25519(_) => Err(TlsError::BadPublicKey),
+    }
+}
+
+/// Verify an X.509v3 certificate chain supporting Ed25519 and ECDSA P-256 (`SHA-256`)
+/// including mixed chains (e.g. P-256 root signing an Ed25519 or P-256 leaf).
+pub fn verify_x509_chain_any(
+    chain: &[&[u8]],
+    expected_host: &str,
+    now_unix: u64,
+    root_ca_pubkey: CertPubKey,
+) -> Result<CertPubKey, TlsError> {
+    if chain.is_empty() || chain.len() > 8 {
+        return Err(TlsError::BadSignature);
+    }
+    if expected_host.is_empty()
+        || expected_host.bytes().any(|b| b <= 0x20 || b == 0x7F)
+    {
+        return Err(TlsError::InvalidHost);
+    }
+    let mut issuer_pk = root_ca_pubkey;
+    let mut leaf_pk = root_ca_pubkey;
+    for (rev_idx, &cert_der) in chain.iter().rev().enumerate() {
+        let is_leaf = rev_idx + 1 == chain.len();
+        let parsed = parse_x509(cert_der)?;
+        if now_unix < parsed.not_before {
+            return Err(TlsError::CertNotYetValid {
+                not_before: parsed.not_before,
+                now: now_unix,
+            });
+        }
+        if now_unix > parsed.not_after {
+            return Err(TlsError::CertExpired {
+                not_after: parsed.not_after,
+                now: now_unix,
+            });
+        }
+        if !is_leaf && !parsed.is_ca {
+            return Err(TlsError::BadSignature);
+        }
+        if is_leaf
+            && !parsed
+                .san_dns
+                .iter()
+                .any(|san| hostname_matches(san, expected_host))
+        {
+            return Err(TlsError::HostnameMismatch);
+        }
+        match issuer_pk {
+            CertPubKey::Ed25519(ref pk32) => {
+                if parsed.sig_alg_oid != OID_ED25519 {
+                    return Err(TlsError::BadPublicKey);
+                }
+                let sig_arr: [u8; 64] = parsed
+                    .signature
+                    .try_into()
+                    .map_err(|_| TlsError::BadSignature)?;
+                let vk = VerifyingKey::from_bytes(pk32).map_err(|_| TlsError::BadPublicKey)?;
+                let sig = Signature::from_bytes(&sig_arr);
+                vk.verify(parsed.tbs_der, &sig)
+                    .map_err(|_| TlsError::BadSignature)?;
+            }
+            CertPubKey::EcdsaP256(ref pk65) => {
+                if parsed.sig_alg_oid != OID_ECDSA_WITH_SHA256 {
+                    return Err(TlsError::BadPublicKey);
+                }
+                crate::p256::verify_ecdsa_p256_sha256(pk65, parsed.tbs_der, parsed.signature)?;
+            }
+        }
+        let subj_pk = if parsed.spki_alg_oid == OID_ED25519 {
+            let k: [u8; 32] = parsed
+                .spki_pubkey
+                .try_into()
+                .map_err(|_| TlsError::BadPublicKey)?;
+            CertPubKey::Ed25519(k)
+        } else if parsed.spki_alg_oid == OID_EC_PUBLIC_KEY
+            && parsed.spki_param_oid == Some(OID_PRIME256V1)
+        {
+            let k: [u8; 65] = parsed
+                .spki_pubkey
+                .try_into()
+                .map_err(|_| TlsError::BadPublicKey)?;
+            CertPubKey::EcdsaP256(k)
+        } else {
+            return Err(TlsError::BadPublicKey);
+        };
         issuer_pk = subj_pk;
         if is_leaf {
             leaf_pk = subj_pk;

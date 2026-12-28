@@ -177,6 +177,9 @@ pub static mut RECORDED_ACPI: AcpiSecInfo = AcpiSecInfo {
     fadt_present: false,
     hpet_present: false,
     mcfg_present: false,
+    pm1a_cnt_blk: 0,
+    dsdt_paddr: 0,
+    fadt_reset_sup: false,
     tables_scanned: 0,
 };
 
@@ -366,6 +369,12 @@ pub unsafe fn run_phase_p9(
         acpi.tpm2_present,
         acpi.mcfg_present
     );
+    if acpi.fadt_present {
+        println!(
+            "[acpi-pm] PM1a_CNT_BLK=0x{:x} DSDT=0x{:x} reset_reg_sup={} s3_aml=false (honest: S3 sleep driver absent)",
+            acpi.pm1a_cnt_blk, acpi.dsdt_paddr, acpi.fadt_reset_sup
+        );
+    }
 
     // SMBIOS Isolation Verification (Task 5)
     println!("[smbios] SMBIOS tables unmapped and isolated from userland cells (0 caps granted)");
