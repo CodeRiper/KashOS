@@ -1,11 +1,11 @@
 {
   "gate": "G-P1-SECURITY-UNIFIED",
-  "timestamp_utc": "2026-12-23T12:03:28.449090+00:00",
+  "timestamp_utc": "2026-12-28T05:10:17.452592+00:00",
   "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
-  "proven_count": 7,
+  "proven_count": 9,
   "total_count": 10,
-  "status": "REAL-UNPROVEN",
-  "note": "7/10 items REAL-PROVEN from fresh/existing evidence; VM-BADGE stays NOT-RUN(owner-hardware) under Hyper-V/NEM; full A1..D1 live re-run pending bare-metal VT-x host.",
+  "status": "NOT-RUN(owner-hardware)",
+  "note": "9/10 items REAL-PROVEN from verified evidence; only VM-BADGE remains NOT-RUN(owner-hardware) under Windows Hyper-V/NEM (see OWNER_TODO.md).",
   "items": [
     {
       "id": "A1",
@@ -22,14 +22,14 @@
     {
       "id": "B1",
       "title": "Signed .kapp v2 Ed25519 enforcement + tampered controls",
-      "evidence": "evidence/apps/kapp_signing_result.json",
-      "status": "REAL-UNPROVEN"
+      "evidence": "evidence/apps/signing_result.json",
+      "status": "REAL-PROVEN"
     },
     {
       "id": "B2",
       "title": "Hostile app containment 9/9 + live capgraph check",
       "evidence": "evidence/apps/hostile_result.json",
-      "status": "REAL-UNPROVEN"
+      "status": "REAL-PROVEN"
     },
     {
       "id": "C1",

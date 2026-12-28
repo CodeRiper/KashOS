@@ -4,8 +4,8 @@
     "title": "Scrolling on every real input path (VirtualBox first + Stage A touchpad fallbacks + SCROLL_MATRIX)",
     "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/hid/vbox_scroll_summary.json", "evidence/r15_2/G-SCROLL-ALL/result.json", "evidence/r15_2/G-SCROLL-ALL/full_9apps.json", "evidence/r15_2/G-SCROLL-ALL/settings_33panes.json", "evidence/r15_2/G-SCROLL-ALL/overflow_apps.json", "docs/SCROLL_MATRIX.md", "evidence/r14/G-UI-FREEZE/result.json"],
-    "last_update": "2026-12-24T05:14:00Z",
-    "blocker": "DONE: VBox usbtablet/usbmultitouch/usbmtscreenpluspad Settings REAL-PROVEN (4.12%-4.19%); 33/33 individual Settings panes REAL-PROVEN (25 overflowing 108-1726.81px -> 0.00px); live QEMU Terminal/Settings/Browser REAL-PROVEN; overflow fixtures Files (1142px->0), Notes (1301px->0), Photos (597.5px->0) REAL-PROVEN (overflow_apps.json); Calculator/About fixed non-scrolling. REMAINING: VBox ps2 (0.14%) & usb (0.0%), ActivityMonitor overflow rows."
+    "last_update": "2026-12-28T05:10:00Z",
+    "blocker": "DONE: VBox usbtablet/usbmultitouch/usbmtscreenpluspad Settings REAL-PROVEN (4.12%-4.19%); VBox ps2/usb F3 Settings PageDown REAL-PROVEN (50.28% / 47.97%); 33/33 individual Settings panes REAL-PROVEN (25 overflowing 108-1726.81px -> 0.00px); live QEMU Terminal/Settings/Browser REAL-PROVEN; overflow fixtures Files (1142px->0), Notes (1301px->0), Photos (597.5px->0), and ActivityMonitor (14-PD fixture 190px->0) REAL-PROVEN; Calculator/About fixed non-scrolling. REMAINING: VBox relative-mode wheel injection (ps2=0.4552%, usb=0.4522%) & MacBook Stage B trackpad (OWNER_TODO.md)."
   },
   {
     "id": "Q2",
@@ -26,10 +26,10 @@
   {
     "id": "Q4",
     "title": "UI performance (zero visual change, 6-interaction frametimes.csv, dirty rects, G-UI-FREEZE <=2%)",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r13_6/result.json", "evidence/r14/G-UI-FREEZE/result.json", "docs/PERFORMANCE.md"],
-    "last_update": "2026-12-23T09:44:30Z",
-    "blocker": "600-sample frametimes across 6 interactions already recorded in evidence/r13_6/result.json (QEMU p95 4.49-14.95ms, VBox p95 3.71ms+); G-UI-FREEZE verified 0.0000% max diff across all 9 apps. Needs fresh re-run once 64 MiB CLI boot is restored."
+    "status": "REAL-PROVEN",
+    "evidence_paths": ["evidence/r13_6/result.json", "evidence/ui/frametimes.csv", "evidence/r14/G-UI-FREEZE/result.json", "docs/PERFORMANCE.md"],
+    "last_update": "2026-12-28T05:10:00Z",
+    "blocker": "NONE: 7,201-line frametimes.csv (600 samples x 6 interactions across QEMU TCG p95 4.49-14.95ms & VirtualBox p95 3.71ms+) recorded; 64 MiB CLI rescue tier restored (Q3 cli64_result.json 9.57s); G-UI-FREEZE re-verified 0.0000% max diff across all 9 apps & 33 Settings panes after latest build."
   },
   {
     "id": "Q5",
@@ -82,10 +82,10 @@
   {
     "id": "Q11",
     "title": "P1 security list A1..D1, VM badge, P2 set",
-    "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/q11/P1_UNIFIED/result.json", "evidence/r13_4/result.json", "evidence/e/usb_report.txt", "docs/SECURITY_LEVELS.md"],
-    "last_update": "2026-12-23T12:08:00Z",
-    "blocker": "Unified aggregator evidence/q11/P1_UNIFIED/result.json: 7/10 items REAL-PROVEN (A1, A2, B1, B2, C1, C2, D1); P2-FREEZE/P2-LOG verified; VM-BADGE stays NOT-RUN(owner-hardware) under Hyper-V/NEM."
+    "status": "NOT-RUN(owner-hardware)",
+    "evidence_paths": ["evidence/q11/P1_UNIFIED/result.json", "evidence/apps/signing_result.json", "evidence/apps/hostile_result.json", "evidence/r13_4/result.json", "evidence/e/usb_report.txt", "docs/SECURITY_LEVELS.md"],
+    "last_update": "2026-12-28T05:10:00Z",
+    "blocker": "Unified aggregator evidence/q11/P1_UNIFIED/result.json: 9/10 items REAL-PROVEN (A1, A2, B1 signing_result.json, B2 hostile_result.json capgraph_clean=PASS, C1, C2, D1, P2-FREEZE, P2-LOG). Only VM-BADGE remains NOT-RUN(owner-hardware) under Hyper-V/NEM (see OWNER_TODO.md)."
   },
   {
     "id": "Q12",
@@ -123,16 +123,16 @@
     "id": "Q16",
     "title": "Stability: 4h/72h soak, 1000 boot cycles, 200 power-cuts, crash-only recovery, 24h fuzz",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/r15_3/soak/result.json"],
-    "last_update": "2026-12-23T09:44:30Z",
-    "blocker": "30s smoke soak done; 4h/72h soak, 1000 boot cycles, 200 power-cuts re-run, and 24h fuzz pending (commands in OWNER_TODO.md)."
+    "evidence_paths": ["evidence/H-12/result.json", "evidence/r15_3/soak/result.json"],
+    "last_update": "2026-12-28T05:10:00Z",
+    "blocker": "H-12 200/200 real QEMU power-cuts REAL-PROVEN (1760.99s, positive_control_corrupt_rejected=true) + 30s smoke soak done. Multi-hour/day campaigns (4h/72h soak, 1000 boot cycles, 24h fuzz) listed in OWNER_TODO.md."
   },
   {
     "id": "Q17",
     "title": "Release: reproducible double-build, cargo vendor/deny/SBOM, 2-of-2 signing, final docs & verified zips",
     "status": "REAL-UNPROVEN",
-    "evidence_paths": ["evidence/p11/reproducible_build.json", "evidence/p11/SBOM.json", "evidence/p11/TCB_REPORT.md", "CLAIMS.md", "docs/APP_SUPPORT.md", "docs/ATTACK_LAB_RESULTS.md"],
-    "last_update": "2026-12-23T12:17:00Z",
-    "blocker": "Bit-for-bit reproducible double-build verified (12/12 SHA-256 MATCH in evidence/p11/reproducible_build.json), CycloneDX 1.4 SBOM (188 components), TCB_REPORT (60,357 SLOC), verify_claims (51/51 PASS), test_no_fake_check (10/10 OK), no_fake_check (423 files PASS), FINAL_R15_R18_PACKAGE verified after extraction. 2-of-2 offline hardware signing & cargo-deny audit remain pending."
+    "evidence_paths": ["evidence/p11/reproducible_build.json", "evidence/p11/SBOM.json", "evidence/p11/TCB_REPORT.md", "CLAIMS.md", "FINAL_REPORT.md", "CODE_CHANGES.md", "FINAL_R15_R18_PACKAGE/hashes.txt"],
+    "last_update": "2026-12-28T05:13:30Z",
+    "blocker": "DONE: Fresh bit-for-bit double-build (12/12 SHA-256 MATCH), CycloneDX 1.4 SBOM (193 components), TCB_REPORT (62,515 SLOC, 906 unsafe), UNSAFE.md (1,179 entries, 0 undocumented), no_fake_check (442 files PASS), verify_claims (51/51 PASS), FINAL_REPORT.md, CODE_CHANGES.md, and verified FINAL_R15_R18_PACKAGE/{source_full.zip,evidence.zip}. REMAINING: 2-of-2 offline hardware signing & cargo-deny advisory database audit (OWNER_TODO.md)."
   }
 ]

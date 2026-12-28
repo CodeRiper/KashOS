@@ -99,7 +99,9 @@ def main() -> int:
     }
     (OUT_DIR / "recovery_result.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(doc, indent=2))
-    return 0 if all_ok else 1
+    if all_ok:
+        return 0
+    return 1
 
 
 if __name__ == "__main__":

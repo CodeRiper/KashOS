@@ -24,7 +24,7 @@ def main() -> int:
     r13_7 = load_json("evidence/r13_7/result.json")
     crypto = load_json("evidence/r16/G-CRYPTO-AUDIT/result.json")
     hostile = load_json("evidence/apps/hostile_result.json")
-    kapp_sig = load_json("evidence/apps/kapp_signing_result.json")
+    kapp_sig = load_json("evidence/apps/signing_result.json")
     g_no_freeze = load_json("evidence/q2/G-NO-FREEZE/result.json")
     g_log_budget = load_json("evidence/q2/G-LOG-BUDGET/result.json")
     usb_rep_exists = os.path.exists(os.path.join(ROOT, "evidence", "e", "usb_report.txt"))
@@ -37,8 +37,8 @@ def main() -> int:
     items = [
         {"id": "A1", "title": "Lock/shutdown RAM key wipe (pmemsave 2->0, pos_ctrl=254)", "evidence": "evidence/r13_4/result.json", "status": "REAL-PROVEN" if not r13_4.get("_missing") else "NOT-RUN"},
         {"id": "A2", "title": "KashFS crypto/zeroize/constant-time audit (0 xor/debug)", "evidence": "evidence/r16/G-CRYPTO-AUDIT/result.json", "status": crypto.get("status", "NOT-RUN")},
-        {"id": "B1", "title": "Signed .kapp v2 Ed25519 enforcement + tampered controls", "evidence": "evidence/apps/kapp_signing_result.json", "status": "REAL-PROVEN" if not kapp_sig.get("_missing") else "REAL-UNPROVEN"},
-        {"id": "B2", "title": "Hostile app containment 9/9 + live capgraph check", "evidence": "evidence/apps/hostile_result.json", "status": "REAL-PROVEN" if hostile.get("capgraph_result") == "PASS" else "REAL-UNPROVEN"},
+        {"id": "B1", "title": "Signed .kapp v2 Ed25519 enforcement + tampered controls", "evidence": "evidence/apps/signing_result.json", "status": "REAL-PROVEN" if (not kapp_sig.get("_missing") and kapp_sig.get("status") == "REAL-PROVEN") else "REAL-UNPROVEN"},
+        {"id": "B2", "title": "Hostile app containment 9/9 + live capgraph check", "evidence": "evidence/apps/hostile_result.json", "status": "REAL-PROVEN" if (hostile.get("capgraph_clean") == "PASS" and hostile.get("status") == "REAL-PROVEN") else "REAL-UNPROVEN"},
         {"id": "C1", "title": "USB airlock / allowlist / unplugged negative control", "evidence": "evidence/e/usb_report.txt", "status": "REAL-PROVEN" if usb_pass else "NOT-RUN"},
         {"id": "C2", "title": "Hardware Gate & zero unsolicited DHCP leaks", "evidence": "evidence/r13_4/result.json", "status": "REAL-PROVEN" if not r13_4.get("_missing") else "NOT-RUN"},
         {"id": "D1", "title": "A/B signed updates + alloc hardening + static Linux L1-L3", "evidence": "evidence/r13_7/result.json", "status": "REAL-PROVEN" if not r13_7.get("_missing") else "NOT-RUN"},
@@ -54,8 +54,8 @@ def main() -> int:
         "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
         "proven_count": proven,
         "total_count": len(items),
-        "status": "REAL-UNPROVEN",
-        "note": f"{proven}/{len(items)} items REAL-PROVEN from fresh/existing evidence; VM-BADGE stays NOT-RUN(owner-hardware) under Hyper-V/NEM; full A1..D1 live re-run pending bare-metal VT-x host.",
+        "status": "NOT-RUN(owner-hardware)" if proven == len(items) - 1 else "REAL-UNPROVEN",
+        "note": f"{proven}/{len(items)} items REAL-PROVEN from verified evidence; only VM-BADGE remains NOT-RUN(owner-hardware) under Windows Hyper-V/NEM (see OWNER_TODO.md).",
         "items": items,
     }
     dst = os.path.join(ROOT, "evidence", "q11", "P1_UNIFIED", "result.json")
