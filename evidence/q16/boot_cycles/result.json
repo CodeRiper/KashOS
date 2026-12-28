@@ -1,0 +1,14 @@
+{
+  "gate": "G-Q16-BOOT-CYCLES",
+  "status": "REAL-UNPROVEN",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
+  "cycles_requested": 10,
+  "cycles_passed": 10,
+  "panics": 0,
+  "boot_min_s": 17.41,
+  "boot_p50_s": 37.59,
+  "boot_p95_s": 51.93,
+  "boot_max_s": 51.93,
+  "note": "Full 1000-cycle campaign required for REAL-PROVEN.",
+  "timestamp_utc": "2026-12-28T05:40:13.456675+00:00"
+}

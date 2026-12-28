@@ -18,6 +18,8 @@ use core::fmt;
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use sha2::{Digest, Sha256};
 
+pub mod crypto;
+
 /// TLS record content types (RFC 8446 §5.1).
 pub const CT_CHANGE_CIPHER_SPEC: u8 = 20;
 /// Alert record content type.

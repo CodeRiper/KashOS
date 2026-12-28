@@ -182,16 +182,16 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1054` | unsafe block | Low-level capability, MMIO, or raw pointer operation with caller-verified bounds. |
 | `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1135` | unsafe block | GW_HEAP is 256 KiB BSS owned exclusively by gateway-pd. |
 | `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1138` | unsafe block | GW_HEAP is 256 KiB BSS owned exclusively by gateway-pd. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1159` | unsafe block | Slot 2 holds EP_GW_CTL Receive cap. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1184` | unsafe block | Single-threaded event loop owns PEER_CFG exclusively. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1202` | unsafe block | Read-only snapshot in single-threaded loop. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1210` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1211` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1168` | unsafe block | Slot 2 holds EP_GW_CTL Receive cap. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1193` | unsafe block | Single-threaded event loop owns PEER_CFG exclusively. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1211` | unsafe block | Read-only snapshot in single-threaded loop. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1219` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
 | `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1220` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1224` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1350` | unsafe block | Single-threaded gateway-pd updates active MAC + leak audit. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1367` | unsafe block | Single-threaded event loop reads active link MAC & leak audit. |
-| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1378` | unsafe block | Valid kernel reply slot. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1229` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1233` | unsafe block | Single-threaded event loop snapshot of PEER_CFG. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1359` | unsafe block | Single-threaded gateway-pd updates active MAC + leak audit. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1376` | unsafe block | Single-threaded event loop reads active link MAC & leak audit. |
+| `kash-os-v0.3/kash-os/pd/gateway_pd/src/main.rs:1387` | unsafe block | Valid kernel reply slot. |
 | `kash-os-v0.3/kash-os/pd/input_pd/src/main.rs:36` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `ps2_wait_write`. |
 | `kash-os-v0.3/kash-os/pd/input_pd/src/main.rs:39` | unsafe block | Caller ensures slot 2 holds IOPORT 0x60..=0x64. |
 | `kash-os-v0.3/kash-os/pd/input_pd/src/main.rs:48` | unsafe fn | Caller must ensure exclusive controller ownership and valid mapped MMIO/DMA/IOPort caps for `ps2_wait_read_aux`. |

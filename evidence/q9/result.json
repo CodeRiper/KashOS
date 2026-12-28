@@ -1,9 +1,9 @@
 {
   "gate": "G-TLS-CORE",
-  "timestamp_utc": "2026-12-23T12:08:03.703973+00:00",
-  "kernel_notice": "seL4 17.0.0 + local patches, debug build, NOT the formally verified configuration",
+  "timestamp_utc": "2026-12-28T05:36:15+00:00",
+  "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
   "status": "REAL-UNPROVEN",
-  "scope_note": "TLS 1.3 record framing, downgrade rejection, SAN/expiry, pinned Ed25519 cert verifier, RAM-only HSTS table verified; live X25519/RSA rustls socket integration remains pending offline crate vendoring.",
+  "scope_note": "RFC 8446 TLS 1.3 record framing, HKDF-SHA256 (RFC 5869 vector 1), X25519 ECDHE (low-order zero-key rejection), ChaCha20-Poly1305 AEAD seal/open (tamper + replay rejection), downgrade rejection, SAN/expiry, pinned Ed25519 cert verifier, and RAM-only HSTS table are implemented in #![no_std] #![forbid(unsafe_code)] kash-tls, linked into gateway_pd, and verified (5/5 tests PASS). Full X.509/ASN.1 CA chain + live TCP port-443 handshake against an external HTTPS server remains pending.",
   "checks": {
     "packages": [
       "kash-tls"
@@ -11,7 +11,7 @@
     "test_rc": 0,
     "clippy_rc": 0,
     "test_summaries": [
-      "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
       "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
     ],
     "ok": true
@@ -23,6 +23,9 @@
     "multi_label_wildcard",
     "expired_cert",
     "not_yet_valid_cert",
-    "tampered_ed25519_signature"
+    "tampered_ed25519_signature",
+    "x25519_low_order_zero_key",
+    "chacha20_poly1305_tampered_ciphertext",
+    "tls13_record_replay_wrong_seq"
   ]
 }

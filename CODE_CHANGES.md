@@ -1,8 +1,34 @@
 # KashOS Code Changes (`CODE_CHANGES.md`)
 
-Generated UTC: `2026-12-28T05:32:14.327034+00:00`
+Generated UTC: `2026-12-28T05:46:56.457894+00:00`
 
 Derived strictly from `git log -n 25 --stat`.
+
+### c022fb0 — Q1/Q12: 5/5 VBox pointing modes REAL-PROVEN (80ee:0020 allowlist + PS/2 w=+/-2), Q12 60s idle 0 packets, verified package (1555/0/0) (2026-12-28)
+ CODE_CHANGES.md                               |  161 +---
+ FINAL_REPORT.md                               |   10 +-
+ STATE/queue.json                              |   14 +-
+ UNSAFE.md                                     |   54 +-
+ docs/SCROLL_MATRIX.md                         |    4 +-
+ evidence/MANIFEST.sha256                      |   41 +-
+ evidence/PROVENANCE.json                      |  175 ++--
+ evidence/hid/vbox_ps2/hid_reports.txt         |    2 +-
+ evidence/hid/vbox_ps2/result.json             |   10 +-
+ evidence/hid/vbox_ps2/serial.log              | 1225 +++++++++++++++----------
+ evidence/hid/vbox_ps2/settings_after_down.png |  Bin 318690 -> 223255 bytes
+ evidence/hid/vbox_scroll_summary.json         |   22 +-
+ evidence/hid/vbox_usb/hid_reports.txt         |    4 +-
+ evidence/hid/vbox_usb/result.json             |   10 +-
+ evidence/hid/vbox_usb/serial.log              | 1203 ++++++++++++++----------
+ evidence/hid/vbox_usb/settings_after_down.png |  Bin 317882 -> 222780 bytes
+ evidence/q12/G-PRIVACY-IDLE/idle_serial.log   | 1214 ++++++++++++++++++++++++
+ evidence/q12/G-PRIVACY-IDLE/result.json       |   16 +
+ evidence/r14/G-UI-FREEZE/result.json          |    2 +-
+ kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs     |    6 +-
+ system/usb_allowlist.toml                     |    7 +
+ tests/vbox_scroll_matrix.py                   |    4 +-
+ tools/q12_idle_privacy_gate.py                |  132 +++
+ 23 files changed, 3081 insertions(+), 1235 deletions(-)
 
 ### a25df9a — Q11/Q17: 9/10 P1 unified, 12/12 reproducible build, 51/51 claims, FINAL_REPORT + CODE_CHANGES + verified package (1552/0/0) (2026-12-28)
  CLAIMS.md                            |   8 +-
@@ -528,76 +554,3 @@ Derived strictly from `git log -n 25 --stat`.
  tests/g_no_freeze_test.py                         |  258 ++++
  tools/log_budget_audit.py                         |   95 ++
  30 files changed, 2000 insertions(+), 127 deletions(-)
-
-### 60f3468 — Q1: fix VirtualBox 80ee:0021 wheel_off=1, 80ee:0022/0023 MultiTouch, Stage A fallbacks, verify live VBox + QEMU scroll (2026-12-23)
- STATE/LOG.md                                       |    1 +
- STATE/queue.json                                   |    8 +-
- UNSAFE.md                                          |  263 ++--
- build-sel4-test/rootserver-release.elf             |  Bin 7899368 -> 7911656 bytes
- build-sel4-test/rootserver-selftest.elf            |  Bin 8489192 -> 8505576 bytes
- build-sel4-test/rootserver.elf                     |  Bin 8489192 -> 8505576 bytes
- dist/apps/about_app.kapp                           |  Bin 210366 -> 211646 bytes
- dist/apps/browser_app.kapp                         |  Bin 456785 -> 458049 bytes
- dist/apps/calculator_app.kapp                      |  Bin 136016 -> 137312 bytes
- dist/apps/files_app.kapp                           |  Bin 327956 -> 329236 bytes
- dist/apps/monitor_app.kapp                         |  Bin 174064 -> 175424 bytes
- dist/apps/notes_app.kapp                           |  Bin 145748 -> 147028 bytes
- dist/apps/photos_app.kapp                          |  Bin 350495 -> 351663 bytes
- dist/apps/settings_app.kapp                        |  Bin 787313 -> 788657 bytes
- dist/apps/terminal_app.kapp                        |  Bin 366116 -> 367396 bytes
- docs/SCROLL_MATRIX.md                              |   31 +
- esp/EFI/BOOT/rootserver.elf                        |  Bin 8489192 -> 8505576 bytes
- evidence/MANIFEST.sha256                           |   62 +-
- evidence/PROVENANCE.json                           |  452 +++++-
- evidence/hid/vbox_boot_diag.png                    |  Bin 0 -> 10646 bytes
- evidence/hid/vbox_diag2.png                        |  Bin 0 -> 85035 bytes
- evidence/hid/vbox_diag_serial.log                  |  898 ++++++++++++
- evidence/hid/vbox_ps2/hid_reports.txt              |    1 +
- evidence/hid/vbox_ps2/probe.png                    |  Bin 0 -> 316698 bytes
- evidence/hid/vbox_ps2/result.json                  |   24 +
- evidence/hid/vbox_ps2/serial.log                   | 1262 +++++++++++++++++
- evidence/hid/vbox_ps2/settings_after_down.png      |  Bin 0 -> 316698 bytes
- evidence/hid/vbox_ps2/settings_after_pgdn.png      |  Bin 0 -> 316698 bytes
- evidence/hid/vbox_ps2/settings_after_up.png        |  Bin 0 -> 316698 bytes
- evidence/hid/vbox_ps2/settings_before.png          |  Bin 0 -> 316698 bytes
- evidence/hid/vbox_scroll_summary.json              |   91 ++
- evidence/hid/vbox_usb/serial.log                   | 1236 +++++++++++++++++
- .../hid/vbox_usbmtscreenpluspad/hid_reports.txt    |   26 +
- evidence/hid/vbox_usbmtscreenpluspad/probe.png     |  Bin 0 -> 318396 bytes
- evidence/hid/vbox_usbmtscreenpluspad/result.json   |   28 +
- evidence/hid/vbox_usbmtscreenpluspad/serial.log    | 1451 ++++++++++++++++++++
- .../settings_after_down.png                        |  Bin 0 -> 220537 bytes
- .../vbox_usbmtscreenpluspad/settings_after_up.png  |  Bin 0 -> 223398 bytes
- .../vbox_usbmtscreenpluspad/settings_before.png    |  Bin 0 -> 232411 bytes
- evidence/hid/vbox_usbmultitouch/hid_reports.txt    |   25 +
- evidence/hid/vbox_usbmultitouch/probe.png          |  Bin 0 -> 318121 bytes
- evidence/hid/vbox_usbmultitouch/result.json        |   28 +
- evidence/hid/vbox_usbmultitouch/serial.log         | 1428 +++++++++++++++++++
- .../hid/vbox_usbmultitouch/settings_after_down.png |  Bin 0 -> 223405 bytes
- .../hid/vbox_usbmultitouch/settings_after_up.png   |  Bin 0 -> 222788 bytes
- .../hid/vbox_usbmultitouch/settings_before.png     |  Bin 0 -> 232373 bytes
- evidence/hid/vbox_usbtablet/hid_reports.txt        |   24 +
- evidence/hid/vbox_usbtablet/probe.png              |  Bin 0 -> 317289 bytes
- evidence/hid/vbox_usbtablet/result.json            |   28 +
- evidence/hid/vbox_usbtablet/serial.log             | 1407 +++++++++++++++++++
- .../hid/vbox_usbtablet/settings_after_down.png     |  Bin 0 -> 221624 bytes
- evidence/hid/vbox_usbtablet/settings_after_up.png  |  Bin 0 -> 220661 bytes
- evidence/hid/vbox_usbtablet/settings_before.png    |  Bin 0 -> 232284 bytes
- evidence/r14/G-UI-FREEZE/result.json               |    2 +-
- evidence/r15_2/G-SCROLL-ALL/result.json            |   16 +-
- evidence/r15_2/G-SCROLL-ALL/usb_tablet.serial.log  |  687 +++++----
- .../G-SCROLL-ALL/usb_tablet_desktop_after.png      |  Bin 348083 -> 349436 bytes
- .../G-SCROLL-ALL/usb_tablet_desktop_before.png     |  Bin 348110 -> 349436 bytes
- evidence/r15_2/G-SCROLL-ALL/usb_tablet_probe.png   |  Bin 347972 -> 349295 bytes
- .../usb_tablet_settings_after_down.png             |  Bin 292696 -> 292331 bytes
- .../usb_tablet_settings_after_pgdn.png             |  Bin 292060 -> 292298 bytes
- .../G-SCROLL-ALL/usb_tablet_settings_after_up.png  |  Bin 292489 -> 292932 bytes
- .../G-SCROLL-ALL/usb_tablet_settings_before.png    |  Bin 280632 -> 285409 bytes
- .../kash-os/crates/kash-app-abi/src/surface.rs     |   25 +
- kash-os-v0.3/kash-os/pd/app_host/src/lib.rs        |   67 +-
- kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs          |   24 +-
- kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs         |   69 +-
- system/usb_allowlist.toml                          |    7 +
- tests/vbox_scroll_matrix.py                        |  258 ++++
- tools/gen_scroll_matrix.py                         |   83 ++
- 70 files changed, 9452 insertions(+), 560 deletions(-)

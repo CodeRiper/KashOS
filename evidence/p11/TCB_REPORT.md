@@ -16,12 +16,12 @@
 | **storage_pd (Unprivileged ATA/AHCI Driver)** | 1,443 | 138 | 156 | 58 | IOPort Caps (0x1F0..=0x1F7, 0x3F6), Shared 4K Block Frame, 1 IPC Endpoint | Hardware disk I/O driver (PIO/DMA isolated from root task) |
 | **kashfs_pd (Encrypted Filesystem Domain)** | 9,040 | 810 | 825 | 31 | Shared 4K Block Frame, Shared Passphrase Frame, 2 IPC Endpoints | Argon2id KDF, XChaCha20-Poly1305, metadata commit & wear-leveling |
 | **net_pd (Unprivileged NIC Driver)** | 752 | 87 | 86 | 54 | Device Frames (e1000 BAR0), 256 KiB Pinned DMA, PCI Ports, 1 IPC Endpoint | e1000 Ethernet controller ring buffer management |
-| **gateway_pd (WireGuard & Network Isolation)** | 1,908 | 50 | 162 | 21 | Shared TX/RX Frame, 2 IPC Endpoints | Noise_IKpsk2 WireGuard encryption, DHCP (no hostname), killswitch |
+| **gateway_pd (WireGuard & Network Isolation)** | 1,917 | 50 | 162 | 21 | Shared TX/RX Frame, 2 IPC Endpoints | Noise_IKpsk2 WireGuard encryption, DHCP (no hostname), killswitch |
 | **input_pd (PS/2 & Keyboard Isolation)** | 228 | 41 | 25 | 24 | IOPort Caps (0x60, 0x64), 1 IPC Endpoint | Raw scancode translation, key debounce, user gesture binding |
-| **ui_pd (GOP Display & Compositor)** | 29,889 | 1,645 | 1,519 | 107 | GOP Framebuffer Device Frames (WC), Shared Passphrase Frame, 2 IPC Endpoints | Display rendering, Zeroizing passphrase prompt, window management |
+| **ui_pd (GOP Display & Compositor)** | 29,891 | 1,645 | 1,519 | 107 | GOP Framebuffer Device Frames (WC), Shared Passphrase Frame, 2 IPC Endpoints | Display rendering, Zeroizing passphrase prompt, window management |
 | **cell_pd (Work / Personal / Untrusted Cells)** | 1,109 | 91 | 47 | 32 | Isolated VSpace (RAM untyped only), 1 IPC Endpoint (Badge 4..7) | User application sandboxes with zero peripheral capabilities |
 | **installer_pd (Clean Install Orchestrator)** | 750 | 42 | 65 | 20 | Shared 4K Block Frame, 1 IPC Endpoint | Disk formatting, volume initialization, and reboot sealing |
-| **TOTALS** | **62,515** | **4,508** | **4,226** | **906** | - | - |
+| **TOTALS** | **62,526** | **4,508** | **4,226** | **906** | - | - |
 
 ---
 
