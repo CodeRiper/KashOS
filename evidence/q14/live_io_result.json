@@ -3,12 +3,12 @@
   "status": "REAL-PROVEN",
   "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
   "reached_dispatch": true,
-  "elapsed_s": 37.31,
+  "elapsed_s": 61.12,
   "e1000e": {
     "pci_8086_10d3_detected": true,
     "net_pd_bound_and_spawned": true,
     "dma_tx_rx_seen": true,
-    "pcap_bytes": 14333,
+    "pcap_bytes": 14393,
     "real_frames_emitted": true
   },
   "nvme": {
@@ -17,5 +17,5 @@
     "honest_note": "Live NVMe Identify Controller + I/O Q1 LBA 0 DMA read verified in isolated nvme-probe PD"
   },
   "bare_metal_hardware": "NOT-RUN(owner-hardware)",
-  "timestamp_utc": "2026-12-24T11:14:55.978541+00:00"
+  "timestamp_utc": "2026-12-28T07:12:54.221438+00:00"
 }

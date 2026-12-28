@@ -20,9 +20,9 @@
     "stdout": "ABS=1 REL=1 MT=",
     "stderr": ""
   },
-  "diff_down_pct": 4.1946,
-  "diff_return_pct": 4.5379,
+  "diff_down_pct": 4.1072,
+  "diff_return_pct": 4.1374,
   "pgdn_diff_pct": 0.0,
   "hid_lines_captured": 24,
-  "timestamp_utc": "2026-12-23T05:51:23.894769+00:00"
+  "timestamp_utc": "2026-12-28T07:16:05.652527+00:00"
 }
