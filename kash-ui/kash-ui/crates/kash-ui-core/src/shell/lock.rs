@@ -127,6 +127,7 @@ pub struct Lock {
     pub setup_keyfile: String,
     pub setup_focus: u8,
     pub setup_err: Option<&'static str>,
+    pub notice: Option<(String, f32)>,
 }
 
 impl Drop for Lock {
@@ -165,6 +166,7 @@ impl Lock {
             setup_keyfile: String::new(),
             setup_focus: 1,
             setup_err: None,
+            notice: None,
         }
     }
     pub fn is_first_run(&self, users: &crate::users::Users) -> bool {
@@ -248,6 +250,12 @@ impl Lock {
         self.show.update(dt);
         if self.lockout > 0.0 { self.lockout = (self.lockout - dt).max(0.0); }
         if self.fail_t >= 0.0 { self.fail_t += dt; if self.fail_t > 0.35 { self.clear_pass(); } if self.fail_t > 1.6 { self.fail_t = -1.0; } }
+        if let Some((_, ref mut left)) = self.notice {
+            *left -= dt;
+            if *left <= 0.0 {
+                self.notice = None;
+            }
+        }
         match self.phase {
             Phase::Bios => if self.t >= BIOS_SECS { self.phase = Phase::Logo; self.t = 0.0; },
             Phase::Logo => if self.t >= LOGO_SECS { self.phase = Phase::Locked; self.t = 0.0; },
@@ -710,9 +718,16 @@ impl Lock {
             };
             let tw = cx.measure(gw, 11.5, Weight::Medium) + 34.0;
             let r = Rect::new(cxm - tw * 0.5, btn_cy - if compact { 44.0 } else { 56.0 }, tw, 24.0);
-            cx.cv.fill_rrect(r, 12.0, Color::rgba(255, 255, 255, 34));
+            let ghv = if live { cx.hit(id_of("lock_gw_chip"), r) } else { WidgetResp::none() };
+            cx.cv.fill_rrect(r, 12.0, Color::rgba(255, 255, 255, if ghv.hovered { 56 } else { 34 }));
             draw_icon(cx.cv, Icon::Shield, Rect::new(r.x + 8.0, r.cy() - 6.5, 13.0, 13.0), Color::rgba(255, 255, 255, 220));
             cx.text(r.x + 26.0, r.cy() + 4.2, gw, 11.5, Weight::Medium, Color::rgba(255, 255, 255, 215));
+            if ghv.clicked {
+                self.notice = Some((format!("{} — sign in to adjust Settings → Network", gw), 3.5));
+            }
+        }
+        if let Some((ref nmsg, _)) = self.notice {
+            cx.text_in(Rect::new(cxm - 260.0, btn_cy - if compact { 70.0 } else { 86.0 }, 520.0, 20.0), nmsg, 11.5, Weight::Medium, Color::rgb(255, 224, 150), Align::Center);
         }
         // ── power buttons ──
         if cx.sys.lock_buttons {
@@ -721,14 +736,32 @@ impl Lock {
             let bsp = if compact { 82.0 } else { 100.0 };
             for (i, (lb, ic)) in items.iter().enumerate() {
                 let c = Pt::new(cxm + (i as f32 - 1.0) * bsp, btn_cy);
-                let r = Rect::new(c.x - br, c.y - br, br * 2.0, br * 2.0);
-                let hv = if live { cx.hit(id_of(lb) ^ 0x10C4, r) } else { WidgetResp::none() };
+                // Cover both circular button and text label so clicks on the label always register.
+                let hit_r = Rect::new(c.x - 42.0, c.y - br - 2.0, 84.0, br * 2.0 + 24.0);
+                let hv = if live { cx.hit(id_of(lb) ^ 0x10C4, hit_r) } else { WidgetResp::none() };
                 let t = cx.anim(id2(id_of(lb), 0x10C5), if hv.hovered { 1.0 } else { 0.0 });
                 cx.cv.fill_circle(c.x, c.y, br + t * 1.5, Color::rgba(255, 255, 255, (36.0 + 40.0 * t) as u8));
                 let isz = if compact { 15.0 } else { 19.0 };
                 draw_icon(cx.cv, *ic, Rect::new(c.x - isz * 0.5, c.y - isz * 0.5, isz, isz), white);
-                cx.text_in(Rect::new(c.x - 48.0, c.y + br + 4.0, 96.0, 15.0), lb, if compact { 10.5 } else { 11.5 }, Weight::Regular, Color::rgba(255, 255, 255, 195), Align::Center);
-                if hv.clicked { match i { 0 => self.events.push(UiEvent::SleepRequested), 1 => { self.events.push(UiEvent::RestartRequested); cx.cmds.push(Cmd::Restart); } _ => { self.events.push(UiEvent::ShutdownRequested); cx.cmds.push(Cmd::Shutdown); } } }
+                cx.text_in(Rect::new(c.x - 48.0, c.y + br + 4.0, 96.0, 15.0), lb, if compact { 10.5 } else { 11.5 }, Weight::Regular, Color::rgba(255, 255, 255, if hv.hovered { 255 } else { 195 }), Align::Center);
+                if hv.clicked {
+                    match i {
+                        0 => {
+                            self.notice = Some((String::from("Sleep is unsupported (no ACPI S3 power driver)"), 3.5));
+                            self.events.push(UiEvent::SleepRequested);
+                        }
+                        1 => {
+                            self.notice = Some((String::from("Restarting KashOS…"), 3.0));
+                            self.events.push(UiEvent::RestartRequested);
+                            cx.cmds.push(Cmd::Restart);
+                        }
+                        _ => {
+                            self.notice = Some((String::from("Shutting down KashOS…"), 3.0));
+                            self.events.push(UiEvent::ShutdownRequested);
+                            cx.cmds.push(Cmd::Shutdown);
+                        }
+                    }
+                }
             }
         }
 
@@ -807,7 +840,7 @@ impl Lock {
     pub fn animating(&self) -> bool {
         match self.phase {
             Phase::Bios | Phase::Logo => true,
-            Phase::Locked => !self.show.settled() || self.t < 0.78 || self.fail_t >= 0.0 || self.lockout > 0.0 || self.pad_age < 0.6,
+            Phase::Locked => !self.show.settled() || self.t < 0.78 || self.fail_t >= 0.0 || self.lockout > 0.0 || self.pad_age < 0.6 || self.notice.is_some(),
             Phase::Run => self.show.x > 0.003,
         }
     }

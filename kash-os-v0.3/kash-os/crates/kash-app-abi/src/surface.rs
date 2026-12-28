@@ -509,6 +509,10 @@ pub const APP_CMD_USB_APPROVE: u16 = 14;
 pub const APP_CMD_LINK_FLAP: u16 = 15;
 pub const APP_CMD_TIMED_LOG: u16 = 16;
 pub const APP_CMD_DEV_MODE: u16 = 17;
+pub const APP_CMD_OPEN_PERMS: u16 = 18;
+pub const APP_CMD_ALL_FILES: u16 = 19;
+pub const APP_CMD_ALL_FILES_LOCK: u16 = 20;
+pub const APP_CMD_CLIP_COPY: u16 = 21;
 
 /// Non-secret compositor-to-app display/clock/theme/identity snapshot (no passphrases or keys).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

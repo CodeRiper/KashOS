@@ -25,7 +25,8 @@ use kash_app_abi::{
     decode_app_cmd, encode_ui_sync, push_input_ring, validate_surface_header, InputSlot, UiSyncState,
     APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET, APP_CMD_OPEN_APP,
     APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC, APP_CMD_SHUTDOWN,
-    APP_CMD_TOAST, APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE, INPUT_KIND_KEY, INPUT_KIND_PASTE,
+    APP_CMD_TOAST, APP_CMD_OPEN_PERMS, APP_CMD_ALL_FILES, APP_CMD_ALL_FILES_LOCK,
+    APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE, INPUT_KIND_KEY, INPUT_KIND_PASTE,
     INPUT_KIND_RESYNC, INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_ACTIVE_APP_SLOTS, MAX_SURF_H, MAX_SURF_W,
     PIX_FMT_RGB24, UI_APP_SURF_BASE, UI_SYNC_BYTES, UI_SYNC_OFFSET,
 };
@@ -339,6 +340,18 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                 APP_CMD_OPEN_SETTINGS_PANE => {
                     comp.desktop.push_cmd(kash_ui_core::ui::Cmd::OpenSettingsPane(cmd.arg_u32 as usize));
                 }
+                APP_CMD_OPEN_PERMS => {
+                    let app_nm = String::from(cmd.as_str());
+                    if !app_nm.is_empty() {
+                        comp.desktop.push_cmd(kash_ui_core::ui::Cmd::OpenPermissions(app_nm));
+                    }
+                }
+                APP_CMD_ALL_FILES => {
+                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::AllFiles);
+                }
+                APP_CMD_ALL_FILES_LOCK => {
+                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::AllFilesLock);
+                }
                 APP_CMD_CLOSE_WINDOW => {
                     comp.desktop.close_remote_badge(badge);
                 }
@@ -378,6 +391,32 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                     if cmd.str_len >= 36 {
                         s.natural_scroll = d[28] != 0;
                         s.scroll_speed = f32::from_le_bytes([d[32], d[33], d[34], d[35]]).clamp(0.0, 1.0);
+                    }
+                    if cmd.str_len >= 48 {
+                        s.bios_on_boot = d[36] != 0;
+                        s.sec.cfg.mac_rand = d[37] as usize;
+                        s.sec.cfg.block_inbound = d[38] != 0;
+                        s.sec.cfg.secure_paste = d[39] != 0;
+                        let new_dev = d[40] != 0;
+                        if new_dev != s.dev_mode {
+                            s.dev_mode = new_dev;
+                            comp.desktop.lock.events.push(kash_ui_core::shell::lock::UiEvent::SetDevMode(new_dev));
+                        }
+                        s.dock_icon_style = d[41].min(2);
+                        s.duress_decoy_mode = d[42] != 0;
+                        let km = d[43];
+                        let old_kill = s.sec.cfg.kill_state();
+                        s.sec.cfg.cam_off = (km & 0x01) != 0;
+                        s.sec.cfg.mic_off = (km & 0x02) != 0;
+                        s.sec.cfg.radios_lock = (km & 0x04) != 0;
+                        s.sec.cfg.motion_off = (km & 0x08) != 0;
+                        s.sec.cfg.loc_off = (km & 0x10) != 0;
+                        let new_kill = s.sec.cfg.kill_state();
+                        if new_kill != old_kill {
+                            s.kill_seen = new_kill;
+                            comp.desktop.lock.events.push(kash_ui_core::shell::lock::UiEvent::KillSwitches(new_kill));
+                        }
+                        s.glass_blur = f32::from_le_bytes([d[44], d[45], d[46], d[47]]).clamp(0.0, 1.0);
                     }
                     comp.desktop.windows_force_dirty = true;
                 }

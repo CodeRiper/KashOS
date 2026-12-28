@@ -212,6 +212,9 @@ impl Vfs {
 
     /// Remove a file or folder at `path`.
     pub fn remove(&mut self, path: &[String], name: &str) -> Result<(), &'static str> {
+        if is_protected_dir(path) {
+            return Err("read-only system location");
+        }
         let parent = self.node_mut(path);
         if let Some(idx) = parent.children.iter().position(|c| c.name == name) {
             parent.children.remove(idx);
@@ -221,6 +224,185 @@ impl Vfs {
             Err("no such file or directory")
         }
     }
+
+    /// Rename a file or folder inside `path`.
+    pub fn rename_entry(&mut self, path: &[String], old_name: &str, new_name: &str) -> Result<(), &'static str> {
+        if is_protected_dir(path) {
+            return Err("read-only system location");
+        }
+        let clean = new_name.trim();
+        if clean.is_empty() || clean.contains('/') || clean == "." || clean == ".." {
+            return Err("invalid name");
+        }
+        let parent = self.node_mut(path);
+        if parent.children.iter().any(|c| c.name == clean) {
+            return Err("name already exists");
+        }
+        let Some(entry) = parent.children.iter_mut().find(|c| c.name == old_name) else {
+            return Err("item not found");
+        };
+        entry.name = String::from(clean);
+        entry.date = "Today";
+        self.rev = self.rev.wrapping_add(1);
+        Ok(())
+    }
+
+    /// Deep-copy an entry from `src_dir/name` into `dst_dir` (collision-safe `"<name> copy"`).
+    pub fn copy_entry(&mut self, src_dir: &[String], name: &str, dst_dir: &[String]) -> Result<String, &'static str> {
+        if is_protected_dir(dst_dir) {
+            return Err("destination is read-only");
+        }
+        let src_node = self
+            .node(src_dir)
+            .children
+            .iter()
+            .find(|c| c.name == name)
+            .cloned()
+            .ok_or("source item not found")?;
+        let dst = self.node_mut(dst_dir);
+        let mut final_name = src_node.name.clone();
+        if dst.children.iter().any(|c| c.name == final_name) {
+            let mut n = 1usize;
+            loop {
+                let cand = if n == 1 {
+                    alloc::format!("{} copy", src_node.name)
+                } else {
+                    alloc::format!("{} copy {}", src_node.name, n)
+                };
+                if !dst.children.iter().any(|c| c.name == cand) {
+                    final_name = cand;
+                    break;
+                }
+                n += 1;
+            }
+        }
+        let mut cloned = src_node;
+        cloned.name = final_name.clone();
+        cloned.date = "Today";
+        dst.children.push(cloned);
+        self.rev = self.rev.wrapping_add(1);
+        Ok(final_name)
+    }
+
+    /// Move an entry from `src_dir/name` into `dst_dir` (atomic inside in-RAM snapshot).
+    pub fn move_entry(&mut self, src_dir: &[String], name: &str, dst_dir: &[String]) -> Result<String, &'static str> {
+        if is_protected_dir(src_dir) || is_protected_dir(dst_dir) {
+            return Err("read-only system location");
+        }
+        if src_dir == dst_dir {
+            return Ok(String::from(name));
+        }
+        // Prevent moving a folder into itself or a descendant.
+        if dst_dir.starts_with(src_dir) && dst_dir.get(src_dir.len()).map(|s| s.as_str()) == Some(name) {
+            return Err("cannot move folder into itself");
+        }
+        let created = self.copy_entry(src_dir, name, dst_dir)?;
+        let _ = self.remove(src_dir, name);
+        Ok(created)
+    }
+
+    /// Populate `/Drivers`, `/CLI Applications`, and `/Applications` from live microkernel telemetry.
+    pub fn sync_live_system(
+        &mut self,
+        pds: &[crate::backend::PdInfo],
+        hw: Option<&crate::backend::HardwareTelemetry>,
+        storage: Option<&crate::backend::StorageInfo>,
+    ) {
+        // 1. Live kernel Protection Domains & hardware drivers inside `/Drivers`.
+        let mut drv_nodes: Vec<Node> = Vec::new();
+        for p in pds {
+            let mut n = Node::new_file(
+                &p.name,
+                FileKind::Driver,
+                alloc::format!(
+                    "PID {} · Tier {} · State {} · Memory {} KiB · Caps {}\n",
+                    p.pid, p.tier, p.state, p.mem_quota_kib, p.caps
+                )
+                .into_bytes(),
+            );
+            n.size = (p.mem_quota_kib as u64).saturating_mul(1024);
+            drv_nodes.push(n);
+        }
+        if let Some(h) = hw {
+            if h.has_e1000 && !drv_nodes.iter().any(|n| n.name == h.nic_name && !h.nic_name.is_empty()) {
+                let nm = if h.nic_name.is_empty() { "e1000-nic" } else { &h.nic_name };
+                drv_nodes.push(f(nm, FileKind::Driver, 0, "Live"));
+            }
+            if h.has_xhci {
+                let nm = if h.usb_hid_name.is_empty() { "xhci-usb" } else { &h.usb_hid_name };
+                if !drv_nodes.iter().any(|n| n.name == nm) {
+                    drv_nodes.push(f(nm, FileKind::Driver, 0, "Live"));
+                }
+            }
+            if h.has_ahci {
+                if !drv_nodes.iter().any(|n| n.name == "ahci-sata") {
+                    drv_nodes.push(f("ahci-sata", FileKind::Driver, 0, "Live"));
+                }
+            }
+            if h.has_ps2_kbd {
+                drv_nodes.push(f("ps2-keyboard", FileKind::Driver, 0, "Live"));
+            }
+            if h.has_ps2_mouse {
+                drv_nodes.push(f("ps2-mouse", FileKind::Driver, 0, "Live"));
+            }
+        }
+        if let Some(st) = storage {
+            if st.disk_present && !st.disk_model.is_empty() {
+                let mut n = f(&st.disk_model, FileKind::Driver, st.total_bytes, "Live");
+                n.content = alloc::format!("Disk: {} · Total {} bytes · KashFS {} bytes\n", st.disk_model, st.total_bytes, st.kashfs_bytes).into_bytes();
+                drv_nodes.push(n);
+            }
+        }
+        if !drv_nodes.is_empty() {
+            if let Some(dn) = self.root.children.iter_mut().find(|c| c.name == "Drivers") {
+                dn.children = drv_nodes;
+            }
+        }
+
+        // 2. Real KashShell built-in CLI tools inside `/CLI Applications`.
+        let builtins: &[(&str, &str)] = &[
+            ("help", "List all KashShell commands"),
+            ("ls", "List files in current KashFS/VFS directory"),
+            ("cat", "Print file contents"),
+            ("mkdir", "Create directory"),
+            ("rm", "Remove file or directory"),
+            ("cp", "Copy file or directory"),
+            ("mv", "Move or rename file"),
+            ("ps", "Show live seL4 protection domains"),
+            ("mem", "Show live Untyped RAM totals"),
+            ("caps", "Inspect current CNode capability slots"),
+            ("net", "Show live network & gateway status"),
+            ("storage", "Show live KashFS & disk info"),
+            ("hw", "Show detected CPU, GPU, NIC, USB hardware"),
+            ("useradd", "Create local user account"),
+            ("userdel", "Delete local user account"),
+            ("usermod", "Modify user groups or admin role"),
+            ("passwd", "Change passphrase or --duress secret"),
+            ("su", "Switch active user session"),
+            ("sudo", "Run privileged command (5-min ticket)"),
+            ("id", "Print current user ID & groups"),
+            ("whoami", "Print active username"),
+            ("uname", "Print KashOS & seL4 version"),
+            ("lock", "Lock screen & zeroize session keys"),
+            ("wipe", "Emergency crypto-erase"),
+            ("clear", "Clear terminal output"),
+        ];
+        if let Some(cn) = self.root.children.iter_mut().find(|c| c.name == "CLI Applications") {
+            cn.children = builtins
+                .iter()
+                .map(|(nm, desc)| Node::new_file(nm, FileKind::Exec, alloc::format!("{}: {}\n", nm, desc).into_bytes()))
+                .collect();
+        }
+        self.rev = self.rev.wrapping_add(1);
+    }
+}
+
+/// Returns `true` for read-only kernel/system roots that cannot be deleted or mutated from Files.
+pub fn is_protected_dir(path: &[String]) -> bool {
+    matches!(
+        path.first().map(|s| s.as_str()),
+        Some("System" | "Drivers" | "Applications" | "CLI Applications")
+    )
 }
 
 // ─────────────────────────── All Files gate ───────────────────────────
@@ -342,5 +524,35 @@ mod tests {
         a.idle_opt = 0; assert_eq!(a.idle_secs(), 120);
         a.idle_opt = 3; assert_eq!(a.idle_secs(), 3600);
         a.idle_opt = 99; assert_eq!(a.idle_secs(), 3600, "out-of-range index is clamped");
+    }
+
+    #[test]
+    fn real_crud_copy_cut_move_rename_delete_and_live_sync() {
+        let mut fs = Vfs::demo();
+        let docs = p("Documents");
+        let desk = p("Desktop");
+        fs.mkdir(&docs, "Projects").unwrap();
+        fs.write_file(&p("Documents/Projects"), "notes.txt", b"hello kashos".to_vec()).unwrap();
+        let dup = fs.copy_entry(&p("Documents/Projects"), "notes.txt", &p("Documents/Projects")).unwrap();
+        assert_eq!(dup, "notes.txt copy");
+        assert_eq!(fs.read_file(&p("Documents/Projects"), &dup), Some(b"hello kashos".as_slice()));
+        fs.rename_entry(&p("Documents/Projects"), &dup, "renamed.txt").unwrap();
+        assert!(fs.exists(&p("Documents/Projects/renamed.txt")));
+        let moved = fs.move_entry(&p("Documents/Projects"), "renamed.txt", &desk).unwrap();
+        assert_eq!(moved, "renamed.txt");
+        assert!(!fs.exists(&p("Documents/Projects/renamed.txt")));
+        assert_eq!(fs.read_file(&desk, "renamed.txt"), Some(b"hello kashos".as_slice()));
+        assert!(fs.remove(&p("System"), "phantom-kernel").is_err());
+        assert!(fs.copy_entry(&desk, "renamed.txt", &p("Drivers")).is_err());
+        assert!(fs.move_entry(&docs, "Projects", &p("Documents/Projects")).is_err());
+        fs.remove(&desk, "renamed.txt").unwrap();
+        assert!(!fs.exists(&p("Desktop/renamed.txt")));
+        let pds = alloc::vec![crate::backend::PdInfo {
+            pid: 3, name: String::from("storage-pd"), tier: 1, state: String::from("ACTIVE"), mem_quota_kib: 4096, caps: 12,
+        }];
+        fs.sync_live_system(&pds, None, None);
+        assert!(fs.exists(&p("Drivers/storage-pd")));
+        assert!(fs.exists(&p("CLI Applications/ls")));
+        assert!(fs.exists(&p("CLI Applications/useradd")));
     }
 }

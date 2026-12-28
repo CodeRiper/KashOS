@@ -14192,13 +14192,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1378,
-    "sha256": "1429b451b1e7d1e12898267ddcf79f58fdd2bb6eb6550037bcaeb6cdc9ecca48",
+    "sha256": "239f0426c2c0046307e1e5b2ce0c2fe358a261d46f74aae12e3f0b9963728ea4",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-28T06:32:50Z",
-    "end_time": "2026-12-28T06:32:50Z"
+    "start_time": "2026-12-28T07:38:29Z",
+    "end_time": "2026-12-28T07:38:29Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",
@@ -15838,6 +15838,28 @@
     "serial_capture_path": "evidence/vbox/vbox_serial.log",
     "start_time": "2026-12-01T08:36:41Z",
     "end_time": "2026-12-01T08:36:41Z"
+  },
+  "evidence/vbox/user_live_boot.png": {
+    "file": "evidence/vbox/user_live_boot.png",
+    "size_bytes": 83605,
+    "sha256": "debd17dca71c38ac050f9a619ef14c8b72cf4d7f0c68fb5c4bc177ce3ff85afd",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-28T07:43:10Z",
+    "end_time": "2026-12-28T07:43:10Z"
+  },
+  "evidence/vbox/user_live_serial.log": {
+    "file": "evidence/vbox/user_live_serial.log",
+    "size_bytes": 213827,
+    "sha256": "4dae1b8ad8902f9891f3f42373c6974d9fbf1cfb8205fe77eea19d2f1e636154",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "vbox/user_live_serial.log",
+    "start_time": "2026-12-28T07:43:54Z",
+    "end_time": "2026-12-28T07:43:54Z"
   },
   "evidence/vbox/vbox_desktop.png": {
     "file": "evidence/vbox/vbox_desktop.png",

@@ -167,7 +167,8 @@ impl SysBackend for IpcBackend {
     }
 
     fn time(&mut self) -> Option<i64> {
-        None
+        let t = crate::UNIX_SECS_SHARED.load(core::sync::atomic::Ordering::Relaxed);
+        if t > 0 { Some(t) } else { None }
     }
 
     fn storage(&mut self) -> Result<StorageInfo, BackendErr> {
@@ -217,9 +218,9 @@ impl SysBackend for IpcBackend {
             Perm::Camera => PERM_ID_CAMERA,
             Perm::Microphone => PERM_ID_MICROPHONE,
             Perm::Sensors | Perm::Location => PERM_ID_SENSORS,
-            Perm::Bluetooth => PERM_ID_NETWORK,
+            Perm::Bluetooth | Perm::Network | Perm::LocalNet | Perm::RawSocket => PERM_ID_NETWORK,
             Perm::Clipboard => PERM_ID_CLIPBOARD,
-            Perm::Storage => PERM_ID_STORAGE,
+            Perm::Storage | Perm::Files | Perm::FullDisk | Perm::Photos | Perm::Usb => PERM_ID_STORAGE,
             _ => return Err(BackendErr::Denied),
         };
         let pst = match state {

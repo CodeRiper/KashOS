@@ -52,6 +52,16 @@ pub struct Files {
     /// Inline Vault Passphrase prompt when opening Private Vault (`H-14`).
     vault_prompt: Option<FieldState>,
     vault_msg: (String, bool),
+    /// Real file clipboard: `(src_dir_path, item_name, is_cut)`.
+    clip: Option<(Vec<String>, String, bool)>,
+    /// Right-click context menu on empty folder background (`New Folder`, `New File`, `Paste`).
+    bg_ctx: Option<Pt>,
+    /// Inline modal prompt: `(mode, field)` where mode is `0=New Folder, 1=New File, 2=Rename(old)`.
+    name_prompt: Option<(u8, String, FieldState)>,
+    /// Whether live telemetry has hydrated `/Drivers` & `/CLI Applications`.
+    live_synced: bool,
+    /// Inline file/driver info viewer `(title, body)` for text/CLI/driver entries.
+    info_modal: Option<(String, String)>,
 }
 
 impl Files {
@@ -60,6 +70,7 @@ impl Files {
             all: false, path: alloc::vec![String::from("Documents")], back: Vec::new(), fwd: Vec::new(), sel: None, list_view: 0,
             search: FieldState::default(), scroll: Scroll::default(), sort: Sort::Name, asc: true, trans: Spring::new(1.0, 0.32, 0.9), trans_dir: 1.0, ctx: None, ctx_t: Spring::new(0.0, 0.2, 0.9),
             vault_prompt: None, vault_msg: (String::new(), true),
+            clip: None, bg_ctx: None, name_prompt: None, live_synced: false, info_modal: None,
         };
         s.trans.snap(1.0);
         s
@@ -132,6 +143,18 @@ impl Files {
         });
         v
     }
+    fn sync_live_if_available(&mut self, cx: &mut Ctx, force: bool) {
+        if self.live_synced && !force {
+            return;
+        }
+        let pds = cx.sys.backend.with(|b| b.ps()).ok();
+        let hw = cx.sys.backend.with(|b| b.hardware()).ok();
+        let st = cx.sys.backend.with(|b| b.storage()).ok();
+        if let Some(ref pd_list) = pds {
+            cx.sys.fs.sync_live_system(pd_list, hw.as_ref(), st.as_ref());
+            self.live_synced = true;
+        }
+    }
     fn open_item(&mut self, it: &Node, cx: &mut Ctx) {
         if self.in_vault() {
             // H-14: RAM-only preview inside Private Vault — zero external viewers, zero thumbnails, zero recents!
@@ -161,12 +184,55 @@ impl Files {
                     "Videos" => Some(AppKind::Player), "Activity Monitor" => Some(AppKind::ActivityMonitor), "Calculator" => Some(AppKind::Calculator), "Install KashOS" => Some(AppKind::Installer), _ => None };
                 if let Some(k) = k { cx.cmds.push(Cmd::Open(k)); }
             }
-            FileKind::Exec => { cx.cmds.push(Cmd::Toast(format!("“{}” is a command-line tool — run it from Terminal", it.name))); cx.cmds.push(Cmd::Open(AppKind::Terminal)); }
-            FileKind::Driver => cx.cmds.push(Cmd::Toast(format!("“{}” is loaded by the kernel — manage it in Privacy & Security", it.name))),
+            FileKind::Exec => {
+                let desc = core::str::from_utf8(&it.content).unwrap_or("Command-line builtin tool").trim();
+                self.info_modal = Some((format!("CLI Tool: {}", it.name), format!("{}\n\nRun `{}` inside Terminal.", desc, it.name)));
+                cx.cmds.push(Cmd::Toast(format!("“{}” is a command-line tool — run it from Terminal", it.name)));
+            }
+            FileKind::Driver => {
+                let real_bytes = cx.sys.fs.read_file(&self.path, &it.name).unwrap_or(&it.content);
+                let body = core::str::from_utf8(real_bytes).unwrap_or("Active microkernel driver / hardware device").trim();
+                let txt = if body.is_empty() {
+                    format!("Driver / device: {}\nSize: {}\nManage permissions in Settings → Privacy & Security.", it.name, fmt_size(it.size))
+                } else {
+                    format!("{}\n\nManage permissions in Settings → Privacy & Security.", body)
+                };
+                self.info_modal = Some((format!("Driver Info: {}", it.name), txt));
+            }
             FileKind::Image | FileKind::Video => { let mut p = self.path.clone(); p.push(it.name.clone()); cx.cmds.push(Cmd::OpenFile(p.join("/"))); }
             FileKind::Audio => cx.cmds.push(Cmd::Open(AppKind::Music)),
-            FileKind::Text | FileKind::Code | FileKind::Doc => cx.cmds.push(Cmd::Open(AppKind::Notes)),
+            FileKind::Text | FileKind::Code | FileKind::Doc => {
+                let real_bytes = cx.sys.fs.read_file(&self.path, &it.name).unwrap_or(&it.content);
+                if !real_bytes.is_empty() {
+                    let preview = core::str::from_utf8(real_bytes).unwrap_or("(binary document)");
+                    let clipped: String = preview.chars().take(600).collect();
+                    self.info_modal = Some((it.name.clone(), clipped));
+                } else {
+                    cx.cmds.push(Cmd::Open(AppKind::Notes));
+                }
+            }
             _ => cx.cmds.push(Cmd::Toast(format!("No preview available for “{}”", it.name))),
+        }
+    }
+    fn paste_from_clip(&mut self, cx: &mut Ctx) {
+        let Some((src_dir, name, is_cut)) = self.clip.clone() else {
+            cx.cmds.push(Cmd::Toast(String::from("Nothing copied to paste")));
+            return;
+        };
+        let res = if is_cut {
+            cx.sys.fs.move_entry(&src_dir, &name, &self.path)
+        } else {
+            cx.sys.fs.copy_entry(&src_dir, &name, &self.path)
+        };
+        match res {
+            Ok(created) => {
+                if is_cut {
+                    self.clip = None;
+                }
+                self.sel = Some(created.clone());
+                cx.cmds.push(Cmd::Toast(format!("{} “{}”", if is_cut { "Moved" } else { "Pasted" }, created)));
+            }
+            Err(e) => cx.cmds.push(Cmd::Toast(format!("Paste failed: {}", e))),
         }
     }
 }
@@ -188,7 +254,7 @@ impl App for Files {
             MenuItem::new("Documents", "", Action::AppCmd("go_documents")), MenuItem::new("Downloads", "", Action::AppCmd("go_downloads")), MenuItem::new("Applications", "", Action::AppCmd("go_applications")), MenuItem::new("CLI Applications", "", Action::AppCmd("go_cli")), MenuItem::new("Drivers", "", Action::AppCmd("go_drivers")),
         ])]
     }
-    fn animating(&self) -> bool { !self.trans.settled() || self.scroll.moving() || self.ctx.is_some() || !self.ctx_t.settled() }
+    fn animating(&self) -> bool { !self.trans.settled() || self.scroll.moving() || self.ctx.is_some() || self.bg_ctx.is_some() || !self.ctx_t.settled() }
     fn command(&mut self, name: &str) {
         match name {
             "view_icons" => self.list_view = 0, "view_list" => self.list_view = 1,
@@ -207,6 +273,7 @@ impl App for Files {
     fn draw(&mut self, cx: &mut Ctx, area: Rect) {
         let th = *cx.th;
         self.enforce(cx);
+        self.sync_live_if_available(cx, false);
         if self.all && cx.io.focused && (cx.io.pressed || !cx.io.keys.is_empty() || cx.io.wheel.y != 0.0) { let now = cx.sys.unix_secs; cx.sys.access.touch(now); }
         if self.in_vault() && cx.io.focused && (cx.io.pressed || !cx.io.keys.is_empty() || cx.io.wheel.y != 0.0) {
             cx.sys.vault_last_active = cx.sys.unix_secs;
@@ -224,7 +291,7 @@ impl App for Files {
         let view = Rect::new(content.x, 0.0, content.w, area.h - bottom_bar);
         cx.cv.push_clip(Rect::new(content.x, 0.0, content.w, area.h));
         let hover_content = cx.hover(content);
-        if cx.io.focused {
+        if cx.io.focused && self.name_prompt.is_none() && self.vault_prompt.is_none() && self.info_modal.is_none() {
             let keys: Vec<KeyEv> = cx.io.keys.clone();
             for k in keys {
                 if self.search.focused { continue; }
@@ -237,9 +304,48 @@ impl App for Files {
                     Key::Up => { let n = idx.map(|i| i.saturating_sub(cols)).unwrap_or(0); if let Some(it) = items.get(n) { self.sel = Some(it.name.clone()); } }
                     Key::Enter => { if let Some(i) = idx { let it = items[i].clone(); self.open_item(&it, cx); } }
                     Key::Backspace => self.command("up"),
+                    Key::Delete => {
+                        if let Some(ref nm) = self.sel.clone() {
+                            match cx.sys.fs.remove(&self.path, nm) {
+                                Ok(()) => { self.sel = None; cx.cmds.push(Cmd::Toast(format!("Deleted “{}”", nm))); }
+                                Err(e) => cx.cmds.push(Cmd::Toast(format!("Cannot delete: {}", e))),
+                            }
+                        }
+                    }
                     Key::Char if k.ctrl && k.ch == '1' => self.list_view = 0,
                     Key::Char if k.ctrl && k.ch == '2' => self.list_view = 1,
                     Key::Char if k.ctrl && k.ch == 'f' => self.search.focused = true,
+                    Key::Char if k.ctrl && (k.ch == 'c' || k.ch == 'C') => {
+                        if let Some(ref nm) = self.sel {
+                            self.clip = Some((self.path.clone(), nm.clone(), false));
+                            cx.cmds.push(Cmd::Toast(format!("Copied “{}”", nm)));
+                        }
+                    }
+                    Key::Char if k.ctrl && (k.ch == 'x' || k.ch == 'X') => {
+                        if let Some(ref nm) = self.sel {
+                            if vfs::is_protected_dir(&self.path) {
+                                cx.cmds.push(Cmd::Toast(String::from("Cannot cut from read-only system folder")));
+                            } else {
+                                self.clip = Some((self.path.clone(), nm.clone(), true));
+                                cx.cmds.push(Cmd::Toast(format!("Cut “{}”", nm)));
+                            }
+                        }
+                    }
+                    Key::Char if k.ctrl && (k.ch == 'v' || k.ch == 'V') => self.paste_from_clip(cx),
+                    Key::Char if k.ctrl && (k.ch == 'd' || k.ch == 'D') => {
+                        if let Some(ref nm) = self.sel.clone() {
+                            match cx.sys.fs.copy_entry(&self.path, nm, &self.path) {
+                                Ok(cn) => { self.sel = Some(cn.clone()); cx.cmds.push(Cmd::Toast(format!("Duplicated “{}”", cn))); }
+                                Err(e) => cx.cmds.push(Cmd::Toast(format!("Duplicate failed: {}", e))),
+                            }
+                        }
+                    }
+                    Key::Char if k.ctrl && (k.ch == 'n' || k.ch == 'N') => {
+                        let mut f = FieldState::default();
+                        f.focused = true;
+                        let mode = if k.shift { 0 } else { 1 };
+                        self.name_prompt = Some((mode, String::new(), f));
+                    }
                     _ => {}
                 }
             }
@@ -321,6 +427,11 @@ impl App for Files {
             }
         }
         if let Some(it) = open_target { self.open_item(&it, cx); }
+        // Right-clicking blank space inside a folder opens the folder actions menu (New Folder/File, Paste, Refresh).
+        if hover_content && cx.io.right_pressed && self.ctx.is_none() && cx.io.mouse.y > TB_H && cx.io.mouse.y < area.h - bottom_bar {
+            self.bg_ctx = Some(cx.io.mouse);
+            self.ctx_t.snap(0.0);
+        }
         cx.cv.pop_clip();
         self.scroll.update(cx.io, hover_content, total_h - view.h);
         self.scroll.keys(cx.io, view.h);
@@ -476,20 +587,27 @@ impl App for Files {
             y += 10.0;
         }
 
-        // right-click context menu
+        // right-click context menu on selected item
         if let Some((pos, name, kind)) = self.ctx.clone() {
+            self.bg_ctx = None;
             self.ctx_t.set(1.0); self.ctx_t.update(cx.io.dt);
             let t = saturate(self.ctx_t.x);
+            let ro = vfs::is_protected_dir(&self.path);
             let has_reg = cx.sys.reg.find_name(&name).is_some() && matches!(kind, FileKind::App | FileKind::Exec | FileKind::Driver);
             let is_pkg = name.ends_with(".deb") || name.ends_with(".kapp");
             let is_user_app = cx.sys.reg.find_name(&name).map(|i| !cx.sys.reg.apps[i].system).unwrap_or(false) && kind == FileKind::App;
             let mut rows: Vec<(&str, u8)> = Vec::new();
-            rows.push((match kind { FileKind::Exec => "Run in Terminal", FileKind::Driver => "Get Info", FileKind::Folder | FileKind::Vault => "Open Folder", _ => "Open" }, 0));
+            rows.push((match kind { FileKind::Exec => "Run / Info", FileKind::Driver => "Get Info", FileKind::Folder | FileKind::Vault => "Open Folder", _ => "Open" }, 0));
             if has_reg { rows.push(("Permissions…", 1)); }
             if is_pkg { rows.push(("Install to Applications…", 3)); }
             if is_user_app { rows.push(("Uninstall & Wipe Zone…", 4)); }
+            rows.push(("Copy", 5));
+            if !ro { rows.push(("Cut", 6)); }
+            if !ro { rows.push(("Duplicate", 7)); }
+            if !ro { rows.push(("Rename…", 8)); }
             rows.push(("Copy Path", 2));
-            let w = 220.0; let rh = 30.0; let h = rows.len() as f32 * rh + 16.0;
+            if !ro { rows.push(("Delete", 9)); }
+            let w = 228.0; let rh = 28.0; let h = rows.len() as f32 * rh + 16.0;
             let mr = Rect::new(pos.x.min(area.w - w - 8.0), pos.y.min(area.h - h - 8.0) + (1.0 - t) * -6.0, w, h);
             cx.cv.shadow_rrect(mr.offset(0.0, 8.0), 16.0, 22.0, th.shadow(0.26 * t), true);
             let mut st = th.glass(GlassKind::Popover, 16.0);
@@ -500,7 +618,8 @@ impl App for Files {
                 let rr = Rect::new(mr.x + 8.0, mr.y + 8.0 + i as f32 * rh, mr.w - 16.0, rh);
                 let hv = cx.hover(rr);
                 if hv { *cx.over_widget = true; cx.cv.fill_rrect(rr, 9.0, th.accent()); }
-                cx.text(rr.x + 10.0, rr.cy() + 4.7, lab, 13.0, Weight::Regular, if hv { Color::WHITE } else { th.label() }.fade(t));
+                let col = if hv { Color::WHITE } else if *act == 9 { Color::hex(0xFF453A) } else { th.label() };
+                cx.text(rr.x + 10.0, rr.cy() + 4.7, lab, 12.5, Weight::Regular, col.fade(t));
                 if hv && cx.io.released { fire = Some(*act); }
             }
             if cx.hover(mr) { *cx.over_widget = true; }
@@ -509,7 +628,7 @@ impl App for Files {
             if let Some(a) = fire {
                 close = true;
                 match a {
-                    0 => { let node = Node { name: name.clone(), kind, size: 0, date: "", children: Vec::new(), content: Vec::new() }; self.open_item(&node, cx); }
+                    0 => { let node = cx.sys.fs.node(&self.path).children.iter().find(|c| c.name == name).cloned().unwrap_or(Node { name: name.clone(), kind, size: 0, date: "", children: Vec::new(), content: Vec::new() }); self.open_item(&node, cx); }
                     1 => cx.cmds.push(Cmd::OpenPermissions(name.clone())),
                     3 => {
                         let app_name = name.trim_end_matches(".deb").trim_end_matches(".kapp");
@@ -529,10 +648,118 @@ impl App for Files {
                             Err(e) => cx.cmds.push(Cmd::Toast(format!("Uninstall refused: {}", e))),
                         }
                     }
+                    5 => { self.clip = Some((self.path.clone(), name.clone(), false)); cx.cmds.push(Cmd::Toast(format!("Copied “{}”", name))); }
+                    6 => { self.clip = Some((self.path.clone(), name.clone(), true)); cx.cmds.push(Cmd::Toast(format!("Cut “{}”", name))); }
+                    7 => match cx.sys.fs.copy_entry(&self.path, &name, &self.path) {
+                        Ok(cn) => { self.sel = Some(cn.clone()); cx.cmds.push(Cmd::Toast(format!("Duplicated “{}”", cn))); }
+                        Err(e) => cx.cmds.push(Cmd::Toast(format!("Duplicate failed: {}", e))),
+                    },
+                    8 => {
+                        let mut f = FieldState::default();
+                        f.text = name.clone();
+                        f.caret = f.text.len();
+                        f.focused = true;
+                        self.name_prompt = Some((2, name.clone(), f));
+                    }
+                    9 => match cx.sys.fs.remove(&self.path, &name) {
+                        Ok(()) => { self.sel = None; cx.cmds.push(Cmd::Toast(format!("Deleted “{}”", name))); }
+                        Err(e) => cx.cmds.push(Cmd::Toast(format!("Delete refused: {}", e))),
+                    },
                     _ => cx.cmds.push(Cmd::Toast(format!("Copied /{}/{}", self.path.join("/"), name))),
                 }
             }
             if close { self.ctx = None; self.ctx_t.snap(0.0); }
+        } else if let Some(pos) = self.bg_ctx {
+            self.ctx_t.set(1.0); self.ctx_t.update(cx.io.dt);
+            let t = saturate(self.ctx_t.x);
+            let ro = vfs::is_protected_dir(&self.path);
+            let mut rows: Vec<(&str, u8)> = Vec::new();
+            if !ro {
+                rows.push(("New Folder…", 10));
+                rows.push(("New Text File…", 11));
+                if self.clip.is_some() { rows.push(("Paste", 12)); }
+            }
+            rows.push(("Refresh Live Status", 13));
+            let w = 216.0; let rh = 28.0; let h = rows.len() as f32 * rh + 16.0;
+            let mr = Rect::new(pos.x.min(area.w - w - 8.0), pos.y.min(area.h - h - 8.0), w, h);
+            cx.cv.shadow_rrect(mr.offset(0.0, 8.0), 16.0, 22.0, th.shadow(0.26 * t), true);
+            cx.glass(mr, GlassKind::Popover, 16.0);
+            let mut fire: Option<u8> = None;
+            for (i, (lab, act)) in rows.iter().enumerate() {
+                let rr = Rect::new(mr.x + 8.0, mr.y + 8.0 + i as f32 * rh, mr.w - 16.0, rh);
+                let hv = cx.hover(rr);
+                if hv { *cx.over_widget = true; cx.cv.fill_rrect(rr, 9.0, th.accent()); }
+                cx.text(rr.x + 10.0, rr.cy() + 4.7, lab, 12.5, Weight::Regular, if hv { Color::WHITE } else { th.label() });
+                if hv && cx.io.released { fire = Some(*act); }
+            }
+            if cx.hover(mr) { *cx.over_widget = true; }
+            let mut close = cx.io.pressed && !mr.contains(cx.io.mouse.x, cx.io.mouse.y);
+            if let Some(a) = fire {
+                close = true;
+                match a {
+                    10 | 11 => {
+                        let mut f = FieldState::default();
+                        f.focused = true;
+                        self.name_prompt = Some((if a == 10 { 0 } else { 1 }, String::new(), f));
+                    }
+                    12 => self.paste_from_clip(cx),
+                    _ => {
+                        self.sync_live_if_available(cx, true);
+                        cx.cmds.push(Cmd::Toast(String::from("Refreshed live drivers, PDs & CLI tools")));
+                    }
+                }
+            }
+            if close { self.bg_ctx = None; self.ctx_t.snap(0.0); }
+        }
+        if let Some((mode, old_name, mut st)) = self.name_prompt.take() {
+            let mw = 340.0; let mh = 160.0;
+            let mr = Rect::new(area.w * 0.5 - mw * 0.5, area.h * 0.5 - mh * 0.5, mw, mh);
+            cx.cv.fill_rect(Rect::new(0.0, 0.0, area.w, area.h), Color::rgba(0, 0, 0, 80));
+            cx.glass(mr, GlassKind::Popover, 16.0);
+            let title = match mode { 0 => "New Folder", 1 => "New Text File", _ => "Rename Item" };
+            cx.text(mr.x + 20.0, mr.y + 30.0, title, 15.0, Weight::Bold, th.label());
+            let fr = Rect::new(mr.x + 20.0, mr.y + 52.0, mr.w - 40.0, 32.0);
+            let sub = cx.text_field("fname_modal", fr, &mut st, "Enter name…", None);
+            let do_cancel = cx.button("fname_cancel", Rect::new(mr.x + 20.0, mr.y + 108.0, 96.0, 30.0), "Cancel", false);
+            let do_ok = sub || cx.button("fname_ok", Rect::new(mr.right() - 120.0, mr.y + 108.0, 100.0, 30.0), "OK", true);
+            if do_cancel {
+            } else if do_ok {
+                let nm = st.text.trim();
+                let res = match mode {
+                    0 => cx.sys.fs.mkdir(&self.path, nm),
+                    1 => cx.sys.fs.write_file(&self.path, nm, Vec::new()),
+                    _ => cx.sys.fs.rename_entry(&self.path, &old_name, nm),
+                };
+                match res {
+                    Ok(()) => {
+                        self.sel = Some(String::from(nm));
+                        cx.cmds.push(Cmd::Toast(format!("{} “{}”", match mode { 0 => "Created folder", 1 => "Created file", _ => "Renamed to" }, nm)));
+                    }
+                    Err(e) => cx.cmds.push(Cmd::Toast(format!("Error: {}", e))),
+                }
+            } else {
+                self.name_prompt = Some((mode, old_name, st));
+            }
+        }
+        if let Some((ititle, ibody)) = self.info_modal.clone() {
+            let mw = 460.0; let mh = 250.0;
+            let mr = Rect::new(area.w * 0.5 - mw * 0.5, area.h * 0.5 - mh * 0.5, mw, mh);
+            cx.cv.fill_rect(Rect::new(0.0, 0.0, area.w, area.h), Color::rgba(0, 0, 0, 80));
+            cx.glass(mr, GlassKind::Popover, 16.0);
+            cx.text(mr.x + 20.0, mr.y + 30.0, &ititle, 15.0, Weight::Bold, th.label());
+            let mut ty = mr.y + 56.0;
+            for line in ibody.lines().take(9) {
+                let fit = cx.fonts.fit(line, 12.0, Weight::Regular, mw - 40.0);
+                cx.text(mr.x + 20.0, ty, &fit, 12.0, Weight::Regular, th.label2());
+                ty += 16.0;
+            }
+            if cx.button("finfo_settings", Rect::new(mr.x + 20.0, mr.bottom() - 44.0, 148.0, 30.0), "Open Security", false) {
+                self.info_modal = None;
+                cx.cmds.push(Cmd::OpenSettingsPane(14));
+            }
+            if cx.button("finfo_close", Rect::new(mr.right() - 108.0, mr.bottom() - 44.0, 88.0, 30.0), "Close", true) {
+                self.info_modal = None;
+            }
         }
         if self.in_vault() && cx.sys.vault_unlocked {
             let lock_r = Rect::new(area.w - 118.0, area.h - 27.0, 102.0, 22.0);

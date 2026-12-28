@@ -20,7 +20,8 @@ use kash_app_abi::{
     decode_ui_sync, encode_app_cmd, pop_input_ring, write_surface_header_fmt, AppCmdOut,
     InputSlot, UiSyncState, APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET,
     APP_CMD_OPEN_APP, APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC,
-    APP_CMD_SHUTDOWN, APP_CMD_TOAST, APP_SURFACE_VADDR, APP_SURF_PIX_OFFSET, INPUT_KIND_DOWN,
+    APP_CMD_SHUTDOWN, APP_CMD_TOAST, APP_CMD_OPEN_PERMS, APP_CMD_ALL_FILES, APP_CMD_ALL_FILES_LOCK,
+    APP_SURFACE_VADDR, APP_SURF_PIX_OFFSET, INPUT_KIND_DOWN,
     INPUT_KIND_KEY, INPUT_KIND_MOVE, INPUT_KIND_PASTE, INPUT_KIND_RESYNC, INPUT_KIND_UP,
     INPUT_KIND_WHEEL, MAX_SURF_H, MAX_SURF_PIX_BYTES, MAX_SURF_W, PIX_FMT_ARGB32, PIX_FMT_RGB24,
     SURF_HDR_OVER_WIDGET_OFF, UI_SYNC_BYTES, UI_SYNC_OFFSET,
@@ -41,6 +42,9 @@ pub const EP_REFMON: usize = SLOT_APP_REFMON; // 1
 pub const EP_GW: usize = SLOT_CELL_GW; // 3
 pub const EP_UI: usize = SLOT_CELL_UI; // 5
 const CHILD_HEAP_VADDR: usize = 0x4000_0000;
+
+/// Latest UNIX timestamp pushed by `ui-pd` inside `UiSyncState` (used by `IpcBackend::time()`).
+pub static UNIX_SECS_SHARED: core::sync::atomic::AtomicI64 = core::sync::atomic::AtomicI64::new(0);
 
 #[global_allocator]
 static HEAP: FreeListAllocator = FreeListAllocator::new();
@@ -149,6 +153,7 @@ fn flush_canvas(badge: usize, cv: &Canvas, seq: &mut u32, over_widget: bool) {
 
 fn apply_sync_to_sys(sys: &mut SysState, st: &UiSyncState) {
     sys.unix_secs = st.unix_secs;
+    UNIX_SECS_SHARED.store(st.unix_secs, Ordering::Relaxed);
     sys.clock = SysClock::new(st.unix_secs, st.tz_offset_min);
     sys.clock24 = st.clock24 != 0;
     sys.appearance = match st.appearance {
@@ -249,6 +254,20 @@ fn settings_sig(sys: &SysState) -> u64 {
     mix(sys.lock_gateway as u64);
     mix(sys.natural_scroll as u64);
     mix(sys.scroll_speed.to_bits() as u64);
+    mix(sys.bios_on_boot as u64);
+    mix(sys.sec.cfg.mac_rand as u64);
+    mix(sys.sec.cfg.block_inbound as u64);
+    mix(sys.sec.cfg.secure_paste as u64);
+    mix(sys.dev_mode as u64);
+    mix(sys.dock_icon_style as u64);
+    mix(sys.glass_blur.to_bits() as u64);
+    mix(sys.duress_decoy_mode as u64);
+    let ks = sys.sec.cfg.kill_state();
+    mix(ks.camera as u64);
+    mix(ks.microphone as u64);
+    mix(ks.radios as u64);
+    mix(ks.motion as u64);
+    mix(ks.location as u64);
     h
 }
 
@@ -276,6 +295,20 @@ fn encode_settings_sync_payload(sys: &SysState, out: &mut [u8; 160]) {
     out[24..28].copy_from_slice(&sys.dock_size.to_bits().to_le_bytes());
     out[28] = sys.natural_scroll as u8;
     out[32..36].copy_from_slice(&sys.scroll_speed.to_bits().to_le_bytes());
+    out[36] = sys.bios_on_boot as u8;
+    out[37] = sys.sec.cfg.mac_rand as u8;
+    out[38] = sys.sec.cfg.block_inbound as u8;
+    out[39] = sys.sec.cfg.secure_paste as u8;
+    out[40] = sys.dev_mode as u8;
+    out[41] = sys.dock_icon_style;
+    out[42] = sys.duress_decoy_mode as u8;
+    let ks = sys.sec.cfg.kill_state();
+    out[43] = (ks.camera as u8)
+        | ((ks.microphone as u8) << 1)
+        | ((ks.radios as u8) << 2)
+        | ((ks.motion as u8) << 3)
+        | ((ks.location as u8) << 4);
+    out[44..48].copy_from_slice(&sys.glass_blur.to_bits().to_le_bytes());
 }
 
 fn decode_key_ev(ev: &InputSlot) -> Option<KeyEv> {
@@ -401,6 +434,9 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 Cmd::Toast(s) => { out.cmd_kind = APP_CMD_TOAST; out.set_str(&s); write_app_cmd(&out); }
                 Cmd::Open(k) => { out.cmd_kind = APP_CMD_OPEN_APP; out.arg_u32 = k as u32; write_app_cmd(&out); }
                 Cmd::OpenSettingsPane(p) => { out.cmd_kind = APP_CMD_OPEN_SETTINGS_PANE; out.arg_u32 = p as u32; write_app_cmd(&out); }
+                Cmd::OpenPermissions(s) => { out.cmd_kind = APP_CMD_OPEN_PERMS; out.set_str(&s); write_app_cmd(&out); }
+                Cmd::AllFiles => { out.cmd_kind = APP_CMD_ALL_FILES; write_app_cmd(&out); }
+                Cmd::AllFilesLock => { out.cmd_kind = APP_CMD_ALL_FILES_LOCK; write_app_cmd(&out); }
                 Cmd::CloseWindow => { out.cmd_kind = APP_CMD_CLOSE_WINDOW; write_app_cmd(&out); }
                 Cmd::Lock => { out.cmd_kind = APP_CMD_LOCK; write_app_cmd(&out); }
                 Cmd::Shutdown => { out.cmd_kind = APP_CMD_SHUTDOWN; write_app_cmd(&out); }
@@ -415,7 +451,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 *cmd_seq = cmd_seq.wrapping_add(1).max(1);
                 let mut out = AppCmdOut::empty(*cmd_seq, APP_CMD_SETTINGS_SYNC);
                 encode_settings_sync_payload(sys, &mut out.data);
-                out.str_len = 36;
+                out.str_len = 48;
                 write_app_cmd(&out);
             }
         }
