@@ -1153,12 +1153,27 @@ pub extern "C" fn _start() -> ! {
             .map(|(ct, pt)| ct == kash_tls::CT_APPLICATION_DATA && pt.as_slice() == b"tls13")
             .unwrap_or(false);
         let zero_key_rejected = kash_tls::crypto::x25519_agree([0x41u8; 32], [0u8; 32]).is_err();
+        let mut tls_cli = kash_tls::handshake::Tls13Client::new(
+            "peer.local",
+            [0x11u8; 32],
+            0,
+            [0x22u8; 32],
+            [0x33u8; 32],
+            [0x44u8; 32],
+        );
+        let ch_ok = tls_cli
+            .build_client_hello()
+            .and_then(|wire| kash_tls::parse_record(&wire).map(|(r, _)| r.content_type == kash_tls::CT_HANDSHAKE))
+            .unwrap_or(false);
+        let bad_der_rejected = kash_tls::x509::verify_x509_ed25519(&[0x30, 0x00], "peer.local", 0, &[0x11u8; 32]).is_err();
         println!(
-            "[gateway-pd] kash-tls online (record_roundtrip={} downgrade_reject={} tls13_aead={} low_order_reject={} hsts_entries={})",
+            "[gateway-pd] kash-tls online (record_roundtrip={} downgrade_reject={} tls13_aead={} low_order_reject={} ch_ok={} bad_x509_reject={} hsts_entries={})",
             rec_ok,
             downgrade_rejected,
             aead_ok,
             zero_key_rejected,
+            ch_ok,
+            bad_der_rejected,
             _hsts.len()
         );
     }

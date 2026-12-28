@@ -55,8 +55,8 @@ impl TrafficKeys {
     fn current_nonce(&self) -> [u8; 12] {
         let mut nonce = self.iv;
         let seq_be = self.seq.to_be_bytes();
-        for i in 0..8 {
-            nonce[4 + i] ^= seq_be[i];
+        for (dst, &src) in nonce.iter_mut().skip(4).zip(seq_be.iter()) {
+            *dst ^= src;
         }
         nonce
     }
@@ -101,25 +101,27 @@ impl TrafficKeys {
         if wire.len() < 5 + 1 + 16 {
             return Err(TlsError::Truncated);
         }
-        if wire[0] != CT_APPLICATION_DATA {
-            return Err(TlsError::InvalidContentType(wire[0]));
+        let header_arr: &[u8; 5] = wire.get(..5).and_then(|s| s.try_into().ok()).ok_or(TlsError::Truncated)?;
+        let [ct, v_hi, v_lo, l_hi, l_lo] = *header_arr;
+        if ct != CT_APPLICATION_DATA {
+            return Err(TlsError::InvalidContentType(ct));
         }
-        let ver = u16::from_be_bytes([wire[1], wire[2]]);
+        let ver = u16::from_be_bytes([v_hi, v_lo]);
         if ver != TLS_LEGACY_VERSION_12 {
             return Err(TlsError::VersionDowngrade(ver));
         }
-        let body_len = u16::from_be_bytes([wire[3], wire[4]]) as usize;
+        let body_len = u16::from_be_bytes([l_hi, l_lo]) as usize;
         if body_len < 17 || wire.len() < 5 + body_len {
             return Err(TlsError::Truncated);
         }
         if self.seq == u64::MAX {
             return Err(TlsError::BadSignature);
         }
-        let header = &wire[..5];
-        let body = &wire[5..5 + body_len];
-        let ct_len = body.len() - 16;
-        let mut plain = body[..ct_len].to_vec();
-        let tag = Tag::from_slice(&body[ct_len..]);
+        let header: &[u8] = header_arr;
+        let body = wire.get(5..5 + body_len).ok_or(TlsError::Truncated)?;
+        let ct_len = body.len().checked_sub(16).ok_or(TlsError::Truncated)?;
+        let mut plain = body.get(..ct_len).ok_or(TlsError::Truncated)?.to_vec();
+        let tag = Tag::from_slice(body.get(ct_len..).ok_or(TlsError::Truncated)?);
 
         let cipher = ChaCha20Poly1305::new((&self.key).into());
         let nonce_bytes = self.current_nonce();
@@ -143,15 +145,17 @@ pub fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
     let mut k_block = [0u8; 64];
     if key.len() > 64 {
         let h = Sha256::digest(key);
-        k_block[..32].copy_from_slice(&h);
-    } else {
-        k_block[..key.len()].copy_from_slice(key);
+        if let Some(dst) = k_block.get_mut(..32) {
+            dst.copy_from_slice(&h);
+        }
+    } else if let Some(dst) = k_block.get_mut(..key.len()) {
+        dst.copy_from_slice(key);
     }
     let mut ipad = [0x36u8; 64];
     let mut opad = [0x5cu8; 64];
-    for i in 0..64 {
-        ipad[i] ^= k_block[i];
-        opad[i] ^= k_block[i];
+    for ((ip, op), &kb) in ipad.iter_mut().zip(opad.iter_mut()).zip(k_block.iter()) {
+        *ip ^= kb;
+        *op ^= kb;
     }
     let mut inner = Sha256::new();
     inner.update(ipad);
@@ -185,12 +189,16 @@ pub fn hkdf_expand(prk: &[u8; 32], info: &[u8], out: &mut [u8]) {
     let mut counter: u8 = 1;
     while off < out.len() {
         let mut msg = Vec::with_capacity(prev_len + info.len() + 1);
-        msg.extend_from_slice(&prev[..prev_len]);
+        if let Some(ps) = prev.get(..prev_len) {
+            msg.extend_from_slice(ps);
+        }
         msg.extend_from_slice(info);
         msg.push(counter);
         let t = hmac_sha256(prk, &msg);
         let take = (out.len() - off).min(32);
-        out[off..off + take].copy_from_slice(&t[..take]);
+        if let (Some(dst), Some(src)) = (out.get_mut(off..off + take), t.get(..take)) {
+            dst.copy_from_slice(src);
+        }
         prev = t;
         prev_len = 32;
         off += take;

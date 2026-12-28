@@ -6541,19 +6541,19 @@
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-28T05:26:09Z",
-    "end_time": "2026-12-28T05:26:09Z"
+    "start_time": "2026-12-28T05:56:00Z",
+    "end_time": "2026-12-28T05:56:00Z"
   },
   "evidence/q12/G-PRIVACY-IDLE/idle_serial.log": {
     "file": "evidence/q12/G-PRIVACY-IDLE/idle_serial.log",
-    "size_bytes": 97920,
-    "sha256": "86490bb6a1fbcb0e448338512dc10b4f0a8919375d3d03c94f942cc615de68ad",
+    "size_bytes": 99949,
+    "sha256": "605cd444544c9eb0301c0614abb70658664d3f44b084c4b4fd3ad194587b5009",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "q12/G-PRIVACY-IDLE/idle_serial.log",
-    "start_time": "2026-12-28T05:26:57Z",
-    "end_time": "2026-12-28T05:26:57Z"
+    "start_time": "2026-12-28T05:56:37Z",
+    "end_time": "2026-12-28T05:56:37Z"
   },
   "evidence/q12/G-PRIVACY-IDLE/result.json": {
     "file": "evidence/q12/G-PRIVACY-IDLE/result.json",
@@ -7061,16 +7061,27 @@
     "start_time": "2026-12-24T10:31:14Z",
     "end_time": "2026-12-24T10:31:14Z"
   },
+  "evidence/q9/kash_tls_test.log": {
+    "file": "evidence/q9/kash_tls_test.log",
+    "size_bytes": 1163,
+    "sha256": "aada54ef3e678e3841f86eb2315e5a973da62081fc5411159611dfed047b4d6f",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q9/kash_tls_test.log",
+    "start_time": "2026-12-28T06:00:50Z",
+    "end_time": "2026-12-28T06:00:50Z"
+  },
   "evidence/q9/result.json": {
     "file": "evidence/q9/result.json",
-    "size_bytes": 1445,
-    "sha256": "bdded9d38ba6350b74477ee3fbd8580b10797add84d25e820187347e455f15dc",
+    "size_bytes": 1705,
+    "sha256": "02a52c27079ca48e35efa473a1af7ef9287c62ff43f727be87f154acd2a91352",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-28T05:36:18Z",
-    "end_time": "2026-12-28T05:36:18Z"
+    "start_time": "2026-12-28T06:00:50Z",
+    "end_time": "2026-12-28T06:00:50Z"
   },
   "evidence/qemu_demo/frame_01_boot_staging.png": {
     "file": "evidence/qemu_demo/frame_01_boot_staging.png",

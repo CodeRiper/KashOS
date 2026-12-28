@@ -1,11 +1,10 @@
-//! Safe `#![forbid(unsafe_code)]` TLS 1.3 record framing, version downgrade
-//! rejection, hostname/SAN validation, pinned Ed25519 certificate verification,
-//! and RAM-only HSTS enforcement table for KashOS.
+//! Safe `#![forbid(unsafe_code)]` RFC 8446 TLS 1.3 client (`TLS_CHACHA20_POLY1305_SHA256`,
+//! `X25519`, `ed25519`), ASN.1/DER X.509v3 Ed25519 verifier, record framing, version downgrade
+//! rejection, hostname/SAN validation, and RAM-only HSTS enforcement table for KashOS.
 //!
-//! Honest scope note: full live RSA/ECDSA/X25519 `rustls` socket integration
-//! requires vendoring `rustls`/`webpki` offline. This crate enforces the
-//! record, downgrade, SAN, validity, pinned-Ed25519-signature, and HSTS layers
-//! with zero external network or unsafe dependencies.
+//! Honest scope note: supports Ed25519 X.509v3 certificates + pinned issuer keys and
+//! `TLS_CHACHA20_POLY1305_SHA256` with `X25519`. RSA/ECDSA web PKI chains and live
+//! gateway socket bridging over external port-443 TCP remain pending.
 
 #![no_std]
 #![forbid(unsafe_code)]
@@ -19,6 +18,8 @@ use ed25519_dalek::{Signature, Verifier, VerifyingKey};
 use sha2::{Digest, Sha256};
 
 pub mod crypto;
+pub mod handshake;
+pub mod x509;
 
 /// TLS record content types (RFC 8446 §5.1).
 pub const CT_CHANGE_CIPHER_SPEC: u8 = 20;

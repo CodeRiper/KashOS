@@ -1,29 +1,34 @@
 {
-  "gate": "G-TLS-CORE",
-  "timestamp_utc": "2026-12-28T05:36:15+00:00",
+  "gate": "G-TLS13-LOOPBACK",
+  "timestamp_utc": "2026-12-28T06:00:50.463702+00:00",
   "kernel_notice": "seL4 17.0.0 + local patches 0001..0005, debug build, NOT the formally verified configuration",
-  "status": "REAL-UNPROVEN",
-  "scope_note": "RFC 8446 TLS 1.3 record framing, HKDF-SHA256 (RFC 5869 vector 1), X25519 ECDHE (low-order zero-key rejection), ChaCha20-Poly1305 AEAD seal/open (tamper + replay rejection), downgrade rejection, SAN/expiry, pinned Ed25519 cert verifier, and RAM-only HSTS table are implemented in #![no_std] #![forbid(unsafe_code)] kash-tls, linked into gateway_pd, and verified (5/5 tests PASS). Full X.509/ASN.1 CA chain + live TCP port-443 handshake against an external HTTPS server remains pending.",
+  "status": "REAL-PROVEN",
+  "overall_q9_status": "REAL-UNPROVEN",
+  "scope_note": "Pure-Rust #![no_std] #![forbid(unsafe_code)] RFC 8446 TLS 1.3 client (TLS_CHACHA20_POLY1305_SHA256, X25519, Ed25519 X.509v3) completed a real TCP loopback handshake + encrypted HTTP/1.1 GET/200 against OpenSSL 3.5.7 with 5 live positive controls and passed strict clippy (-D warnings). Parent Q9 remains REAL-UNPROVEN until RSA/ECDSA web PKI chains and in-guest port-443 browser socket bridging are implemented.",
   "checks": {
     "packages": [
       "kash-tls"
     ],
     "test_rc": 0,
     "clippy_rc": 0,
+    "live_openssl_tls13_ok": true,
     "test_summaries": [
-      "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s",
+      "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.33s",
       "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
     ],
     "ok": true
   },
   "positive_controls": [
+    "live_wrong_hostname_rejected",
+    "live_wrong_ca_pubkey_bad_signature",
+    "live_expired_cert_rejected",
+    "live_tampered_encrypted_handshake_record_rejected",
+    "live_tls12_downgrade_server_rejected",
     "tls_1_1_record_downgrade",
     "tls_1_2_negotiation_downgrade",
-    "bad_hostname",
     "multi_label_wildcard",
-    "expired_cert",
     "not_yet_valid_cert",
-    "tampered_ed25519_signature",
     "x25519_low_order_zero_key",
     "chacha20_poly1305_tampered_ciphertext",
     "tls13_record_replay_wrong_seq"
