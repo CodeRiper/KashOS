@@ -901,14 +901,27 @@ impl Desktop {
 
     /// Update pixels copied from `[UI_APP_SURF_BASE + slot * 0x20_0000]` for a running `.kapp` window.
     pub fn update_remote_surface_pixels(&mut self, badge: usize, seq: u32, sw: usize, sh: usize, over_widget: bool, pixels: &[u32]) {
+        self.update_remote_surface_rows(badge, seq, sw, sh, over_widget, 0, sh, pixels);
+    }
+
+    /// Update only changed row band `[y0..y0+dh]` inside a running `.kapp` window surface.
+    pub fn update_remote_surface_rows(&mut self, badge: usize, seq: u32, sw: usize, sh: usize, over_widget: bool, y0: usize, dh: usize, row_pixels: &[u32]) {
+        let total = sw.saturating_mul(sh);
         for w in self.windows.iter_mut() {
             if w.remote.badge == badge && !w.closing {
                 w.remote.dirty_seq = seq;
-                w.remote.surf_w = sw;
-                w.remote.surf_h = sh;
                 w.remote.over_widget = over_widget;
-                w.remote.px.clear();
-                w.remote.px.extend_from_slice(pixels);
+                if w.remote.surf_w == sw && w.remote.surf_h == sh && w.remote.px.len() == total && y0 < sh && dh > 0 {
+                    let eff_h = dh.min(sh - y0);
+                    let start = y0 * sw;
+                    let len = (eff_h * sw).min(row_pixels.len()).min(total - start);
+                    w.remote.px[start..start + len].copy_from_slice(&row_pixels[..len]);
+                } else {
+                    w.remote.surf_w = sw;
+                    w.remote.surf_h = sh;
+                    w.remote.px.clear();
+                    w.remote.px.extend_from_slice(row_pixels);
+                }
                 w.remote_dirty = true;
             }
         }
@@ -1069,6 +1082,7 @@ impl Desktop {
                 Cmd::Spotlight => self.spot.toggle(),
                 Cmd::Shutdown => { self.power.set(1.0); self.lock.events.push(UiEvent::ShutdownRequested); }
                 Cmd::Restart => { self.restart_requested = true; self.power.set(1.0); }
+                Cmd::RotateMac => {}
                 Cmd::Lock => self.lock_now(),
                 Cmd::MissionControl => { self.sw.cancel(); self.mc.toggle(); }
                 Cmd::Notifications => { self.cc.open = false; self.nc.toggle(); }

@@ -191,6 +191,22 @@ pub trait SysBackend {
     ) -> Result<(), BackendErr> {
         Err(BackendErr::NoBackend)
     }
+    /// Query live encrypted KashFS entry count inside the caller's authorized zone.
+    fn fs_list(&mut self, _zone_id: usize) -> Result<usize, BackendErr> {
+        Err(BackendErr::NoBackend)
+    }
+    /// Write bytes (`<= 512 B`) directly to an encrypted KashFS zone slot via `refmon-pd -> kashfs-pd`.
+    fn fs_write(&mut self, _zone_id: usize, _slot: usize, _data: &[u8]) -> Result<(), BackendErr> {
+        Err(BackendErr::NoBackend)
+    }
+    /// Read bytes (`<= 512 B`) directly from an encrypted KashFS zone slot via `refmon-pd -> kashfs-pd`.
+    fn fs_read(&mut self, _zone_id: usize, _slot: usize) -> Result<Vec<u8>, BackendErr> {
+        Err(BackendErr::NoBackend)
+    }
+    /// Delete an encrypted KashFS zone slot via `refmon-pd -> kashfs-pd`.
+    fn fs_delete(&mut self, _zone_id: usize, _slot: usize) -> Result<(), BackendErr> {
+        Err(BackendErr::NoBackend)
+    }
 }
 
 #[derive(Clone)]

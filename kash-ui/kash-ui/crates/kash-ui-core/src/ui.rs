@@ -110,6 +110,8 @@ pub enum Cmd {
     Lock,
     Shutdown,
     Restart,
+    /// Request per-connection hardware MAC rotation via `rootserver -> gateway_pd`.
+    RotateMac,
     MissionControl,
     Notifications,
     /// switch to workspace n / step ±1 (wraps if configured)

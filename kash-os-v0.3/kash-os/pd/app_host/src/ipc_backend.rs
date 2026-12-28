@@ -246,4 +246,102 @@ impl SysBackend for IpcBackend {
             Err(BackendErr::Denied)
         }
     }
+
+    fn fs_list(&mut self, zone_id: usize) -> Result<usize, BackendErr> {
+        if !self.has_refmon {
+            return Err(BackendErr::Denied);
+        }
+        // SAFETY: `EP_REFMON` holds badged Call cap; `kashfs-pd` enforces caller's own zone.
+        let (_b, inf, r0, _, _, _) = unsafe {
+            sel4_call(EP_REFMON, message_info_new(OP_KFS_LIST as usize, 0, 0, 4), self.badge, 0, 0, zone_id)
+        };
+        if message_info_label(inf) == RES_OK as usize {
+            Ok(r0)
+        } else {
+            Err(BackendErr::Denied)
+        }
+    }
+
+    fn fs_write(&mut self, zone_id: usize, slot: usize, data: &[u8]) -> Result<(), BackendErr> {
+        if !self.has_refmon {
+            return Err(BackendErr::Denied);
+        }
+        let n = data.len().min(512);
+        let words = (n + 7) / 8;
+        // SAFETY: Thread-local seL4 IPC buffer is mapped RW for this PD; payload occupies `msg[4..4+words]`.
+        unsafe {
+            let ipc = &mut *(pd_rt::syscall::IPC_BUFFER_VADDR as *mut pd_rt::syscall::IpcBuffer);
+            for idx in 0..words {
+                let mut w = [0u8; 8];
+                for b in 0..8 {
+                    let pos = idx * 8 + b;
+                    if pos < n {
+                        w[b] = data[pos];
+                    }
+                }
+                ipc.msg[4 + idx] = usize::from_le_bytes(w);
+            }
+            let (_b, inf, _, _, _, _) = sel4_call(
+                EP_REFMON,
+                message_info_new(OP_KFS_PUT as usize, 0, 0, 4 + words),
+                self.badge,
+                n,
+                slot,
+                zone_id,
+            );
+            if message_info_label(inf) == RES_OK as usize {
+                Ok(())
+            } else {
+                Err(BackendErr::Denied)
+            }
+        }
+    }
+
+    fn fs_read(&mut self, zone_id: usize, slot: usize) -> Result<Vec<u8>, BackendErr> {
+        if !self.has_refmon {
+            return Err(BackendErr::Denied);
+        }
+        // SAFETY: `EP_REFMON` holds badged Call cap; returned bytes live inside `ipc.msg[4..]`.
+        unsafe {
+            let (_b, inf, r0, _, _, _) = sel4_call(
+                EP_REFMON,
+                message_info_new(OP_KFS_GET as usize, 0, 0, 4),
+                self.badge,
+                0,
+                slot,
+                zone_id,
+            );
+            if message_info_label(inf) != RES_OK as usize {
+                return Err(BackendErr::Denied);
+            }
+            let n = r0.min(512);
+            let words = (n + 7) / 8;
+            let ipc = &*(pd_rt::syscall::IPC_BUFFER_VADDR as *const pd_rt::syscall::IpcBuffer);
+            let mut out = Vec::with_capacity(n);
+            for idx in 0..words {
+                let w = ipc.msg[4 + idx].to_le_bytes();
+                for b in 0..8 {
+                    if out.len() < n {
+                        out.push(w[b]);
+                    }
+                }
+            }
+            Ok(out)
+        }
+    }
+
+    fn fs_delete(&mut self, zone_id: usize, slot: usize) -> Result<(), BackendErr> {
+        if !self.has_refmon {
+            return Err(BackendErr::Denied);
+        }
+        // SAFETY: `EP_REFMON` holds badged Call cap; `kashfs-pd` enforces caller's own zone.
+        let (_b, inf, _, _, _, _) = unsafe {
+            sel4_call(EP_REFMON, message_info_new(OP_KFS_DELETE as usize, 0, 0, 4), self.badge, 0, slot, zone_id)
+        };
+        if message_info_label(inf) == RES_OK as usize {
+            Ok(())
+        } else {
+            Err(BackendErr::Denied)
+        }
+    }
 }

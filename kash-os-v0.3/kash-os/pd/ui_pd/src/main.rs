@@ -25,6 +25,7 @@ use kash_app_abi::{
     decode_app_cmd, encode_ui_sync, push_input_ring, validate_surface_header, InputSlot, UiSyncState,
     APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET, APP_CMD_OPEN_APP,
     APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC, APP_CMD_SHUTDOWN,
+    APP_CMD_LINK_FLAP,
     APP_CMD_TOAST, APP_CMD_OPEN_PERMS, APP_CMD_ALL_FILES, APP_CMD_ALL_FILES_LOCK,
     APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE, INPUT_KIND_KEY, INPUT_KIND_PASTE,
     INPUT_KIND_RESYNC, INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_ACTIVE_APP_SLOTS, MAX_SURF_H, MAX_SURF_W,
@@ -286,23 +287,30 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
     if total_px == 0 || total_px > MAX_SURF_W * MAX_SURF_H {
         return false;
     }
+    let full_copy = meta.dirty_h == 0 || meta.dirty_y >= meta.h;
+    let y0 = if full_copy { 0 } else { meta.dirty_y };
+    let dh = if full_copy { meta.h } else { meta.dirty_h.min(meta.h - y0) };
+    let row_px = dh.saturating_mul(meta.w);
     if meta.pix_fmt == PIX_FMT_RGB24 {
-        // SAFETY: Validated `total_px * 3 <= MAX_SURF_PIX_BYTES` inside mapped 2 MiB frame.
-        let raw = unsafe { core::slice::from_raw_parts(base.add(APP_SURF_PIX_OFFSET), total_px * 3) };
+        let start_b = y0.saturating_mul(meta.w).saturating_mul(3);
+        let len_b = row_px.saturating_mul(3);
+        // SAFETY: Validated `(y0 + dh) * w * 3 <= MAX_SURF_PIX_BYTES` inside mapped 2 MiB frame.
+        let raw = unsafe { core::slice::from_raw_parts(base.add(APP_SURF_PIX_OFFSET + start_b), len_b) };
         // SAFETY: Single-threaded `ui-pd` owns `APP_PX_SCRATCH` buffer across blits.
         let scratch = unsafe { &mut *core::ptr::addr_of_mut!(APP_PX_SCRATCH) };
-        scratch.resize(total_px, 0);
-        for i in 0..total_px {
+        scratch.resize(row_px, 0);
+        for i in 0..row_px {
             let b = raw[i * 3] as u32;
             let g = raw[i * 3 + 1] as u32;
             let r = raw[i * 3 + 2] as u32;
             scratch[i] = 0xFF00_0000 | (r << 16) | (g << 8) | b;
         }
-        comp.desktop.update_remote_surface_pixels(badge, meta.dirty_seq, meta.w, meta.h, meta.over_widget, scratch);
+        comp.desktop.update_remote_surface_rows(badge, meta.dirty_seq, meta.w, meta.h, meta.over_widget, y0, dh, scratch);
     } else {
-        // SAFETY: Validated pixel count fitting inside [4096..2 MiB).
-        let px = unsafe { core::slice::from_raw_parts(base.add(APP_SURF_PIX_OFFSET) as *const u32, total_px) };
-        comp.desktop.update_remote_surface_pixels(badge, meta.dirty_seq, meta.w, meta.h, meta.over_widget, px);
+        let start_px = y0.saturating_mul(meta.w);
+        // SAFETY: Validated pixel range fitting inside [4096..2 MiB).
+        let px = unsafe { core::slice::from_raw_parts((base.add(APP_SURF_PIX_OFFSET) as *const u32).add(start_px), row_px) };
+        comp.desktop.update_remote_surface_rows(badge, meta.dirty_seq, meta.w, meta.h, meta.over_widget, y0, dh, px);
     }
 
     // Drain optional AppCmdOut from `[APP_CMD_OFFSET..]` validated strictly against caller badge.
@@ -364,6 +372,13 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                 APP_CMD_RESTART => {
                     comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Restart);
                 }
+                APP_CMD_LINK_FLAP if badge == BADGE_APP_SETTINGS => {
+                    // SAFETY: Non-blocking IPC forwards Settings MAC-rotation request to rootserver -> gateway-pd.
+                    unsafe {
+                        nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_LINK_FLAP, 0, 0, 1), SUP_CMD_LINK_FLAP, 0, 0, 0);
+                    }
+                    println!("[ui-pd] MAC rotation requested from Settings -> signalling rootserver");
+                }
                 APP_CMD_SETTINGS_SYNC if badge == BADGE_APP_SETTINGS => {
                     let d = &cmd.data;
                     let s = &mut comp.desktop.sys;
@@ -386,6 +401,7 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                     s.lock_user = d[16] != 0;
                     s.lock_buttons = d[17] != 0;
                     s.lock_gateway = d[18] != 0;
+                    s.sec.cfg.clip_clear = (d[19] as usize).min(3);
                     s.clarity = f32::from_le_bytes([d[20], d[21], d[22], d[23]]).clamp(0.0, 1.0);
                     s.dock_size = f32::from_le_bytes([d[24], d[25], d[26], d[27]]).clamp(0.0, 1.0);
                     if cmd.str_len >= 36 {
@@ -2203,9 +2219,15 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         if comp.desktop.sys.unix_secs > 0 {
                             comp.desktop.sys.unix_secs += secs as i64;
                         }
-                        // SAFETY: Single-threaded ui-pd enforces 30s TTL on in-RAM clipboard.
+                        let clip_ttl_s: i64 = match comp.desktop.sys.sec.cfg.clip_clear {
+                            0 => 0,
+                            1 => 30,
+                            2 => 60,
+                            _ => 300,
+                        };
+                        // SAFETY: Single-threaded ui-pd enforces Settings->Data&Sensors CLIP_CLEAR TTL on in-RAM clipboard.
                         unsafe {
-                            if RAM_CLIP_LEN > 0 && comp.desktop.sys.unix_secs - RAM_CLIP_SET_SEC > 30 {
+                            if clip_ttl_s > 0 && RAM_CLIP_LEN > 0 && comp.desktop.sys.unix_secs - RAM_CLIP_SET_SEC >= clip_ttl_s {
                                 clear_ram_clipboard();
                             }
                         }

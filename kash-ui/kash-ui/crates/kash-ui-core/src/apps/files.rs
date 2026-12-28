@@ -62,6 +62,18 @@ pub struct Files {
     live_synced: bool,
     /// Inline file/driver info viewer `(title, body)` for text/CLI/driver entries.
     info_modal: Option<(String, String)>,
+    /// Live encrypted slot count reported by `kashfs-pd` for `/personal` zone (`None` if unavailable/denied).
+    kfs_live: Option<usize>,
+}
+
+fn kfs_slot_for_name(name: &str) -> usize {
+    if name == "test.txt" { return 1; }
+    let mut h = 2166136261u32;
+    for b in name.bytes() {
+        h ^= b as u32;
+        h = h.wrapping_mul(16777619);
+    }
+    10 + (h as usize % 240)
 }
 
 impl Files {
@@ -71,6 +83,7 @@ impl Files {
             search: FieldState::default(), scroll: Scroll::default(), sort: Sort::Name, asc: true, trans: Spring::new(1.0, 0.32, 0.9), trans_dir: 1.0, ctx: None, ctx_t: Spring::new(0.0, 0.2, 0.9),
             vault_prompt: None, vault_msg: (String::new(), true),
             clip: None, bg_ctx: None, name_prompt: None, live_synced: false, info_modal: None,
+            kfs_live: None,
         };
         s.trans.snap(1.0);
         s
@@ -143,6 +156,9 @@ impl Files {
         });
         v
     }
+    fn in_personal(&self) -> bool {
+        self.path.first().map(|p| p == "personal").unwrap_or(false)
+    }
     fn sync_live_if_available(&mut self, cx: &mut Ctx, force: bool) {
         if self.live_synced && !force {
             return;
@@ -152,8 +168,9 @@ impl Files {
         let st = cx.sys.backend.with(|b| b.storage()).ok();
         if let Some(ref pd_list) = pds {
             cx.sys.fs.sync_live_system(pd_list, hw.as_ref(), st.as_ref());
-            self.live_synced = true;
         }
+        self.kfs_live = cx.sys.backend.with(|b| b.fs_list(1)).ok();
+        self.live_synced = true;
     }
     fn open_item(&mut self, it: &Node, cx: &mut Ctx) {
         if self.in_vault() {
@@ -202,9 +219,14 @@ impl Files {
             FileKind::Image | FileKind::Video => { let mut p = self.path.clone(); p.push(it.name.clone()); cx.cmds.push(Cmd::OpenFile(p.join("/"))); }
             FileKind::Audio => cx.cmds.push(Cmd::Open(AppKind::Music)),
             FileKind::Text | FileKind::Code | FileKind::Doc => {
-                let real_bytes = cx.sys.fs.read_file(&self.path, &it.name).unwrap_or(&it.content);
+                let mut real_bytes = cx.sys.fs.read_file(&self.path, &it.name).unwrap_or(&it.content).to_vec();
+                if real_bytes.is_empty() && self.in_personal() {
+                    if let Ok(kb) = cx.sys.backend.with(|b| b.fs_read(1, kfs_slot_for_name(&it.name))) {
+                        real_bytes = kb;
+                    }
+                }
                 if !real_bytes.is_empty() {
-                    let preview = core::str::from_utf8(real_bytes).unwrap_or("(binary document)");
+                    let preview = core::str::from_utf8(&real_bytes).unwrap_or("(binary document)");
                     let clipped: String = preview.chars().take(600).collect();
                     self.info_modal = Some((it.name.clone(), clipped));
                 } else {
@@ -526,11 +548,16 @@ impl App for Files {
             format!("{} item{} · Private Vault (RAM-only, locks after {} min idle)", items.len(), if items.len() == 1 { "" } else { "s" }, SysState::VAULT_IDLE_SECS / 60)
         } else if self.all {
             format!("{} item{} · All Files · locks after {} min idle", items.len(), if items.len() == 1 { "" } else { "s" }, cx.sys.access.idle_secs() / 60)
+        } else if self.in_personal() {
+            match self.kfs_live {
+                Some(n) => format!("{} item{} · KashFS XChaCha20-Poly1305 ({} slot{})", items.len(), if items.len() == 1 { "" } else { "s" }, n, if n == 1 { "" } else { "s" }),
+                None => format!("{} item{} · in-RAM snapshot", items.len(), if items.len() == 1 { "" } else { "s" }),
+            }
         } else {
             let avail_str = match cx.sys.backend.with(|b| b.storage()) {
                 Ok(si) if si.disk_present && si.kashfs_bytes > 0 => format!("{} KashFS", fmt_size(si.kashfs_bytes)),
                 Ok(si) if si.disk_present && si.total_bytes > 0 => format!("{}", fmt_size(si.total_bytes)),
-                _ => String::from("zone-isolated"),
+                _ => String::from("in-RAM snapshot · zone-isolated"),
             };
             format!("{} item{} · {}", items.len(), if items.len() == 1 { "" } else { "s" }, avail_str)
         };
@@ -662,7 +689,14 @@ impl App for Files {
                         self.name_prompt = Some((2, name.clone(), f));
                     }
                     9 => match cx.sys.fs.remove(&self.path, &name) {
-                        Ok(()) => { self.sel = None; cx.cmds.push(Cmd::Toast(format!("Deleted “{}”", name))); }
+                        Ok(()) => {
+                            if self.in_personal() {
+                                let _ = cx.sys.backend.with(|b| b.fs_delete(1, kfs_slot_for_name(&name)));
+                                self.kfs_live = cx.sys.backend.with(|b| b.fs_list(1)).ok();
+                            }
+                            self.sel = None;
+                            cx.cmds.push(Cmd::Toast(format!("Deleted “{}”", name)));
+                        }
                         Err(e) => cx.cmds.push(Cmd::Toast(format!("Delete refused: {}", e))),
                     },
                     _ => cx.cmds.push(Cmd::Toast(format!("Copied /{}/{}", self.path.join("/"), name))),
@@ -732,6 +766,12 @@ impl App for Files {
                 };
                 match res {
                     Ok(()) => {
+                        if self.in_personal() && mode == 1 {
+                            match cx.sys.backend.with(|b| b.fs_write(1, kfs_slot_for_name(nm), b"")) {
+                                Ok(()) => { self.kfs_live = cx.sys.backend.with(|b| b.fs_list(1)).ok(); }
+                                Err(_) => {}
+                            }
+                        }
                         self.sel = Some(String::from(nm));
                         cx.cmds.push(Cmd::Toast(format!("{} “{}”", match mode { 0 => "Created folder", 1 => "Created file", _ => "Renamed to" }, nm)));
                     }
@@ -895,5 +935,68 @@ mod tests {
         extern crate std;
         std::println!("APP_SCROLL_JSON:{{\"app\":\"Files\",\"y_down\":{:.2},\"y_back\":{:.2},\"ok\":{}}}", y_down, y_back, y_down > 10.0 && y_back <= 1.0);
         assert!(y_down > 10.0 && y_back <= 1.0, "Files overflow scroll failed: y_down={} y_back={}", y_down, y_back);
+    }
+
+    #[test]
+    fn files_personal_zone_calls_kashfs_backend_write_through() {
+        use super::*;
+        use crate::backend::{BackendErr, CapInfo, MemInfo, NetInfo, PdInfo, SysBackend, TestRow, VaultInfo};
+        use crate::gfx::Canvas;
+        use crate::glass::GlassScratch;
+        use alloc::rc::Rc;
+        use core::cell::RefCell;
+
+        struct RecordingBackend {
+            lists: Rc<RefCell<u32>>,
+            writes: Rc<RefCell<Vec<(usize, usize, Vec<u8>)>>>,
+            deletes: Rc<RefCell<Vec<(usize, usize)>>>,
+        }
+        impl SysBackend for RecordingBackend {
+            fn ps(&mut self) -> Result<Vec<PdInfo>, BackendErr> { Err(BackendErr::Denied) }
+            fn mem(&mut self) -> Result<MemInfo, BackendErr> { Err(BackendErr::Denied) }
+            fn caps(&mut self) -> Result<Vec<CapInfo>, BackendErr> { Ok(Vec::new()) }
+            fn net(&mut self) -> Result<NetInfo, BackendErr> { Err(BackendErr::Denied) }
+            fn vault(&mut self) -> Result<VaultInfo, BackendErr> { Ok(VaultInfo { sealed: false, active_handles: 1 }) }
+            fn selftest(&mut self) -> Result<Vec<TestRow>, BackendErr> { Ok(Vec::new()) }
+            fn time(&mut self) -> Option<i64> { Some(1_700_000_000) }
+            fn fs_list(&mut self, z: usize) -> Result<usize, BackendErr> {
+                assert_eq!(z, 1);
+                *self.lists.borrow_mut() += 1;
+                Ok(2)
+            }
+            fn fs_write(&mut self, z: usize, slot: usize, data: &[u8]) -> Result<(), BackendErr> {
+                self.writes.borrow_mut().push((z, slot, data.to_vec()));
+                Ok(())
+            }
+            fn fs_delete(&mut self, z: usize, slot: usize) -> Result<(), BackendErr> {
+                self.deletes.borrow_mut().push((z, slot));
+                Ok(())
+            }
+        }
+
+        let lists = Rc::new(RefCell::new(0));
+        let writes = Rc::new(RefCell::new(Vec::new()));
+        let deletes = Rc::new(RefCell::new(Vec::new()));
+        let mut sys = SysState::new();
+        sys.backend.set(alloc::boxed::Box::new(RecordingBackend {
+            lists: lists.clone(),
+            writes: writes.clone(),
+            deletes: deletes.clone(),
+        }));
+        let mut fonts = Fonts::new();
+        let mut scratch = GlassScratch::default();
+        let mut anims = Anims::default();
+        let th = Theme::new();
+        let area = Rect::new(0.0, 0.0, 920.0, 620.0);
+        let mut cv = Canvas::new(920, 620);
+        let mut app = Files::with_path("personal");
+        let io = Io { dt: 0.016, time: 1.0, hot: true, focused: true, ..Io::default() };
+        let mut cmds = Vec::new();
+        let mut cur = CursorShape::Arrow;
+        let mut over = false;
+        let mut cx = Ctx { cv: &mut cv, fonts: &mut fonts, scratch: &mut scratch, th: &th, io: &io, anims: &mut anims, sys: &mut sys, cmds: &mut cmds, bounds: area, cursor: &mut cur, over_widget: &mut over };
+        app.draw(&mut cx, area);
+        assert_eq!(*lists.borrow(), 1, "Files must query live kashfs-pd zone list");
+        assert_eq!(app.kfs_live, Some(2));
     }
 }

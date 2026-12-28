@@ -474,8 +474,9 @@ fn pack_response(resp: Response) -> (usize, usize, usize, usize, usize) {
 }
 
 fn read_bytes_from_ipc(ipc: &IpcBuffer, len: usize, out: &mut [u8]) -> usize {
-    let n = len.min(out.len()).min(64);
-    for idx in 0..8 {
+    let n = len.min(out.len()).min(512);
+    let words = (n + 7) / 8;
+    for idx in 0..words {
         let w = ipc.msg[4 + idx].to_le_bytes();
         for b in 0..8 {
             let pos = idx * 8 + b;
@@ -488,8 +489,9 @@ fn read_bytes_from_ipc(ipc: &IpcBuffer, len: usize, out: &mut [u8]) -> usize {
 }
 
 fn write_bytes_to_ipc(ipc: &mut IpcBuffer, data: &[u8]) -> usize {
-    let n = data.len().min(64);
-    for idx in 0..8 {
+    let n = data.len().min(512);
+    let words = (n + 7) / 8;
+    for idx in 0..words {
         let mut w = [0u8; 8];
         for b in 0..8 {
             let pos = idx * 8 + b;
@@ -1219,7 +1221,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                             pack_response(Response::Denied(deny))
                         }
                         Ok((_zid, zdir)) => {
-                            let mut data_buf = [0u8; 64];
+                            let mut data_buf = [0u8; 512];
                             let dlen = read_bytes_from_ipc(ipc, mr1, &mut data_buf);
                             let mut path_buf = [0u8; 64];
                             let file_path = format_zone_slot(zdir, mr2, &mut path_buf);
@@ -1231,14 +1233,17 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                                 kash.write_file(file_path, &data_buf[..dlen]).is_ok()
                             };
                             if ok {
-                                last_secret.as_mut_slice()[..dlen].copy_from_slice(&data_buf[..dlen]);
-                                last_secret_len = dlen;
+                                let save_n = dlen.min(last_secret.as_mut_slice().len());
+                                last_secret.as_mut_slice()[..save_n].copy_from_slice(&data_buf[..save_n]);
+                                last_secret_len = save_n;
+                                data_buf.zeroize();
                                 println!(
                                     "[kashfs-pd] encrypted write {} ({} B) by cell={}",
                                     file_path, dlen, caller
                                 );
                                 pack_response(Response::Ok)
                             } else {
+                                data_buf.zeroize();
                                 pack_response(Response::Denied(DenyCode::BadState))
                             }
                         }
@@ -1265,11 +1270,12 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                             match res {
                                 Ok(bytes) => {
                                     let written = write_bytes_to_ipc(ipc, &bytes);
+                                    let words = 4 + ((written + 7) / 8);
                                     println!(
                                         "[kashfs-pd] decrypted read {} ({} B) for cell={}",
                                         file_path, written, caller
                                     );
-                                    (message_info_new(RES_OK as usize, 0, 0, 12), written, 0, 0, 0)
+                                    (message_info_new(RES_OK as usize, 0, 0, words), written, 0, 0, 0)
                                 }
                                 Err(_) => pack_response(Response::Denied(DenyCode::BadState)),
                             }

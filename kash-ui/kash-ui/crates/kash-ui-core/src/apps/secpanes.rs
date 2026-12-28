@@ -551,8 +551,12 @@ impl Settings {
             cx.text(r.x + 14.0, r.cy() + 12.0, "RefMon revokes gateway/NIC capability when disabled", 11.0, Weight::Regular, cx.th.label2());
             cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), st_txt, 12.0, Weight::Medium, if net_up && !cx.sys.kill_switch { Color::hex(0x30D158) } else { cx.th.label2() }, Align::Right);
         }
-        let mut badusb = true;
-        tog(cx, &mut g, "h_badusb", "BadUSB guard", "Strict descriptor validation and interface splitting active", &mut badusb);
+        {
+            let r = cx.group_row(&mut g);
+            cx.text(r.x + 14.0, r.cy() - 2.0, "BadUSB guard", 13.0, Weight::Regular, cx.th.label());
+            cx.text(r.x + 14.0, r.cy() + 12.0, "Strict descriptor validation and interface splitting active", 11.0, Weight::Regular, cx.th.label2());
+            cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Enforced", 12.0, Weight::Medium, Color::hex(0x30D158), Align::Right);
+        }
         {
             let r = cx.group_row(&mut g);
             cx.text(r.x + 14.0, r.cy() - 2.0, "Rubber-ducky guard", 13.0, Weight::Regular, cx.th.label());
@@ -663,7 +667,8 @@ impl Settings {
             cx.text(r.x + 14.0, r.cy() - 2.0, "Randomized hardware address", 13.0, Weight::Regular, cx.th.label());
             cx.text(r.x + 14.0, r.cy() + 12.0, &mac_sub, 11.0, Weight::Regular, cx.th.label2());
             if cx.button("net_rot_mac", Rect::new(r.right() - 14.0 - 110.0, r.cy() - 13.0, 110.0, 26.0), "Rotate MAC", false) {
-                cx.cmds.push(Cmd::Toast(String::from("Per-connection MAC rotation requested (net-pd)")));
+                cx.cmds.push(Cmd::RotateMac);
+                cx.cmds.push(Cmd::Toast(String::from("Rotating hardware MAC via gateway-pd…")));
             }
             cx.text_in(Rect::new(r.x, r.y, r.w - 136.0, r.h), mac_badge, 12.0, Weight::Medium, cx.th.accent(), Align::Right);
         }
@@ -755,7 +760,12 @@ impl Settings {
             let n = cx.fonts.fit(&name, 13.5, Weight::Regular, r.w - 52.0 - 210.0);
             cx.text(r.x + 52.0, r.cy() + 4.7, &n, 13.5, Weight::Regular, lb);
             let id = format!("pl{}_{}", perm.idx(), i);
-            if let Some(ns) = ps_control(cx, &id, Rect::new(r.right() - 14.0 - 186.0, r.cy() - 13.0, 186.0, 26.0), cur, true) { cx.sys.reg.set(*i, perm, ns, now); }
+            if let Some(ns) = ps_control(cx, &id, Rect::new(r.right() - 14.0 - 186.0, r.cy() - 13.0, 186.0, 26.0), cur, true) {
+                cx.sys.reg.set(*i, perm, ns, now);
+                if let Err(err) = cx.sys.backend.with(|b| b.set_perm(*i, perm, ns)) {
+                    cx.cmds.push(Cmd::Toast(format!("Policy sync unavailable ({:?})", err)));
+                }
+            }
         }
         f.y += 0.0;
     }

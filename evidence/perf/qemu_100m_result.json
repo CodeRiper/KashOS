@@ -1,0 +1,11 @@
+{
+  "ram_mib": 100,
+  "booted_to_dispatch": true,
+  "ui_compositor_online": true,
+  "elapsed_s": 21.64,
+  "usable_untyped": "75 MiB across 69 regions",
+  "ui_heap_line": "[ui-pd] backbuffer=rgb565-16bit (heap=5120 KiB)",
+  "ui_compositor_line": "[ui-pd] Kash UI compositor online (1280x800, single_buf=true, spans=400, px=1024000)",
+  "oom_or_panic": false,
+  "serial_bytes": 43425
+}
