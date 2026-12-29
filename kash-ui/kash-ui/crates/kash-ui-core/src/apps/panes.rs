@@ -17,13 +17,29 @@ impl Settings {
     /// A switch row. Only the options the shell really acts on are live (contrast, motion, bold text, shake to locate, clock date,
     /// 24-hour time, key wipe); every other one is drawn dimmed as “Needs kernel support” instead of pretending to work.
     pub(crate) fn opt(&mut self, cx: &mut Ctx, g: &mut Group, key: usize, label: &str, sub: &str) {
-        if !matches!(key, 0 | 1 | 2 | 3 | 12 | 44 | 71) { cx.row_unavailable(g, label, sub); return; }
-        let mut v = match key { 0 => cx.sys.high_contrast, 1 => cx.sys.reduce_motion, 2 => cx.sys.bold_text, 3 => cx.sys.shake_locate, 12 => cx.sys.shell.clock_date, 44 => cx.sys.sec.cfg.wipe_after == 2, _ => cx.sys.clock24 };
+        if !matches!(key, 0 | 1 | 2 | 3 | 12 | 44 | 70 | 71 | 72) { cx.row_unavailable(g, label, sub); return; }
+        let mut v = match key {
+            0 => cx.sys.high_contrast,
+            1 => cx.sys.reduce_motion,
+            2 => cx.sys.bold_text,
+            3 => cx.sys.shake_locate,
+            12 => cx.sys.shell.clock_date,
+            44 => cx.sys.sec.cfg.wipe_after == 2,
+            70 => true,
+            72 => cx.sys.clock.tz_offset_min != 0,
+            _ => cx.sys.clock24,
+        };
         let old = v;
         cx.row_toggle(g, &format!("opt{}", key), label, sub, &mut v);
         if v != old {
             match key {
-                0 => cx.sys.high_contrast = v, 1 => cx.sys.reduce_motion = v, 2 => cx.sys.bold_text = v, 3 => cx.sys.shake_locate = v, 71 => cx.sys.clock24 = v,
+                0 => cx.sys.high_contrast = v,
+                1 => cx.sys.reduce_motion = v,
+                2 => cx.sys.bold_text = v,
+                3 => cx.sys.shake_locate = v,
+                70 => cx.cmds.push(Cmd::Toast(String::from("Hardware CMOS RTC sync active"))),
+                71 => cx.sys.clock24 = v,
+                72 => { cx.sys.clock.tz_offset_min = if v { 330 } else { 0 }; cx.sys.reg.rev += 1; }
                 12 => { cx.sys.shell.clock_date = v; cx.sys.shell.preset = 3; }
                 _ => { cx.sys.sec.cfg.wipe_after = if v { 2 } else { 0 }; cx.sys.sec.rev += 1; }
             }

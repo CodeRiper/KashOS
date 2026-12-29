@@ -1,0 +1,26 @@
+{
+  "schema": "kapp-v2",
+  "kind": "linux-vm",
+  "app_id": "deb.netsurf-fb",
+  "display_name": "netsurf-fb",
+  "version": "3.11-4",
+  "architecture": "amd64",
+  "description": "small web browser with CSS support for framebuffers NetSurf is a multi-platform lightweight web browser. It aims to provide comprehensive rendering of HTML 5 with CSS 2 in a small resource footprint without compromising performance. . This version uses no toolkit and displays output on various framebuffers.",
+  "source_deb_sha256": "8c2152e5fbe1ce9592c6e5bf9dd792604b9506cd07b443de136ca6331e02f21a",
+  "source_deb_bytes": 1244376,
+  "entry_candidates": [
+    "/usr/bin/netsurf-fb"
+  ],
+  "mem_quota_kib": 524288,
+  "permissions": {
+    "kashfs:own_zone": "DENY",
+    "net:host": "ALLOW",
+    "clipboard:gesture": "DENY",
+    "usb:mass_storage": "DENY",
+    "audio": "DENY",
+    "camera": "UNSUPPORTED",
+    "mic": "UNSUPPORTED"
+  },
+  "runtime_status": "NOT-RUN (requires R17-2 VT-x/EPT Linux VM cell)",
+  "generated_utc": "2026-12-29T04:30:50.331400+00:00"
+}

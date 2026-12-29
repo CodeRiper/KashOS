@@ -340,6 +340,10 @@ impl Settings {
         cx.row_value(&mut g, "Encrypted storage", vault_str);
         cx.row_value(&mut g, "Display server", "kash-ui-core (unprivileged ui-pd GOP compositor)");
         cx.row_value(&mut g, "Assurance level", "research-grade, unaudited");
+        if cx.button("gen_full_about", Rect::new(f.x + f.w - 190.0, f.y - 6.0, 190.0, 28.0), "Full Hardware Audit →", false) {
+            cx.sys.settings_pane_request = Some(22);
+        }
+        f.y += 34.0;
         cx.heading(f, "Developer Mode");
         let mut g = cx.group_begin(f, 1, 52.0);
         let mut dm = cx.sys.dev_mode;
@@ -564,7 +568,43 @@ impl Settings {
 
         cx.heading(f, "Display Driver Status");
         let mut g = cx.group_begin(f, 1, 48.0);
-        cx.row_note(&mut g, "Runtime mode switching", "UNSUPPORTED (UEFI GOP linear framebuffer; reboot required to change)");
+        cx.row_note(&mut g, "Runtime mode switching", "Virtual viewport scaling active; physical GOP mode switch requires reboot");
+
+        cx.heading(f, "Resolution & UI Scale");
+        let presets: &[(u32, u32, &str)] = &[
+            (1024, 768, "1024×768"),
+            (1280, 720, "1280×720"),
+            (1280, 800, "1280×800"),
+            (1440, 900, "1440×900"),
+            (1920, 1080, "1920×1080"),
+        ];
+        let mut gr = cx.group_begin(f, 2, 52.0);
+        {
+            let r = cx.group_row(&mut gr);
+            let lc = cx.th.label();
+            cx.text(r.x + 14.0, r.cy() + 4.7, "Virtual Resolution", 13.5, Weight::Regular, lc);
+            let mut cur = presets.iter().position(|&(w, h, _)| w as i32 == rw && h as i32 == rh).unwrap_or(0);
+            let labels: [&str; 5] = ["1024×768", "1280×720", "1280×800", "1440×900", "1920×1080"];
+            let sw = (r.w - 170.0).clamp(240.0, 380.0);
+            if cx.segmented("disp_res_seg", Rect::new(r.right() - 14.0 - sw, r.cy() - 14.0, sw, 28.0), &labels, &mut cur) {
+                let (nw, nh, lbl) = presets[cur.min(presets.len() - 1)];
+                cx.sys.screen = Rect::new(0.0, 0.0, nw as f32, nh as f32);
+                cx.cmds.push(Cmd::Toast(format!("Virtual resolution set to {} (GOP scaled)", lbl)));
+            }
+        }
+        {
+            let r = cx.group_row(&mut gr);
+            let lc = cx.th.label();
+            cx.text(r.x + 14.0, r.cy() + 4.7, "UI Scale Factor", 13.5, Weight::Regular, lc);
+            let scales: [f32; 4] = [1.0, 1.25, 1.5, 2.0];
+            let mut cur = scales.iter().position(|&s| (s - cx.sys.display_scale).abs() < 0.1).unwrap_or(0);
+            if cx.segmented("disp_scale_seg", Rect::new(r.right() - 14.0 - 240.0, r.cy() - 14.0, 240.0, 28.0), &["1.0×", "1.25×", "1.5×", "2.0×"], &mut cur) {
+                cx.sys.display_scale = scales[cur.min(3)];
+                cx.sys.display_dpi = 96.0 * cx.sys.display_scale;
+                cx.cmds.push(Cmd::Toast(format!("UI Scale set to {:.2}×", cx.sys.display_scale)));
+            }
+        }
+        cx.caption(f, "Virtual desktop resolution scales cleanly inside the UEFI linear framebuffer. Changing physical display hardware timing requires a firmware/GOP reboot.");
     }
 
     fn pane_wallpaper(&mut self, cx: &mut Ctx, f: &mut Form) {

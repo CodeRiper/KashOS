@@ -49,7 +49,18 @@ impl Settings {
         cx.sys.lock_clock = a; cx.sys.lock_user = b; cx.sys.lock_buttons = c; cx.sys.lock_gateway = d; cx.sys.bios_on_boot = e;
         cx.caption(f, "The lock screen never reveals notification contents while Lockdown Mode is on.");
 
-        self.pane_credentials(cx, f);
+        cx.heading(f, "Passphrase & duress");
+        let status_sub = if cx.sys.access.kernel_verify {
+            "Verified by KashFS kernel service · managed in Users & Groups"
+        } else if cx.sys.pass().is_empty() {
+            "Managed in Users & Groups"
+        } else {
+            "Passphrase is set · managed in Users & Groups"
+        };
+        let pr = self.card(cx, f, 88.0, Icon::Key, 0x0A84FF, "Account Passphrase", status_sub);
+        if cx.button("lk_manage_pw", Rect::new(pr.right() - 18.0 - 168.0, pr.cy() - 14.0, 168.0, 28.0), "Users & Groups →", false) {
+            cx.sys.settings_pane_request = Some(17);
+        }
     }
 
     /// Passphrase + duress passphrase editors (shared by Lock Screen and Users & Groups).

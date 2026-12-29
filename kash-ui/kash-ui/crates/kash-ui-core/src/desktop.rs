@@ -1088,7 +1088,7 @@ impl Desktop {
                 Cmd::Zoom => { if let Some(i) = self.focused_idx() { let id = self.windows[i].id; self.set_zoom(id); } }
                 Cmd::Spotlight => self.spot.toggle(),
                 Cmd::Shutdown => { self.power.set(1.0); self.lock.events.push(UiEvent::ShutdownRequested); }
-                Cmd::Restart => { self.restart_requested = true; self.power.set(1.0); }
+                Cmd::Restart => { self.restart_requested = true; self.power.set(1.0); self.lock.events.push(UiEvent::RestartRequested); }
                 Cmd::RotateMac => {}
                 Cmd::Lock => self.lock_now(),
                 Cmd::MissionControl => { self.sw.cancel(); self.mc.toggle(); }
@@ -1507,6 +1507,22 @@ impl Desktop {
             }
             _ => {
                 let layer = self.draw_lock_layer(inp, dt, pressed, released, true);
+                let pending = core::mem::take(&mut self.cmds);
+                for c in pending {
+                    match c {
+                        Cmd::Shutdown => {
+                            self.power.set(1.0);
+                            self.lock.events.push(UiEvent::ShutdownRequested);
+                        }
+                        Cmd::Restart => {
+                            self.restart_requested = true;
+                            self.power.set(1.0);
+                            self.lock.events.push(UiEvent::RestartRequested);
+                        }
+                        Cmd::Toast(s) => self.toasts.push(s),
+                        other => self.cmds.push(other),
+                    }
+                }
                 let s = self.lock.show.x;
                 if s >= 0.995 || self.lock_snap.is_none() { self.screen.px.copy_from_slice(&layer.px); }
                 else {

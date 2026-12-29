@@ -105,13 +105,19 @@ unsafe fn hardware_reboot_or_shutdown(
         let _ = sel4_x86_ioport_control_issue(CAP_IO_PORT_CONTROL, 0x0064, 0x0064, CAP_INIT_THREAD_CNODE, slot2, 64, ipc);
         let _ = sel4_x86_ioport_out8(slot2, 0x0064, 0xFE);
     } else {
-        // QEMU/Bochs (0x604), VirtualBox PIIX4 (0x4004), VirtualBox ICH9 (0xB004), plus real ACPI FADT PM1a_CNT_BLK
+        // QEMU/Bochs (0x604), VirtualBox PIIX4 (0x4004), VirtualBox ICH9 (0xB004), plus real ACPI FADT PM1a_CNT_BLK.
+        // Deduplicate ports and try common S5 SLP_TYP encodings with diagnostic return codes.
         let pm1a = crate::p9_hardware::RECORDED_ACPI.pm1a_cnt_blk as u16;
-        let ports: [u16; 4] = [pm1a, 0x0604, 0x4004, 0xB004];
-        for (idx, &port) in ports.iter().enumerate() {
-            if port == 0 { continue; }
-            let pslot = 4084usize + idx;
-            let _ = sel4_x86_ioport_control_issue(
+        let candidates: [u16; 4] = [pm1a, 0x4004, 0x0604, 0xB004];
+        let mut seen = [0u16; 4];
+        let mut nseen = 0usize;
+        let vals: [u16; 5] = [0x3400, 0x2000, 0x3800, 0x2C00, 0x3C00];
+        for &port in &candidates {
+            if port == 0 || seen[..nseen].contains(&port) { continue; }
+            seen[nseen] = port;
+            let pslot = 4084usize + nseen;
+            nseen += 1;
+            let rc_iss = sel4_x86_ioport_control_issue(
                 CAP_IO_PORT_CONTROL,
                 port as usize,
                 (port + 1) as usize,
@@ -120,8 +126,14 @@ unsafe fn hardware_reboot_or_shutdown(
                 64,
                 ipc,
             );
-            let _ = sel4_x86_ioport_out16(pslot, port, 0x2000);
-            let _ = sel4_x86_ioport_out16(pslot, port, 0x3400);
+            let mut rc_out: Result<(), usize> = Ok(());
+            for &val in &vals {
+                rc_out = sel4_x86_ioport_out16(pslot, port, val);
+            }
+            println!(
+                "[supervisor] acpi poweroff port={:#x} slot={} issue_rc={:?} last_out_rc={:?}",
+                port, pslot, rc_iss, rc_out
+            );
         }
     }
     loop {

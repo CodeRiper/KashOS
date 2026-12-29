@@ -1,0 +1,13 @@
+{
+  "booted": true,
+  "shutdown_click_xy": [
+    605,
+    672
+  ],
+  "powered_off_cleanly": true,
+  "acpi_lines": [
+    "[ui-pd] shutdown requested from UI -> signalling rootserver",
+    "[supervisor] shutdown requested -> executing hardware poweroff(0x604/0x4004)"
+  ],
+  "vm_state_after_click": "poweroff"
+}

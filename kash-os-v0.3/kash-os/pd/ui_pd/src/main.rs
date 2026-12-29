@@ -1620,19 +1620,25 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                 }
             }
             UiEvent::ShutdownRequested => {
-                println!("[ui-pd] shutdown requested from UI -> signalling rootserver");
-                // SAFETY: seL4 non-blocking IPC syscall avoids stalling UI frame loop.
-                unsafe {
-                    let _ = zeroize_hang_ring();
-                    nb_send_svc(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 1), TERM_CMD_SHUTDOWN, 0, 0, 0);
+                static SHUTDOWN_SENT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+                if !SHUTDOWN_SENT.swap(true, Ordering::AcqRel) {
+                    println!("[ui-pd] shutdown requested from UI -> signalling rootserver");
+                    // SAFETY: Flush hang ring and reliably deliver shutdown IPC to rootserver.
+                    unsafe {
+                        let _ = zeroize_hang_ring();
+                        sel4_send(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 1), TERM_CMD_SHUTDOWN, 0, 0, 0);
+                    }
                 }
             }
             UiEvent::RestartRequested => {
-                println!("[ui-pd] restart requested from UI -> signalling rootserver");
-                // SAFETY: seL4 non-blocking IPC syscall avoids stalling UI frame loop.
-                unsafe {
-                    let _ = zeroize_hang_ring();
-                    nb_send_svc(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 2), TERM_CMD_SHUTDOWN, 2, 0, 0);
+                static RESTART_SENT: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+                if !RESTART_SENT.swap(true, Ordering::AcqRel) {
+                    println!("[ui-pd] restart requested from UI -> signalling rootserver");
+                    // SAFETY: Flush hang ring and reliably deliver reboot IPC to rootserver.
+                    unsafe {
+                        let _ = zeroize_hang_ring();
+                        sel4_send(EP_UI_READY, message_info_new(TERM_CMD_SHUTDOWN, 0, 0, 2), TERM_CMD_SHUTDOWN, 2, 0, 0);
+                    }
                 }
             }
             UiEvent::WipeRequested => {
@@ -2310,7 +2316,10 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         let updated = unsafe { read_and_update_app_surface(&mut comp, badge, slot_idx) };
                         comp.step_frames(&[], 0.016, 1);
                         comp.dirty_blit(&mut fb);
-                        println!("[ui-pd] app_surface_dirty badge={} slot={} seq={} ok={}", badge, slot_idx, mr0, updated);
+                        // Throttle per-frame UART logging to avoid 115200-baud stalls during toggles/drags.
+                        if mr0 <= 3 || (mr0 % 120) == 0 {
+                            println!("[ui-pd] app_surface_dirty badge={} slot={} seq={} ok={}", badge, slot_idx, mr0, updated);
+                        }
                     } else {
                         println!("[ui-pd] app_surface_dirty DROPPED (no bound slot) badge={}", badge);
                     }

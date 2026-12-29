@@ -36,6 +36,7 @@ pub mod snapshot;
 pub mod store;
 pub mod timed_log;
 pub mod users;
+pub mod vault_container;
 pub mod zone;
 
 pub use error::{Error, Result};

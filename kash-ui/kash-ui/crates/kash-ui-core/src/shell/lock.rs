@@ -782,12 +782,10 @@ impl Lock {
                         }
                         1 => {
                             self.notice = Some((String::from("Restarting KashOS…"), 3.0));
-                            self.events.push(UiEvent::RestartRequested);
                             cx.cmds.push(Cmd::Restart);
                         }
                         _ => {
                             self.notice = Some((String::from("Shutting down KashOS…"), 3.0));
-                            self.events.push(UiEvent::ShutdownRequested);
                             cx.cmds.push(Cmd::Shutdown);
                         }
                     }

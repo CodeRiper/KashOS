@@ -1070,15 +1070,33 @@ impl ShellState {
                 Ok(v) => {
                     out.push((
                         format!(
-                            "kvault: {} · AEAD · {} handles open · all_files={}",
+                            "kvault (SVLT6DIR / XChaCha20-Poly1305): {} · {} handles · all_files={} · private_vault={}",
                             if v.sealed { "sealed" } else { "unsealed" },
                             v.active_handles,
-                            if sys.access.unlocked { "unlocked" } else { "locked" }
+                            if sys.access.unlocked { "unlocked" } else { "locked" },
+                            if sys.vault_unlocked { "unlocked" } else { "locked" }
                         ),
                         TermStyle::Normal,
                     ));
                 }
-                Err(_) => out.push((String::from("vault: not available in this build"), TermStyle::Dim)),
+                Err(_) => out.push((String::from("vault: denied by capability policy or unavailable"), TermStyle::Dim)),
+            },
+            "res" | "resolution" => {
+                if let Some(arg) = rest.first() {
+                    let parsed = arg.split_once('x').or_else(|| arg.split_once('X')).and_then(|(w, h)| {
+                        Some((w.parse::<u32>().ok()?, h.parse::<u32>().ok()?))
+                    });
+                    if let Some((w, h)) = parsed {
+                        let cw = w.clamp(640, 3840);
+                        let ch = h.clamp(480, 2160);
+                        sys.screen = Rect::new(0.0, 0.0, cw as f32, ch as f32);
+                        out.push((format!("Virtual resolution set to {}x{} (UEFI GOP linear fb scaled; physical mode switch requires reboot)", cw, ch), TermStyle::Ok));
+                    } else {
+                        out.push((String::from("usage: res [WxH]  (e.g. res 1280x720, res 1024x768, res 1920x1080)"), TermStyle::Warn));
+                    }
+                } else {
+                    out.push((format!("Virtual resolution: {}x{}  scale={:.2}x  dpi={:.1}", sys.screen.w as i32, sys.screen.h as i32, sys.display_scale, sys.display_dpi), TermStyle::Normal));
+                }
             },
             "drivers" => {
                 const DRV_POL: [&str; 3] = ["KashOS-signed only", "Identified developers", "Anywhere"];

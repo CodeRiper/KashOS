@@ -1,0 +1,26 @@
+{
+  "schema": "kapp-v2",
+  "kind": "linux-vm",
+  "app_id": "deb.lynx",
+  "display_name": "lynx",
+  "version": "2.9.3-2",
+  "architecture": "amd64",
+  "description": "classic non-graphical (text-mode) web browser In continuous development since 1992, Lynx sets the standard for text-mode web clients. It is fast and simple to use, with support for browsing via FTP, Gopher, HTTP, HTTPS, NNTP, and the local file system.",
+  "source_deb_sha256": "fbe78fd78d611e40c6ccd16e5f4d9eec3032b10e4b1c7b923961e3ad4068909b",
+  "source_deb_bytes": 661136,
+  "entry_candidates": [
+    "/usr/bin/lynx"
+  ],
+  "mem_quota_kib": 524288,
+  "permissions": {
+    "kashfs:own_zone": "DENY",
+    "net:host": "ALLOW",
+    "clipboard:gesture": "DENY",
+    "usb:mass_storage": "DENY",
+    "audio": "DENY",
+    "camera": "UNSUPPORTED",
+    "mic": "UNSUPPORTED"
+  },
+  "runtime_status": "NOT-RUN (requires R17-2 VT-x/EPT Linux VM cell)",
+  "generated_utc": "2026-12-29T04:30:49.871150+00:00"
+}
