@@ -1,0 +1,23 @@
+{
+  "unlocked_with_kash": true,
+  "window_opened_lines": [
+    "[ui-pd] window opened kind=Settings rect=(12,50,880,608)",
+    "[ui-pd] window opened kind=Files rect=(22,50,920,608)",
+    "[ui-pd] window opened kind=Settings rect=(12,50,880,608)",
+    "[ui-pd] window opened kind=Terminal rect=(132,122,760,480)",
+    "[ui-pd] window opened kind=Files rect=(22,50,920,608)",
+    "[ui-pd] window opened kind=Settings rect=(12,50,880,608)"
+  ],
+  "linux_log_lines": [
+    "[ui-pd] linux run requested: \"hello\"",
+    "[lnx] cmd=\"hello\" ok=true rc=0 syscalls=2 out_len=19",
+    "[ui-pd] linux run requested: \"true\"",
+    "[lnx] cmd=\"true\" ok=true rc=0 syscalls=25 out_len=0",
+    "[ui-pd] linux run requested: \"uname -a\"",
+    "[lnx] cmd=\"uname -a\" ok=true rc=0 syscalls=33 out_len=75",
+    "[ui-pd] linux run requested: \"echo hello from debian\"",
+    "[lnx] cmd=\"echo hello from debian\" ok=true rc=0 syscalls=32 out_len=18"
+  ],
+  "oom_hits": 0,
+  "vm_state": "running"
+}

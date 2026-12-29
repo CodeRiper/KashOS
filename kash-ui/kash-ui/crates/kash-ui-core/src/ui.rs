@@ -112,6 +112,8 @@ pub enum Cmd {
     Restart,
     /// Request per-connection hardware MAC rotation via `rootserver -> gateway_pd`.
     RotateMac,
+    /// Run an unmodified Debian x86_64 Linux ELF via `rootserver::lnx_runtime` (`LNXPAK1`).
+    LinuxRun(String),
     MissionControl,
     Notifications,
     /// switch to workspace n / step ±1 (wraps if configured)

@@ -34,6 +34,7 @@ mod hostile_apps_test;
 mod q5b_probe;
 #[cfg(feature = "q6-linux")]
 mod q6_linux_runner;
+pub mod lnx_runtime;
 pub mod kapp_bundles;
 mod m4_ipc;
 mod manifest;
@@ -70,7 +71,7 @@ use syscall::{
 /// 64 KiB dedicated stack for the Ring 3 initial thread.
 #[no_mangle]
 #[link_section = ".bss.stack"]
-static mut ROOT_STACK: [u8; 65536] = [0; 65536];
+static mut ROOT_STACK: [u8; 131072] = [0; 131072];
 
 // Low-level assembly entry point called by the seL4 microkernel.
 // Register RDI contains the virtual address of the seL4_BootInfo frame.
@@ -81,7 +82,7 @@ core::arch::global_asm!(
     "_start:",
     // SAFETY: Initialize stack pointer to the top of our aligned static buffer.
     // RDI is preserved (System V ABI first argument to rust_rootserver_main).
-    "   lea rsp, [rip + ROOT_STACK + 65536]",
+    "   lea rsp, [rip + ROOT_STACK + 131072]",
     "   and rsp, -16",
     "   call rust_rootserver_main",
     "1: pause",

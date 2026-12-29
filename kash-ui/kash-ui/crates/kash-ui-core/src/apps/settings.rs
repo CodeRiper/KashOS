@@ -333,7 +333,7 @@ impl Settings {
         cx.heading(f, "Linux Subsystem (.deb / .kapp Capsules)");
         let mut gl = cx.group_begin(f, 3, 46.0);
         cx.row_value(&mut gl, "VT-x / EPT VM Cell", "Requires vtx=1 (Hyper-V blocks nested VT-x)");
-        cx.row_value(&mut gl, "WSL1-style Native Shim", "Active (q6_linux_runner · static/dynamic CLI)");
+        cx.row_value(&mut gl, "WSL1-style Native Shim", "Active (LNXPAK1 · hello/true/echo/uname)");
         cx.row_value(&mut gl, "Prepared .deb Capsules", "lynx 2.9.3-2 · netsurf-fb 3.11-4 (DENY by default)");
         cx.caption(f, "Graphical/raw-socket Linux .deb apps (nmap, netsurf-fb, Firefox ESR) require a VT-x/EPT Linux VM cell (vtx=1 on bare metal).");
         cx.heading(f, "Developer Mode");

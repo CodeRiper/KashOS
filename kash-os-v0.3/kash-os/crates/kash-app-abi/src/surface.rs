@@ -513,6 +513,12 @@ pub const APP_CMD_OPEN_PERMS: u16 = 18;
 pub const APP_CMD_ALL_FILES: u16 = 19;
 pub const APP_CMD_ALL_FILES_LOCK: u16 = 20;
 pub const APP_CMD_CLIP_COPY: u16 = 21;
+pub const APP_CMD_LINUX_RUN: u16 = 22;
+
+/// Reply mailbox inside the 4 KiB surface header (`2816..3328`) for CPL3 Linux ELF stdout/exit code.
+pub const LNX_REPLY_OFFSET: usize = 2816;
+pub const LNX_REPLY_BYTES: usize = 512;
+pub const LNX_REPLY_MAGIC: u32 = 0x5258_4E4C; // "LNXR"
 
 /// Non-secret compositor-to-app display/clock/theme/identity snapshot (no passphrases or keys).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

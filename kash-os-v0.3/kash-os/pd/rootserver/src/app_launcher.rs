@@ -1284,10 +1284,190 @@ pub unsafe fn load_kapp_bundle_lazy(badge: usize, ipc: &mut IpcBuffer) -> Option
     out
 }
 
+/// Allocate (or reuse from `free_ut_pool`) an 8 MiB child untyped for an ephemeral CPL3 Linux cell.
+// SAFETY: Single-threaded rootserver event loop.
+pub unsafe fn alloc_lnx_ut(ut_bits: usize, ipc: &mut IpcBuffer) -> Option<(usize, usize, usize)> {
+    let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+    let mut pooled = None;
+    for i in 0..st.free_ut_len {
+        let (u, b) = st.free_ut_pool[i];
+        if b == ut_bits {
+            st.free_ut_len -= 1;
+            st.free_ut_pool[i] = st.free_ut_pool[st.free_ut_len];
+            st.free_ut_pool[st.free_ut_len] = (0, 0);
+            pooled = Some(u);
+            break;
+        }
+    }
+    let ut_cap = if let Some(u) = pooled {
+        u
+    } else {
+        let u = st.dest_slot;
+        st.dest_slot += 1;
+        // SAFETY: Allocates an 8 MiB child untyped from rootserver's full RAM pool.
+        if unsafe { crate::meminfo::alloc_untyped(ut_bits, u, ipc) }.is_err() {
+            return None;
+        }
+        u
+    };
+    let slot_start = st.dest_slot;
+    Some((ut_cap, ut_bits, slot_start))
+}
+
+/// Revoke all derived objects in `ut_cap`, restore `dest_slot`, and return `ut_cap` to `free_ut_pool` for reuse.
+// SAFETY: Single-threaded rootserver event loop.
+pub unsafe fn recycle_lnx_ut(ut_cap: usize, ut_bits: usize, slot_start: usize) {
+    let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, ut_cap, 64);
+    let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+    st.dest_slot = slot_start;
+    if st.free_ut_len < st.free_ut_pool.len() {
+        st.free_ut_pool[st.free_ut_len] = (ut_cap, ut_bits);
+        st.free_ut_len += 1;
+    } else {
+        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ut_cap, 64);
+    }
+}
+
+/// Read an unmodified Debian x86_64 Linux ELF blob lazily from `LNXPAK1\0` at `LNX_PAK_LBA` via `storage-pd`.
+// SAFETY: Single-threaded rootserver; temporarily maps `LAZY_SHM_BLK` at `ROOT_SCRATCH_VADDR`.
+pub unsafe fn load_lnx_blob_lazy(blob_id: u32, ipc: &mut IpcBuffer) -> Option<alloc::vec::Vec<u8>> {
+    let ep_block = LAZY_EP_BLOCK;
+    let shm_blk = LAZY_SHM_BLK;
+    if ep_block == 0 || shm_blk == 0 {
+        return None;
+    }
+    let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+    let ep_blk_sup = st.dest_slot;
+    st.dest_slot += 1;
+    if sel4_cnode_mint(
+        CAP_INIT_THREAD_CNODE,
+        ep_blk_sup,
+        64,
+        CAP_INIT_THREAD_CNODE,
+        ep_block,
+        64,
+        RIGHTS_ALL,
+        BADGE_STORAGE_SUPERVISOR,
+        ipc,
+    )
+    .is_err()
+    {
+        st.dest_slot -= 1;
+        return None;
+    }
+    let mut out: Option<alloc::vec::Vec<u8>> = None;
+    if sel4_x86_page_map(shm_blk, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 3, 0, ipc).is_ok() {
+        let shared = core::slice::from_raw_parts_mut(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 4096);
+        let read_chunk = |lba: u64, count: u32, shm: &mut [u8]| -> bool {
+            shm[0..4].copy_from_slice(&BLK_MAGIC.to_le_bytes());
+            shm[4..8].copy_from_slice(&BLK_OP_READ.to_le_bytes());
+            shm[8..12].copy_from_slice(&0u32.to_le_bytes());
+            shm[16..24].copy_from_slice(&lba.to_le_bytes());
+            shm[24..28].copy_from_slice(&count.to_le_bytes());
+            shm[28..32].copy_from_slice(&0u32.to_le_bytes());
+            compiler_fence(Ordering::SeqCst);
+            let (_d, info, _r0, _r1, _, _) = crate::syscall::sel4_syscall(
+                ep_blk_sup,
+                message_info_new(BLK_OP_READ as usize, 0, 0, 0),
+                0,
+                0,
+                0,
+                0,
+            );
+            compiler_fence(Ordering::SeqCst);
+            let st_code = u32::from_le_bytes([shm[28], shm[29], shm[30], shm[31]]);
+            message_info_label(info) == BLK_STATUS_OK as usize && st_code == BLK_STATUS_OK
+        };
+        if read_chunk(LNX_PAK_LBA, 1, shared) {
+            let hdr = &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 512];
+            if &hdr[0..8] == LNX_PAK_MAGIC {
+                let n = u32::from_le_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]) as usize;
+                let mut found: Option<(u64, usize)> = None;
+                for i in 0..n.min(15) {
+                    let b = 16 + i * 32;
+                    let ent_id = u32::from_le_bytes([hdr[b], hdr[b + 1], hdr[b + 2], hdr[b + 3]]);
+                    if ent_id == blob_id {
+                        let off_b = u64::from_le_bytes([
+                            hdr[b + 4], hdr[b + 5], hdr[b + 6], hdr[b + 7],
+                            hdr[b + 8], hdr[b + 9], hdr[b + 10], hdr[b + 11],
+                        ]);
+                        let len_b = u64::from_le_bytes([
+                            hdr[b + 12], hdr[b + 13], hdr[b + 14], hdr[b + 15],
+                            hdr[b + 16], hdr[b + 17], hdr[b + 18], hdr[b + 19],
+                        ]) as usize;
+                        if len_b > 0 && len_b <= 4 * 1024 * 1024 && (off_b % 512) == 0 {
+                            found = Some((off_b, len_b));
+                        }
+                        break;
+                    }
+                }
+                if let Some((off_b, len_b)) = found {
+                    let start_lba = LNX_PAK_LBA + (off_b / 512);
+                    let total_secs = (len_b + 511) / 512;
+                    let mut buf = alloc::vec::Vec::with_capacity(len_b);
+                    let mut done = 0usize;
+                    let mut ok_all = true;
+                    while done < total_secs {
+                        let chunk = (total_secs - done).min(BLK_MAX_SECTORS_PER_IPC);
+                        if !read_chunk(start_lba + done as u64, chunk as u32, shared) {
+                            ok_all = false;
+                            break;
+                        }
+                        let take = (chunk * 512).min(len_b.saturating_sub(buf.len()));
+                        buf.extend_from_slice(&shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + take]);
+                        done += chunk;
+                    }
+                    if ok_all && buf.len() == len_b {
+                        out = Some(buf);
+                    }
+                }
+            }
+        }
+        let _ = sel4_x86_page_unmap(shm_blk);
+    }
+    let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_blk_sup, 64);
+    st.dest_slot -= 1;
+    out
+}
+
 /// Dispatch `SUP_CMD_*` received on `p2h.ep_ui_ready` from `ui-pd`. Returns `true` if handled.
 // SAFETY: Single-threaded rootserver event loop.
 pub unsafe fn handle_supervisor_ipc(mr0: usize, mr1: usize, mr2: usize, _mr3: usize, ipc: &mut IpcBuffer) -> bool {
     match mr0 {
+        SUP_CMD_LINUX_RUN => {
+            let req_len = mr1.min(112);
+            let mut cmd_bytes = [0u8; 112];
+            for w in 0..14 {
+                let b = ipc.msg[4 + w].to_le_bytes();
+                cmd_bytes[w * 8..w * 8 + 8].copy_from_slice(&b);
+            }
+            let cmd_str = core::str::from_utf8(&cmd_bytes[..req_len]).unwrap_or("");
+            // SAFETY: Single-threaded rootserver executes ephemeral CPL3 Linux ELF and revokes its untyped.
+            let res = unsafe { crate::lnx_runtime::run_linux_command(cmd_str, ipc) };
+            let st = &*core::ptr::addr_of!(LAUNCHER);
+            if st.ep_ui != 0 {
+                // Pack: msg[0]=ok(1/0), msg[1]=exit_code(i32 as u32), msg[2]=syscalls, msg[3]=stdout_len, msg[4..57]=stdout bytes (up to 420B).
+                let out_n = res.stdout_len.min(crate::lnx_runtime::MAX_LINUX_STDOUT);
+                let words = 4 + (out_n + 7) / 8;
+                let mut padded = [0u8; 424];
+                padded[..out_n].copy_from_slice(&res.stdout[..out_n]);
+                for w in 0..((out_n + 7) / 8) {
+                    ipc.msg[4 + w] = usize::from_le_bytes([
+                        padded[w * 8], padded[w * 8 + 1], padded[w * 8 + 2], padded[w * 8 + 3],
+                        padded[w * 8 + 4], padded[w * 8 + 5], padded[w * 8 + 6], padded[w * 8 + 7],
+                    ]);
+                }
+                let _ = sel4_send(
+                    st.ep_ui_root_tx,
+                    message_info_new(UI_CMD_LINUX_RESULT, 0, 0, words),
+                    res.ok as usize,
+                    res.exit_code as u32 as usize,
+                    res.syscalls as usize,
+                    out_n,
+                );
+            }
+            true
+        }
         SUP_CMD_LAUNCH_APP => {
             if let Some(kind) = AppIdKind::from_badge(mr1) {
                 let emb = crate::kapp_bundles::bundle_for_app(kind);

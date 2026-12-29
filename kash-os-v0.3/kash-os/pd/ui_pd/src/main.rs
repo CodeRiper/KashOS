@@ -25,10 +25,11 @@ use kash_app_abi::{
     decode_app_cmd, encode_ui_sync, push_input_ring, validate_surface_header, InputSlot, UiSyncState,
     APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET, APP_CMD_OPEN_APP,
     APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC, APP_CMD_SHUTDOWN,
-    APP_CMD_LINK_FLAP,
+    APP_CMD_LINK_FLAP, APP_CMD_LINUX_RUN,
     APP_CMD_TOAST, APP_CMD_OPEN_PERMS, APP_CMD_ALL_FILES, APP_CMD_ALL_FILES_LOCK,
     APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE, INPUT_KIND_KEY, INPUT_KIND_PASTE,
-    INPUT_KIND_RESYNC, INPUT_RING_CAP, INPUT_RING_OFFSET, MAX_ACTIVE_APP_SLOTS, MAX_SURF_H, MAX_SURF_W,
+    INPUT_KIND_RESYNC, INPUT_RING_CAP, INPUT_RING_OFFSET, LNX_REPLY_BYTES, LNX_REPLY_MAGIC,
+    LNX_REPLY_OFFSET, MAX_ACTIVE_APP_SLOTS, MAX_SURF_H, MAX_SURF_W,
     PIX_FMT_RGB24, UI_APP_SURF_BASE, UI_SYNC_BYTES, UI_SYNC_OFFSET,
 };
 use kash_ui_core::ui::Appearance;
@@ -406,6 +407,25 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                         nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_LINK_FLAP, 0, 0, 1), SUP_CMD_LINK_FLAP, 0, 0, 0);
                     }
                     println!("[ui-pd] MAC rotation requested from Settings -> signalling rootserver");
+                }
+                APP_CMD_LINUX_RUN if badge == BADGE_APP_TERMINAL => {
+                    let s = cmd.as_str();
+                    let bytes = s.as_bytes();
+                    let n = bytes.len().min(112);
+                    let mut padded = [0u8; 112];
+                    padded[..n].copy_from_slice(&bytes[..n]);
+                    // SAFETY: Writes command bytes into ui-pd's own mapped IpcBuffer (`msg[4..]`, past mr0..mr3 registers).
+                    unsafe {
+                        let ipc = &mut *(IPC_BUFFER_VADDR as *mut IpcBuffer);
+                        for w in 0..14 {
+                            ipc.msg[4 + w] = usize::from_le_bytes([
+                                padded[w * 8], padded[w * 8 + 1], padded[w * 8 + 2], padded[w * 8 + 3],
+                                padded[w * 8 + 4], padded[w * 8 + 5], padded[w * 8 + 6], padded[w * 8 + 7],
+                            ]);
+                        }
+                        nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_LINUX_RUN, 0, 0, 4 + (n + 7) / 8), SUP_CMD_LINUX_RUN, n, 0, 0);
+                    }
+                    println!("[ui-pd] linux run requested: \"{}\"", s);
                 }
                 APP_CMD_SETTINGS_SYNC if badge == BADGE_APP_SETTINGS => {
                     let d = &cmd.data;
@@ -2501,6 +2521,41 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 comp.desktop.lock_scene_valid = false;
                 comp.step_frames(&[], 0.05, 1);
                 comp.dirty_blit(&mut fb);
+            } else if lbl == UI_CMD_LINUX_RESULT {
+                static LNX_SEQ: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(1);
+                let out_n = mr3.min(LNX_REPLY_BYTES - 24);
+                let mut text = [0u8; LNX_REPLY_BYTES - 24];
+                // SAFETY: Reads packed stdout words from ui-pd's own mapped IpcBuffer.
+                unsafe {
+                    let ipc = &*(IPC_BUFFER_VADDR as *const IpcBuffer);
+                    let nw = (out_n + 7) / 8;
+                    for w in 0..nw {
+                        let b = ipc.msg[4 + w].to_le_bytes();
+                        let end = ((w + 1) * 8).min(out_n);
+                        let copy_len = end.saturating_sub(w * 8);
+                        if copy_len > 0 {
+                            text[w * 8..end].copy_from_slice(&b[..copy_len]);
+                        }
+                    }
+                }
+                if let Some(slot_idx) = comp.desktop.remote_slot_for_badge(BADGE_APP_TERMINAL) {
+                    if slot_idx < MAX_ACTIVE_APP_SLOTS {
+                        let seq = LNX_SEQ.fetch_add(1, Ordering::Relaxed);
+                        let base = UI_APP_SURF_BASE + slot_idx * APP_SURF_SLOT_STRIDE + LNX_REPLY_OFFSET;
+                        // SAFETY: Valid mapped surface slot `slot_idx` owned by `terminal-app`.
+                        unsafe {
+                            let dst = core::slice::from_raw_parts_mut(base as *mut u8, LNX_REPLY_BYTES);
+                            dst.fill(0);
+                            dst[0..4].copy_from_slice(&LNX_REPLY_MAGIC.to_le_bytes());
+                            dst[4..8].copy_from_slice(&seq.to_le_bytes());
+                            dst[8] = (mr0 != 0) as u8;
+                            dst[12..16].copy_from_slice(&(mr1 as u32 as i32).to_le_bytes());
+                            dst[16..20].copy_from_slice(&(mr2 as u32).to_le_bytes());
+                            dst[20..22].copy_from_slice(&(out_n as u16).to_le_bytes());
+                            dst[24..24 + out_n].copy_from_slice(&text[..out_n]);
+                        }
+                    }
+                }
             } else if lbl == UI_CMD_USB_AIRLOCK_STATE {
                 println!("[ui-pd] usb_airlock vid_pid=0x{:x} ok={} clean={} blocked_exec={}", mr0, mr1, mr2, mr3);
             } else if lbl == UI_CMD_LOCK_NOW {

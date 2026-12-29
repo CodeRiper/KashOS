@@ -442,6 +442,43 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
             disk[pak_off + 512 : pak_off + 512 + len(blobs)] = blobs
             print(f"Installed lazy KAPPPAK1 ({len(entries)} signed .kapp bundles, {cur_off} B) at LBA {pak_lba}")
 
+        # Embed unmodified Debian x86_64 Linux ELFs (`LNXPAK1\0`) at LBA 210_000 (lazy on-demand CPL3 execution).
+        lnx_lba = 210000
+        lnx_items = [
+            (1, "tmp/q6_test/hello_static.elf"),
+            (2, "tmp/q6_test/true_dyn.elf"),
+            (3, "tmp/q6_test/echo"),
+            (4, "tmp/q6_test/uname"),
+            (100, "tmp/q6_test/ld-linux-x86-64.so.2"),
+            (101, "tmp/q6_test/libc.so.6"),
+        ]
+        l_entries = []
+        l_blobs = bytearray()
+        l_off = 512
+        for lid, rel_p in lnx_items:
+            if os.path.exists(rel_p):
+                bdata = open(rel_p, "rb").read()
+                h8 = hashlib.sha256(bdata).digest()[:8]
+                l_entries.append((lid, l_off, len(bdata), h8))
+                l_blobs.extend(bdata)
+                pad = (512 - (len(bdata) % 512)) % 512
+                l_blobs.extend(b"\x00" * pad)
+                l_off += len(bdata) + pad
+        if l_entries and (lnx_lba + (l_off // 512)) < kashfs_part_start:
+            lhdr = bytearray(512)
+            lhdr[0:8] = b"LNXPAK1\x00"
+            struct.pack_into("<I", lhdr, 8, len(l_entries))
+            for idx, (lid, off_b, len_b, h8) in enumerate(l_entries):
+                base = 16 + idx * 32
+                struct.pack_into("<I", lhdr, base, lid)
+                struct.pack_into("<Q", lhdr, base + 4, off_b)
+                struct.pack_into("<Q", lhdr, base + 12, len_b)
+                lhdr[base + 20 : base + 28] = h8
+            loff = lnx_lba * SECTOR_SIZE
+            disk[loff : loff + 512] = lhdr
+            disk[loff + 512 : loff + 512 + len(l_blobs)] = l_blobs
+            print(f"Installed lazy LNXPAK1 ({len(l_entries)} unmodified Linux ELFs, {l_off} B) at LBA {lnx_lba}")
+
     # Write to image file
     with open(output_img_path, "wb") as f:
         f.write(disk)

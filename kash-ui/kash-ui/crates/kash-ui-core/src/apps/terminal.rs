@@ -445,6 +445,29 @@ impl ShellState {
             "echo" => {
                 out.push((rest.join(" "), TermStyle::Normal));
             }
+            "hello-linux" => {
+                cmds.push(Cmd::LinuxRun(String::from("hello")));
+                out.push((String::from("[linux] Launching unmodified x86_64 ELF (/hello_static) via seL4 linuxPersonality..."), TermStyle::Dim));
+            }
+            "linux" => {
+                let sub = rest.first().map(|s| s.as_str()).unwrap_or("list");
+                if sub == "list" || sub == "help" {
+                    for l in [
+                        "KashOS Native Linux Runtime (LNXPAK1 · CPL3 seL4_TCBFlag_linuxPersonality, vtx=0):",
+                        "  linux hello            Run unmodified static x86_64 Linux ELF",
+                        "  linux true             Run unmodified Debian /bin/true (glibc PIE)",
+                        "  linux uname [-a]       Run unmodified Debian /usr/bin/uname (glibc PIE)",
+                        "  linux echo <text...>   Run unmodified Debian /bin/echo (glibc PIE)",
+                        "Note: GUI/raw-socket .deb apps (nmap, netsurf-fb, Firefox ESR) need vtx=1 VM cell.",
+                    ] {
+                        out.push((String::from(l), TermStyle::Normal));
+                    }
+                } else {
+                    let argline = rest.join(" ");
+                    cmds.push(Cmd::LinuxRun(argline.clone()));
+                    out.push((format!("[linux] Running '{}' at CPL3...", argline), TermStyle::Dim));
+                }
+            }
             "pwd" => {
                 out.push((self.cwd.clone(), TermStyle::Normal));
             }
@@ -1735,6 +1758,25 @@ impl App for Terminal {
         if name == "clear" {
             self.lines.clear();
             self.pending.clear();
+        } else if let Some(rest) = name.strip_prefix("__lnx_reply:") {
+            let mut it = rest.splitn(4, '|');
+            let ok = it.next() == Some("1");
+            let rc = it.next().unwrap_or("-1");
+            let sc = it.next().unwrap_or("0");
+            let text = it.next().unwrap_or("");
+            if !text.is_empty() {
+                for line in text.split('\n') {
+                    let clean = line.trim_end_matches('\r');
+                    if !clean.is_empty() {
+                        self.pending.push((String::from(clean), if ok { TermStyle::Normal } else { TermStyle::Warn }));
+                    }
+                }
+            }
+            self.pending.push((
+                format!("[linux] exit={} syscalls={} ok={}", rc, sc, ok),
+                if ok { TermStyle::Ok } else { TermStyle::Warn },
+            ));
+            self.stick = true;
         }
     }
 

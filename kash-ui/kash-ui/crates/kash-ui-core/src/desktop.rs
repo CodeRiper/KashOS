@@ -1029,7 +1029,18 @@ impl Desktop {
         let n = self.windows.len() as f32;
         let (x, y) = if self.sys.wm.center_new {
             let a = self.work_area();
-            (a.x + (a.w - w) * 0.5, a.y + (a.h - h) * 0.5)
+            let base_x = a.x + (a.w - w) * 0.5;
+            let base_y = a.y + (a.h - h) * 0.5;
+            if self.windows.is_empty() {
+                (base_x, base_y)
+            } else {
+                // Cascade additional windows cleanly so stacked windows never create a 10px double-border strip.
+                let step = ((self.windows.len() % 5) as f32) * 32.0;
+                (
+                    (base_x + step - 16.0).clamp(a.x + 8.0, (a.right() - w - 8.0).max(a.x + 8.0)),
+                    (base_y + (step * 0.75) - 12.0).clamp(a.y + 6.0, (a.bottom() - h - 8.0).max(a.y + 6.0)),
+                )
+            }
         } else {
             (((sw - w) * 0.5 + (n % 6.0) * 30.0 - 60.0).clamp(10.0, (sw - w - 10.0).max(10.0)), (bar_h() + 40.0 + (n % 6.0) * 26.0).clamp(bar_h() + 6.0, (sh - h - 110.0).max(bar_h() + 6.0)))
         };
@@ -1191,6 +1202,7 @@ impl Desktop {
                     WidgetStyle::Off => self.toasts.push(String::from("Widgets are off — turn them on in Settings → Desktop Style")),
                     WidgetStyle::Cards => {}
                 },
+                Cmd::LinuxRun(_) => {}
             }
         }
     }

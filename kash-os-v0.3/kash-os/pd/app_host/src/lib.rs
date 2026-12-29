@@ -21,10 +21,11 @@ use kash_app_abi::{
     InputSlot, UiSyncState, APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET,
     APP_CMD_OPEN_APP, APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC,
     APP_CMD_SHUTDOWN, APP_CMD_TOAST, APP_CMD_OPEN_PERMS, APP_CMD_ALL_FILES, APP_CMD_ALL_FILES_LOCK,
-    APP_CMD_LINK_FLAP,
+    APP_CMD_LINK_FLAP, APP_CMD_LINUX_RUN,
     APP_SURFACE_VADDR, APP_SURF_PIX_OFFSET, INPUT_KIND_DOWN,
     INPUT_KIND_KEY, INPUT_KIND_MOVE, INPUT_KIND_PASTE, INPUT_KIND_RESYNC, INPUT_KIND_UP,
-    INPUT_KIND_WHEEL, MAX_SURF_H, MAX_SURF_PIX_BYTES, MAX_SURF_W, PIX_FMT_ARGB32, PIX_FMT_RGB24,
+    INPUT_KIND_WHEEL, LNX_REPLY_BYTES, LNX_REPLY_MAGIC, LNX_REPLY_OFFSET,
+    MAX_SURF_H, MAX_SURF_PIX_BYTES, MAX_SURF_W, PIX_FMT_ARGB32, PIX_FMT_RGB24,
     SURF_HDR_OVER_WIDGET_OFF, UI_SYNC_BYTES, UI_SYNC_OFFSET,
 };
 use kash_ui_core::anim::Anims;
@@ -540,6 +541,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
     let mut time_s = 0.0f32;
     let mut idle_spins = 0u32;
     let mut hb_seq = 0u32;
+    let mut last_lnx_seq = 0u32;
 
     let draw_once = |app: &mut A,
                      cv: &mut Canvas,
@@ -597,6 +599,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 Cmd::Shutdown => { out.cmd_kind = APP_CMD_SHUTDOWN; write_app_cmd(&out); }
                 Cmd::Restart => { out.cmd_kind = APP_CMD_RESTART; write_app_cmd(&out); }
                 Cmd::RotateMac => { out.cmd_kind = APP_CMD_LINK_FLAP; write_app_cmd(&out); }
+                Cmd::LinuxRun(s) => { out.cmd_kind = APP_CMD_LINUX_RUN; out.set_str(&s); write_app_cmd(&out); }
                 _ => {}
             }
         }
@@ -653,6 +656,24 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                         cv.resize(w as i32, h as i32);
                     }
                 }
+                dirty = true;
+            }
+        }
+
+        if badge == BADGE_APP_TERMINAL {
+            // SAFETY: Reads fixed-size reply mailbox written by `ui-pd` inside our mapped 2 MiB surface header.
+            let rbuf = unsafe { core::slice::from_raw_parts((APP_SURFACE_VADDR + LNX_REPLY_OFFSET) as *const u8, LNX_REPLY_BYTES) };
+            let magic = u32::from_le_bytes([rbuf[0], rbuf[1], rbuf[2], rbuf[3]]);
+            let rseq = u32::from_le_bytes([rbuf[4], rbuf[5], rbuf[6], rbuf[7]]);
+            if magic == LNX_REPLY_MAGIC && rseq != 0 && rseq != last_lnx_seq {
+                last_lnx_seq = rseq;
+                let ok_b = rbuf[8];
+                let rc = i32::from_le_bytes([rbuf[12], rbuf[13], rbuf[14], rbuf[15]]);
+                let sc = u32::from_le_bytes([rbuf[16], rbuf[17], rbuf[18], rbuf[19]]);
+                let slen = (u16::from_le_bytes([rbuf[20], rbuf[21]]) as usize).min(LNX_REPLY_BYTES - 24);
+                let txt = core::str::from_utf8(&rbuf[24..24 + slen]).unwrap_or("");
+                let msg = alloc::format!("__lnx_reply:{}|{}|{}|{}", ok_b, rc, sc, txt);
+                app.command(&msg);
                 dirty = true;
             }
         }
