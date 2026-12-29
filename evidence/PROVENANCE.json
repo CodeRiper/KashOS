@@ -6577,6 +6577,50 @@
     "start_time": "2026-12-24T10:35:24Z",
     "end_time": "2026-12-24T10:35:24Z"
   },
+  "evidence/q10/vtx.cmake.log": {
+    "file": "evidence/q10/vtx.cmake.log",
+    "size_bytes": 493,
+    "sha256": "06e055876a8eb50033c08609769fd58ab391aac861c4f7f6c4e1fc51ac903522",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx.cmake.log",
+    "start_time": "2026-12-29T10:35:26Z",
+    "end_time": "2026-12-29T10:35:26Z"
+  },
+  "evidence/q10/vtx.ninja.log": {
+    "file": "evidence/q10/vtx.ninja.log",
+    "size_bytes": 2867,
+    "sha256": "b4cf0b5a80d0907a84083a7d921c0fd6f03bafa612b725a404567a0139c8a1d8",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx.ninja.log",
+    "start_time": "2026-12-29T10:35:33Z",
+    "end_time": "2026-12-29T10:35:33Z"
+  },
+  "evidence/q10/vtx_kvm_serial.log": {
+    "file": "evidence/q10/vtx_kvm_serial.log",
+    "size_bytes": 27126,
+    "sha256": "975bdf94944992f56e7729914e94f4c2b20862ea32688a7fee5ce9e689a48748",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx_kvm_serial.log",
+    "start_time": "2026-12-29T10:36:56Z",
+    "end_time": "2026-12-29T10:36:56Z"
+  },
+  "evidence/q10/vtx_novmx_serial.log": {
+    "file": "evidence/q10/vtx_novmx_serial.log",
+    "size_bytes": 21036,
+    "sha256": "e82a5f503fa6ca027b25d2bf708e424706f09f397d0ec1f2bbb159585cd06d5b",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx_novmx_serial.log",
+    "start_time": "2026-12-29T10:37:21Z",
+    "end_time": "2026-12-29T10:37:21Z"
+  },
   "evidence/q11/P1_UNIFIED/result.json": {
     "file": "evidence/q11/P1_UNIFIED/result.json",
     "size_bytes": 2388,
@@ -15971,6 +16015,17 @@
     "start_time": "2026-12-28T12:41:31Z",
     "end_time": "2026-12-28T12:41:31Z"
   },
+  "evidence/vbox/nested_check_serial.log": {
+    "file": "evidence/vbox/nested_check_serial.log",
+    "size_bytes": 50024,
+    "sha256": "96b34b0416c6c4c6fcf179678c00cd991a1eb6ce53d270ead918a855addeb62f",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "vbox/nested_check_serial.log",
+    "start_time": "2026-12-29T10:30:43Z",
+    "end_time": "2026-12-29T10:30:43Z"
+  },
   "evidence/vbox/r18_opt_files_docs.png": {
     "file": "evidence/vbox/r18_opt_files_docs.png",
     "size_bytes": 169671,
@@ -16534,14 +16589,14 @@
   },
   "evidence/vbox/r25_live_serial.log": {
     "file": "evidence/vbox/r25_live_serial.log",
-    "size_bytes": 115533,
-    "sha256": "67c6ebd211c2daab04c44aa5d6c0d269ede669cc1572f023cbf368fb25da18e8",
+    "size_bytes": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "tool": "tests/vbox_ui_walk.py",
     "command_line": "python tests/vbox_ui_walk.py",
     "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
     "serial_capture_path": "vbox/r25_live_serial.log",
-    "start_time": "2026-12-29T10:07:44Z",
-    "end_time": "2026-12-29T10:07:44Z"
+    "start_time": "2026-12-29T10:28:58Z",
+    "end_time": "2026-12-29T10:28:58Z"
   },
   "evidence/vbox/r25_result.json": {
     "file": "evidence/vbox/r25_result.json",
