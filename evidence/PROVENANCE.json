@@ -14257,14 +14257,14 @@
   },
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
-    "size_bytes": 1378,
-    "sha256": "d71de971bbfebafbb46ca39bf2d2c5cc271517e66d38376f0152d0ed38051b7e",
+    "size_bytes": 1381,
+    "sha256": "83d45e7496ec3b635c244156c436c7edbf060847f32ca06835cc86a0336d11ac",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T07:47:10Z",
-    "end_time": "2026-12-29T07:47:10Z"
+    "start_time": "2026-12-29T08:47:23Z",
+    "end_time": "2026-12-29T08:47:23Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",
@@ -16369,14 +16369,14 @@
   },
   "evidence/vbox/r23_live_serial.log": {
     "file": "evidence/vbox/r23_live_serial.log",
-    "size_bytes": 113703,
-    "sha256": "b6f2e73eb4395bc825969d4ef1678a62467b9e4212ca5fd87493dbb5680635de",
+    "size_bytes": 120345,
+    "sha256": "b6dadb738cafada826dc07a409cc19a16bd84a3f98a00b3f8feb09395dd9fdb3",
     "tool": "tests/vbox_ui_walk.py",
     "command_line": "python tests/vbox_ui_walk.py",
     "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
     "serial_capture_path": "vbox/r23_live_serial.log",
-    "start_time": "2026-12-29T07:45:39Z",
-    "end_time": "2026-12-29T07:45:39Z"
+    "start_time": "2026-12-29T08:45:25Z",
+    "end_time": "2026-12-29T08:45:25Z"
   },
   "evidence/vbox/r23_result.json": {
     "file": "evidence/vbox/r23_result.json",
@@ -16388,6 +16388,105 @@
     "serial_capture_path": "evidence/vbox/vbox_serial.log",
     "start_time": "2026-12-29T07:46:14Z",
     "end_time": "2026-12-29T07:46:14Z"
+  },
+  "evidence/vbox/r24_01_files_vault_visible.png": {
+    "file": "evidence/vbox/r24_01_files_vault_visible.png",
+    "size_bytes": 170271,
+    "sha256": "30f7b63ed383cbc6210055233bb6cc4844b785ce108a1531e08876547e55d83c",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T08:51:02Z",
+    "end_time": "2026-12-29T08:51:02Z"
+  },
+  "evidence/vbox/r24_02_vault_prompt.png": {
+    "file": "evidence/vbox/r24_02_vault_prompt.png",
+    "size_bytes": 180705,
+    "sha256": "78408116a452a70057b98c4d1045fba3e4d0d1562c744cc0acd0ea9e19095dbc",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T08:51:04Z",
+    "end_time": "2026-12-29T08:51:04Z"
+  },
+  "evidence/vbox/r24_03_browser_open.png": {
+    "file": "evidence/vbox/r24_03_browser_open.png",
+    "size_bytes": 182933,
+    "sha256": "ede4cdf0d100667ff799ad7901b966e60db0cf4997ddfed8d73a5e450f148807",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T08:51:08Z",
+    "end_time": "2026-12-29T08:51:08Z"
+  },
+  "evidence/vbox/r24_04_settings_sidebar.png": {
+    "file": "evidence/vbox/r24_04_settings_sidebar.png",
+    "size_bytes": 212153,
+    "sha256": "8259cd67edc5ddf9fad6cdc9fdc176de328a6f2f16e1740ecba3d834cde2478f",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T08:52:54Z",
+    "end_time": "2026-12-29T08:52:54Z"
+  },
+  "evidence/vbox/r24_05_settings_privacy_search.png": {
+    "file": "evidence/vbox/r24_05_settings_privacy_search.png",
+    "size_bytes": 193810,
+    "sha256": "9950c0b913aced7aeff9f78cd13d62ef5245d1bca194ee2433c85f0bb616b1b8",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T08:52:56Z",
+    "end_time": "2026-12-29T08:52:56Z"
+  },
+  "evidence/vbox/r24_06_privacy_security.png": {
+    "file": "evidence/vbox/r24_06_privacy_security.png",
+    "size_bytes": 186278,
+    "sha256": "3f37ee0ae2bc2bc0837fb928ea8e1ef4cc759bf4b61e13a94c1c1ccf439938d0",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T08:53:23Z",
+    "end_time": "2026-12-29T08:53:23Z"
+  },
+  "evidence/vbox/r24_07_apps_perms.png": {
+    "file": "evidence/vbox/r24_07_apps_perms.png",
+    "size_bytes": 189390,
+    "sha256": "94d377065b1fd7f4188de6025588c6222fc9c6e8ab49a527bbeadb180104a936",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T08:53:51Z",
+    "end_time": "2026-12-29T08:53:51Z"
+  },
+  "evidence/vbox/r24_live_serial.log": {
+    "file": "evidence/vbox/r24_live_serial.log",
+    "size_bytes": 111432,
+    "sha256": "1f705273df588c6dc15e81069ba5c865e3ca02588e2e8b5f79d829870a2cd797",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "vbox/r24_live_serial.log",
+    "start_time": "2026-12-29T08:53:50Z",
+    "end_time": "2026-12-29T08:53:50Z"
+  },
+  "evidence/vbox/r24_result.json": {
+    "file": "evidence/vbox/r24_result.json",
+    "size_bytes": 134,
+    "sha256": "8b5942153674cdc52177ca7f5f70a4f16923b3db1e3168690e20195eb1b32833",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T08:51:08Z",
+    "end_time": "2026-12-29T08:51:08Z"
   },
   "evidence/vbox/round12_01_lock.png": {
     "file": "evidence/vbox/round12_01_lock.png",

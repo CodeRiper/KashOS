@@ -203,6 +203,8 @@ impl Registry {
             e("git", Cli, None, "2.46", 4_800_000, "Git Project", true, false, "Sep 20", "Catalog only — requires Linux VM / .deb capsule", &[(Network, Allow), (Files, Allow), (Spawn, Allow)]),
             e("cargo", Cli, None, "1.90", 38_000_000, "Rust Foundation", true, false, "Sep 20", "Catalog only — requires Linux VM / .deb capsule", &[(Files, Allow), (Network, Ask), (Spawn, Allow)]),
             e("phantom-ctl", Cli, None, "0.2", 3_200_000, ks, true, true, "Oct 8", "Control KashOS microkernel services", &[(Admin, Allow), (Spawn, Allow), (KernelMem, Deny), (Network, Ask)]),
+            e("lynx (.deb)", Cli, None, "2.9.3-2", 661_136, "Debian (.kapp v2)", false, false, "Dec 29", "Staged .deb — needs vtx=1 Linux VM cell (18 shared libs)", &[(Network, Deny), (Files, Deny), (Clipboard, Deny)]),
+            e("netsurf-fb (.deb)", Gui, None, "3.11-4", 1_244_376, "Debian (.kapp v2)", false, false, "Dec 29", "Staged .deb — needs vtx=1 Linux VM cell", &[(Network, Deny), (Files, Deny), (Clipboard, Deny)]),
             // ── drivers ──
             e("kash-nic.kdrv", Driver, None, "0.2", 410_000, ks, true, true, "Oct 8", "Network interface controller", &[(Dma, Allow), (IoPorts, Allow), (Network, Allow)]),
             e("kash-fb.kdrv", Driver, None, "0.2", 220_000, ks, true, true, "Oct 8", "Linear framebuffer", &[(Framebuffer, Allow), (Dma, Allow), (IoPorts, Allow)]),

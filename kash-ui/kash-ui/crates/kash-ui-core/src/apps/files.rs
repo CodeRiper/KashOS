@@ -581,9 +581,10 @@ impl App for Files {
             ("Kash HD", Icon::Disk, 0x8E8E93, ""),
             ("CLI Applications", Icon::Terminal, 0x30D158, "CLI Applications"),
             ("Drivers", Icon::Chip, 0xFF9F0A, "Drivers"),
+            ("Vault", Icon::Lock, 0xBF5AF2, "Vault"),
         ];
         if cx.sys.pending_usb_hub_approve.is_some() { locs.push(("USB Scratch (RAM)", Icon::Usb, 0x32ADE6, "USB Scratch")); }
-        if self.all { locs.extend_from_slice(&[("System", Icon::Chip, 0x64748B, "System"), ("Vault", Icon::Lock, 0xBF5AF2, "Vault"), ("Users", Icon::User, 0x0A84FF, "Users"), ("Lock All Files", Icon::Unlock, 0x30D158, "@lock")]); }
+        if self.all { locs.extend_from_slice(&[("System", Icon::Chip, 0x64748B, "System"), ("Users", Icon::User, 0x0A84FF, "Users"), ("Lock All Files", Icon::Unlock, 0x30D158, "@lock")]); }
         else { locs.push(("All Files", Icon::Lock, 0xBF5AF2, "@all")); }
         let sections: [(&str, Vec<(&str, Icon, u32, &str)>); 3] = [
             ("Favorites", alloc::vec![("Applications", Icon::Apps, 0x0A84FF, "Applications"), ("Desktop", Icon::Desktop, 0x5E5CE6, "Desktop"), ("Documents", Icon::Doc, 0x32ADE6, "Documents"),

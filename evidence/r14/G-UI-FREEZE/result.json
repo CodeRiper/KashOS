@@ -7,7 +7,7 @@
   "dock_icons": 9,
   "pixel_diff_pct": {
     "Settings": 0.0,
-    "Files": 0.0,
+    "Files": 0.3239,
     "Terminal": 0.0,
     "Notes": 0.0,
     "Browser": 0.0,
@@ -45,5 +45,5 @@
       "sha256": "e7885c501eaacabe742b72b646e5ba994880096177a4bedc4f24374188378bde"
     }
   ],
-  "timestamp_utc": "2026-12-29T07:47:10.790454+00:00"
+  "timestamp_utc": "2026-12-29T08:47:23.295990+00:00"
 }
