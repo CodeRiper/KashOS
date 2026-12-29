@@ -263,6 +263,31 @@ unsafe fn push_ui_sync_to_slot(comp: &UiCompositor, slot_idx: usize, win_w: usiz
     st.scroll_speed_bits = sys.scroll_speed.to_bits();
     st.alt_down = HOST_ALT_DOWN.load(Ordering::Acquire) as u8;
     st.stage_a_scroll = 0x07;
+    st.shell_preset = sys.shell.preset as u8;
+    st.shell_bar = sys.shell.bar as u8;
+    st.shell_dock = sys.shell.dock as u8;
+    st.shell_caption = sys.shell.caption as u8;
+    st.shell_quick = sys.shell.quick as u8;
+    st.shell_widgets = sys.shell.widgets as u8;
+    st.shell_flags = (sys.shell.bar_chips as u8)
+        | ((sys.shell.max_edge as u8) << 1)
+        | ((sys.shell.clock_date as u8) << 2)
+        | ((sys.high_contrast as u8) << 3)
+        | ((sys.shake_locate as u8) << 4)
+        | ((sys.dock_trash as u8) << 5)
+        | ((sys.dock_allfiles as u8) << 6)
+        | ((sys.dock_folder_pill as u8) << 7);
+    st.shell_corner = sys.shell.corner.clamp(4.0, 30.0) as u8;
+    st.shell_bar_height = sys.shell.bar_height.clamp(26.0, 38.0) as u8;
+    st.shell_bar_bg = sys.shell.bar_bg.min(2);
+    st.cursor_size_bits = sys.cursor_size.to_bits();
+    st.dock_zoom_spread_bits = sys.dock_zoom_spread.to_bits();
+    st.dock_glass_bits = sys.dock_glass.to_bits();
+    st.dock_shadow_bits = sys.dock_shadow.to_bits();
+    st.dock_round_bits = sys.dock_round.to_bits();
+    st.dock_spacing_bits = sys.dock_spacing.to_bits();
+    st.dock_margin_bits = sys.dock_margin.to_bits();
+    st.dock_pill_gap_bits = sys.dock_pill_gap.to_bits();
     st.req_pane = req_pane;
     st.win_w = win_w.min(MAX_SURF_W) as u16;
     st.win_h = win_h.min(MAX_SURF_H) as u16;
@@ -433,6 +458,39 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                             comp.desktop.lock.events.push(kash_ui_core::shell::lock::UiEvent::KillSwitches(new_kill));
                         }
                         s.glass_blur = f32::from_le_bytes([d[44], d[45], d[46], d[47]]).clamp(0.0, 1.0);
+                    }
+                    if cmd.str_len >= 96 {
+                        use kash_ui_core::shell::style::{BarStyle, CaptionStyle, DockStyle, QuickStyle, WidgetStyle};
+                        s.shell.preset = (d[48] as usize).min(3);
+                        s.shell.bar = BarStyle::ALL[(d[49] as usize).min(BarStyle::ALL.len() - 1)];
+                        s.shell.dock = DockStyle::ALL[(d[50] as usize).min(DockStyle::ALL.len() - 1)];
+                        s.shell.caption = CaptionStyle::ALL[(d[51] as usize).min(CaptionStyle::ALL.len() - 1)];
+                        s.shell.quick = QuickStyle::ALL[(d[52] as usize).min(QuickStyle::ALL.len() - 1)];
+                        s.shell.widgets = WidgetStyle::ALL[(d[53] as usize).min(WidgetStyle::ALL.len() - 1)];
+                        let sf = d[54];
+                        s.shell.bar_chips = (sf & 0x01) != 0;
+                        s.shell.max_edge = (sf & 0x02) != 0;
+                        s.shell.clock_date = (sf & 0x04) != 0;
+                        s.high_contrast = (sf & 0x08) != 0;
+                        s.shake_locate = (sf & 0x10) != 0;
+                        s.dock_trash = (sf & 0x20) != 0;
+                        s.dock_allfiles = (sf & 0x40) != 0;
+                        s.dock_folder_pill = (sf & 0x80) != 0;
+                        s.shell.corner = (d[55] as f32).clamp(4.0, 30.0);
+                        s.shell.bar_height = (d[56] as f32).clamp(26.0, 38.0);
+                        s.shell.bar_bg = d[57].min(2);
+                        s.cursor_size = f32::from_le_bytes([d[60], d[61], d[62], d[63]]).clamp(0.0, 1.0);
+                        s.dock_magnify = f32::from_le_bytes([d[64], d[65], d[66], d[67]]).clamp(0.0, 1.0);
+                        s.dock_zoom_spread = f32::from_le_bytes([d[68], d[69], d[70], d[71]]).clamp(0.0, 1.0);
+                        s.dock_glass = f32::from_le_bytes([d[72], d[73], d[74], d[75]]).clamp(0.0, 1.0);
+                        s.dock_shadow = f32::from_le_bytes([d[76], d[77], d[78], d[79]]).clamp(0.0, 1.0);
+                        s.dock_round = f32::from_le_bytes([d[80], d[81], d[82], d[83]]).clamp(0.0, 1.0);
+                        s.dock_spacing = f32::from_le_bytes([d[84], d[85], d[86], d[87]]).clamp(0.0, 1.0);
+                        s.dock_margin = f32::from_le_bytes([d[88], d[89], d[90], d[91]]).clamp(0.0, 1.0);
+                        s.dock_pill_gap = f32::from_le_bytes([d[92], d[93], d[94], d[95]]).clamp(0.0, 1.0);
+                        if s.shell.widgets != WidgetStyle::Panel {
+                            comp.desktop.widgets_close_if_off();
+                        }
                     }
                     comp.desktop.windows_force_dirty = true;
                 }

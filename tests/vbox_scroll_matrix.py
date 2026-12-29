@@ -57,20 +57,14 @@ def send_scancodes(scancodes: list[int]) -> None:
 
 
 def unlock_desktop(slog: Path) -> bool:
-    # Type "abc123" + Enter, fallback to plain Enter
-    # Set-1 scancodes: a=1e, b=30, c=2e, 1=02, 2=03, 3=04, ret=1c
-    seq = [0x1E, 0x9E, 0x30, 0xB0, 0x2E, 0xAE, 0x02, 0x82, 0x03, 0x83, 0x04, 0x84, 0x1C, 0x9C]
+    # Type "kash" + Enter (Set-1 scancodes: k=25, a=1e, s=1f, h=23, ret=1c)
+    seq = [0x25, 0xA5, 0x1E, 0x9E, 0x1F, 0x9F, 0x23, 0xA3, 0x1C, 0x9C]
     for _ in range(2):
         txt = slog.read_text(encoding="utf-8", errors="ignore") if slog.exists() else ""
         if "desktop unlocked and active" in txt:
             return True
         send_scancodes(seq)
         time.sleep(1.8)
-        txt = slog.read_text(encoding="utf-8", errors="ignore") if slog.exists() else ""
-        if "desktop unlocked and active" in txt:
-            return True
-        send_scancodes([0x1C, 0x9C])
-        time.sleep(1.5)
     txt = slog.read_text(encoding="utf-8", errors="ignore") if slog.exists() else ""
     return "desktop unlocked and active" in txt
 

@@ -942,6 +942,13 @@ impl Desktop {
         self.scene_valid = false;
     }
 
+    /// Close widget flyout immediately when Settings switches Widgets away from Flyout.
+    pub fn widgets_close_if_off(&mut self) {
+        self.widgets.close();
+        self.scene_valid = false;
+        self.windows_force_dirty = true;
+    }
+
     /// Close any window matching a faulted or terminated app badge (`ui-pd` stays alive!).
     pub fn close_remote_badge(&mut self, badge: usize) {
         self.windows.retain(|w| w.remote.badge != badge);
@@ -1820,11 +1827,11 @@ impl Desktop {
                     return;
                 }
                 let dxm = inp.mouse.x - self.prev_mouse.x;
-                if fabs(dxm) > 14.0 { let sg = if dxm > 0.0 { 1.0 } else { -1.0 }; if sg != self.shake_dir { self.shake += 1.0; self.shake_dir = sg; } }
-                self.shake = (self.shake - dt * 3.2).max(0.0);
+                if fabs(dxm) > 10.0 { let sg = if dxm > 0.0 { 1.0 } else { -1.0 }; if sg != self.shake_dir { self.shake += 1.0; self.shake_dir = sg; } }
+                self.shake = (self.shake - dt * 2.4).max(0.0);
                 self.prev_mouse = inp.mouse;
                 let size_base = 1.0 + self.sys.cursor_size * 1.1;
-                self.cur_scale.set(size_base * if self.shake > 4.0 && self.sys.shake_locate { 2.4 } else { 1.0 });
+                self.cur_scale.set(size_base * if self.shake > 3.0 && self.sys.shake_locate { 2.5 } else { 1.0 });
                 self.cur_scale.update(dt);
                 self.screen.px.copy_from_slice(&self.scene.px);
                 if moved { self.cursor_shape = CursorShape::Arrow; } // off all windows/shell: plain arrow; otherwise keep the shape from the last full frame
@@ -1872,14 +1879,14 @@ impl Desktop {
         }
         // pointer "shake to locate"
         let dx = mouse.x - self.prev_mouse.x;
-        if fabs(dx) > 14.0 { let s = if dx > 0.0 { 1.0 } else { -1.0 }; if s != self.shake_dir { self.shake += 1.0; self.shake_dir = s; } }
-        self.shake = (self.shake - dt * 3.2).max(0.0);
+        if fabs(dx) > 10.0 { let s = if dx > 0.0 { 1.0 } else { -1.0 }; if s != self.shake_dir { self.shake += 1.0; self.shake_dir = s; } }
+        self.shake = (self.shake - dt * 2.4).max(0.0);
         if self.shake < 1.0 { self.shake_used = false; }
         let prev_my = self.prev_mouse.y;
         let ptr_moved = mouse.x != self.prev_mouse.x || mouse.y != self.prev_mouse.y;
         self.prev_mouse = mouse;
         let size_base = 1.0 + self.sys.cursor_size * 1.1;
-        self.cur_scale.set(size_base * if self.shake > 4.0 && self.sys.shake_locate { 2.4 } else { 1.0 });
+        self.cur_scale.set(size_base * if self.shake > 3.0 && self.sys.shake_locate { 2.5 } else { 1.0 });
         self.cur_scale.update(dt);
 
         // ─── keyboard shortcuts ───

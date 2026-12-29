@@ -128,6 +128,7 @@ pub struct Lock {
     pub setup_focus: u8,
     pub setup_err: Option<&'static str>,
     pub notice: Option<(String, f32)>,
+    pub show_pass: bool,
 }
 
 impl Drop for Lock {
@@ -167,6 +168,7 @@ impl Lock {
             setup_focus: 1,
             setup_err: None,
             notice: None,
+            show_pass: false,
         }
     }
     pub fn is_first_run(&self, users: &crate::users::Users) -> bool {
@@ -183,6 +185,7 @@ impl Lock {
         }
         core::sync::atomic::compiler_fence(core::sync::atomic::Ordering::SeqCst);
         self.pass_len = 0;
+        self.show_pass = false;
     }
     fn push_pass_char(&mut self, ch: char) {
         let mut enc = [0u8; 4];
@@ -650,12 +653,33 @@ impl Lock {
             else if fhv.hovered || fhv.pressed { cx.cv.stroke_rrect(fr, fh * 0.5, 1.2, Color::rgba(255, 255, 255, 110)); }
             let n = self.pass_str().chars().count();
             let sub_btn = Rect::new(fr.right() - 34.0, fr.cy() - 14.0, 28.0, 28.0);
+            let eye_btn = if n > 0 {
+                Rect::new(sub_btn.x - 30.0, fr.cy() - 14.0, 28.0, 28.0)
+            } else {
+                Rect::new(fr.right() - 34.0, fr.cy() - 14.0, 28.0, 28.0)
+            };
             if n == 0 {
                 let msg = if guest_on { "Press Return to unlock Guest session" } else if pin_mode { "Enter PIN" } else { "Enter Passphrase" };
                 cx.text_in(fr, msg, 14.0, Weight::Regular, Color::rgba(255, 255, 255, 140), Align::Center);
+            } else if self.show_pass {
+                let clip_r = Rect::new(fr.x + 14.0, fr.y, (eye_btn.x - fr.x - 18.0).max(40.0), fr.h);
+                cx.cv.push_clip(clip_r);
+                cx.text_in(clip_r, self.pass_str(), 14.0, Weight::Medium, white, Align::Center);
+                cx.cv.pop_clip();
             } else {
                 let sp = 12.0; let tot = (n as f32 - 1.0) * sp;
                 for i in 0..n { cx.cv.fill_circle(fr.cx() - tot * 0.5 + i as f32 * sp, fr.cy(), 3.4, white); }
+            }
+            if live {
+                let ehv = cx.hit(id_of("lock_eye"), eye_btn);
+                let et = cx.anim(id2(id_of("lock_eye"), 1), if ehv.hovered { 1.0 } else { 0.0 });
+                if et > 0.01 || self.show_pass {
+                    cx.cv.fill_circle(eye_btn.cx(), eye_btn.cy(), 11.5, Color::rgba(255, 255, 255, (28.0 + 38.0 * et) as u8));
+                }
+                draw_icon(cx.cv, if self.show_pass { Icon::EyeOff } else { Icon::Eye }, Rect::new(eye_btn.cx() - 8.0, eye_btn.cy() - 8.0, 16.0, 16.0), Color::rgba(255, 255, 255, if ehv.hovered || self.show_pass { 240 } else { 155 }));
+                if ehv.clicked {
+                    self.show_pass = !self.show_pass;
+                }
             }
             if n > 0 && live {
                 let hv = cx.hit(id_of("lock_go"), sub_btn);
@@ -1182,5 +1206,17 @@ mod tests {
         lock.tick_lockout_extra(4.2);
         lock.submit(&mut sys);
         assert!(lock.pending_auth, "Submit must succeed after real backoff expires");
+    }
+
+    #[test]
+    fn lock_eye_icon_resets_on_clear() {
+        let mut lock = Lock::new();
+        assert!(!lock.show_pass);
+        lock.push_pass_char('k');
+        lock.show_pass = true;
+        assert!(lock.show_pass);
+        lock.clear_pass();
+        assert!(!lock.show_pass, "clear_pass must reset show_pass to false");
+        assert!(lock.pass_str().is_empty());
     }
 }

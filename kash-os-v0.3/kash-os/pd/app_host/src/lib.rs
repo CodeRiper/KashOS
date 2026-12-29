@@ -250,6 +250,35 @@ fn apply_sync_to_sys(sys: &mut SysState, st: &UiSyncState) {
     sys.sec.cfg.secure_paste = st.secure_paste != 0;
     sys.natural_scroll = st.natural_scroll != 0;
     sys.scroll_speed = f32::from_bits(st.scroll_speed_bits).clamp(0.0, 1.0);
+    {
+        use kash_ui_core::shell::style::{BarStyle, CaptionStyle, DockStyle, QuickStyle, WidgetStyle};
+        sys.shell.preset = (st.shell_preset as usize).min(3);
+        sys.shell.bar = BarStyle::ALL[(st.shell_bar as usize).min(BarStyle::ALL.len() - 1)];
+        sys.shell.dock = DockStyle::ALL[(st.shell_dock as usize).min(DockStyle::ALL.len() - 1)];
+        sys.shell.caption = CaptionStyle::ALL[(st.shell_caption as usize).min(CaptionStyle::ALL.len() - 1)];
+        sys.shell.quick = QuickStyle::ALL[(st.shell_quick as usize).min(QuickStyle::ALL.len() - 1)];
+        sys.shell.widgets = WidgetStyle::ALL[(st.shell_widgets as usize).min(WidgetStyle::ALL.len() - 1)];
+        let sf = st.shell_flags;
+        sys.shell.bar_chips = (sf & 0x01) != 0;
+        sys.shell.max_edge = (sf & 0x02) != 0;
+        sys.shell.clock_date = (sf & 0x04) != 0;
+        sys.high_contrast = (sf & 0x08) != 0;
+        sys.shake_locate = (sf & 0x10) != 0;
+        sys.dock_trash = (sf & 0x20) != 0;
+        sys.dock_allfiles = (sf & 0x40) != 0;
+        sys.dock_folder_pill = (sf & 0x80) != 0;
+        sys.shell.corner = (st.shell_corner as f32).clamp(4.0, 30.0);
+        sys.shell.bar_height = (st.shell_bar_height as f32).clamp(26.0, 38.0);
+        sys.shell.bar_bg = st.shell_bar_bg.min(2);
+        sys.cursor_size = f32::from_bits(st.cursor_size_bits).clamp(0.0, 1.0);
+        sys.dock_zoom_spread = f32::from_bits(st.dock_zoom_spread_bits).clamp(0.0, 1.0);
+        sys.dock_glass = f32::from_bits(st.dock_glass_bits).clamp(0.0, 1.0);
+        sys.dock_shadow = f32::from_bits(st.dock_shadow_bits).clamp(0.0, 1.0);
+        sys.dock_round = f32::from_bits(st.dock_round_bits).clamp(0.0, 1.0);
+        sys.dock_spacing = f32::from_bits(st.dock_spacing_bits).clamp(0.0, 1.0);
+        sys.dock_margin = f32::from_bits(st.dock_margin_bits).clamp(0.0, 1.0);
+        sys.dock_pill_gap = f32::from_bits(st.dock_pill_gap_bits).clamp(0.0, 1.0);
+    }
     let login = st.user_login_str();
     let name = st.user_name_str();
     if !login.is_empty() {
@@ -326,6 +355,32 @@ fn settings_sig(sys: &SysState) -> u64 {
     mix(ks.radios as u64);
     mix(ks.motion as u64);
     mix(ks.location as u64);
+    mix(sys.shell.preset as u64);
+    mix(sys.shell.bar as u64);
+    mix(sys.shell.dock as u64);
+    mix(sys.shell.caption as u64);
+    mix(sys.shell.quick as u64);
+    mix(sys.shell.widgets as u64);
+    mix(sys.shell.bar_chips as u64);
+    mix(sys.shell.max_edge as u64);
+    mix(sys.shell.clock_date as u64);
+    mix(sys.high_contrast as u64);
+    mix(sys.shake_locate as u64);
+    mix(sys.dock_trash as u64);
+    mix(sys.dock_allfiles as u64);
+    mix(sys.dock_folder_pill as u64);
+    mix(sys.shell.corner as u64);
+    mix(sys.shell.bar_height as u64);
+    mix(sys.shell.bar_bg as u64);
+    mix(sys.cursor_size.to_bits() as u64);
+    mix(sys.dock_magnify.to_bits() as u64);
+    mix(sys.dock_zoom_spread.to_bits() as u64);
+    mix(sys.dock_glass.to_bits() as u64);
+    mix(sys.dock_shadow.to_bits() as u64);
+    mix(sys.dock_round.to_bits() as u64);
+    mix(sys.dock_spacing.to_bits() as u64);
+    mix(sys.dock_margin.to_bits() as u64);
+    mix(sys.dock_pill_gap.to_bits() as u64);
     h
 }
 
@@ -368,6 +423,32 @@ fn encode_settings_sync_payload(sys: &SysState, out: &mut [u8; 160]) {
         | ((ks.motion as u8) << 3)
         | ((ks.location as u8) << 4);
     out[44..48].copy_from_slice(&sys.glass_blur.to_bits().to_le_bytes());
+    out[48] = sys.shell.preset as u8;
+    out[49] = sys.shell.bar as u8;
+    out[50] = sys.shell.dock as u8;
+    out[51] = sys.shell.caption as u8;
+    out[52] = sys.shell.quick as u8;
+    out[53] = sys.shell.widgets as u8;
+    out[54] = (sys.shell.bar_chips as u8)
+        | ((sys.shell.max_edge as u8) << 1)
+        | ((sys.shell.clock_date as u8) << 2)
+        | ((sys.high_contrast as u8) << 3)
+        | ((sys.shake_locate as u8) << 4)
+        | ((sys.dock_trash as u8) << 5)
+        | ((sys.dock_allfiles as u8) << 6)
+        | ((sys.dock_folder_pill as u8) << 7);
+    out[55] = sys.shell.corner.clamp(4.0, 30.0) as u8;
+    out[56] = sys.shell.bar_height.clamp(26.0, 38.0) as u8;
+    out[57] = sys.shell.bar_bg.min(2);
+    out[60..64].copy_from_slice(&sys.cursor_size.to_bits().to_le_bytes());
+    out[64..68].copy_from_slice(&sys.dock_magnify.to_bits().to_le_bytes());
+    out[68..72].copy_from_slice(&sys.dock_zoom_spread.to_bits().to_le_bytes());
+    out[72..76].copy_from_slice(&sys.dock_glass.to_bits().to_le_bytes());
+    out[76..80].copy_from_slice(&sys.dock_shadow.to_bits().to_le_bytes());
+    out[80..84].copy_from_slice(&sys.dock_round.to_bits().to_le_bytes());
+    out[84..88].copy_from_slice(&sys.dock_spacing.to_bits().to_le_bytes());
+    out[88..92].copy_from_slice(&sys.dock_margin.to_bits().to_le_bytes());
+    out[92..96].copy_from_slice(&sys.dock_pill_gap.to_bits().to_le_bytes());
 }
 
 fn decode_key_ev(ev: &InputSlot) -> Option<KeyEv> {
@@ -523,7 +604,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 *cmd_seq = cmd_seq.wrapping_add(1).max(1);
                 let mut out = AppCmdOut::empty(*cmd_seq, APP_CMD_SETTINGS_SYNC);
                 encode_settings_sync_payload(sys, &mut out.data);
-                out.str_len = 48;
+                out.str_len = 96;
                 write_app_cmd(&out);
             }
         }

@@ -124,7 +124,8 @@ impl SysBackend for IpcBackend {
     }
 
     fn vault(&mut self) -> Result<VaultInfo, BackendErr> {
-        if !self.has_refmon {
+        if !self.has_refmon || self.badge == BADGE_APP_SETTINGS {
+            // Settings owns no file zone; avoid spamming `kashfs-pd` DENIED logs every frame.
             return Err(BackendErr::Denied);
         }
         // SAFETY: `EP_REFMON` holds badged Call cap to `refmon-pd` (authorized only for allowed zones).
@@ -156,11 +157,19 @@ impl SysBackend for IpcBackend {
             rows.push(TestRow { name: String::from(names[i]), ok: i < tel.selftest_passed as usize });
         }
         if self.has_refmon {
-            // SAFETY: Live cross-PD query to `refmon-pd -> kashfs-pd`.
-            let (_b, inf, r0, _, _, _) = unsafe {
-                sel4_call(EP_REFMON, message_info_new(OP_KFS_USER_SELFTEST as usize, 0, 0, 1), self.badge, 0, 0, 0)
+            static KFS_SELFTEST_CACHE: core::sync::atomic::AtomicU8 = core::sync::atomic::AtomicU8::new(0);
+            let cached = KFS_SELFTEST_CACHE.load(core::sync::atomic::Ordering::Relaxed);
+            let ok = if cached != 0 {
+                cached == 2
+            } else {
+                // SAFETY: Live cross-PD query to `refmon-pd -> kashfs-pd` (cached once per app session to avoid frame-rate UART/IPC floods).
+                let (_b, inf, r0, _, _, _) = unsafe {
+                    sel4_call(EP_REFMON, message_info_new(OP_KFS_USER_SELFTEST as usize, 0, 0, 1), self.badge, 0, 0, 0)
+                };
+                let pass = message_info_label(inf) == RES_OK as usize && r0 == 1;
+                KFS_SELFTEST_CACHE.store(if pass { 2 } else { 1 }, core::sync::atomic::Ordering::Relaxed);
+                pass
             };
-            let ok = message_info_label(inf) == RES_OK as usize && r0 == 1;
             rows.push(TestRow { name: String::from("8. KashFS Multi-User AEAD & Sudo 5m Policy"), ok });
         }
         Ok(rows)

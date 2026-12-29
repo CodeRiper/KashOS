@@ -243,7 +243,7 @@ def main():
 
         _, pos = wait_for(slog, re.compile(r"KashOS Root Task operational\.\s+Dropping to event dispatch"), timeout_s=180.0)
         time.sleep(0.5)
-        send_ps2(mon, "kash-r13-dock\n")
+        send_ps2(mon, "kash\n")
         txt, pos_desk = wait_for(slog, "[ui-pd] unlocked dock centers:", start_pos=pos, timeout_s=120.0)
         time.sleep(0.8)
 

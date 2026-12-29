@@ -562,6 +562,24 @@ pub struct UiSyncState {
     pub scroll_speed_bits: u32,
     pub alt_down: u8,
     pub stage_a_scroll: u8,
+    pub shell_preset: u8,
+    pub shell_bar: u8,
+    pub shell_dock: u8,
+    pub shell_caption: u8,
+    pub shell_quick: u8,
+    pub shell_widgets: u8,
+    pub shell_flags: u8,
+    pub shell_corner: u8,
+    pub shell_bar_height: u8,
+    pub shell_bar_bg: u8,
+    pub cursor_size_bits: u32,
+    pub dock_zoom_spread_bits: u32,
+    pub dock_glass_bits: u32,
+    pub dock_shadow_bits: u32,
+    pub dock_round_bits: u32,
+    pub dock_spacing_bits: u32,
+    pub dock_margin_bits: u32,
+    pub dock_pill_gap_bits: u32,
     pub req_pane: u16,
     pub win_w: u16,
     pub win_h: u16,
@@ -617,6 +635,24 @@ impl Default for UiSyncState {
             scroll_speed_bits: 0.5f32.to_bits(),
             alt_down: 0,
             stage_a_scroll: 0x07, // bit0=edge-scroll, bit1=alt+drag, bit2=middle-drag
+            shell_preset: 0,
+            shell_bar: 0,
+            shell_dock: 1,
+            shell_caption: 0,
+            shell_quick: 1,
+            shell_widgets: 2,
+            shell_flags: 0x04 | 0x10 | 0x20 | 0x40 | 0x80, // clock_date | shake_locate | trash | allfiles | folder_pill
+            shell_corner: 22,
+            shell_bar_height: 30,
+            shell_bar_bg: 1,
+            cursor_size_bits: 0.0f32.to_bits(),
+            dock_zoom_spread_bits: 0.5f32.to_bits(),
+            dock_glass_bits: 0.5f32.to_bits(),
+            dock_shadow_bits: 0.5f32.to_bits(),
+            dock_round_bits: 0.5f32.to_bits(),
+            dock_spacing_bits: 0.5f32.to_bits(),
+            dock_margin_bits: 0.5f32.to_bits(),
+            dock_pill_gap_bits: 0.5f32.to_bits(),
             req_pane: 0xFFFF,
             win_w: 0,
             win_h: 0,
@@ -715,6 +751,24 @@ pub fn encode_ui_sync(st: &UiSyncState, out: &mut [u8]) -> Result<(), AbiErr> {
     out[144..148].copy_from_slice(&st.scroll_speed_bits.to_le_bytes());
     out[148] = st.alt_down;
     out[149] = st.stage_a_scroll;
+    out[150] = st.shell_preset;
+    out[151] = st.shell_bar;
+    out[152] = st.shell_dock;
+    out[153] = st.shell_caption;
+    out[154] = st.shell_quick;
+    out[155] = st.shell_widgets;
+    out[156] = st.shell_flags;
+    out[157] = st.shell_corner;
+    out[158] = st.shell_bar_height;
+    out[159] = st.shell_bar_bg;
+    out[160..164].copy_from_slice(&st.cursor_size_bits.to_le_bytes());
+    out[164..168].copy_from_slice(&st.dock_zoom_spread_bits.to_le_bytes());
+    out[168..172].copy_from_slice(&st.dock_glass_bits.to_le_bytes());
+    out[172..176].copy_from_slice(&st.dock_shadow_bits.to_le_bytes());
+    out[176..180].copy_from_slice(&st.dock_round_bits.to_le_bytes());
+    out[180..184].copy_from_slice(&st.dock_spacing_bits.to_le_bytes());
+    out[184..188].copy_from_slice(&st.dock_margin_bits.to_le_bytes());
+    out[188..192].copy_from_slice(&st.dock_pill_gap_bits.to_le_bytes());
     Ok(())
 }
 
@@ -779,6 +833,24 @@ pub fn decode_ui_sync(inp: &[u8]) -> Result<UiSyncState, AbiErr> {
         },
         alt_down: inp[148],
         stage_a_scroll: if inp[149] == 0 && rd_u32(inp, 144)? == 0 { 0x07 } else { inp[149] },
+        shell_preset: inp[150],
+        shell_bar: inp[151],
+        shell_dock: inp[152],
+        shell_caption: inp[153],
+        shell_quick: inp[154],
+        shell_widgets: inp[155],
+        shell_flags: if inp[158] == 0 { 0x04 | 0x10 | 0x20 | 0x40 | 0x80 } else { inp[156] },
+        shell_corner: if inp[157] == 0 { 22 } else { inp[157] },
+        shell_bar_height: if inp[158] == 0 { 30 } else { inp[158] },
+        shell_bar_bg: if inp[158] == 0 { 1 } else { inp[159] },
+        cursor_size_bits: rd_u32(inp, 160)?,
+        dock_zoom_spread_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 164)? },
+        dock_glass_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 168)? },
+        dock_shadow_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 172)? },
+        dock_round_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 176)? },
+        dock_spacing_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 180)? },
+        dock_margin_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 184)? },
+        dock_pill_gap_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 188)? },
         req_pane: rd_u16(inp, 74)?,
         win_w: rd_u16(inp, 76)?,
         win_h: rd_u16(inp, 78)?,

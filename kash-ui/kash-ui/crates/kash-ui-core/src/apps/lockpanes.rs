@@ -77,7 +77,14 @@ impl Settings {
             }
         }
         let l2 = cx.th.label2();
-        cx.text(f.x + 6.0, f.y + 12.0, if cx.sys.pass().is_empty() { "No passphrase set — anyone can unlock this Mac." } else { "Passphrase is set." }, 12.0, Weight::Regular, l2);
+        let pw_status = if cx.sys.access.kernel_verify {
+            "Verified by KashFS kernel service."
+        } else if cx.sys.pass().is_empty() {
+            "No passphrase set — anyone can unlock this Mac."
+        } else {
+            "Passphrase is set."
+        };
+        cx.text(f.x + 6.0, f.y + 12.0, pw_status, 12.0, Weight::Regular, l2);
         f.y += 38.0;
         let pm = self.pw_msg.clone(); msg_line(cx, f, &pm);
         self.pw_f = pf;

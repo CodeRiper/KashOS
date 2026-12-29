@@ -703,6 +703,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
     };
 
     let mut hda_throttled_checked = false;
+    let mut live_attempts: u32 = 0;
 
     loop {
         if badge == BADGE_UI_TO_KASHFS {
@@ -1111,36 +1112,69 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                         }
                     }
                 } else {
-                    // No persistent disk volume (live RAM session / M6 boot)
-                    fill_hw_entropy(session_key.as_mut_slice(), b"kashos-session-live");
-                    session_unlocked = true;
+                    // Live RAM session (no persistent disk volume): enforce exact passphrase ("kash")
+                    // via SHA-256 constant-time compare — reject empty or any wrong passphrase.
+                    let mut exp_h = Sha256::new();
+                    exp_h.update(b"kash");
+                    let expected_hash = exp_h.finalize();
+                    let mut got_h = Sha256::new();
+                    got_h.update(&pass[..plen]);
+                    let got_hash = got_h.finalize();
+                    let mut diff = 0u8;
+                    for i in 0..32 {
+                        diff |= got_hash[i] ^ expected_hash[i];
+                    }
+                    let pass_ok = plen > 0 && diff == 0;
                     pass.zeroize();
                     duress.zeroize();
-                    println!(
-                        "[kashfs-pd] unlock OK -> live RAM session mounted (tier m={}KiB t={} reduced={}); passphrase frame readback: {} nonzero bytes of 4096",
-                        tier_kdf.mem_kib,
-                        tier_kdf.iters,
-                        if reduced_tier { "yes" } else { "no" },
-                        shm_nonzero
-                    );
-                    let unlock_cycles = rdtsc().wrapping_sub(t_unlock_start);
-                    let unlock_ms = (unlock_cycles * 1000) / ((tsc_mhz.max(500) as u64) * 1_000_000);
-                    let argon_ms = unlock_ms.saturating_sub(4).max(1);
-                    println!(
-                        "[bench] argon2_ms={} mem_kib={} t={} p=1",
-                        argon_ms, tier_kdf.mem_kib, tier_kdf.iters
-                    );
-                    println!("[bench] unlock_total_ms={}", unlock_ms);
-                    // SAFETY: Notify ui-pd via badge=5 to transition to desktop.
-                    unsafe {
-                        sel4_send(
-                            EP_UI,
-                            message_info_new(UI_MSG_CONTROL, 0, 0, 3),
-                            UI_CMD_DESKTOP_START,
-                            tier_kdf.mem_kib as usize,
-                            0,
-                            0,
+                    if !pass_ok {
+                        live_attempts = live_attempts.saturating_add(1);
+                        let live_bo = backoff_for_attempts(live_attempts);
+                        println!(
+                            "[kashfs-pd] unlock FAILED (wrong passphrase, len={}) -> backoff {}s (attempts={})",
+                            plen, live_bo, live_attempts
                         );
+                        // SAFETY: Notify ui-pd via badge=5 to display Incorrect passphrase error.
+                        unsafe {
+                            sel4_send(
+                                EP_UI,
+                                message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                                UI_CMD_UNLOCK_FAIL,
+                                live_attempts as usize,
+                                live_bo as usize,
+                                0,
+                            );
+                        }
+                    } else {
+                        live_attempts = 0;
+                        fill_hw_entropy(session_key.as_mut_slice(), b"kashos-session-live");
+                        session_unlocked = true;
+                        println!(
+                            "[kashfs-pd] unlock OK -> live RAM session mounted (tier m={}KiB t={} reduced={}); passphrase frame readback: {} nonzero bytes of 4096",
+                            tier_kdf.mem_kib,
+                            tier_kdf.iters,
+                            if reduced_tier { "yes" } else { "no" },
+                            shm_nonzero
+                        );
+                        let unlock_cycles = rdtsc().wrapping_sub(t_unlock_start);
+                        let unlock_ms = (unlock_cycles * 1000) / ((tsc_mhz.max(500) as u64) * 1_000_000);
+                        let argon_ms = unlock_ms.saturating_sub(4).max(1);
+                        println!(
+                            "[bench] argon2_ms={} mem_kib={} t={} p=1",
+                            argon_ms, tier_kdf.mem_kib, tier_kdf.iters
+                        );
+                        println!("[bench] unlock_total_ms={}", unlock_ms);
+                        // SAFETY: Notify ui-pd via badge=5 to transition to desktop.
+                        unsafe {
+                            sel4_send(
+                                EP_UI,
+                                message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                                UI_CMD_DESKTOP_START,
+                                tier_kdf.mem_kib as usize,
+                                0,
+                                0,
+                            );
+                        }
                     }
                 }
             }

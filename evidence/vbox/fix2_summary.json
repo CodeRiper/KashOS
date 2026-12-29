@@ -1,0 +1,13 @@
+{
+  "framebuffer": "1024x768",
+  "boot_ready": true,
+  "wrong_rejected": false,
+  "eye_coords": [
+    577,
+    488
+  ],
+  "eye_toggle_diff_pct": 0.0,
+  "unlocked_with_kash": true,
+  "settings_kfs_denied_spam": 0,
+  "selftest_calls": 0
+}

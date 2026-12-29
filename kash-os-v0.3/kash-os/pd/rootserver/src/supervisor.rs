@@ -99,28 +99,30 @@ unsafe fn hardware_reboot_or_shutdown(
         );
         let _ = sel4_x86_ioport_out8(slot, 0x0CF9, 0x02);
         let _ = sel4_x86_ioport_out8(slot, 0x0CF9, 0x06);
-    } else {
-        let _ = sel4_x86_ioport_control_issue(
-            CAP_IO_PORT_CONTROL,
-            0x0604,
-            0x0605,
-            CAP_INIT_THREAD_CNODE,
-            slot,
-            64,
-            ipc,
-        );
-        let _ = sel4_x86_ioport_out16(slot, 0x0604, 0x2000);
+        let _ = sel4_x86_ioport_out8(slot, 0x0CF9, 0x0E);
+        // Fallback: legacy 8042 keyboard controller reset (0x64 <- 0xFE)
         let slot2 = 4091usize;
-        let _ = sel4_x86_ioport_control_issue(
-            CAP_IO_PORT_CONTROL,
-            0x4004,
-            0x4005,
-            CAP_INIT_THREAD_CNODE,
-            slot2,
-            64,
-            ipc,
-        );
-        let _ = sel4_x86_ioport_out16(slot2, 0x4004, 0x3400);
+        let _ = sel4_x86_ioport_control_issue(CAP_IO_PORT_CONTROL, 0x0064, 0x0064, CAP_INIT_THREAD_CNODE, slot2, 64, ipc);
+        let _ = sel4_x86_ioport_out8(slot2, 0x0064, 0xFE);
+    } else {
+        // QEMU/Bochs (0x604), VirtualBox PIIX4 (0x4004), VirtualBox ICH9 (0xB004), plus real ACPI FADT PM1a_CNT_BLK
+        let pm1a = crate::p9_hardware::RECORDED_ACPI.pm1a_cnt_blk as u16;
+        let ports: [u16; 4] = [pm1a, 0x0604, 0x4004, 0xB004];
+        for (idx, &port) in ports.iter().enumerate() {
+            if port == 0 { continue; }
+            let pslot = 4084usize + idx;
+            let _ = sel4_x86_ioport_control_issue(
+                CAP_IO_PORT_CONTROL,
+                port as usize,
+                (port + 1) as usize,
+                CAP_INIT_THREAD_CNODE,
+                pslot,
+                64,
+                ipc,
+            );
+            let _ = sel4_x86_ioport_out16(pslot, port, 0x2000);
+            let _ = sel4_x86_ioport_out16(pslot, port, 0x3400);
+        }
     }
     loop {
         core::hint::spin_loop();
