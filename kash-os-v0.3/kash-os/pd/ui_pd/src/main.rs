@@ -25,7 +25,7 @@ use kash_app_abi::{
     decode_app_cmd, encode_ui_sync, push_input_ring, validate_surface_header, InputSlot, UiSyncState,
     APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET, APP_CMD_OPEN_APP,
     APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC, APP_CMD_SHUTDOWN,
-    APP_CMD_LINK_FLAP, APP_CMD_LINUX_RUN,
+    APP_CMD_LINK_FLAP, APP_CMD_LINUX_RUN, APP_CMD_SET_DISPLAY_MODE,
     APP_CMD_TOAST, APP_CMD_OPEN_PERMS, APP_CMD_ALL_FILES, APP_CMD_ALL_FILES_LOCK,
     APP_SURF_PIX_OFFSET, APP_SURF_SLOT_STRIDE, INPUT_KIND_KEY, INPUT_KIND_PASTE,
     INPUT_KIND_RESYNC, INPUT_RING_CAP, INPUT_RING_OFFSET, LNX_REPLY_BYTES, LNX_REPLY_MAGIC,
@@ -70,6 +70,28 @@ static mut RAM_CLIP_LEN: usize = 0;
 static mut RAM_CLIP_SET_SEC: i64 = 0;
 static mut RAM_CLIP_SEQ: u32 = 1;
 static AWAITING_APP_PAINT_BADGE: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+static AWAITING_APP_PAINT_SINCE_TSC: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+#[inline]
+fn set_awaiting_paint(badge: usize) {
+    AWAITING_APP_PAINT_SINCE_TSC.store(rdtsc(), Ordering::Release);
+    AWAITING_APP_PAINT_BADGE.store(badge, Ordering::Release);
+}
+
+#[inline]
+fn is_awaiting_paint_active(now_tsc: u64, cycles_per_sec: u64) -> bool {
+    let b = AWAITING_APP_PAINT_BADGE.load(Ordering::Acquire);
+    if b == 0 {
+        return false;
+    }
+    let since = AWAITING_APP_PAINT_SINCE_TSC.load(Ordering::Acquire);
+    let max_wait = (cycles_per_sec / 5).max(1); // 200 ms safety timeout prevents silent-click freezes
+    if since == 0 || now_tsc.wrapping_sub(since) >= max_wait {
+        AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
+        return false;
+    }
+    true
+}
 
 // SAFETY: Single-threaded `ui-pd` owns `RAM_CLIPBOARD`.
 unsafe fn clear_ram_clipboard() -> usize {
@@ -407,6 +429,15 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                         nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_LINK_FLAP, 0, 0, 1), SUP_CMD_LINK_FLAP, 0, 0, 0);
                     }
                     println!("[ui-pd] MAC rotation requested from Settings -> signalling rootserver");
+                }
+                APP_CMD_SET_DISPLAY_MODE if badge == BADGE_APP_SETTINGS => {
+                    let nw = ((cmd.arg_u32 >> 16) & 0xFFFF) as usize;
+                    let nh = (cmd.arg_u32 & 0xFFFF) as usize;
+                    // SAFETY: Non-blocking request to rootserver supervisor (ui-pd stays at 0 IOPorts).
+                    unsafe {
+                        nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_SET_DISPLAY_MODE, 0, 0, 3), SUP_CMD_SET_DISPLAY_MODE, nw, nh, 0);
+                    }
+                    println!("[ui-pd] display mode change requested: {}x{}", nw, nh);
                 }
                 APP_CMD_LINUX_RUN if badge == BADGE_APP_TERMINAL => {
                     let s = cmd.as_str();
@@ -1596,7 +1627,7 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                     || ((kind == 2 || kind == INPUT_KIND_KEY)
                         && matches!(bdg, BADGE_APP_TERMINAL | BADGE_APP_NOTES))
                 {
-                    AWAITING_APP_PAINT_BADGE.store(bdg, Ordering::Release);
+                    set_awaiting_paint(bdg);
                 }
                     // SAFETY: Forwards UI event strictly into the focused app's own mapped InputRing.
                 unsafe {
@@ -2293,11 +2324,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
         let (badge, info, mr0, mr1, mr2, mr3) = match pending_msg.take() {
             Some(m) => m,
             None => {
-                if comp.desktop.is_animating() && AWAITING_APP_PAINT_BADGE.load(Ordering::Acquire) == 0 {
-                    anim_tick = anim_tick.wrapping_add(1);
-                    if anim_tick == 60 || anim_tick == 180 {
-                        println!("[ui-pd] anim_busy tick={} {}", anim_tick, comp.desktop.dbg_busy());
-                    }
+                if comp.desktop.is_animating() && !is_awaiting_paint_active(rdtsc(), cycles_per_sec) {
                     // SAFETY: Non-blocking receive on EP_UI during compositor animation.
                     let msg = unsafe { sel4_nbrecv(EP_UI) };
                     if msg.0 == 0 && msg.1 == 0 {
@@ -2310,6 +2337,10 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                             // SAFETY: Yield timeslice until next 60 Hz frame deadline.
                             unsafe { sel4_yield(); }
                             continue;
+                        }
+                        anim_tick = anim_tick.wrapping_add(1);
+                        if anim_tick == 300 || anim_tick == 900 {
+                            println!("[ui-pd] anim_busy frame={} {}", anim_tick, comp.desktop.dbg_busy());
                         }
                         let was_backoff = comp.desktop.lock.is_backoff_active();
                         let clk_elapsed = now_tsc.wrapping_sub(last_tsc);
@@ -2490,7 +2521,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 let updated = unsafe { read_and_update_app_surface(&mut comp, mr0, mr1) };
                 println!("[ui-pd] app_launched badge={} slot={} early_px={}", mr0, mr1, updated);
                 if !updated && mr0 != BADGE_APP_HOSTILE {
-                    AWAITING_APP_PAINT_BADGE.store(mr0, Ordering::Release);
+                    set_awaiting_paint(mr0);
                 } else {
                     if AWAITING_APP_PAINT_BADGE.load(Ordering::Acquire) == mr0 {
                         AWAITING_APP_PAINT_BADGE.store(0, Ordering::Release);
@@ -2515,6 +2546,37 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 comp.desktop.deny_remote_launch(mr0, "Bundle signature verification failed");
                 comp.step_frames(&[], 0.016, 1);
                 comp.dirty_blit(&mut fb);
+            } else if lbl == UI_CMD_DISPLAY_RESIZED {
+                if mr0 >= 640 && mr1 >= 480 && mr2 >= mr0 {
+                    let nw = mr0;
+                    let nh = mr1;
+                    let nstride = mr2;
+                    fb.w = nw;
+                    fb.h = nh;
+                    fb.stride_px = nstride;
+                    let lw = (nw / comp.scale).max(320);
+                    let lh = (nh / comp.scale).max(240);
+                    comp.desktop.resize(lw as i32, lh as i32);
+                    comp.ptr = Pointer::new(lw as i32, lh as i32);
+                    if !comp.prev_fb.is_empty() {
+                        comp.prev_fb = vec![0u32; lw * lh];
+                    }
+                    if !comp.prev_fb16.is_empty() {
+                        comp.prev_fb16 = vec![0u16; lw * lh];
+                    }
+                    comp.prev_fb_init = false;
+                    comp.desktop.windows_force_dirty = true;
+                    comp.desktop.scene_valid = false;
+                    comp.desktop.lock_scene_valid = false;
+                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(alloc::format!("Display switched to {}×{}", nw, nh)));
+                    fb.clear_black();
+                    comp.step_frames(&[], 0.016, 2);
+                    comp.dirty_blit(&mut fb);
+                    println!("[ui-pd] display resized live to {}x{} (stride={})", nw, nh, nstride);
+                } else {
+                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(alloc::string::String::from("Runtime mode switch unsupported on this firmware")));
+                    println!("[ui-pd] display resize refused/unsupported by hardware ({}x{})", mr0, mr1);
+                }
             } else if lbl == UI_CMD_HW_GATE_STATE {
                 println!("[ui-pd] hw_gate synced revoked_mask=0x{:x} lockdown={}", mr0, mr1);
                 comp.desktop.windows_force_dirty = true;

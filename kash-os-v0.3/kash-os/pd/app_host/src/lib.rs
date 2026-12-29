@@ -21,7 +21,7 @@ use kash_app_abi::{
     InputSlot, UiSyncState, APP_CMD_BYTES, APP_CMD_CLOSE_WINDOW, APP_CMD_LOCK, APP_CMD_OFFSET,
     APP_CMD_OPEN_APP, APP_CMD_OPEN_SETTINGS_PANE, APP_CMD_RESTART, APP_CMD_SETTINGS_SYNC,
     APP_CMD_SHUTDOWN, APP_CMD_TOAST, APP_CMD_OPEN_PERMS, APP_CMD_ALL_FILES, APP_CMD_ALL_FILES_LOCK,
-    APP_CMD_LINK_FLAP, APP_CMD_LINUX_RUN,
+    APP_CMD_LINK_FLAP, APP_CMD_LINUX_RUN, APP_CMD_SET_DISPLAY_MODE,
     APP_SURFACE_VADDR, APP_SURF_PIX_OFFSET, INPUT_KIND_DOWN,
     INPUT_KIND_KEY, INPUT_KIND_MOVE, INPUT_KIND_PASTE, INPUT_KIND_RESYNC, INPUT_KIND_UP,
     INPUT_KIND_WHEEL, LNX_REPLY_BYTES, LNX_REPLY_MAGIC, LNX_REPLY_OFFSET,
@@ -600,6 +600,11 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 Cmd::Restart => { out.cmd_kind = APP_CMD_RESTART; write_app_cmd(&out); }
                 Cmd::RotateMac => { out.cmd_kind = APP_CMD_LINK_FLAP; write_app_cmd(&out); }
                 Cmd::LinuxRun(s) => { out.cmd_kind = APP_CMD_LINUX_RUN; out.set_str(&s); write_app_cmd(&out); }
+                Cmd::SetDisplayMode(w, h) => {
+                    out.cmd_kind = APP_CMD_SET_DISPLAY_MODE;
+                    out.arg_u32 = (w << 16) | (h & 0xFFFF);
+                    write_app_cmd(&out);
+                }
                 _ => {}
             }
         }

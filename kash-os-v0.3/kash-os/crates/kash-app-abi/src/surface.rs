@@ -514,6 +514,7 @@ pub const APP_CMD_ALL_FILES: u16 = 19;
 pub const APP_CMD_ALL_FILES_LOCK: u16 = 20;
 pub const APP_CMD_CLIP_COPY: u16 = 21;
 pub const APP_CMD_LINUX_RUN: u16 = 22;
+pub const APP_CMD_SET_DISPLAY_MODE: u16 = 23;
 
 /// Reply mailbox inside the 4 KiB surface header (`2816..3328`) for CPL3 Linux ELF stdout/exit code.
 pub const LNX_REPLY_OFFSET: usize = 2816;

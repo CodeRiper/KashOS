@@ -1203,6 +1203,7 @@ impl Desktop {
                     WidgetStyle::Cards => {}
                 },
                 Cmd::LinuxRun(_) => {}
+                Cmd::SetDisplayMode(_, _) => {}
             }
         }
     }

@@ -93,6 +93,13 @@ pub unsafe fn read_cmos_unix_secs(dest_slot: &mut usize, ipc: &mut IpcBuffer) ->
     unix
 }
 
+static mut MAPPED_FB_BYTES: usize = 0;
+
+pub fn mapped_fb_bytes() -> usize {
+    // SAFETY: Set once by single-threaded rootserver during `run_milestone_m6` before IPC dispatch.
+    unsafe { MAPPED_FB_BYTES }
+}
+
 pub static UI_PD_ELF: &[u8] =
     include_bytes!("../../target/x86_64-unknown-none/release/ui_pd.stripped");
 pub static INPUT_PD_ELF: &[u8] =
@@ -126,6 +133,8 @@ pub unsafe fn run_milestone_m6(
     }
 
     let fb_bytes = fb_stride_px.saturating_mul(fb_h).saturating_mul(4);
+    // SAFETY: Single-threaded rootserver records the mapped framebuffer byte span once at boot.
+    unsafe { MAPPED_FB_BYTES = fb_bytes; }
     println!(
         "[m6-ui] BootInfo GOP framebuffer: phys=0x{:x} {}x{} stride_px={} bpp={} bytes={}",
         fb_paddr, fb_w, fb_h, fb_stride_px, fb_bpp, fb_bytes

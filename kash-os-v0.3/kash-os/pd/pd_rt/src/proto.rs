@@ -701,11 +701,13 @@ pub const UI_CMD_USB_AIRLOCK_STATE: usize = 30;
 pub const UI_CMD_HW_GATE_STATE: usize = 31;
 pub const UI_CMD_LOCK_NOW: usize = 32;
 pub const UI_CMD_LINUX_RESULT: usize = 33;
+pub const UI_CMD_DISPLAY_RESIZED: usize = 34;
 
 /// Lazy unmodified x86_64 Linux ELF pack (`LNXPAK1`) stored in ESP tail at LBA 210_000.
 pub const LNX_PAK_MAGIC: &[u8; 8] = b"LNXPAK1\0";
 pub const LNX_PAK_LBA: u64 = 210_000;
 pub const SUP_CMD_LINUX_RUN: usize = 114;
+pub const SUP_CMD_SET_DISPLAY_MODE: usize = 115;
 
 pub const GW_OP_LINK_FLAP: usize = 11;
 pub const GW_OP_GET_LAST_MAC: usize = 12;

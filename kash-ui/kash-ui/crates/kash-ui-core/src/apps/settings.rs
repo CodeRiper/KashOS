@@ -579,8 +579,9 @@ impl Settings {
             let labels: [&str; 5] = ["1024×768", "1280×720", "1280×800", "1440×900", "1920×1080"];
             let sw = (r.w - 170.0).clamp(240.0, 380.0);
             if cx.segmented("disp_res_seg", Rect::new(r.right() - 14.0 - sw, r.cy() - 14.0, sw, 28.0), &labels, &mut cur) {
-                let (_nw, _nh, lbl) = presets[cur.min(presets.len() - 1)];
-                cx.cmds.push(Cmd::Toast(format!("GOP framebuffer is fixed at {} — change display mode in firmware/VirtualBox and reboot (requested {})", fb_str, lbl)));
+                let (nw, nh, lbl) = presets[cur.min(presets.len() - 1)];
+                cx.cmds.push(Cmd::SetDisplayMode(nw, nh));
+                cx.cmds.push(Cmd::Toast(format!("Switching display mode to {}…", lbl)));
             }
         }
         {

@@ -681,6 +681,17 @@
     "start_time": "2026-12-18T08:13:08Z",
     "end_time": "2026-12-18T08:13:08Z"
   },
+  "evidence/deb_browser/busybox-static_1.38.0-3+b2_amd64.deb": {
+    "file": "evidence/deb_browser/busybox-static_1.38.0-3+b2_amd64.deb",
+    "size_bytes": 970624,
+    "sha256": "94e9fa763c47f0b3c0d44080e68ca16d23e4e72d74d95d7d3d51d5702b182789",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
+    "start_time": "2026-12-29T11:16:36Z",
+    "end_time": "2026-12-29T11:16:36Z"
+  },
   "evidence/deb_browser/lynx.kapp.json": {
     "file": "evidence/deb_browser/lynx.kapp.json",
     "size_bytes": 989,
@@ -6601,14 +6612,14 @@
   },
   "evidence/q10/vtx_full_1440x900_kvm_serial.log": {
     "file": "evidence/q10/vtx_full_1440x900_kvm_serial.log",
-    "size_bytes": 103809,
-    "sha256": "899d4eb0eb5721cb9f402a101478daeff37e51bbbf8397464958be4ca188d25b",
+    "size_bytes": 103684,
+    "sha256": "cd898b60d5659ed957c4820548efc80b81655ba5c311302a9877ff9f7e3f7339",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "q10/vtx_full_1440x900_kvm_serial.log",
-    "start_time": "2026-12-29T11:06:47Z",
-    "end_time": "2026-12-29T11:06:47Z"
+    "start_time": "2026-12-29T11:20:52Z",
+    "end_time": "2026-12-29T11:20:52Z"
   },
   "evidence/q10/vtx_kvm_serial.log": {
     "file": "evidence/q10/vtx_kvm_serial.log",
@@ -14346,13 +14357,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1381,
-    "sha256": "a176085ac3030d7cadbc8c20ba1b4d941033bccf3df2151789718893a009e5f8",
+    "sha256": "2bd36c0e68cc5ae44a265e1a766de68624634985783a71ec594f52b4406282ec",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T11:05:51Z",
-    "end_time": "2026-12-29T11:05:51Z"
+    "start_time": "2026-12-29T11:21:01Z",
+    "end_time": "2026-12-29T11:21:01Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",

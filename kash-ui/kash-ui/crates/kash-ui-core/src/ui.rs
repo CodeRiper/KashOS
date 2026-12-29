@@ -114,6 +114,8 @@ pub enum Cmd {
     RotateMac,
     /// Run an unmodified Debian x86_64 Linux ELF via `rootserver::lnx_runtime` (`LNXPAK1`).
     LinuxRun(String),
+    /// Request runtime display mode change (e.g. Bochs VBE DISPI under QEMU/VBox).
+    SetDisplayMode(u32, u32),
     MissionControl,
     Notifications,
     /// switch to workspace n / step ±1 (wraps if configured)

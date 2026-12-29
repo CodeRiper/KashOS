@@ -101,6 +101,8 @@ pub struct LauncherState {
     pub ui_cnode: usize,
     pub ui_cnode_bits: usize,
     pub ep_ui_root_tx: usize,
+    pub vbe_ioport_cap: usize,
+    pub mapped_fb_bytes: usize,
     pub ep_refmon: usize,
     pub ep_gw_ctl: usize,
     pub ep_ui: usize,
@@ -128,6 +130,8 @@ impl LauncherState {
             ui_cnode: 0,
             ui_cnode_bits: 0,
             ep_ui_root_tx: 0,
+            vbe_ioport_cap: 0,
+            mapped_fb_bytes: 0,
             ep_refmon: 0,
             ep_gw_ctl: 0,
             ep_ui: 0,
@@ -1434,6 +1438,80 @@ pub unsafe fn load_lnx_blob_lazy(blob_id: u32, ipc: &mut IpcBuffer) -> Option<al
 // SAFETY: Single-threaded rootserver event loop.
 pub unsafe fn handle_supervisor_ipc(mr0: usize, mr1: usize, mr2: usize, _mr3: usize, ipc: &mut IpcBuffer) -> bool {
     match mr0 {
+        SUP_CMD_SET_DISPLAY_MODE => {
+            let nw = mr1;
+            let nh = mr2;
+            let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+            let allowed = matches!(
+                (nw, nh),
+                (1024, 768) | (1280, 720) | (1280, 800) | (1440, 900) | (1920, 1080)
+            );
+            let need_bytes = nw.saturating_mul(nh).saturating_mul(4);
+            let mapped = crate::ui::mapped_fb_bytes();
+            let mut switched = false;
+            if allowed && mapped > 0 && need_bytes <= mapped {
+                if st.vbe_ioport_cap == 0 && st.dest_slot != 0 {
+                    let cap = st.dest_slot;
+                    st.dest_slot += 1;
+                    // SAFETY: Rootserver holds CAP_IO_PORT_CONTROL; Bochs VBE DISPI index/data ports are 0x01CE..=0x01CF.
+                    if unsafe {
+                        crate::syscall::sel4_x86_ioport_control_issue(
+                            crate::syscall::CAP_IO_PORT_CONTROL,
+                            0x01CE,
+                            0x01CF,
+                            crate::syscall::CAP_INIT_THREAD_CNODE,
+                            cap,
+                            64,
+                            ipc,
+                        )
+                    }
+                    .is_ok()
+                    {
+                        st.vbe_ioport_cap = cap;
+                    }
+                }
+                if st.vbe_ioport_cap != 0 {
+                    // SAFETY: `vbe_ioport_cap` covers Bochs VBE DISPI ports 0x01CE..=0x01CF.
+                    unsafe {
+                        let c = st.vbe_ioport_cap;
+                        let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CE, 0x00); // VBE_DISPI_INDEX_ID
+                        let id = crate::syscall::sel4_x86_ioport_in16(c, 0x01CF).unwrap_or(0);
+                        if (0xB0C0..=0xB0C5).contains(&id) {
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CE, 0x04); // ENABLE=0
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CF, 0x00);
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CE, 0x01); // XRES
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CF, nw as u16);
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CE, 0x02); // YRES
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CF, nh as u16);
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CE, 0x03); // BPP=32
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CF, 32);
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CE, 0x04); // ENABLE | LFB
+                            let _ = crate::syscall::sel4_x86_ioport_out16(c, 0x01CF, 0x41);
+                            switched = true;
+                            crate::println!("[display] Bochs VBE DISPI id=0x{:04x} switched live to {}x{}x32", id, nw, nh);
+                        } else {
+                            crate::println!("[display] Bochs VBE DISPI absent (id=0x{:04x}); runtime resize unsupported", id);
+                        }
+                    }
+                }
+            } else {
+                crate::println!("[display] resize {}x{} refused (allowed={} need={} mapped={})", nw, nh, allowed, need_bytes, mapped);
+            }
+            if st.ep_ui_root_tx != 0 {
+                // SAFETY: Valid Send cap to `ui-pd` EP_UI.
+                let _ = unsafe {
+                    sel4_send(
+                        st.ep_ui_root_tx,
+                        message_info_new(UI_CMD_DISPLAY_RESIZED, 0, 0, 3),
+                        if switched { nw } else { 0 },
+                        if switched { nh } else { 0 },
+                        if switched { nw } else { 0 },
+                        0,
+                    )
+                };
+            }
+            true
+        }
         SUP_CMD_LINUX_RUN => {
             let req_len = mr1.min(112);
             let mut cmd_bytes = [0u8; 112];
