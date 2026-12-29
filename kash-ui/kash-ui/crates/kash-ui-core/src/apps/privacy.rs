@@ -230,7 +230,14 @@ impl Privacy {
         let users = cx.sys.reg.for_perm(p);
         if users.is_empty() { cx.heading(f, "No requests"); cx.caption(f, "No installed item has asked for this capability."); return; }
         let mut g = cx.group_begin(f, 1, 48.0);
-        if let Some(s) = bulk_row(cx, &mut g, "pbulk", "Set everything to") { cx.sys.reg.set_perm_all(p, s, now); }
+        if let Some(s) = bulk_row(cx, &mut g, "pbulk", "Set everything to") {
+            cx.sys.reg.set_perm_all(p, s, now);
+            let mut ok_n = 0usize;
+            for idx in users.iter().copied() {
+                if cx.sys.backend.with(|b| b.set_perm(idx, p, s)).is_ok() { ok_n += 1; }
+            }
+            cx.cmds.push(Cmd::Toast(format!("Policy updated via refmon-pd ({} rules → {})", ok_n, s.label())));
+        }
         for c in AppClass::ALL {
             let list: Vec<usize> = users.iter().copied().filter(|i| cx.sys.reg.apps[*i].class == c).collect();
             if list.is_empty() { continue; }
@@ -249,7 +256,14 @@ impl Privacy {
                 let sb = fit(cx, &sub, 11.5, nr.w - 64.0);
                 cx.text(r.x + 54.0, r.cy() + 13.0, &sb, 11.5, Weight::Regular, l2);
                 if h.clicked { self.nav.push(Page::App(i)); self.kick(1.0); }
-                if let Some(ns) = ps_control(cx, &format!("pc{}_{}", p.idx(), i), Rect::new(r.right() - 14.0 - 168.0, r.cy() - 13.0, 168.0, 26.0), st, !blocked) { cx.sys.reg.set(i, p, ns, now); }
+                if let Some(ns) = ps_control(cx, &format!("pc{}_{}", p.idx(), i), Rect::new(r.right() - 14.0 - 168.0, r.cy() - 13.0, 168.0, 26.0), st, !blocked) {
+                    cx.sys.reg.set(i, p, ns, now);
+                    let msg = match cx.sys.backend.with(|b| b.set_perm(i, p, ns)) {
+                        Ok(()) => format!("{}: {} → {} (enforced by refmon-pd)", name, p.name(), ns.label()),
+                        Err(_) => format!("{}: {} → {} (local policy updated; refmon denied/mapped N/A)", name, p.name(), ns.label()),
+                    };
+                    cx.cmds.push(Cmd::Toast(msg));
+                }
             }
         }
     }
@@ -275,7 +289,18 @@ impl Privacy {
         cx.text(r.x + 50.0, r.cy() + 4.7, "Show in Files", 13.5, Weight::Regular, lc);
         draw_icon(cx.cv, Icon::ChevR, Rect::new(r.right() - 26.0, r.cy() - 6.0, 12.0, 12.0), cx.th.label3());
         if h.clicked { cx.cmds.push(Cmd::OpenPath(String::from(c.folder()))); }
-        if let Some(s) = bulk_row(cx, &mut g, "cbulk", "Set every permission to") { cx.sys.reg.set_class_all(c, s, now); }
+        if let Some(s) = bulk_row(cx, &mut g, "cbulk", "Set every permission to") {
+            cx.sys.reg.set_class_all(c, s, now);
+            let mut ok_n = 0usize;
+            for idx in cx.sys.reg.of_class(c) {
+                for p in ALL_PERMS.iter().copied() {
+                    if cx.sys.reg.apps[idx].perms[p.idx()] != PS::NA && cx.sys.backend.with(|b| b.set_perm(idx, p, s)).is_ok() {
+                        ok_n += 1;
+                    }
+                }
+            }
+            cx.cmds.push(Cmd::Toast(format!("Class policy updated via refmon-pd ({} rules → {})", ok_n, s.label())));
+        }
         cx.heading(f, c.plural());
         let list = cx.sys.reg.of_class(c);
         let mut g = cx.group_begin(f, list.len(), 56.0);
@@ -350,7 +375,16 @@ impl Privacy {
         cx.text(r.x + 50.0, r.cy() + 4.7, &format!("Show in Files — /{}", class.folder()), 13.5, Weight::Regular, lc);
         draw_icon(cx.cv, Icon::ChevR, Rect::new(r.right() - 26.0, r.cy() - 6.0, 12.0, 12.0), cx.th.label3());
         if h.clicked { cx.cmds.push(Cmd::OpenPath(String::from(class.folder()))); }
-        if let Some(s) = bulk_row(cx, &mut g, "abulk", "Set every permission to") { cx.sys.reg.set_app_all(i, s, now); }
+        if let Some(s) = bulk_row(cx, &mut g, "abulk", "Set every permission to") {
+            cx.sys.reg.set_app_all(i, s, now);
+            let mut ok_n = 0usize;
+            for p in ALL_PERMS.iter().copied() {
+                if cx.sys.reg.apps[i].perms[p.idx()] != PS::NA && cx.sys.backend.with(|b| b.set_perm(i, p, s)).is_ok() {
+                    ok_n += 1;
+                }
+            }
+            cx.cmds.push(Cmd::Toast(format!("{}: {} rules set to {} (refmon-pd)", name, ok_n, s.label())));
+        }
 
         let declared = cx.sys.reg.apps[i].declared();
         if declared == 0 { cx.heading(f, "Access"); cx.caption(f, "This item doesn’t request any special access."); self.hardening(cx, f, i, now); return; }
@@ -366,7 +400,14 @@ impl Privacy {
                 cx.text(r.x + 52.0, r.cy() - 2.0, p.name(), 13.5, Weight::Regular, lc);
                 let d = fit(cx, p.desc(), 11.5, r.w - 52.0 - 196.0);
                 cx.text(r.x + 52.0, r.cy() + 13.0, &d, 11.5, Weight::Regular, l2);
-                if let Some(ns) = ps_control(cx, &format!("ac{}_{}", i, p.idx()), Rect::new(r.right() - 14.0 - 168.0, r.cy() - 13.0, 168.0, 26.0), st, !blocked) { cx.sys.reg.set(i, p, ns, now); }
+                if let Some(ns) = ps_control(cx, &format!("ac{}_{}", i, p.idx()), Rect::new(r.right() - 14.0 - 168.0, r.cy() - 13.0, 168.0, 26.0), st, !blocked) {
+                    cx.sys.reg.set(i, p, ns, now);
+                    let msg = match cx.sys.backend.with(|b| b.set_perm(i, p, ns)) {
+                        Ok(()) => format!("{}: {} → {} (enforced by refmon-pd)", name, p.name(), ns.label()),
+                        Err(_) => format!("{}: {} → {} (local policy updated; refmon denied/mapped N/A)", name, p.name(), ns.label()),
+                    };
+                    cx.cmds.push(Cmd::Toast(msg));
+                }
             }
         }
         if cx.sys.reg.lockdown { cx.caption(f, "Lockdown Mode is on: permissions set to Ask are treated as Denied."); }
