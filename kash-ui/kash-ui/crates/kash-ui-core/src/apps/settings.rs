@@ -323,27 +323,19 @@ impl Settings {
         cx.text_in(Rect::new(r.x, r.y + 112.0, r.w, 22.0), "KashOS", 18.0, Weight::Bold, lc, Align::Center);
         cx.text_in(Rect::new(r.x, r.y + 136.0, r.w, 18.0), "Version 0.3 · seL4 17.0.0 Microkernel", 12.0, Weight::Regular, l2, Align::Center);
         f.y += 188.0;
-        let hw = cx.sys.backend.with(|b| b.hardware()).ok();
         let mem = cx.sys.backend.with(|b| b.mem()).ok();
-        let tests = cx.sys.backend.with(|b| b.selftest()).ok();
-        let vault = cx.sys.backend.with(|b| b.vault()).ok();
-        let mem_str = mem.as_ref().map(|m| format!("{} MiB total ({} MiB free)", m.total_kib / 1024, m.free_kib / 1024)).unwrap_or_else(|| String::from("Probing..."));
-        let cpu_str = hw.as_ref().map(|h| format!("x86-64 · {} cores · {}", h.cpu_cores, if h.cpu_model.is_empty() { h.cpu_vendor.as_str() } else { h.cpu_model.as_str() })).unwrap_or_else(|| String::from("x86-64"));
-        let test_str = tests.as_ref().map(|t| format!("{} / {} passed", t.iter().filter(|x| x.ok).count(), t.len())).unwrap_or_else(|| String::from("Unavailable"));
-        let vault_str = vault.as_ref().map(|v| if v.sealed { "KashFS · L0 Ready (Session sealed)" } else { "KashFS · Unlocked" }).unwrap_or("Unknown");
-        cx.heading(f, "About");
-        let mut g = cx.group_begin(f, 7, 40.0);
-        cx.row_value(&mut g, "Kernel", "seL4 17.0.0 + local patches (debug, NOT verified)");
-        cx.row_value(&mut g, "Processor", &cpu_str);
-        cx.row_value(&mut g, "Memory", &mem_str);
-        cx.row_value(&mut g, "Runtime self-tests", &test_str);
-        cx.row_value(&mut g, "Encrypted storage", vault_str);
-        cx.row_value(&mut g, "Display server", "kash-ui-core (unprivileged ui-pd GOP compositor)");
-        cx.row_value(&mut g, "Assurance level", "research-grade, unaudited");
-        if cx.button("gen_full_about", Rect::new(f.x + f.w - 190.0, f.y - 6.0, 190.0, 28.0), "Full Hardware Audit →", false) {
+        let mem_str = mem.as_ref().map(|m| format!("{} MiB RAM ({} MiB free)", m.total_kib / 1024, m.free_kib / 1024)).unwrap_or_else(|| String::from("Probing..."));
+        let summary = format!("{} · debug, not verified", mem_str);
+        let sr = self.card(cx, f, 82.0, Icon::Info, 0x0A84FF, "System & Hardware Audit", &summary);
+        if cx.button("gen_full_about", Rect::new(sr.right() - 18.0 - 140.0, sr.cy() - 14.0, 140.0, 28.0), "Open About →", false) {
             cx.sys.settings_pane_request = Some(22);
         }
-        f.y += 34.0;
+        cx.heading(f, "Linux Subsystem (.deb / .kapp Capsules)");
+        let mut gl = cx.group_begin(f, 3, 46.0);
+        cx.row_value(&mut gl, "VT-x / EPT VM Cell", "Requires vtx=1 (Hyper-V blocks nested VT-x)");
+        cx.row_value(&mut gl, "WSL1-style Native Shim", "Active (q6_linux_runner · static/dynamic CLI)");
+        cx.row_value(&mut gl, "Prepared .deb Capsules", "lynx 2.9.3-2 · netsurf-fb 3.11-4 (DENY by default)");
+        cx.caption(f, "Graphical/raw-socket Linux .deb apps (nmap, netsurf-fb, Firefox ESR) require a VT-x/EPT Linux VM cell (vtx=1 on bare metal).");
         cx.heading(f, "Developer Mode");
         let mut g = cx.group_begin(f, 1, 52.0);
         let mut dm = cx.sys.dev_mode;

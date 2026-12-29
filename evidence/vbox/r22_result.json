@@ -1,0 +1,52 @@
+{
+  "unlocked_with_kash": true,
+  "allfiles_vault_unlocked": true,
+  "badge11_launch_count": 1,
+  "badge12_launched": true,
+  "badge18_launched": true,
+  "oom_hits": 0,
+  "mouse_blit_log_count": 3,
+  "dock_icons_parsed": {
+    "Terminal": [
+      112,
+      723
+    ],
+    "Files": [
+      174,
+      723
+    ],
+    "Settings": [
+      236,
+      723
+    ],
+    "Browser": [
+      298,
+      723
+    ],
+    "Notes": [
+      360,
+      723
+    ],
+    "Calculator": [
+      422,
+      723
+    ],
+    "Photos": [
+      484,
+      723
+    ],
+    "ActivityMonitor": [
+      546,
+      723
+    ],
+    "About": [
+      608,
+      723
+    ]
+  },
+  "hwprobe": [
+    "[hwprobe] cpu=GenuineIntel fam=6 model=0x9a (Intel Core (Generic)) nx=1 smep=0 smap=0 rdrand=1 vtx=0 svm=0 ept=0",
+    "[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1024x768x32 ram=986MiB"
+  ],
+  "vm_state": "running"
+}

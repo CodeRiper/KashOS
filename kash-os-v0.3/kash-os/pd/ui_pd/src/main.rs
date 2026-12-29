@@ -491,6 +491,10 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                         s.dock_spacing = f32::from_le_bytes([d[84], d[85], d[86], d[87]]).clamp(0.0, 1.0);
                         s.dock_margin = f32::from_le_bytes([d[88], d[89], d[90], d[91]]).clamp(0.0, 1.0);
                         s.dock_pill_gap = f32::from_le_bytes([d[92], d[93], d[94], d[95]]).clamp(0.0, 1.0);
+                        if cmd.str_len >= 100 {
+                            let tz = i32::from_le_bytes([d[96], d[97], d[98], d[99]]).clamp(-720, 840);
+                            s.clock.tz_offset_min = tz;
+                        }
                         if s.shell.widgets != WidgetStyle::Panel {
                             comp.desktop.widgets_close_if_off();
                         }
@@ -843,7 +847,7 @@ impl SysBackend for UiSysBackend {
             net,
             protections,
             perms: Vec::new(),
-            clock: SysClock::new(0, 0),
+            clock: SysClock::new(0, 330),
             time_ms: 0,
         })
     }
@@ -1743,7 +1747,8 @@ fn render_pointer_frame(
     comp.step_frames(&[], dt, 1);
     let (spans, px) = comp.dirty_blit(fb);
     static MOUSE_BLIT_CNT: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
-    if MOUSE_BLIT_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed) < 30 {
+    let mcnt = MOUSE_BLIT_CNT.fetch_add(1, core::sync::atomic::Ordering::Relaxed);
+    if mcnt < 3 || (mcnt % 250) == 0 {
         println!(
             "[ui-pd] mouse blit spans={} px={} pos=({},{}) l={}",
             spans, px, comp.ptr.x as i32, comp.ptr.y as i32, comp.ptr.left as u8

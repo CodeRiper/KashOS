@@ -382,6 +382,7 @@ fn settings_sig(sys: &SysState) -> u64 {
     mix(sys.dock_spacing.to_bits() as u64);
     mix(sys.dock_margin.to_bits() as u64);
     mix(sys.dock_pill_gap.to_bits() as u64);
+    mix(sys.clock.tz_offset_min as i64 as u64);
     h
 }
 
@@ -450,6 +451,7 @@ fn encode_settings_sync_payload(sys: &SysState, out: &mut [u8; 160]) {
     out[84..88].copy_from_slice(&sys.dock_spacing.to_bits().to_le_bytes());
     out[88..92].copy_from_slice(&sys.dock_margin.to_bits().to_le_bytes());
     out[92..96].copy_from_slice(&sys.dock_pill_gap.to_bits().to_le_bytes());
+    out[96..100].copy_from_slice(&sys.clock.tz_offset_min.to_le_bytes());
 }
 
 fn decode_key_ev(ev: &InputSlot) -> Option<KeyEv> {
@@ -606,7 +608,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 *cmd_seq = cmd_seq.wrapping_add(1).max(1);
                 let mut out = AppCmdOut::empty(*cmd_seq, APP_CMD_SETTINGS_SYNC);
                 encode_settings_sync_payload(sys, &mut out.data);
-                out.str_len = 96;
+                out.str_len = 100;
                 write_app_cmd(&out);
             }
         }

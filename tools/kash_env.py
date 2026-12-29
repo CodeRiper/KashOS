@@ -100,11 +100,28 @@ def get_llvm_tool(tool_name="llvm-strip"):
     return tool_name
 
 
+def _win_to_wsl(path):
+    p = os.path.abspath(path)
+    if len(p) >= 2 and p[1] == ":":
+        drive = p[0].lower()
+        rest = p[2:].replace("\\", "/")
+        return f"/mnt/{drive}{rest}"
+    return p
+
+
 def strip_elf(src, dst):
-    """Strip debug symbols from an ELF binary using llvm-strip or llvm-objcopy fallback."""
+    """Strip debug symbols from an ELF binary using llvm-strip, llvm-objcopy, or WSL llvm-strip."""
     import subprocess
     strip_bin = get_llvm_tool("llvm-strip")
     if os.path.isabs(strip_bin) or shutil.which(strip_bin):
         return subprocess.run([strip_bin, "--strip-all", "-o", dst, src], capture_output=True, text=True)
     objcopy_bin = get_llvm_tool("llvm-objcopy")
+    if os.path.isabs(objcopy_bin) or shutil.which(objcopy_bin):
+        return subprocess.run([objcopy_bin, "--strip-all", src, dst], capture_output=True, text=True)
+    if os.name == "nt" and shutil.which("wsl"):
+        return subprocess.run(
+            ["wsl", "llvm-strip", "--strip-all", "-o", _win_to_wsl(dst), _win_to_wsl(src)],
+            capture_output=True,
+            text=True,
+        )
     return subprocess.run([objcopy_bin, "--strip-all", src, dst], capture_output=True, text=True)

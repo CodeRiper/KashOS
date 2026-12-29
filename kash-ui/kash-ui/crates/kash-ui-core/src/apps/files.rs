@@ -565,7 +565,10 @@ impl App for Files {
             format!("{} item{} · {}", items.len(), if items.len() == 1 { "" } else { "s" }, avail_str)
         };
         if let Some(n) = sel_reg.as_ref() { if let Some(i) = cx.sys.reg.find_name(n) { let (a, k, dn) = cx.sys.reg.apps[i].counts(); status = format!("{} · {} allowed · {} ask · {} denied", n, a, k, dn); } }
-        cx.text_in(Rect::new(content.right() - 400.0, by, 384.0, bottom_bar), &status, 11.5, Weight::Regular, th.label2(), Align::Right);
+        let reserve_r = if self.in_vault() && cx.sys.vault_unlocked { 126.0 } else { 16.0 };
+        let status_max_w = (content.w - 220.0 - reserve_r).clamp(120.0, 384.0);
+        let status_fit = cx.fonts.fit(&status, 11.5, Weight::Regular, status_max_w);
+        cx.text_in(Rect::new(content.right() - reserve_r - status_max_w, by, status_max_w, bottom_bar), &status_fit, 11.5, Weight::Regular, th.label2(), Align::Right);
 
         // sidebar (edge-to-edge glass, Golden Gate)
         let sb = Rect::new(0.0, 0.0, SB_W, area.h);
@@ -574,10 +577,14 @@ impl App for Files {
         cx.glass_style(sb, &st);
         cx.cv.fill_rect(Rect::new(SB_W - 1.0, 0.0, 1.0, area.h), th.separator());
         let mut y = 58.0;
-        let mut locs: Vec<(&str, Icon, u32, &str)> = alloc::vec![("Kash HD", Icon::Disk, 0x8E8E93, "")];
+        let mut locs: Vec<(&str, Icon, u32, &str)> = alloc::vec![
+            ("Kash HD", Icon::Disk, 0x8E8E93, ""),
+            ("CLI Applications", Icon::Terminal, 0x30D158, "CLI Applications"),
+            ("Drivers", Icon::Chip, 0xFF9F0A, "Drivers"),
+        ];
         if cx.sys.pending_usb_hub_approve.is_some() { locs.push(("USB Scratch (RAM)", Icon::Usb, 0x32ADE6, "USB Scratch")); }
         if self.all { locs.extend_from_slice(&[("System", Icon::Chip, 0x64748B, "System"), ("Vault", Icon::Lock, 0xBF5AF2, "Vault"), ("Users", Icon::User, 0x0A84FF, "Users"), ("Lock All Files", Icon::Unlock, 0x30D158, "@lock")]); }
-        else { locs.extend_from_slice(&[("CLI Applications", Icon::Terminal, 0x30D158, "CLI Applications"), ("Drivers", Icon::Chip, 0xFF9F0A, "Drivers"), ("All Files", Icon::Lock, 0xBF5AF2, "@all")]); }
+        else { locs.push(("All Files", Icon::Lock, 0xBF5AF2, "@all")); }
         let sections: [(&str, Vec<(&str, Icon, u32, &str)>); 3] = [
             ("Favorites", alloc::vec![("Applications", Icon::Apps, 0x0A84FF, "Applications"), ("Desktop", Icon::Desktop, 0x5E5CE6, "Desktop"), ("Documents", Icon::Doc, 0x32ADE6, "Documents"),
                 ("Downloads", Icon::Download, 0x30D158, "Downloads"), ("Pictures", Icon::Photo, 0xFF9F0A, "Pictures"), ("Music", Icon::Music, 0xFF375F, "Music"), ("Videos", Icon::Film, 0x7C3AED, "Videos")]),
