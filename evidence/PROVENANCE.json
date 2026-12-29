@@ -6610,6 +6610,17 @@
     "start_time": "2026-12-29T10:35:33Z",
     "end_time": "2026-12-29T10:35:33Z"
   },
+  "evidence/q10/vtx_3app_stress_serial.log": {
+    "file": "evidence/q10/vtx_3app_stress_serial.log",
+    "size_bytes": 108163,
+    "sha256": "1f2fdf2fccd2a2a32ae4b8f7c985e8e4832a62d0a425a474ce474ea202780ab3",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx_3app_stress_serial.log",
+    "start_time": "2026-12-29T12:35:31Z",
+    "end_time": "2026-12-29T12:35:31Z"
+  },
   "evidence/q10/vtx_full_1440x900_kvm_serial.log": {
     "file": "evidence/q10/vtx_full_1440x900_kvm_serial.log",
     "size_bytes": 103684,
@@ -14357,13 +14368,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1381,
-    "sha256": "2bd36c0e68cc5ae44a265e1a766de68624634985783a71ec594f52b4406282ec",
+    "sha256": "754f6244f0db88b75ec164c3aea6a8770d4e4a9d49ca52b66347ffc6e2cf65c0",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T11:21:01Z",
-    "end_time": "2026-12-29T11:21:01Z"
+    "start_time": "2026-12-29T12:35:19Z",
+    "end_time": "2026-12-29T12:35:19Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",

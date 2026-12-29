@@ -211,7 +211,7 @@ pub unsafe fn run_milestone_m6(
         heap_4k_pages: ui_heap_4k,
         fb_paddr,
         fb_bytes,
-        priority: 235,
+        priority: 228,
         arg_rdi: fb_w,
         arg_rsi: fb_h,
         arg_rdx: fb_stride_px,

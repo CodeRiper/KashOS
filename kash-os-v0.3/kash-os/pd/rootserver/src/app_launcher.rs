@@ -27,7 +27,7 @@ use crate::syscall::{
 const ROOT_SURFACE_SCRATCH_VADDR: usize = 0x80_0A00_0000;
 const APP_UNTYPED_BITS_SMALL: usize = 22; // 4 MiB for minimal probe cells (hostile_app)
 const APP_UNTYPED_BITS_FULL: usize = 23; // 8 MiB for full kash-ui-core app_host PDs (2M surf + 4M heap + 2M ELF/meta)
-const APP_PRIORITY: usize = 224;
+const APP_PRIORITY: usize = 228;
 const CHILD_HEAP_VADDR: usize = 0x4000_0000;
 
 #[derive(Clone, Copy)]

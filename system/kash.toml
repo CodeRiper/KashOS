@@ -81,7 +81,7 @@ endpoints = { input = "recv" }
 
 [pd.ui]
 elf = "ui_pd"
-prio = 235
+prio = 228
 cnode_bits = 10
 heap_2m = 2
 framebuffer = true

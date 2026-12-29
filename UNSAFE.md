@@ -1285,7 +1285,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:763` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `configure_ep1_in_routed`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:845` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `configure_ep1_in`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:852` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `poll_next_ep1_in`. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:942` | unsafe fn | Caller must ensure valid xHCI slot, mapped 20+ DMA 4K pages, and exclusive controller access. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:1006` | unsafe fn | Caller ensures `slot_id` and `dci` were configured via `configure_bulk_endpoints`. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:1076` | unsafe fn | Caller ensures valid Bulk ring DMA pages (16=OUT, 17=IN). |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:1114` | unsafe fn | Caller ensures Bulk IN/OUT DCIs are configured and `out_buf.len() <= 4096`. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:966` | unsafe fn | Caller must ensure valid xHCI slot, mapped 20+ DMA 4K pages, and exclusive controller access. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:1030` | unsafe fn | Caller ensures `slot_id` and `dci` were configured via `configure_bulk_endpoints`. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:1100` | unsafe fn | Caller ensures valid Bulk ring DMA pages (16=OUT, 17=IN). |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:1138` | unsafe fn | Caller ensures Bulk IN/OUT DCIs are configured and `out_buf.len() <= 4096`. |

@@ -928,9 +928,33 @@ impl XhciController {
                     return Some((ev_slot, slice));
                 } else {
                     println!(
-                        "[xhci] EP1 IN transfer error slot={} code={}",
+                        "[xhci] EP1 IN transfer error slot={} code={} -> re-arming ring",
                         ev_slot, code
                     );
+                    let (ep1_ring_vaddr, ep1_ring_paddr) = self.slot_ring(13, ev_slot);
+                    let ep1_ring = ep1_ring_vaddr as *mut Trb;
+                    let mut idx = self.ep1_enqueue[slot_idx];
+                    let mut cycle = self.ep1_cycle[slot_idx];
+                    if idx >= 126 {
+                        let link = ep1_ring.add(idx);
+                        core::ptr::write_volatile(link, Trb {
+                            parameter: ep1_ring_paddr,
+                            status: 0,
+                            control: (TRB_LINK << 10) | (1 << 1) | cycle,
+                        });
+                        idx = 0;
+                        cycle ^= 1;
+                        self.ep1_cycle[slot_idx] = cycle;
+                    }
+                    let b_off = Self::ep1_bounce_offset(ev_slot);
+                    core::ptr::write_bytes((self.bounce_vaddr + b_off) as *mut u8, 0, 16);
+                    core::ptr::write_volatile(ep1_ring.add(idx), Trb {
+                        parameter: self.bounce_paddr + b_off as u64,
+                        status: 8,
+                        control: (TRB_NORMAL << 10) | (1 << 5) | (1 << 2) | cycle,
+                    });
+                    self.ep1_enqueue[slot_idx] = idx + 1;
+                    mmio_write32(self.db_base + (ev_slot as usize * 4), 3);
                 }
             }
         }
