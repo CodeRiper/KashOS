@@ -6599,6 +6599,17 @@
     "start_time": "2026-12-29T10:35:33Z",
     "end_time": "2026-12-29T10:35:33Z"
   },
+  "evidence/q10/vtx_full_1440x900_kvm_serial.log": {
+    "file": "evidence/q10/vtx_full_1440x900_kvm_serial.log",
+    "size_bytes": 103809,
+    "sha256": "899d4eb0eb5721cb9f402a101478daeff37e51bbbf8397464958be4ca188d25b",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx_full_1440x900_kvm_serial.log",
+    "start_time": "2026-12-29T11:06:47Z",
+    "end_time": "2026-12-29T11:06:47Z"
+  },
   "evidence/q10/vtx_kvm_serial.log": {
     "file": "evidence/q10/vtx_kvm_serial.log",
     "size_bytes": 27126,
@@ -6609,6 +6620,39 @@
     "serial_capture_path": "q10/vtx_kvm_serial.log",
     "start_time": "2026-12-29T10:36:56Z",
     "end_time": "2026-12-29T10:36:56Z"
+  },
+  "evidence/q10/vtx_noiommu.cmake.log": {
+    "file": "evidence/q10/vtx_noiommu.cmake.log",
+    "size_bytes": 508,
+    "sha256": "14a97db5819c27f8a67202049986764715343b429705785bc88629bfd8b93c56",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx_noiommu.cmake.log",
+    "start_time": "2026-12-29T10:57:19Z",
+    "end_time": "2026-12-29T10:57:19Z"
+  },
+  "evidence/q10/vtx_noiommu.ninja.log": {
+    "file": "evidence/q10/vtx_noiommu.ninja.log",
+    "size_bytes": 2978,
+    "sha256": "3cfba030de3089107f1ac57412aa9cb9e6cba68dbc8012b04b7ecfbe7c7905b1",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx_noiommu.ninja.log",
+    "start_time": "2026-12-29T10:57:24Z",
+    "end_time": "2026-12-29T10:57:24Z"
+  },
+  "evidence/q10/vtx_noiommu_kvm_serial.log": {
+    "file": "evidence/q10/vtx_noiommu_kvm_serial.log",
+    "size_bytes": 88410,
+    "sha256": "5aff517193d900b8f68b430ced1806fe85dd658684b082c8e3bf322680222202",
+    "tool": "tests/run_all.py",
+    "command_line": "python tests/run_all.py",
+    "vm_name": "qemu-system-x86_64",
+    "serial_capture_path": "q10/vtx_noiommu_kvm_serial.log",
+    "start_time": "2026-12-29T11:05:17Z",
+    "end_time": "2026-12-29T11:05:17Z"
   },
   "evidence/q10/vtx_novmx_serial.log": {
     "file": "evidence/q10/vtx_novmx_serial.log",
@@ -14302,13 +14346,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1381,
-    "sha256": "dfe2dd95f67cf4bcb5d40428265da49c9a103dbaa5066306a56ebcaea4929bcf",
+    "sha256": "a176085ac3030d7cadbc8c20ba1b4d941033bccf3df2151789718893a009e5f8",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T10:00:58Z",
-    "end_time": "2026-12-29T10:00:58Z"
+    "start_time": "2026-12-29T11:05:51Z",
+    "end_time": "2026-12-29T11:05:51Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",

@@ -12,9 +12,27 @@ pub const INVOCATION_TCB_SET_SPACE: usize = 10;
 pub const INVOCATION_TCB_SUSPEND: usize = 11;
 pub const INVOCATION_TCB_RESUME: usize = 12;
 pub const INVOCATION_TCB_SET_AFFINITY: usize = 15;
-// Dynamic invocation labels depending on whether seL4 was compiled with SMP and/or IOMMU
+// Dynamic invocation labels depending on whether seL4 was compiled with SMP, IOMMU, and/or VTX
 static mut IOMMU_ACTIVE: bool = false;
 static mut SMP_ACTIVE: bool = false;
+static mut VTX_ACTIVE: bool = false;
+
+pub fn set_vtx_enabled(enabled: bool) {
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
+    unsafe {
+        VTX_ACTIVE = enabled;
+    }
+}
+
+pub fn is_vtx_enabled() -> bool {
+    // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
+    unsafe { VTX_ACTIVE }
+}
+
+#[inline(always)]
+pub fn vtx_offset() -> usize {
+    if is_vtx_enabled() { 1 } else { 0 }
+}
 
 pub fn set_iommu_enabled(enabled: bool) {
     // SAFETY: Single-threaded PD static state synchronized by sequential domain event loop.
@@ -102,43 +120,62 @@ pub fn inv_x86_page_get_address() -> usize {
 
 #[inline(always)]
 pub fn inv_x86_asid_pool_assign() -> usize {
-    (if is_iommu_enabled() { 46 } else { 43 }) + smp_offset()
+    (if is_iommu_enabled() { 46 } else { 43 }) + smp_offset() + vtx_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_control_issue() -> usize {
-    (if is_iommu_enabled() { 47 } else { 44 }) + smp_offset()
+    (if is_iommu_enabled() { 47 } else { 44 }) + smp_offset() + vtx_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in8() -> usize {
-    (if is_iommu_enabled() { 48 } else { 45 }) + smp_offset()
+    (if is_iommu_enabled() { 48 } else { 45 }) + smp_offset() + vtx_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in16() -> usize {
-    (if is_iommu_enabled() { 49 } else { 46 }) + smp_offset()
+    (if is_iommu_enabled() { 49 } else { 46 }) + smp_offset() + vtx_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in32() -> usize {
-    (if is_iommu_enabled() { 50 } else { 47 }) + smp_offset()
+    (if is_iommu_enabled() { 50 } else { 47 }) + smp_offset() + vtx_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out8() -> usize {
-    (if is_iommu_enabled() { 51 } else { 48 }) + smp_offset()
+    (if is_iommu_enabled() { 51 } else { 48 }) + smp_offset() + vtx_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out16() -> usize {
-    (if is_iommu_enabled() { 52 } else { 49 }) + smp_offset()
+    (if is_iommu_enabled() { 52 } else { 49 }) + smp_offset() + vtx_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out32() -> usize {
-    (if is_iommu_enabled() { 53 } else { 50 }) + smp_offset()
+    (if is_iommu_enabled() { 53 } else { 50 }) + smp_offset() + vtx_offset()
 }
+
+#[inline(always)]
+pub fn inv_x86_irq_issue_ioapic() -> usize {
+    (if is_iommu_enabled() { 54 } else { 51 }) + smp_offset() + vtx_offset()
+}
+
+/// Verified invocation labels for `CONFIG_VTX=1, CONFIG_IOMMU=0, CONFIG_X86_64_VTX_64BIT_GUESTS=0`
+/// from `/tmp/sel4_vtx_noiommu/gen_headers/arch/api/invocation.h`.
+pub const INV_X86_PAGE_MAP_EPT: usize = 42;
+pub const INV_TCB_SET_EPT_ROOT: usize = 54;
+pub const INV_X86_VCPU_SET_TCB: usize = 55;
+pub const INV_X86_VCPU_READ_VMCS: usize = 56;
+pub const INV_X86_VCPU_WRITE_VMCS: usize = 57;
+pub const INV_X86_VCPU_ENABLE_IOPORT: usize = 58;
+pub const INV_X86_VCPU_DISABLE_IOPORT: usize = 59;
+pub const INV_X86_VCPU_WRITE_REGS: usize = 60;
+pub const INV_X86_EPT_PDPT_MAP: usize = 61;
+pub const INV_X86_EPT_PD_MAP: usize = 63;
+pub const INV_X86_EPT_PT_MAP: usize = 65;
 
 pub const INVOCATION_X86_IO_PAGE_TABLE_MAP: usize = 39;
 pub const INVOCATION_X86_IO_PAGE_TABLE_UNMAP: usize = 40;
@@ -761,13 +798,23 @@ pub unsafe fn sel4_asid_pool_assign(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = vspace;
-    let info = message_info_new(inv_x86_asid_pool_assign(), 0, 1, 0);
+    let inv = inv_x86_asid_pool_assign();
+    let info = message_info_new(inv, 0, 1, 0);
     let (_dest, ret_info, mr0, _, _, _) = sel4_syscall(asid_pool, info, 0, 0, 0, 0);
     if message_info_label(ret_info) == 0 {
-        Ok(())
-    } else {
-        Err(sel4_ret_err(ret_info, mr0))
+        return Ok(());
     }
+    if !is_vtx_enabled() {
+        ipc.caps_or_badges[0] = vspace;
+        let info_vtx = message_info_new(inv + 1, 0, 1, 0);
+        let (_d2, ret2, mr0_2, _, _, _) = sel4_syscall(asid_pool, info_vtx, 0, 0, 0, 0);
+        if message_info_label(ret2) == 0 {
+            set_vtx_enabled(true);
+            return Ok(());
+        }
+        return Err(sel4_ret_err(ret2, mr0_2));
+    }
+    Err(sel4_ret_err(ret_info, mr0))
 }
 
 /// Configure TCB CSpace, VSpace, fault endpoint, and IPC buffer frame simultaneously.
@@ -1031,7 +1078,8 @@ pub unsafe fn sel4_x86_ioport_control_issue(
     ipc: &mut IpcBuffer,
 ) -> Result<(), usize> {
     ipc.caps_or_badges[0] = root_cnode;
-    let info = message_info_new(inv_x86_ioport_control_issue(), 0, 1, 4);
+    let inv = inv_x86_ioport_control_issue();
+    let info = message_info_new(inv, 0, 1, 4);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         ioport_control,
         info,
@@ -1041,10 +1089,27 @@ pub unsafe fn sel4_x86_ioport_control_issue(
         dest_depth,
     );
     if message_info_label(ret_info) == 0 {
-        Ok(())
-    } else {
-        Err(sel4_ret_err(ret_info, mr0))
+        return Ok(());
     }
+    // Runtime probe for KernelVTX=ON (X86PageMapEPT shifts ASID/IOPort/IRQ labels by +1).
+    if !is_vtx_enabled() {
+        let info_vtx = message_info_new(inv + 1, 0, 1, 4);
+        ipc.caps_or_badges[0] = root_cnode;
+        let (_d2, ret2, mr0_2, _, _, _) = sel4_syscall(
+            ioport_control,
+            info_vtx,
+            first_port,
+            last_port,
+            dest_index,
+            dest_depth,
+        );
+        if message_info_label(ret2) == 0 {
+            set_vtx_enabled(true);
+            return Ok(());
+        }
+        return Err(sel4_ret_err(ret2, mr0_2));
+    }
+    Err(sel4_ret_err(ret_info, mr0))
 }
 
 pub const INVOCATION_IRQ_ISSUE_IRQ_HANDLER: usize = 26;
@@ -1075,7 +1140,7 @@ pub unsafe fn sel4_irq_control_get_ioapic(
     ipc.msg[4] = level;
     ipc.msg[5] = polarity;
     ipc.msg[6] = vector;
-    let info = message_info_new(INVOCATION_X86_IRQ_ISSUE_IOAPIC, 0, 1, 7);
+    let info = message_info_new(inv_x86_irq_issue_ioapic(), 0, 1, 7);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(
         irq_control,
         info,

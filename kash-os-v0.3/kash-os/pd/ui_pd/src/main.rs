@@ -2304,7 +2304,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         let now_tsc = rdtsc();
                         let elapsed = now_tsc.wrapping_sub(last_render_tsc);
                         if elapsed < frame_cycles {
-                            for _ in 0..4096 {
+                            for _ in 0..512 {
                                 core::hint::spin_loop();
                             }
                             // SAFETY: Yield timeslice until next 60 Hz frame deadline.

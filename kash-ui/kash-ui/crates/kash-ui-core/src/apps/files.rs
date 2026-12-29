@@ -236,7 +236,36 @@ impl Files {
                     cx.cmds.push(Cmd::Open(AppKind::Notes));
                 }
             }
-            _ => cx.cmds.push(Cmd::Toast(format!("No preview available for “{}”", it.name))),
+            _ => {
+                if it.name.ends_with(".deb") || it.name.ends_with(".kapp") {
+                    let pkg = it.name.trim_end_matches(".deb").trim_end_matches(".kapp");
+                    let lower = pkg.to_lowercase();
+                    let lnx_cmd = if lower == "hello" || lower == "hello_static" || lower.starts_with("hello-linux") {
+                        Some(String::from("hello"))
+                    } else if lower == "true" {
+                        Some(String::from("true"))
+                    } else if lower == "uname" {
+                        Some(String::from("uname -a"))
+                    } else if lower == "echo" {
+                        Some(String::from("echo hello from debian"))
+                    } else {
+                        None
+                    };
+                    if let Some(cmd) = lnx_cmd {
+                        cx.cmds.push(Cmd::LinuxRun(cmd));
+                        cx.cmds.push(Cmd::Toast(format!("Running native Linux ELF “{}” (LNXPAK1, CPL3)", pkg)));
+                    } else {
+                        let body = alloc::format!(
+                            "Package: {}\nSize: {}\n\nRight-click → \"Install to Applications…\" to register it as an isolated .kapp capsule (all 13 permissions default-DENY in Settings → Privacy & Security).\n\nNote: Built-in CPL3 ELF tools (hello, true, uname, echo) run directly without a VM. Full glibc GUI / raw-socket Debian .deb apps (lynx, netsurf-fb, Firefox ESR) require a VT-x/EPT Linux VM cell (not yet active in this build).",
+                            it.name,
+                            fmt_size(it.size),
+                        );
+                        self.info_modal = Some((alloc::format!("Debian Package: {}", it.name), body));
+                    }
+                } else {
+                    cx.cmds.push(Cmd::Toast(format!("No preview available for “{}”", it.name)));
+                }
+            }
         }
     }
     fn paste_from_clip(&mut self, cx: &mut Ctx) {

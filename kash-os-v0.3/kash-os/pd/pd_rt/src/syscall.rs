@@ -54,6 +54,20 @@ pub fn get_invocation_stats() -> (u64, u64, u64, u64, u64, u64) {
 
 static IOMMU_ACTIVE: AtomicBool = AtomicBool::new(false);
 static SMP_ACTIVE: AtomicBool = AtomicBool::new(false);
+static VTX_ACTIVE: AtomicBool = AtomicBool::new(false);
+
+pub fn set_vtx_enabled(enabled: bool) {
+    VTX_ACTIVE.store(enabled, Ordering::Release);
+}
+
+pub fn is_vtx_enabled() -> bool {
+    VTX_ACTIVE.load(Ordering::Acquire)
+}
+
+#[inline(always)]
+pub fn vtx_offset() -> usize {
+    if is_vtx_enabled() { 1 } else { 0 }
+}
 
 pub fn set_smp_enabled(enabled: bool) {
     SMP_ACTIVE.store(enabled, Ordering::Release);
@@ -82,17 +96,17 @@ pub fn is_iommu_enabled() -> bool {
 }
 
 #[inline(always)]
-pub fn inv_ioport_in8() -> usize { if is_iommu_enabled() { 48 } else { 45 } }
+pub fn inv_ioport_in8() -> usize { (if is_iommu_enabled() { 48 } else { 45 }) + vtx_offset() }
 #[inline(always)]
-pub fn inv_ioport_in16() -> usize { if is_iommu_enabled() { 49 } else { 46 } }
+pub fn inv_ioport_in16() -> usize { (if is_iommu_enabled() { 49 } else { 46 }) + vtx_offset() }
 #[inline(always)]
-pub fn inv_ioport_in32() -> usize { if is_iommu_enabled() { 50 } else { 47 } }
+pub fn inv_ioport_in32() -> usize { (if is_iommu_enabled() { 50 } else { 47 }) + vtx_offset() }
 #[inline(always)]
-pub fn inv_ioport_out8() -> usize { if is_iommu_enabled() { 51 } else { 48 } }
+pub fn inv_ioport_out8() -> usize { (if is_iommu_enabled() { 51 } else { 48 }) + vtx_offset() }
 #[inline(always)]
-pub fn inv_ioport_out16() -> usize { if is_iommu_enabled() { 52 } else { 49 } }
+pub fn inv_ioport_out16() -> usize { (if is_iommu_enabled() { 52 } else { 49 }) + vtx_offset() }
 #[inline(always)]
-pub fn inv_ioport_out32() -> usize { if is_iommu_enabled() { 53 } else { 50 } }
+pub fn inv_ioport_out32() -> usize { (if is_iommu_enabled() { 53 } else { 50 }) + vtx_offset() }
 #[inline(always)]
 pub fn inv_page_get_address() -> usize { if is_iommu_enabled() { 44 } else { 41 } }
 
@@ -513,6 +527,34 @@ pub unsafe fn sel4_reply(info: usize, mr0: usize, mr1: usize, mr2: usize, mr3: u
     }
 }
 
+/// Probe alternate IOPort invocation offsets (`VTX=+1`, `IOMMU=+3`) when the cached label fails.
+///
+/// # Safety
+/// Caller must hold a valid IOPort cap in `ioport_cap`.
+unsafe fn probe_ioport_alt(
+    base_label: usize,
+    ioport_cap: usize,
+    n_args: usize,
+    a0: usize,
+    a1: usize,
+) -> Result<usize, usize> {
+    let mut last_err = 0usize;
+    for (vtx, iommu) in [(true, false), (false, true), (true, true)] {
+        let lbl = base_label + (if iommu { 3 } else { 0 }) + (if vtx { 1 } else { 0 });
+        let info = message_info_new(lbl, 0, 0, n_args);
+        // SAFETY: Valid IOPort cap and mapped IpcBuffer.
+        let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(ioport_cap, info, a0, a1, 0, 0) };
+        let err = message_info_label(ret_info);
+        if err == 0 {
+            set_vtx_enabled(vtx);
+            set_iommu_enabled(iommu);
+            return Ok(mr0);
+        }
+        last_err = err;
+    }
+    Err(last_err)
+}
+
 /// Read 8-bit port via an X86 IOPort capability.
 ///
 /// # Safety
@@ -524,18 +566,8 @@ pub unsafe fn sel4_x86_ioport_in8(ioport_cap: usize, port: u16) -> Result<u8, us
     if message_info_label(ret_info) == 0 {
         return Ok((mr0 & 0xFF) as u8);
     }
-    // Auto-detect IOMMU: if standard invocation failed on first try, probe alternate
-    let alt_inv = if inv == 45 { 48 } else { 45 };
-    let info_alt = message_info_new(alt_inv, 0, 0, 1);
-    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
-    let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
-    let err_alt = message_info_label(ret_info_alt);
-    if err_alt == 0 {
-        set_iommu_enabled(alt_inv == 48);
-        Ok((mr0_alt & 0xFF) as u8)
-    } else {
-        Err(err_alt)
-    }
+    // SAFETY: Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call.
+    unsafe { probe_ioport_alt(45, ioport_cap, 1, port as usize, 0).map(|v| (v & 0xFF) as u8) }
 }
 
 /// Write 8-bit port via an X86 IOPort capability.
@@ -551,18 +583,8 @@ pub unsafe fn sel4_x86_ioport_out8(ioport_cap: usize, port: u16, val: u8) -> Res
     if message_info_label(ret_info) == 0 {
         return Ok(());
     }
-    let alt_inv = if inv == 48 { 51 } else { 48 };
-    let info_alt = message_info_new(alt_inv, 0, 0, 2);
-    let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
-        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
-        unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
-    let err_alt = message_info_label(ret_info_alt);
-    if err_alt == 0 {
-        set_iommu_enabled(alt_inv == 51);
-        Ok(())
-    } else {
-        Err(err_alt)
-    }
+    // SAFETY: Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call.
+    unsafe { probe_ioport_alt(48, ioport_cap, 2, port as usize, val as usize).map(|_| ()) }
 }
 
 /// Read 16-bit port via an X86 IOPort capability.
@@ -576,17 +598,8 @@ pub unsafe fn sel4_x86_ioport_in16(ioport_cap: usize, port: u16) -> Result<u16, 
     if message_info_label(ret_info) == 0 {
         return Ok((mr0 & 0xFFFF) as u16);
     }
-    let alt_inv = if inv == 46 { 49 } else { 46 };
-    let info_alt = message_info_new(alt_inv, 0, 0, 1);
-    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
-    let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
-    let err_alt = message_info_label(ret_info_alt);
-    if err_alt == 0 {
-        set_iommu_enabled(alt_inv == 49);
-        Ok((mr0_alt & 0xFFFF) as u16)
-    } else {
-        Err(err_alt)
-    }
+    // SAFETY: Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call.
+    unsafe { probe_ioport_alt(46, ioport_cap, 1, port as usize, 0).map(|v| (v & 0xFFFF) as u16) }
 }
 
 /// Write 16-bit port via an X86 IOPort capability.
@@ -602,18 +615,8 @@ pub unsafe fn sel4_x86_ioport_out16(ioport_cap: usize, port: u16, val: u16) -> R
     if message_info_label(ret_info) == 0 {
         return Ok(());
     }
-    let alt_inv = if inv == 49 { 52 } else { 49 };
-    let info_alt = message_info_new(alt_inv, 0, 0, 2);
-    let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
-        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
-        unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
-    let err_alt = message_info_label(ret_info_alt);
-    if err_alt == 0 {
-        set_iommu_enabled(alt_inv == 52);
-        Ok(())
-    } else {
-        Err(err_alt)
-    }
+    // SAFETY: Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call.
+    unsafe { probe_ioport_alt(49, ioport_cap, 2, port as usize, val as usize).map(|_| ()) }
 }
 
 /// Read 32-bit port via an X86 IOPort capability.
@@ -627,17 +630,8 @@ pub unsafe fn sel4_x86_ioport_in32(ioport_cap: usize, port: u16) -> Result<u32, 
     if message_info_label(ret_info) == 0 {
         return Ok(mr0 as u32);
     }
-    let alt_inv = if inv == 47 { 50 } else { 47 };
-    let info_alt = message_info_new(alt_inv, 0, 0, 1);
-    // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
-    let (_dest, ret_info_alt, mr0_alt, _, _, _) = unsafe { sel4_call(ioport_cap, info_alt, port as usize, 0, 0, 0) };
-    let err_alt = message_info_label(ret_info_alt);
-    if err_alt == 0 {
-        set_iommu_enabled(alt_inv == 50);
-        Ok(mr0_alt as u32)
-    } else {
-        Err(err_alt)
-    }
+    // SAFETY: Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call.
+    unsafe { probe_ioport_alt(47, ioport_cap, 1, port as usize, 0).map(|v| v as u32) }
 }
 
 /// Write 32-bit port via an X86 IOPort capability.
@@ -653,18 +647,8 @@ pub unsafe fn sel4_x86_ioport_out32(ioport_cap: usize, port: u16, val: u32) -> R
     if message_info_label(ret_info) == 0 {
         return Ok(());
     }
-    let alt_inv = if inv == 50 { 53 } else { 50 };
-    let info_alt = message_info_new(alt_inv, 0, 0, 2);
-    let (_dest, ret_info_alt, _mr0_alt, _, _, _) =
-        // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
-        unsafe { sel4_call(ioport_cap, info_alt, port as usize, val as usize, 0, 0) };
-    let err_alt = message_info_label(ret_info_alt);
-    if err_alt == 0 {
-        set_iommu_enabled(alt_inv == 53);
-        Ok(())
-    } else {
-        Err(err_alt)
-    }
+    // SAFETY: Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call.
+    unsafe { probe_ioport_alt(50, ioport_cap, 2, port as usize, val as usize).map(|_| ()) }
 }
 
 /// Query physical address backing an X86 page capability held in this PD's CNode.
