@@ -88,7 +88,7 @@ unsafe fn hardware_reboot_or_shutdown(
         if net_cnode != 0 {
             let _ = sel4_cnode_delete(net_cnode, 10, net_cnode_bits);
         }
-        let _ = sel4_x86_ioport_control_issue(
+        let rc_iss1 = sel4_x86_ioport_control_issue(
             CAP_IO_PORT_CONTROL,
             0x0CF9,
             0x0CF9,
@@ -97,13 +97,20 @@ unsafe fn hardware_reboot_or_shutdown(
             64,
             ipc,
         );
-        let _ = sel4_x86_ioport_out8(slot, 0x0CF9, 0x02);
-        let _ = sel4_x86_ioport_out8(slot, 0x0CF9, 0x06);
-        let _ = sel4_x86_ioport_out8(slot, 0x0CF9, 0x0E);
-        // Fallback: legacy 8042 keyboard controller reset (0x64 <- 0xFE)
+        let r1 = sel4_x86_ioport_out8(slot, 0x0CF9, 0x02);
+        let r2 = sel4_x86_ioport_out8(slot, 0x0CF9, 0x06);
+        let r3 = sel4_x86_ioport_out8(slot, 0x0CF9, 0x0E);
+        println!("[supervisor] reboot 0xCF9 iss={:?} out=({:?},{:?},{:?})", rc_iss1, r1, r2, r3);
+        // Fallback 1: legacy 8042 keyboard controller reset (0x64 <- 0xFE)
         let slot2 = 4091usize;
-        let _ = sel4_x86_ioport_control_issue(CAP_IO_PORT_CONTROL, 0x0064, 0x0064, CAP_INIT_THREAD_CNODE, slot2, 64, ipc);
-        let _ = sel4_x86_ioport_out8(slot2, 0x0064, 0xFE);
+        let rc_iss2 = sel4_x86_ioport_control_issue(CAP_IO_PORT_CONTROL, 0x0064, 0x0064, CAP_INIT_THREAD_CNODE, slot2, 64, ipc);
+        let r4 = sel4_x86_ioport_out8(slot2, 0x0064, 0xFE);
+        println!("[supervisor] reboot 0x64 iss={:?} out={:?}", rc_iss2, r4);
+        // Fallback 2: Fast System Control Port A reset (0x92 <- 0x01)
+        let slot3 = 4083usize;
+        let rc_iss3 = sel4_x86_ioport_control_issue(CAP_IO_PORT_CONTROL, 0x0092, 0x0092, CAP_INIT_THREAD_CNODE, slot3, 64, ipc);
+        let r5 = sel4_x86_ioport_out8(slot3, 0x0092, 0x01);
+        println!("[supervisor] reboot 0x92 iss={:?} out={:?}", rc_iss3, r5);
     } else {
         // QEMU/Bochs (0x604), VirtualBox PIIX4 (0x4004), VirtualBox ICH9 (0xB004), plus real ACPI FADT PM1a_CNT_BLK.
         // Deduplicate ports and try common S5 SLP_TYP encodings with diagnostic return codes.

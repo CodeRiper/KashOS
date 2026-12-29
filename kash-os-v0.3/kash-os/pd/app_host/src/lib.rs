@@ -503,6 +503,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
     let mut scratch = GlassScratch::default();
     let mut anims = Anims::new();
     let mut sys = SysState::new();
+    sys.access.kernel_verify = true;
     sys.backend.set(Box::new(ipc_backend::IpcBackend::new(badge, has_tel)));
 
     let mut last_sync_seq = u32::MAX;

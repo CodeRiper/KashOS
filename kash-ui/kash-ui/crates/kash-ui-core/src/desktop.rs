@@ -91,14 +91,31 @@ fn draw_remote_window(cx: &mut Ctx, remote: &RemoteSurface, area: Rect) {
     cx.cv.fill_rect(area, th.window_bg());
 
     if !remote.px.is_empty() && remote.surf_w > 0 && remote.surf_h > 0 {
-        let cw = (area.w as i32).max(1).min(remote.surf_w as i32).min(cx.cv.w);
-        let ch = (area.h as i32).max(1).min(remote.surf_h as i32).min(cx.cv.h);
-        for y in 0..ch.max(0) {
-            let dst_off = (y * cx.cv.w) as usize;
-            let src_off = (y as usize) * remote.surf_w;
-            if src_off + (cw as usize) <= remote.px.len() && dst_off + (cw as usize) <= cx.cv.px.len() {
-                for x in 0..(cw as usize) {
-                    cx.cv.px[dst_off + x] = 0xFF00_0000 | remote.px[src_off + x];
+        let aw = (area.w as i32).max(1).min(cx.cv.w);
+        let ah = (area.h as i32).max(1).min(cx.cv.h);
+        let sw = remote.surf_w as i32;
+        let sh = remote.surf_h as i32;
+        if sw == aw && sh == ah {
+            for y in 0..ah {
+                let dst_off = (y * cx.cv.w) as usize;
+                let src_off = (y as usize) * remote.surf_w;
+                if src_off + (aw as usize) <= remote.px.len() && dst_off + (aw as usize) <= cx.cv.px.len() {
+                    for x in 0..(aw as usize) {
+                        cx.cv.px[dst_off + x] = 0xFF00_0000 | remote.px[src_off + x];
+                    }
+                }
+            }
+        } else {
+            // Scale cleanly to fill the window frame while app_host resizes its surface.
+            for y in 0..ah {
+                let sy = ((y as usize * remote.surf_h) / (ah as usize).max(1)).min(remote.surf_h - 1);
+                let dst_off = (y * cx.cv.w) as usize;
+                let src_row = sy * remote.surf_w;
+                if dst_off + (aw as usize) <= cx.cv.px.len() && src_row + remote.surf_w <= remote.px.len() {
+                    for x in 0..aw {
+                        let sx = ((x as usize * remote.surf_w) / (aw as usize).max(1)).min(remote.surf_w - 1);
+                        cx.cv.px[dst_off + x as usize] = 0xFF00_0000 | remote.px[src_row + sx];
+                    }
                 }
             }
         }
@@ -959,6 +976,30 @@ impl Desktop {
     /// Look up active `.kapp` surface slot index by badge.
     pub fn remote_slot_for_badge(&self, badge: usize) -> Option<usize> {
         self.windows.iter().find(|w| w.remote.badge == badge && !w.closing).and_then(|w| w.remote.slot_idx)
+    }
+
+    /// Return `(badge, slot_idx, content_w, content_h)` for active remote windows so `ui-pd`
+    /// can notify `app_host` immediately when a window is resized or maximized.
+    pub fn remote_window_dims(&self) -> Vec<(usize, usize, usize, usize)> {
+        let max_r = Rect::new(
+            0.0,
+            self.sys.shell.bar_height.max(26.0),
+            self.screen.w as f32,
+            (self.screen.h as f32 - self.sys.shell.bar_height.max(26.0) - 72.0).max(200.0),
+        );
+        self.windows
+            .iter()
+            .filter_map(|w| {
+                if w.closing || w.remote.badge == 0 {
+                    return None;
+                }
+                let slot = w.remote.slot_idx?;
+                let r = w.rect(max_r);
+                let cw = (r.w as usize).max(160);
+                let ch = (r.h as usize).max(120);
+                Some((w.remote.badge, slot, cw, ch))
+            })
+            .collect()
     }
 
     fn spawn(&mut self, k: AppKind, _custom: Option<()>) {

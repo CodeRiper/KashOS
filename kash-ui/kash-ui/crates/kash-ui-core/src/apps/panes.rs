@@ -51,7 +51,7 @@ impl Settings {
         cx.text(r.x + 14.0, r.cy() + 4.7, label, 13.5, Weight::Regular, lc);
         let _ = (labels, w);
         let c3 = cx.th.label3();
-        cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Needs kernel support", 11.0, Weight::Regular, c3, Align::Right);
+        cx.text_in(Rect::new(r.x, r.y, r.w - 14.0, r.h), "Unavailable", 11.0, Weight::Regular, c3, Align::Right);
     }
     pub(crate) fn card(&mut self, cx: &mut Ctx, f: &mut Form, h: f32, ic: Icon, col: u32, title: &str, sub: &str) -> Rect {
         let r = Rect::new(f.x, f.y, f.w, h);

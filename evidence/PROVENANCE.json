@@ -46,343 +46,343 @@
   "evidence/apps/click_dock_result.json": {
     "file": "evidence/apps/click_dock_result.json",
     "size_bytes": 2363,
-    "sha256": "ad453eac6e3423fd5318a03c1b58244900e767b464602c527499ceea019e9f16",
+    "sha256": "3b489f54b256f901077dfa3289728deea169abcc20da95349b241ee8872cc09a",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:33Z",
-    "end_time": "2026-12-29T04:38:33Z"
+    "start_time": "2026-12-29T05:30:29Z",
+    "end_time": "2026-12-29T05:30:29Z"
   },
   "evidence/apps/click_dock_serial.log": {
     "file": "evidence/apps/click_dock_serial.log",
-    "size_bytes": 112676,
-    "sha256": "f62e4923ec6e0acef70e5de625dc3043ae1778f44a76d7548ada3528456b9fdf",
+    "size_bytes": 112895,
+    "sha256": "c9522202cd9f3f43c6cece96ff2abd35b233062bd4232f7e194d6853a6ea25df",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "apps/click_dock_serial.log",
-    "start_time": "2026-12-29T04:38:32Z",
-    "end_time": "2026-12-29T04:38:32Z"
+    "start_time": "2026-12-29T05:30:27Z",
+    "end_time": "2026-12-29T05:30:27Z"
   },
   "evidence/apps/dock_About_before.png": {
     "file": "evidence/apps/dock_About_before.png",
-    "size_bytes": 362043,
-    "sha256": "5303a46385c32ee1f0f80c5a92c55a4f550a319ecedb59a4a53e46d47f611bc6",
+    "size_bytes": 361340,
+    "sha256": "0348f6be59ae9e4f8589c40af2141f401837aa6d95818ac8e568d90f75e07ca0",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:30Z",
-    "end_time": "2026-12-29T04:38:30Z"
+    "start_time": "2026-12-29T05:30:25Z",
+    "end_time": "2026-12-29T05:30:25Z"
   },
   "evidence/apps/dock_About_closed.png": {
     "file": "evidence/apps/dock_About_closed.png",
-    "size_bytes": 360558,
-    "sha256": "f43d9d2e6d860665645d47742d0713d434f391a851e2bb6ad23a8530fe57d3d9",
+    "size_bytes": 360006,
+    "sha256": "a6381740543ce993f0e88c9a9579e79e6c63443634dfaceecb94401c1f5cddbc",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:33Z",
-    "end_time": "2026-12-29T04:38:33Z"
+    "start_time": "2026-12-29T05:30:28Z",
+    "end_time": "2026-12-29T05:30:28Z"
   },
   "evidence/apps/dock_About_open.png": {
     "file": "evidence/apps/dock_About_open.png",
-    "size_bytes": 320615,
-    "sha256": "b0c8b02d3041a78b77cb0a63fd37f6de2034982ec4faaab857f7e9402b3c802c",
+    "size_bytes": 339401,
+    "sha256": "7dab7f4b5b244a312648118f571aacc9089fac8ad0aa1222409fd128a316da77",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:31Z",
-    "end_time": "2026-12-29T04:38:31Z"
+    "start_time": "2026-12-29T05:30:27Z",
+    "end_time": "2026-12-29T05:30:27Z"
   },
   "evidence/apps/dock_ActivityMonitor_before.png": {
     "file": "evidence/apps/dock_ActivityMonitor_before.png",
-    "size_bytes": 360747,
-    "sha256": "aeb9b2a6ff13903ae2997433fdb0bafe5a3eb00654a38b7fcfe6e02dc61b50cc",
+    "size_bytes": 360196,
+    "sha256": "2986bbc52e0204757e81979366470ddaf6ff104466a4641ba28b03d40389aa1e",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:26Z",
-    "end_time": "2026-12-29T04:38:26Z"
+    "start_time": "2026-12-29T05:30:20Z",
+    "end_time": "2026-12-29T05:30:20Z"
   },
   "evidence/apps/dock_ActivityMonitor_closed.png": {
     "file": "evidence/apps/dock_ActivityMonitor_closed.png",
-    "size_bytes": 362043,
-    "sha256": "5303a46385c32ee1f0f80c5a92c55a4f550a319ecedb59a4a53e46d47f611bc6",
+    "size_bytes": 361340,
+    "sha256": "0348f6be59ae9e4f8589c40af2141f401837aa6d95818ac8e568d90f75e07ca0",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:29Z",
-    "end_time": "2026-12-29T04:38:29Z"
+    "start_time": "2026-12-29T05:30:24Z",
+    "end_time": "2026-12-29T05:30:24Z"
   },
   "evidence/apps/dock_ActivityMonitor_open.png": {
     "file": "evidence/apps/dock_ActivityMonitor_open.png",
-    "size_bytes": 275730,
-    "sha256": "16e998a17bbfa0a9f0d8736b5202db592b9de6b12c1482742a82ffa62ca9d65f",
+    "size_bytes": 275866,
+    "sha256": "14bc6c8906b8ce84bad1e8e5e72d04d4f2cd6b7b097b250845a8f9dcaf370c20",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:27Z",
-    "end_time": "2026-12-29T04:38:27Z"
+    "start_time": "2026-12-29T05:30:22Z",
+    "end_time": "2026-12-29T05:30:22Z"
   },
   "evidence/apps/dock_Browser_before.png": {
     "file": "evidence/apps/dock_Browser_before.png",
-    "size_bytes": 363679,
-    "sha256": "9a953170d0d5310a8768385066ecb74cd9be18ca1118027abf169088cdf753f1",
+    "size_bytes": 363113,
+    "sha256": "546ef4f7c2c65b884a2a4b123d10c0c465e056b3e525f20a5d36504bb5a86186",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:05Z",
-    "end_time": "2026-12-29T04:38:05Z"
+    "start_time": "2026-12-29T05:30:00Z",
+    "end_time": "2026-12-29T05:30:00Z"
   },
   "evidence/apps/dock_Browser_closed.png": {
     "file": "evidence/apps/dock_Browser_closed.png",
-    "size_bytes": 362748,
-    "sha256": "31f317b1e2bc401e0f4ecfb858e070a43ee6f013d3f46dc5a538adcbf189588e",
+    "size_bytes": 362205,
+    "sha256": "b6b2c610ccca72080e9bed952a60f2ca903b1aa148d8d1d389a1c7beaabfdca3",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:11Z",
-    "end_time": "2026-12-29T04:38:11Z"
+    "start_time": "2026-12-29T05:30:06Z",
+    "end_time": "2026-12-29T05:30:06Z"
   },
   "evidence/apps/dock_Browser_open.png": {
     "file": "evidence/apps/dock_Browser_open.png",
-    "size_bytes": 219807,
-    "sha256": "05a6df4f38e2819c2b04976952126bcba14c155ed3617f28a23c701ea75c27c8",
+    "size_bytes": 220239,
+    "sha256": "d6575809d46a7ede6411636e4f31f3905786c8147d8d93f58cfdf83fb9d4d04d",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:08Z",
-    "end_time": "2026-12-29T04:38:08Z"
+    "start_time": "2026-12-29T05:30:02Z",
+    "end_time": "2026-12-29T05:30:02Z"
   },
   "evidence/apps/dock_Calculator_before.png": {
     "file": "evidence/apps/dock_Calculator_before.png",
-    "size_bytes": 359770,
-    "sha256": "6cf92d73d6c91304ac708124f17e4a3d282d175199ab0054af424f094127edca",
+    "size_bytes": 359231,
+    "sha256": "187ea2115b82431346a7c33439beb5d79770cf96330d7630768097049bbbef4d",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:16Z",
-    "end_time": "2026-12-29T04:38:16Z"
+    "start_time": "2026-12-29T05:30:12Z",
+    "end_time": "2026-12-29T05:30:12Z"
   },
   "evidence/apps/dock_Calculator_closed.png": {
     "file": "evidence/apps/dock_Calculator_closed.png",
-    "size_bytes": 360808,
-    "sha256": "37bd4cb44953974b59fbfa3c9f4fdada3902dcb876bc2ebc398d2377fe30c347",
+    "size_bytes": 360256,
+    "sha256": "c8b4c39812f101946436eeabfb5e6791691c183d161f3fd22655f7abc9a72d68",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:19Z",
-    "end_time": "2026-12-29T04:38:19Z"
+    "start_time": "2026-12-29T05:30:15Z",
+    "end_time": "2026-12-29T05:30:15Z"
   },
   "evidence/apps/dock_Calculator_open.png": {
     "file": "evidence/apps/dock_Calculator_open.png",
-    "size_bytes": 337445,
-    "sha256": "9181e70c0b681a4b0f61e39b9863d33b4ce628a73668ac50440df6a34646abec",
+    "size_bytes": 328237,
+    "sha256": "e4dcbf4882c6c753fb418381f11350185c5d9fbc521d7871a4027df89a34d4e9",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:17Z",
-    "end_time": "2026-12-29T04:38:17Z"
+    "start_time": "2026-12-29T05:30:13Z",
+    "end_time": "2026-12-29T05:30:13Z"
   },
   "evidence/apps/dock_Files_before.png": {
     "file": "evidence/apps/dock_Files_before.png",
-    "size_bytes": 360537,
-    "sha256": "f1b89b170d3d3754b3a73df36ae34138a4e723e21d0b57104cc6cbb590e60ddf",
+    "size_bytes": 361093,
+    "sha256": "c967f07570a5512fa2b6f51b671d9f02dc49970cace9ea6fb75f58c3cb7aa455",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:37:55Z",
-    "end_time": "2026-12-29T04:37:55Z"
+    "start_time": "2026-12-29T05:29:50Z",
+    "end_time": "2026-12-29T05:29:50Z"
   },
   "evidence/apps/dock_Files_closed.png": {
     "file": "evidence/apps/dock_Files_closed.png",
-    "size_bytes": 360998,
-    "sha256": "cd0beb66a25f552f5ed4ba0dd181a2e2428889f965cd272ee48097d67c06dcb0",
+    "size_bytes": 360472,
+    "sha256": "944f202a009418f3718e646d58010bcdd721d1bcf53800af3d106e4ee10282fe",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:37:59Z",
-    "end_time": "2026-12-29T04:37:59Z"
+    "start_time": "2026-12-29T05:29:54Z",
+    "end_time": "2026-12-29T05:29:54Z"
   },
   "evidence/apps/dock_Files_open.png": {
     "file": "evidence/apps/dock_Files_open.png",
-    "size_bytes": 207467,
-    "sha256": "ea1021d17705f3fab1771f511e15136f138b68a197f2c911e17698755182dd43",
+    "size_bytes": 207962,
+    "sha256": "0c3ab8f1d0838c54deb4f4b29be6b04ddfd2572d6b53ec33a873d2331077ad05",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:37:57Z",
-    "end_time": "2026-12-29T04:37:57Z"
+    "start_time": "2026-12-29T05:29:52Z",
+    "end_time": "2026-12-29T05:29:52Z"
   },
   "evidence/apps/dock_Notes_before.png": {
     "file": "evidence/apps/dock_Notes_before.png",
-    "size_bytes": 362748,
-    "sha256": "31f317b1e2bc401e0f4ecfb858e070a43ee6f013d3f46dc5a538adcbf189588e",
+    "size_bytes": 362205,
+    "sha256": "b6b2c610ccca72080e9bed952a60f2ca903b1aa148d8d1d389a1c7beaabfdca3",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:12Z",
-    "end_time": "2026-12-29T04:38:12Z"
+    "start_time": "2026-12-29T05:30:07Z",
+    "end_time": "2026-12-29T05:30:07Z"
   },
   "evidence/apps/dock_Notes_closed.png": {
     "file": "evidence/apps/dock_Notes_closed.png",
-    "size_bytes": 359770,
-    "sha256": "6cf92d73d6c91304ac708124f17e4a3d282d175199ab0054af424f094127edca",
+    "size_bytes": 359231,
+    "sha256": "187ea2115b82431346a7c33439beb5d79770cf96330d7630768097049bbbef4d",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:15Z",
-    "end_time": "2026-12-29T04:38:15Z"
+    "start_time": "2026-12-29T05:30:11Z",
+    "end_time": "2026-12-29T05:30:11Z"
   },
   "evidence/apps/dock_Notes_open.png": {
     "file": "evidence/apps/dock_Notes_open.png",
-    "size_bytes": 263178,
-    "sha256": "498a4e5ac3c6f62059f2e3c80c24909b2924a7e83699e40545f87f1556421906",
+    "size_bytes": 263043,
+    "sha256": "76d1405fd76e5e5ef75514bef452dc942c60f376cdbbb84a37eaf150758c9453",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:13Z",
-    "end_time": "2026-12-29T04:38:13Z"
+    "start_time": "2026-12-29T05:30:09Z",
+    "end_time": "2026-12-29T05:30:09Z"
   },
   "evidence/apps/dock_Photos_before.png": {
     "file": "evidence/apps/dock_Photos_before.png",
-    "size_bytes": 360808,
-    "sha256": "37bd4cb44953974b59fbfa3c9f4fdada3902dcb876bc2ebc398d2377fe30c347",
+    "size_bytes": 360256,
+    "sha256": "c8b4c39812f101946436eeabfb5e6791691c183d161f3fd22655f7abc9a72d68",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:20Z",
-    "end_time": "2026-12-29T04:38:20Z"
+    "start_time": "2026-12-29T05:30:16Z",
+    "end_time": "2026-12-29T05:30:16Z"
   },
   "evidence/apps/dock_Photos_closed.png": {
     "file": "evidence/apps/dock_Photos_closed.png",
-    "size_bytes": 360747,
-    "sha256": "aeb9b2a6ff13903ae2997433fdb0bafe5a3eb00654a38b7fcfe6e02dc61b50cc",
+    "size_bytes": 360196,
+    "sha256": "2986bbc52e0204757e81979366470ddaf6ff104466a4641ba28b03d40389aa1e",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:25Z",
-    "end_time": "2026-12-29T04:38:25Z"
+    "start_time": "2026-12-29T05:30:19Z",
+    "end_time": "2026-12-29T05:30:19Z"
   },
   "evidence/apps/dock_Photos_open.png": {
     "file": "evidence/apps/dock_Photos_open.png",
-    "size_bytes": 198278,
-    "sha256": "f201adad45c6ad2e6c58eaa41b6c05f90e878afcae904d6a37f8f108be3d2a0f",
+    "size_bytes": 198547,
+    "sha256": "92cd83c889f3e73c1a078cd9ab52d2d65aa7c1e71b09ca1e48fcbfbd2bb7214b",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:22Z",
-    "end_time": "2026-12-29T04:38:22Z"
+    "start_time": "2026-12-29T05:30:17Z",
+    "end_time": "2026-12-29T05:30:17Z"
   },
   "evidence/apps/dock_Settings_before.png": {
     "file": "evidence/apps/dock_Settings_before.png",
-    "size_bytes": 360998,
-    "sha256": "cd0beb66a25f552f5ed4ba0dd181a2e2428889f965cd272ee48097d67c06dcb0",
+    "size_bytes": 360472,
+    "sha256": "944f202a009418f3718e646d58010bcdd721d1bcf53800af3d106e4ee10282fe",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:00Z",
-    "end_time": "2026-12-29T04:38:00Z"
+    "start_time": "2026-12-29T05:29:55Z",
+    "end_time": "2026-12-29T05:29:55Z"
   },
   "evidence/apps/dock_Settings_closed.png": {
     "file": "evidence/apps/dock_Settings_closed.png",
-    "size_bytes": 363679,
-    "sha256": "9a953170d0d5310a8768385066ecb74cd9be18ca1118027abf169088cdf753f1",
+    "size_bytes": 363113,
+    "sha256": "546ef4f7c2c65b884a2a4b123d10c0c465e056b3e525f20a5d36504bb5a86186",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:04Z",
-    "end_time": "2026-12-29T04:38:04Z"
+    "start_time": "2026-12-29T05:29:59Z",
+    "end_time": "2026-12-29T05:29:59Z"
   },
   "evidence/apps/dock_Settings_open.png": {
     "file": "evidence/apps/dock_Settings_open.png",
-    "size_bytes": 273067,
-    "sha256": "b3056cf4bef602c208421dcafa102dafec3b259f67c9d0c70b21d4405e31e08a",
+    "size_bytes": 273445,
+    "sha256": "312e723857d7a7b0585aa7cfb3caadb7c1913249ff2305d111d05961a3a5e7ee",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:38:02Z",
-    "end_time": "2026-12-29T04:38:02Z"
+    "start_time": "2026-12-29T05:29:57Z",
+    "end_time": "2026-12-29T05:29:57Z"
   },
   "evidence/apps/dock_Terminal_before.png": {
     "file": "evidence/apps/dock_Terminal_before.png",
-    "size_bytes": 347368,
-    "sha256": "dfb6a1da7d8873c3bac5eab2836f420d22d916e229e8727a14a48b2665846c8c",
+    "size_bytes": 347957,
+    "sha256": "20bfd17605c2424eb0c18bd285bd8df77f959d7002427e2484f2509b76cc8540",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:37:49Z",
-    "end_time": "2026-12-29T04:37:49Z"
+    "start_time": "2026-12-29T05:29:43Z",
+    "end_time": "2026-12-29T05:29:43Z"
   },
   "evidence/apps/dock_Terminal_closed.png": {
     "file": "evidence/apps/dock_Terminal_closed.png",
-    "size_bytes": 360537,
-    "sha256": "f1b89b170d3d3754b3a73df36ae34138a4e723e21d0b57104cc6cbb590e60ddf",
+    "size_bytes": 361093,
+    "sha256": "c967f07570a5512fa2b6f51b671d9f02dc49970cace9ea6fb75f58c3cb7aa455",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:37:54Z",
-    "end_time": "2026-12-29T04:37:54Z"
+    "start_time": "2026-12-29T05:29:49Z",
+    "end_time": "2026-12-29T05:29:49Z"
   },
   "evidence/apps/dock_Terminal_commands.png": {
     "file": "evidence/apps/dock_Terminal_commands.png",
-    "size_bytes": 323153,
-    "sha256": "fc34715e11543a05997dff657a404152ff7fc72ed39d415151d11e40e59f70f8",
+    "size_bytes": 324033,
+    "sha256": "1623412f348e1a8a68cb11810a0590681da17a13c39e0be5be335c512c316aa6",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:37:53Z",
-    "end_time": "2026-12-29T04:37:53Z"
+    "start_time": "2026-12-29T05:29:48Z",
+    "end_time": "2026-12-29T05:29:48Z"
   },
   "evidence/apps/dock_Terminal_open.png": {
     "file": "evidence/apps/dock_Terminal_open.png",
-    "size_bytes": 248320,
-    "sha256": "44b368b4fcd212611d8cc3b83fb5bf3c9a49b538d5cdb6ae176720daf9804d4b",
+    "size_bytes": 249139,
+    "sha256": "2eec343a68e1cc08e82ae03030bd9fb4420d16dda991c24d5c6e11755de46e0a",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:37:51Z",
-    "end_time": "2026-12-29T04:37:51Z"
+    "start_time": "2026-12-29T05:29:45Z",
+    "end_time": "2026-12-29T05:29:45Z"
   },
   "evidence/apps/dock_desktop_base.png": {
     "file": "evidence/apps/dock_desktop_base.png",
-    "size_bytes": 347368,
-    "sha256": "dfb6a1da7d8873c3bac5eab2836f420d22d916e229e8727a14a48b2665846c8c",
+    "size_bytes": 347957,
+    "sha256": "20bfd17605c2424eb0c18bd285bd8df77f959d7002427e2484f2509b76cc8540",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:37:49Z",
-    "end_time": "2026-12-29T04:37:49Z"
+    "start_time": "2026-12-29T05:29:43Z",
+    "end_time": "2026-12-29T05:29:43Z"
   },
   "evidence/apps/fuzz_r13_3.json": {
     "file": "evidence/apps/fuzz_r13_3.json",
@@ -14258,13 +14258,13 @@
   "evidence/r14/G-UI-FREEZE/result.json": {
     "file": "evidence/r14/G-UI-FREEZE/result.json",
     "size_bytes": 1378,
-    "sha256": "6fe22756141f75bba697a27cba042a9cbc448b74b0203bfe5e4f04b05458f239",
+    "sha256": "4a0a9a82f4855d4375acfb20dbd7dd9e3b4cf5a35fd16e7b03300de270b7b4b1",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "evidence/pa/timing_run_1_serial.log",
-    "start_time": "2026-12-29T04:44:19Z",
-    "end_time": "2026-12-29T04:44:19Z"
+    "start_time": "2026-12-29T05:29:07Z",
+    "end_time": "2026-12-29T05:29:07Z"
   },
   "evidence/r14/session/result.json": {
     "file": "evidence/r14/session/result.json",
@@ -15927,6 +15927,17 @@
     "start_time": "2026-12-28T08:07:40Z",
     "end_time": "2026-12-28T08:07:40Z"
   },
+  "evidence/vbox/live_now.png": {
+    "file": "evidence/vbox/live_now.png",
+    "size_bytes": 84921,
+    "sha256": "c982dbfbc301c5d21bf0b007ce10f83767f18bfd647fab8080f1d3a4c069834f",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T05:02:43Z",
+    "end_time": "2026-12-29T05:02:43Z"
+  },
   "evidence/vbox/low_ram_256.png": {
     "file": "evidence/vbox/low_ram_256.png",
     "size_bytes": 32854,
@@ -16050,14 +16061,14 @@
   },
   "evidence/vbox/r19_power_serial.log": {
     "file": "evidence/vbox/r19_power_serial.log",
-    "size_bytes": 103090,
-    "sha256": "cf3d392daa2fa71f01b92cf194ebad93c919c0b2752128b249b2cf864a5fa891",
+    "size_bytes": 246258,
+    "sha256": "568843a63bd57562c90a25256dc7a028a687c2e56205e302e940c2fbde0660ff",
     "tool": "tests/vbox_ui_walk.py",
     "command_line": "python tests/vbox_ui_walk.py",
     "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
     "serial_capture_path": "vbox/r19_power_serial.log",
-    "start_time": "2026-12-29T04:43:24Z",
-    "end_time": "2026-12-29T04:43:24Z"
+    "start_time": "2026-12-29T05:19:18Z",
+    "end_time": "2026-12-29T05:19:18Z"
   },
   "evidence/vbox/r19_poweroff_result.json": {
     "file": "evidence/vbox/r19_poweroff_result.json",
@@ -16069,6 +16080,83 @@
     "serial_capture_path": "evidence/vbox/vbox_serial.log",
     "start_time": "2026-12-29T04:43:25Z",
     "end_time": "2026-12-29T04:43:25Z"
+  },
+  "evidence/vbox/r20_01_logo.png": {
+    "file": "evidence/vbox/r20_01_logo.png",
+    "size_bytes": 10380,
+    "sha256": "4f109fc442f1dd4e272dca8461b7e64b47c6a2b7fa8d594a103674c1f0160084",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T05:31:23Z",
+    "end_time": "2026-12-29T05:31:23Z"
+  },
+  "evidence/vbox/r20_02_lock.png": {
+    "file": "evidence/vbox/r20_02_lock.png",
+    "size_bytes": 83673,
+    "sha256": "a1fee13518f5cdad97531cd5c78b10e9c85b31b3674c9ec9affd6f23c810bd85",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T05:31:39Z",
+    "end_time": "2026-12-29T05:31:39Z"
+  },
+  "evidence/vbox/r20_03_desktop.png": {
+    "file": "evidence/vbox/r20_03_desktop.png",
+    "size_bytes": 316107,
+    "sha256": "5cf136c13cf3566a91a77262fdda3569ad0ad0b5cf0e8e670a0029aba6f1348c",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T05:31:41Z",
+    "end_time": "2026-12-29T05:31:41Z"
+  },
+  "evidence/vbox/r20_04_allfiles_modal.png": {
+    "file": "evidence/vbox/r20_04_allfiles_modal.png",
+    "size_bytes": 291245,
+    "sha256": "72c937f63e62a311d080a4413bc125b98dcd21462abfa3087a6231901603b1fc",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T05:31:45Z",
+    "end_time": "2026-12-29T05:31:45Z"
+  },
+  "evidence/vbox/r20_05_allfiles_open.png": {
+    "file": "evidence/vbox/r20_05_allfiles_open.png",
+    "size_bytes": 167195,
+    "sha256": "c52e19a0e8a1b7e847625694e5fee9f31d340be2e488a63313ab6ccdc1359436",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T05:31:47Z",
+    "end_time": "2026-12-29T05:31:47Z"
+  },
+  "evidence/vbox/r20_live_serial.log": {
+    "file": "evidence/vbox/r20_live_serial.log",
+    "size_bytes": 110169,
+    "sha256": "43dce23b0f960d56a718ffc27baf70c20bbc56ea3c934fb4d2fd164f1218061b",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "vbox/r20_live_serial.log",
+    "start_time": "2026-12-29T05:32:08Z",
+    "end_time": "2026-12-29T05:32:08Z"
+  },
+  "evidence/vbox/r20_result.json": {
+    "file": "evidence/vbox/r20_result.json",
+    "size_bytes": 114,
+    "sha256": "c1859cf714955ca24d1ad9048b3c6471c9e323994ca2c290e7da076d82688177",
+    "tool": "tests/vbox_ui_walk.py",
+    "command_line": "python tests/vbox_ui_walk.py",
+    "vm_name": "VirtualBox 7.2.22 (KashOS-v0.3)",
+    "serial_capture_path": "evidence/vbox/vbox_serial.log",
+    "start_time": "2026-12-29T05:31:47Z",
+    "end_time": "2026-12-29T05:31:47Z"
   },
   "evidence/vbox/round12_01_lock.png": {
     "file": "evidence/vbox/round12_01_lock.png",

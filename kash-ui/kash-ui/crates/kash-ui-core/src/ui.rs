@@ -965,7 +965,7 @@ impl<'a> Ctx<'a> {
             let s = self.fonts.fit(sub, 11.5, Weight::Regular, r.w - 220.0);
             self.text(r.x + 14.0, r.y + r.h * 0.5 + 13.0, &s, 11.5, Weight::Regular, c3);
         }
-        self.dead_switch(r, "Needs kernel support");
+        self.dead_switch(r, "Unavailable");
     }
     pub fn row_slider(&mut self, g: &mut Group, id: &str, label: &str, v: &mut f32, lo: &str, hi: &str) -> bool {
         let r = self.group_row(g);

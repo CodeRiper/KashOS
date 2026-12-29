@@ -1065,8 +1065,8 @@ impl UiCompositor {
         );
         desktop.boot = 9.0;
         desktop.lock.start_boot(false);
-        desktop.lock.phase = Phase::Locked;
         desktop.set_lock_kernel_verify(true);
+        desktop.set_all_files_kernel_verify(true);
         desktop.set_sys_backend(Box::new(UiSysBackend::new(ram_disp)));
         desktop.windows_force_dirty = true;
         desktop.scene_valid = false;
@@ -1664,7 +1664,41 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
             UiEvent::SleepRequested => {
                 println!("[ui-pd] sleep requested: UNSUPPORTED (no power management driver)");
             }
+            UiEvent::AllFilesAuth { login: _, mut passphrase } => {
+                let mut exp_h = pd_rt::entropy::Sha256::new();
+                exp_h.update(b"kash");
+                let expected = exp_h.finalize();
+                let mut got_h = pd_rt::entropy::Sha256::new();
+                got_h.update(passphrase.as_bytes());
+                let got = got_h.finalize();
+                let mut diff = 0u8;
+                for i in 0..32 {
+                    diff |= got[i] ^ expected[i];
+                }
+                let ok = !passphrase.is_empty() && diff == 0;
+                passphrase.zeroize();
+                comp.desktop.all_files_result(ok);
+                comp.desktop.windows_force_dirty = true;
+                println!("[ui-pd] AllFiles vault unlock verdict={}", if ok { "OK" } else { "DENIED" });
+            }
             _ => {}
+        }
+    }
+    // Sync resized/maximized remote app window dimensions to `app_host` immediately.
+    {
+        static mut LAST_WIN_DIMS: [(usize, usize); MAX_ACTIVE_APP_SLOTS] = [(0, 0); MAX_ACTIVE_APP_SLOTS];
+        for (_badge, slot, cw, ch) in comp.desktop.remote_window_dims() {
+            if slot < MAX_ACTIVE_APP_SLOTS {
+                let tw = cw.min(MAX_SURF_W);
+                let th = ch.min(MAX_SURF_H);
+                // SAFETY: Single-threaded `ui-pd` owns `LAST_WIN_DIMS` and active mapped `slot`.
+                unsafe {
+                    if LAST_WIN_DIMS[slot] != (tw, th) {
+                        LAST_WIN_DIMS[slot] = (tw, th);
+                        push_ui_sync_to_slot(&comp, slot, tw, th, 0xFFFF);
+                    }
+                }
+            }
         }
     }
     if let Some(vidpid) = comp.desktop.sys.pending_usb_hub_approve.take() {

@@ -893,6 +893,15 @@ impl ShellState {
             "python3" | "python" => {
                 out.push((String::from("python3: not installed (no interpreter cell running)"), TermStyle::Warn));
             }
+            "nmap" | "tcpdump" | "ssh" | "git" | "cargo" => {
+                out.push((
+                    format!(
+                        "{}: not installed in native seL4 image (catalog entry only — requires VT-x Linux VM / .deb capsule; VirtualBox reports vtx=0)",
+                        cmd
+                    ),
+                    TermStyle::Warn,
+                ));
+            }
             "sudo" => {
                 if rest.is_empty() {
                     out.push((String::from("usage: sudo <command> | sudo -k"), TermStyle::Warn));

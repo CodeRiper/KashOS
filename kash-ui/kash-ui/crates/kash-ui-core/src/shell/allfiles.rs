@@ -68,7 +68,10 @@ impl AuthPrompt {
         self.seen_fails = cx.sys.access.fails;
         if cx.sys.access.fails == 0 && !cx.sys.access.pending && self.err == Some("Incorrect passphrase") && self.pass.is_empty() && !self.open { self.err = None; }
 
-        let (login_name, has_pass, guest) = { let u = cx.sys.users.cur(); (u.name.clone(), !u.pass.is_empty(), cx.sys.guest_session) };
+        let (login_name, has_pass, guest) = {
+            let u = cx.sys.users.cur();
+            (u.name.clone(), cx.sys.access.kernel_verify || !u.pass.is_empty(), cx.sys.guest_session)
+        };
         let blocked = guest || !has_pass;
         let left = cx.sys.access.lockout_left(now);
         let pending = cx.sys.access.pending;
