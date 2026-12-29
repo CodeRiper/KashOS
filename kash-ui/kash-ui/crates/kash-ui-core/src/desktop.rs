@@ -1007,6 +1007,21 @@ impl Desktop {
             self.toasts.push(format!("{} is disabled in this build (no driver/protocol)", k.name()));
             return;
         };
+        // Single-instance per isolated `.kapp` PD badge: focus & unminimize the existing window
+        // instead of stacking blank duplicate shells (each badge owns one 2 MiB surface slot).
+        if let Some(pos) = self.windows.iter().position(|w| !w.closing && w.remote.badge == badge) {
+            let wid = self.windows[pos].id;
+            let ws = self.windows[pos].ws;
+            self.windows[pos].minimized = false;
+            self.windows[pos].min.set(0.0);
+            if ws != STICKY && ws as usize != self.ws_cur {
+                self.switch_ws(ws as usize);
+            }
+            self.raise(wid);
+            self.windows_force_dirty = true;
+            self.scene_valid = false;
+            return;
+        }
         let remote = RemoteSurface::for_kind(k);
         let (mut w, mut h) = (remote.default_w, remote.default_h);
         let sw = self.screen.w as f32; let sh = self.screen.h as f32;

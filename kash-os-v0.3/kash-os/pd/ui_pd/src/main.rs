@@ -288,6 +288,7 @@ unsafe fn push_ui_sync_to_slot(comp: &UiCompositor, slot_idx: usize, win_w: usiz
     st.dock_spacing_bits = sys.dock_spacing.to_bits();
     st.dock_margin_bits = sys.dock_margin.to_bits();
     st.dock_pill_gap_bits = sys.dock_pill_gap.to_bits();
+    st.all_files_unlocked = sys.access.unlocked as u8;
     st.req_pane = req_pane;
     st.win_w = win_w.min(MAX_SURF_W) as u16;
     st.win_h = win_h.min(MAX_SURF_H) as u16;
@@ -380,7 +381,9 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                     }
                 }
                 APP_CMD_ALL_FILES => {
-                    comp.desktop.push_cmd(kash_ui_core::ui::Cmd::AllFiles);
+                    if !comp.desktop.all_files_unlocked() {
+                        comp.desktop.push_cmd(kash_ui_core::ui::Cmd::AllFiles);
+                    }
                 }
                 APP_CMD_ALL_FILES_LOCK => {
                     comp.desktop.push_cmd(kash_ui_core::ui::Cmd::AllFilesLock);
@@ -1679,6 +1682,14 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                 passphrase.zeroize();
                 comp.desktop.all_files_result(ok);
                 comp.desktop.windows_force_dirty = true;
+                if ok {
+                    if let Some(slot) = comp.desktop.remote_slot_for_badge(BADGE_APP_FILES) {
+                        let cw = 920usize.min(MAX_SURF_W);
+                        let ch = 620usize.min(MAX_SURF_H);
+                        // SAFETY: `slot` is actively mapped for `files-app`; push unlocked state immediately.
+                        unsafe { push_ui_sync_to_slot(&comp, slot, cw, ch, 0xFFFF); }
+                    }
+                }
                 println!("[ui-pd] AllFiles vault unlock verdict={}", if ok { "OK" } else { "DENIED" });
             }
             _ => {}

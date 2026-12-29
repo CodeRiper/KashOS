@@ -580,6 +580,7 @@ pub struct UiSyncState {
     pub dock_spacing_bits: u32,
     pub dock_margin_bits: u32,
     pub dock_pill_gap_bits: u32,
+    pub all_files_unlocked: u8,
     pub req_pane: u16,
     pub win_w: u16,
     pub win_h: u16,
@@ -653,6 +654,7 @@ impl Default for UiSyncState {
             dock_spacing_bits: 0.5f32.to_bits(),
             dock_margin_bits: 0.5f32.to_bits(),
             dock_pill_gap_bits: 0.5f32.to_bits(),
+            all_files_unlocked: 0,
             req_pane: 0xFFFF,
             win_w: 0,
             win_h: 0,
@@ -769,6 +771,7 @@ pub fn encode_ui_sync(st: &UiSyncState, out: &mut [u8]) -> Result<(), AbiErr> {
     out[180..184].copy_from_slice(&st.dock_spacing_bits.to_le_bytes());
     out[184..188].copy_from_slice(&st.dock_margin_bits.to_le_bytes());
     out[188..192].copy_from_slice(&st.dock_pill_gap_bits.to_le_bytes());
+    out[192] = st.all_files_unlocked;
     Ok(())
 }
 
@@ -851,6 +854,7 @@ pub fn decode_ui_sync(inp: &[u8]) -> Result<UiSyncState, AbiErr> {
         dock_spacing_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 180)? },
         dock_margin_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 184)? },
         dock_pill_gap_bits: if inp[158] == 0 { 0.5f32.to_bits() } else { rd_u32(inp, 188)? },
+        all_files_unlocked: inp[192],
         req_pane: rd_u16(inp, 74)?,
         win_w: rd_u16(inp, 76)?,
         win_h: rd_u16(inp, 78)?,

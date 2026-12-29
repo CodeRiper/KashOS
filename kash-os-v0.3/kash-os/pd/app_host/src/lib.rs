@@ -278,6 +278,7 @@ fn apply_sync_to_sys(sys: &mut SysState, st: &UiSyncState) {
         sys.dock_spacing = f32::from_bits(st.dock_spacing_bits).clamp(0.0, 1.0);
         sys.dock_margin = f32::from_bits(st.dock_margin_bits).clamp(0.0, 1.0);
         sys.dock_pill_gap = f32::from_bits(st.dock_pill_gap_bits).clamp(0.0, 1.0);
+        sys.access.unlocked = st.all_files_unlocked != 0;
     }
     let login = st.user_login_str();
     let name = st.user_name_str();

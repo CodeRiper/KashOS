@@ -1,0 +1,13 @@
+{
+  "nested_hw_virt_rc": 0,
+  "nested_hw_virt_err": "",
+  "hwprobe": [
+    "[hwprobe] cpu=GenuineIntel fam=6 model=0x9a (Intel Core (Generic)) nx=1 smep=0 smap=0 rdrand=1 vtx=0 svm=0 ept=0",
+    "[hwprobe] iommu=absent tpm=absent secureboot=unverified fb=gop 1024x768x32 ram=986MiB"
+  ],
+  "unlocked_with_kash": true,
+  "allfiles_vault_unlocked": true,
+  "badge11_launch_count": 1,
+  "oom_hits": 0,
+  "vm_state": "running"
+}

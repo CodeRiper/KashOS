@@ -107,6 +107,9 @@ impl Files {
     fn enforce(&mut self, cx: &mut Ctx) {
         let now = cx.sys.unix_secs;
         cx.sys.tick_vault(now);
+        if cx.sys.access.unlocked && !self.all {
+            self.all = true;
+        }
         if self.all && !cx.sys.access.unlocked {
             self.all = false;
             cx.cmds.push(Cmd::Toast(String::from("All Files locked")));
