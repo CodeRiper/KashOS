@@ -11,6 +11,7 @@ pub const INVOCATION_TCB_SET_PRIORITY: usize = 6;
 pub const INVOCATION_TCB_SET_SPACE: usize = 10;
 pub const INVOCATION_TCB_SUSPEND: usize = 11;
 pub const INVOCATION_TCB_RESUME: usize = 12;
+pub const INVOCATION_TCB_BIND_NOTIFICATION: usize = 13;
 pub const INVOCATION_TCB_SET_AFFINITY: usize = 15;
 // Dynamic invocation labels depending on whether seL4 was compiled with SMP, IOMMU, and/or VTX
 static mut IOMMU_ACTIVE: bool = false;
@@ -1128,6 +1129,24 @@ pub unsafe fn sel4_tcb_suspend(tcb_cap: usize) -> Result<(), usize> {
 pub unsafe fn sel4_tcb_resume(tcb_cap: usize) -> Result<(), usize> {
     let info = message_info_new(INVOCATION_TCB_RESUME, 0, 0, 0);
     let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, 0, 0, 0, 0);
+    if message_info_label(ret_info) == 0 {
+        Ok(())
+    } else {
+        Err(sel4_ret_err(ret_info, mr0))
+    }
+}
+
+/// Bind a Notification capability to a TCB (`seL4_TCB_BindNotification`, label 13).
+// SAFETY: Caller supplies valid TCB cap, Read-capable Notification cap, and mapped `IpcBuffer`.
+pub unsafe fn sel4_tcb_bind_notification(
+    tcb_cap: usize,
+    ntfn_cap: usize,
+    ipc: &mut IpcBuffer,
+) -> Result<(), usize> {
+    ipc.caps_or_badges[0] = ntfn_cap;
+    let info = message_info_new(INVOCATION_TCB_BIND_NOTIFICATION, 0, 1, 0);
+    let (_dest, ret_info, mr0, _mr1, _mr2, _mr3) = sel4_syscall(tcb_cap, info, 0, 0, 0, 0);
+    METER.tcb_bind_notification.fetch_add(1, Ordering::Relaxed);
     if message_info_label(ret_info) == 0 {
         Ok(())
     } else {

@@ -704,8 +704,54 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
 
     let mut hda_throttled_checked = false;
     let mut live_attempts: u32 = 0;
+    // S3: Non-blocking deadline-based backoff (never stalls IPC loop with `tsc_sleep_secs`).
+    let mut unlock_backoff_until_tsc: u64 = 0;
 
     loop {
+        // S3: Handle bound notification lock/wipe FIRST (cannot be dropped by seL4_NBSend!).
+        // A bound Notification delivers `label == 0` with `badge` = accumulated OR of signaled bits.
+        if message_info_label(info) == 0 && (badge & (NTFN_LOCK_BIT | NTFN_WIPE_BIT)) != 0 {
+            let wipe_all = (badge & NTFN_WIPE_BIT) != 0;
+            let t0 = rdtsc();
+            for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
+                let _ = kash.panic_wipe(z);
+            }
+            let (dev_wiped, dev_nz_bytes, hw_san) =
+                lock_or_erase_active_fs(active_fs.take(), wipe_all);
+            active_fs = None;
+            timed_log.destroy_key(0);
+            backing_dev = None;
+            disp_dev = None;
+            session_unlocked = false;
+            last_secret_len = 0;
+            let mut nz = session_key.wipe_and_verify()
+                + disp_key.wipe_and_verify()
+                + last_secret.wipe_and_verify()
+                // SAFETY: Mapped 4 KiB shared passphrase frame owned during lock/wipe.
+                + unsafe { zeroize_and_verify(shm_pass_mut().as_mut_ptr(), 4096) };
+            if !session_key.is_zeroized() || !disp_key.is_zeroized() || !last_secret.is_zeroized() {
+                nz += 1;
+            }
+            let cycles = rdtsc().wrapping_sub(t0);
+            let wipe_us = (cycles / (tsc_mhz.max(500) as u64)).max(1) as usize;
+            println!(
+                "[kashfs-pd] NTFN {} executed: zones + session keys zeroized ({} nonzero, {} us, dev_wiped={} dev_nz={} hw_san={})",
+                if wipe_all { "WIPE" } else { "LOCK" }, nz, wipe_us, dev_wiped, dev_nz_bytes, hw_san
+            );
+            // SAFETY: Confirm lock/wipe completion explicitly to `ui-pd`.
+            unsafe {
+                sel4_send(
+                    EP_UI,
+                    message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                    UI_CMD_PANIC_LOCKED,
+                    wipe_us,
+                    nz,
+                    0,
+                );
+                (badge, info, mr0, mr1, mr2, mr3) = sel4_recv(EP_KASHFS);
+            }
+            continue;
+        }
         if badge == BADGE_UI_TO_KASHFS {
             let label = message_info_label(info) as u32;
             if label == OP_QUERY_BOOT_STATE {
@@ -986,12 +1032,32 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     if !hda_throttled_checked && prev_attempts > 0 {
                         let prev_bo = backoff_for_attempts(prev_attempts);
                         println!(
-                            "[kashfs-pd] persisted throttle active on hda: attempts={} hmac={} backoff={}s epoch={} (power-cycle immune)",
+                            "[kashfs-pd] persisted throttle active on hda: attempts={} hmac={} backoff={}s epoch={} (deadline-enforced)",
                             prev_attempts, if hmac_ok { "ok" } else { "TAMPER" }, prev_bo, stored_epoch
                         );
-                        tsc_sleep_secs(prev_bo.min(4), tsc_mhz);
+                        unlock_backoff_until_tsc = rdtsc().saturating_add((tsc_mhz.max(500) as u64) * 1_000_000 * prev_bo.min(30) as u64);
                     }
                     hda_throttled_checked = true;
+                    // S3: Non-blocking deadline check — reject early without sleeping!
+                    if rdtsc() < unlock_backoff_until_tsc {
+                        let rem_s = ((unlock_backoff_until_tsc - rdtsc()) / ((tsc_mhz.max(500) as u64) * 1_000_000)).max(1) as usize;
+                        // SAFETY: Valid EP_UI Send cap notifying deadline-enforced backoff.
+                        unsafe {
+                            sel4_send(
+                                EP_UI,
+                                message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                                UI_CMD_UNLOCK_FAIL,
+                                prev_attempts as usize,
+                                rem_s,
+                                0,
+                            );
+                        }
+                        pass.zeroize();
+                        duress.zeroize();
+                        // SAFETY: Slot 1 holds Receive cap for `EP_KASHFS`.
+                        (badge, info, mr0, mr1, mr2, mr3) = unsafe { sel4_recv(EP_KASHFS) };
+                        continue;
+                    }
 
                     let next_attempt = prev_attempts.saturating_add(1);
                     let next_bo = backoff_for_attempts(next_attempt);
@@ -1108,7 +1174,7 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                                     0,
                                 );
                             }
-                            tsc_sleep_secs(next_bo.min(4), tsc_mhz);
+                            unlock_backoff_until_tsc = rdtsc().saturating_add((tsc_mhz.max(500) as u64) * 1_000_000 * next_bo.min(30) as u64);
                         }
                     }
                 } else {

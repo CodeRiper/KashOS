@@ -167,6 +167,18 @@ pub unsafe fn run_milestone_m6(
             rights: RIGHTS_CALL_CLIENT,
             badge: CELL_ID_UI as usize,
         },
+        ExtraCapGrant {
+            child_slot: 5,
+            src_cap: p2h.ntfn_kfs_lock,
+            rights: RIGHTS_WRITE_SEND,
+            badge: pd_rt::proto::NTFN_LOCK_BIT,
+        },
+        ExtraCapGrant {
+            child_slot: 6,
+            src_cap: p2h.ntfn_kfs_lock,
+            rights: RIGHTS_WRITE_SEND,
+            badge: pd_rt::proto::NTFN_WIPE_BIT,
+        },
     ];
     let mut ui_shm = [SharedFrameGrant {
         root_frame_cap: p2h.shm_pass,

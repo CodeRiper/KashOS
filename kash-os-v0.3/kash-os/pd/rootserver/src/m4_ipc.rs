@@ -205,6 +205,13 @@ pub unsafe fn run_milestone_m4(
         println!("[MILESTONE M4] Services reference monitor and verified isolation: FAIL");
         return;
     };
+    // S3: Bind non-dropping lock/wipe notification directly to kashfs-pd's TCB.
+    // SAFETY: `p2h.ntfn_kfs_lock` is a valid root-owned Notification cap with Read rights.
+    if let Err(e) = crate::syscall::sel4_tcb_bind_notification(_kfs_pd.tcb, p2h.ntfn_kfs_lock, ipc) {
+        println!("[m4-ipc] WARN: TCB_BindNotification for kashfs-pd failed err={}", e);
+    } else {
+        println!("[m4-ipc] bound non-dropping lock/wipe notification #{} to kashfs-pd tcb=#{}", p2h.ntfn_kfs_lock, _kfs_pd.tcb);
+    }
     #[cfg(feature = "selftest")]
     // SAFETY: Single-threaded rootserver init records `kashfs-pd` TCB handle.
     unsafe {

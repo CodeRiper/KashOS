@@ -629,6 +629,7 @@ pub struct P2SharedHandles {
     pub ep_refmon: usize,
     pub ep_ui_ready: usize,
     pub ep_gw_ctl: usize,
+    pub ntfn_kfs_lock: usize,
     pub shm_blk: usize,
     pub shm_pass: usize,
     pub shm_telemetry: usize,
@@ -651,6 +652,17 @@ pub unsafe fn alloc_p2_handles(
         let ep_refmon = alloc_ep(untyped_cap, dest_slot, ipc)?;
         let ep_ui_ready = alloc_ep(untyped_cap, dest_slot, ipc)?;
         let ep_gw_ctl = alloc_ep(untyped_cap, dest_slot, ipc)?;
+        let ntfn_kfs_lock = *dest_slot;
+        *dest_slot += 1;
+        crate::syscall::sel4_untyped_retype(
+            untyped_cap,
+            crate::syscall::OBJ_NOTIFICATION,
+            0,
+            CAP_INIT_THREAD_CNODE,
+            ntfn_kfs_lock,
+            1,
+            ipc,
+        )?;
         let shm_blk = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc)?;
         let shm_pass = alloc_zeroed_shared_frame(untyped_cap, dest_slot, ipc)?;
         let shm_telemetry = alloc_zeroed_persistent_frame(untyped_cap, dest_slot, ipc)?;
@@ -668,6 +680,7 @@ pub unsafe fn alloc_p2_handles(
             ep_refmon,
             ep_ui_ready,
             ep_gw_ctl,
+            ntfn_kfs_lock,
             shm_blk,
             shm_pass,
             shm_telemetry,

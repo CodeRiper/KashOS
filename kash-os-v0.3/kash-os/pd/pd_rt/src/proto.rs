@@ -714,5 +714,9 @@ pub const GW_OP_GET_LAST_MAC: usize = 12;
 
 pub const OP_TIMED_LOG_CTL: u32 = 0x0114;
 
+/// S3: Bound notification badge bits for non-dropping lock/wipe signaling to `kashfs-pd`.
+pub const NTFN_LOCK_BIT: usize = 1 << 0;
+pub const NTFN_WIPE_BIT: usize = 1 << 1;
+
 
 

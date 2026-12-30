@@ -43,7 +43,7 @@ use pd_rt::heap::FreeListAllocator;
 use pd_rt::println;
 use pd_rt::proto::*;
 use pd_rt::syscall::{
-    message_info_label, message_info_new, sel4_nbrecv, sel4_nbsend, sel4_recv, sel4_send, sel4_yield, IpcBuffer,
+    message_info_label, message_info_new, sel4_nbrecv, sel4_nbsend, sel4_recv, sel4_send, sel4_signal, sel4_yield, IpcBuffer,
     IPC_BUFFER_VADDR,
 };
 use zeroize::Zeroize;
@@ -63,6 +63,8 @@ const EP_UI: usize = 1; // Receive: badge=1 (input-pd) | badge=5 (kashfs-pd) | b
 const EP_UI_READY: usize = 2; // Send to supervisor / rootserver
 const EP_KASHFS: usize = 3; // Send badged BADGE_UI_TO_KASHFS (0xAA03)
 const EP_REFMON: usize = 4; // Call badged CELL_ID_UI (2)
+const EP_KFS_LOCK_NTFN: usize = 5; // Write-only bound Notification (NTFN_LOCK_BIT)
+const EP_KFS_WIPE_NTFN: usize = 6; // Write-only bound Notification (NTFN_WIPE_BIT)
 const FB_VADDR: usize = 0x2800_0000;
 
 static mut RAM_CLIPBOARD: [u8; 240] = [0u8; 240];
@@ -873,10 +875,8 @@ impl SysBackend for UiSysBackend {
     }
 
     fn panic_wipe(&mut self) -> Result<(), BackendErr> {
-        // SAFETY: seL4 non-blocking IPC syscall using valid endpoint CPtr.
-        unsafe {
-            nb_send_svc(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
-        }
+        // SAFETY: S3 non-dropping bound notification signal to `kashfs-pd`.
+        unsafe { sel4_signal(EP_KFS_LOCK_NTFN); }
         Ok(())
     }
 
@@ -1607,7 +1607,7 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                     let _ = clear_ram_clipboard();
                     let _ = zeroize_hang_ring();
                     nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
-                    nb_send_svc(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                    sel4_signal(EP_KFS_LOCK_NTFN);
                 }
             }
             UiEvent::AppLaunchRequested { badge } => {
@@ -1711,7 +1711,7 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                 // SAFETY: seL4 non-blocking IPC syscall avoids stalling UI frame loop.
                 unsafe {
                     let _ = zeroize_hang_ring();
-                    nb_send_svc(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 2, 0, 0, 0);
+                    sel4_signal(EP_KFS_WIPE_NTFN);
                 }
             }
             UiEvent::KillSwitches(kill) => {
@@ -2257,10 +2257,8 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                             comp.desktop.lock.show.snap(1.0);
                             comp.desktop.windows_force_dirty = true;
                             comp.desktop.scene_valid = false;
-                            // SAFETY: Non-blocking send avoids compositor freeze if `kashfs-pd` is suspended.
-                            unsafe {
-                                nb_send_svc(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
-                            }
+                            // SAFETY: S3 non-dropping bound notification signal to `kashfs-pd`.
+                            unsafe { sel4_signal(EP_KFS_LOCK_NTFN); }
                             comp.step_frames(&[], 0.05, 5);
                             comp.dirty_blit(&mut fb);
                             drain_desktop_events(&mut comp);
@@ -2637,7 +2635,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 unsafe {
                     let _ = zeroize_volatile_caches(&mut comp);
                     nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
-                    nb_send_svc(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                    sel4_signal(EP_KFS_LOCK_NTFN);
                 }
                 comp.step_frames(&[], 0.05, 1);
                 comp.dirty_blit(&mut fb);
@@ -2655,7 +2653,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         unsafe {
                             let _ = zeroize_volatile_caches(&mut comp);
                             nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
-                            nb_send_svc(EP_KASHFS, message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1), 1, 0, 0, 0);
+                            sel4_signal(EP_KFS_LOCK_NTFN);
                         }
                         comp.dirty_blit(&mut fb);
                     }
@@ -2797,6 +2795,11 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         "[opsec] panic hotkey -> zone keys zeroized in {}.{} ms ({} nonzero), ui locked",
                         ms_whole, ms_tenth, nz
                     );
+                    if nz == 0 {
+                        comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(alloc::string::String::from("Keys wiped (kashfs-pd confirmed 0 nonzero)")));
+                    } else {
+                        comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(alloc::format!("WARNING: key wipe reported {} nonzero byte(s)", nz)));
+                    }
                 }
                 UI_CMD_SLOTS_SCRUBBED => {
                     println!("[kashfs-pd] unused header slots scrubbed ({} slots)", mr1);
@@ -3081,14 +3084,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         unsafe {
                             let _ = zeroize_volatile_caches(&mut comp);
                             nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
-                            nb_send_svc(
-                                EP_KASHFS,
-                                message_info_new(OP_PANIC_LOCK as usize, 0, 0, 1),
-                                1,
-                                0,
-                                0,
-                                0,
-                            );
+                            sel4_signal(EP_KFS_LOCK_NTFN);
                         }
                         comp.step_frames(&[], 0.05, 5);
                         let (spans, px) = comp.dirty_blit(&mut fb);

@@ -504,6 +504,16 @@ pub unsafe fn sel4_nbsend(dest: usize, info: usize, mr0: usize, mr1: usize, mr2:
     }
 }
 
+/// Non-dropping `seL4_Signal` on a Notification capability (atomic bitwise OR of badge).
+///
+/// # Safety
+/// `ntfn` must be a valid Notification capability with `capAllowWrite`.
+#[inline(always)]
+pub unsafe fn sel4_signal(ntfn: usize) {
+    // SAFETY: seL4_Signal is SysNBSend with empty MessageInfo on a Notification cap.
+    unsafe { sel4_nbsend(ntfn, message_info_new(0, 0, 0, 0), 0, 0, 0, 0) };
+}
+
 /// Reply to caller (`seL4_SysReply`, `-6`).
 ///
 /// # Safety
