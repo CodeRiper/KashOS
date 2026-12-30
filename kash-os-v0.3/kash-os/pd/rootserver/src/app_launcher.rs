@@ -1565,6 +1565,117 @@ pub unsafe fn load_vmm_blob_into_ptr(
     written
 }
 
+/// Query total 512-byte sectors of secondary IDE/ATA slave disk (`drive=1`, e.g. `kashos-linux-rootfs.img`).
+// SAFETY: Single-threaded rootserver; uses `LAZY_EP_BLOCK` & `LAZY_SHM_BLK`.
+#[cfg(feature = "vtx64")]
+pub unsafe fn identify_slave_disk(ipc: &mut IpcBuffer) -> Option<u64> {
+    let ep_block = LAZY_EP_BLOCK;
+    let shm_blk = LAZY_SHM_BLK;
+    if ep_block == 0 || shm_blk == 0 {
+        return None;
+    }
+    let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+    let ep_blk_sup = st.dest_slot;
+    st.dest_slot += 1;
+    if sel4_cnode_mint(
+        CAP_INIT_THREAD_CNODE, ep_blk_sup, 64,
+        CAP_INIT_THREAD_CNODE, ep_block, 64,
+        RIGHTS_ALL, BADGE_STORAGE_SUPERVISOR, ipc,
+    ).is_err() {
+        st.dest_slot -= 1;
+        return None;
+    }
+    let mut total: Option<u64> = None;
+    if sel4_x86_page_map(shm_blk, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 3, 0, ipc).is_ok() {
+        let shm = core::slice::from_raw_parts_mut(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 4096);
+        shm[0..4].copy_from_slice(&BLK_MAGIC.to_le_bytes());
+        shm[4..8].copy_from_slice(&BLK_OP_IDENTIFY.to_le_bytes());
+        shm[8..12].copy_from_slice(&1u32.to_le_bytes()); // drive = 1 (slave)
+        shm[28..32].copy_from_slice(&0u32.to_le_bytes());
+        compiler_fence(Ordering::SeqCst);
+        let (_d, info, r0, _, _, _) = crate::syscall::sel4_syscall(
+            ep_blk_sup,
+            message_info_new(BLK_OP_IDENTIFY as usize, 0, 0, 0),
+            0, 0, 0, 0,
+        );
+        compiler_fence(Ordering::SeqCst);
+        let st_code = u32::from_le_bytes([shm[28], shm[29], shm[30], shm[31]]);
+        if message_info_label(info) == BLK_STATUS_OK as usize && st_code == BLK_STATUS_OK {
+            let secs = u64::from_le_bytes([shm[32], shm[33], shm[34], shm[35], shm[36], shm[37], shm[38], shm[39]]);
+            total = Some(if secs > 0 { secs } else { r0 as u64 });
+        }
+        let _ = sel4_x86_page_unmap(shm_blk);
+    }
+    let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_blk_sup, 64);
+    st.dest_slot -= 1;
+    total
+}
+
+/// Read `sectors` 512-byte sectors from secondary disk (`drive=1`) straight into `dst_ptr`.
+// SAFETY: Single-threaded rootserver; caller guarantees `dst_ptr` writable for `sectors * 512` bytes.
+#[cfg(feature = "vtx64")]
+pub unsafe fn read_slave_sectors_into(
+    start_lba: u64,
+    sectors: usize,
+    dst_ptr: *mut u8,
+    ipc: &mut IpcBuffer,
+) -> bool {
+    let ep_block = LAZY_EP_BLOCK;
+    let shm_blk = LAZY_SHM_BLK;
+    if ep_block == 0 || shm_blk == 0 || dst_ptr.is_null() || sectors == 0 {
+        return false;
+    }
+    let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+    let ep_blk_sup = st.dest_slot;
+    st.dest_slot += 1;
+    if sel4_cnode_mint(
+        CAP_INIT_THREAD_CNODE, ep_blk_sup, 64,
+        CAP_INIT_THREAD_CNODE, ep_block, 64,
+        RIGHTS_ALL, BADGE_STORAGE_SUPERVISOR, ipc,
+    ).is_err() {
+        st.dest_slot -= 1;
+        return false;
+    }
+    let mut ok = true;
+    if sel4_x86_page_map(shm_blk, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 3, 0, ipc).is_ok() {
+        let shm = core::slice::from_raw_parts_mut(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 4096);
+        let mut done = 0usize;
+        while done < sectors {
+            let chunk = (sectors - done).min(BLK_MAX_SECTORS_PER_IPC);
+            shm[0..4].copy_from_slice(&BLK_MAGIC.to_le_bytes());
+            shm[4..8].copy_from_slice(&BLK_OP_READ.to_le_bytes());
+            shm[8..12].copy_from_slice(&1u32.to_le_bytes()); // drive = 1 (slave)
+            shm[16..24].copy_from_slice(&(start_lba + done as u64).to_le_bytes());
+            shm[24..28].copy_from_slice(&(chunk as u32).to_le_bytes());
+            shm[28..32].copy_from_slice(&0u32.to_le_bytes());
+            compiler_fence(Ordering::SeqCst);
+            let (_d, info, _, _, _, _) = crate::syscall::sel4_syscall(
+                ep_blk_sup,
+                message_info_new(BLK_OP_READ as usize, 0, 0, 0),
+                0, 0, 0, 0,
+            );
+            compiler_fence(Ordering::SeqCst);
+            let st_code = u32::from_le_bytes([shm[28], shm[29], shm[30], shm[31]]);
+            if message_info_label(info) != BLK_STATUS_OK as usize || st_code != BLK_STATUS_OK {
+                ok = false;
+                break;
+            }
+            core::ptr::copy_nonoverlapping(
+                shm.as_ptr().add(BLK_DATA_OFFSET),
+                dst_ptr.add(done * 512),
+                chunk * 512,
+            );
+            done += chunk;
+        }
+        let _ = sel4_x86_page_unmap(shm_blk);
+    } else {
+        ok = false;
+    }
+    let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_blk_sup, 64);
+    st.dest_slot -= 1;
+    ok
+}
+
 /// Dispatch `SUP_CMD_*` received on `p2h.ep_ui_ready` from `ui-pd`. Returns `true` if handled.
 // SAFETY: Single-threaded rootserver event loop.
 pub unsafe fn handle_supervisor_ipc(mr0: usize, mr1: usize, mr2: usize, _mr3: usize, ipc: &mut IpcBuffer) -> bool {

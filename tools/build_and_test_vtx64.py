@@ -70,12 +70,13 @@ set -euo pipefail
 ROOT="/mnt/c/Users/Akash.J/Documents/Os Kash Try"
 rm -f /tmp/kashos_vtx64_run.img /tmp/kashos_vtx64_serial.log
 cp "$ROOT/build-sel4-test/kashos-vtx64.img" /tmp/kashos_vtx64_run.img
-timeout 90 qemu-system-x86_64 \
+timeout 110 qemu-system-x86_64 \
     -enable-kvm -cpu host \
-    -machine q35 -m 1024M -smp 1 \
+    -machine q35 -m 1536M -smp 1 \
     -fw_cfg name=opt/kashos.gop,string=1440x900 \
     -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
-    -drive file=/tmp/kashos_vtx64_run.img,format=raw,if=ide \
+    -drive file=/tmp/kashos_vtx64_run.img,format=raw,if=ide,index=0 \
+    -drive file="$ROOT/build-sel4-test/kashos-linux-rootfs.img",format=raw,if=ide,index=1,snapshot=on \
     -vga std \
     -device qemu-xhci,id=xhci \
     -device usb-tablet,bus=xhci.0 \

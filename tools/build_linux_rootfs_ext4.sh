@@ -71,7 +71,7 @@ if [ -d /usr/lib/firefox-esr ]; then
     # Copy minimal fonts + fontconfig + SSL CA certs
     [ -d /etc/fonts ] && cp -a /etc/fonts "$STAGE/etc/"
     [ -d /usr/share/fonts ] && mkdir -p "$STAGE/usr/share" && cp -a /usr/share/fonts "$STAGE/usr/share/"
-    [ -d /etc/ssl ] && cp -a /etc/ssl "$STAGE/etc/"
+    [ -d /etc/ssl/certs ] && mkdir -p "$STAGE/etc/ssl" && cp -a /etc/ssl/certs "$STAGE/etc/ssl/"
 fi
 
 # Dynamic linker & minimal NSS/passwd

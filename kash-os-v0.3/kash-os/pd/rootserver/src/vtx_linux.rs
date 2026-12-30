@@ -13,11 +13,17 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 
 const RIGHTS_RW: usize = 0x03;
 
-/// Virtual address in rootserver where the 128 MiB guest RAM is directly mapped (zero copy overhead).
+/// Virtual address in rootserver where the 256 MiB guest RAM + 4 MiB efifb is directly mapped.
 const GUEST_RAM_VADDR: usize = 0x100_0000_0000; // PML4[2] (1 TiB), completely unused in rootserver
-const GUEST_RAM_SIZE_MB: usize = 128;
-const GUEST_RAM_PAGES_2M: usize = GUEST_RAM_SIZE_MB / 2; // 64 × 2 MiB
+const GUEST_RAM_SIZE_MB: usize = 256;
+const GUEST_RAM_PAGES_2M: usize = GUEST_RAM_SIZE_MB / 2; // 128 × 2 MiB
 const GUEST_RAM_BYTES: usize = GUEST_RAM_SIZE_MB * 1024 * 1024;
+const GUEST_FB_GPA: usize = 0x1000_0000; // 256 MiB (4 MiB linear ARGB framebuffer: 1024x768x32)
+const GUEST_FB_PAGES_2M: usize = 2; // 4 MiB
+const TOTAL_MAP_PAGES_2M: usize = GUEST_RAM_PAGES_2M + GUEST_FB_PAGES_2M; // 130 × 2 MiB
+const VIRTIO_BLK_GPA: usize = 0xD000_0000; // 4 KiB virtio-mmio v1 block device (IRQ 5)
+const VIRTIO_BLK_SIZE: usize = 0x1000;
+const STATUS_DISK_READ: usize = 10;
 
 // Linux x86-64 boot protocol 2.15 physical memory map.
 const GPA_GDT: usize = 0x0000_1000;
@@ -137,6 +143,9 @@ static LVMM_MSR_EXITS: AtomicUsize = AtomicUsize::new(0);
 static LVMM_LAST_REASON: AtomicUsize = AtomicUsize::new(0);
 static LVMM_LAST_QUAL: AtomicUsize = AtomicUsize::new(0);
 static LVMM_LAST_GPA: AtomicUsize = AtomicUsize::new(0);
+static LVMM_DISK_SECTORS: AtomicUsize = AtomicUsize::new(0);
+static LVMM_DISK_READS: AtomicUsize = AtomicUsize::new(0);
+static LVMM_EPT_EXITS: AtomicUsize = AtomicUsize::new(0);
 static LVMM_LAST_RIP: AtomicUsize = AtomicUsize::new(0);
 static mut TRACE_REASON: [usize; 16] = [0; 16];
 static mut TRACE_RIP: [usize; 16] = [0; 16];
@@ -408,6 +417,210 @@ impl Pic8259 {
     }
 }
 
+/// Thread-private `seL4_SysCall (-1)` IPC to rootserver for secondary disk reads (`drive=1`).
+// SAFETY: Dedicated VMM thread calls rootserver on `vmm_ep` (reply-gated).
+#[inline(always)]
+unsafe fn lvmm_disk_read_rpc(ep: usize, lba: u64, sectors: usize, dst_gpa: usize) -> bool {
+    let (_info, r0, _r1, _r2, _r3) = lvmm_syscall(
+        ep,
+        message_info_new(STATUS_DISK_READ, 0, 0, 3),
+        lba as usize,
+        sectors,
+        dst_gpa,
+        0,
+    );
+    r0 == 0
+}
+
+#[inline(always)]
+fn x86_reg_to_vcpu_idx(xreg: usize) -> Option<usize> {
+    match xreg {
+        0 => Some(0),
+        1 => Some(2),
+        2 => Some(3),
+        3 => Some(1),
+        4 => None,
+        5 => Some(6),
+        6 => Some(4),
+        7 => Some(5),
+        8..=15 => Some(xreg - 1),
+        _ => None,
+    }
+}
+
+/// Walk guest 4-level page tables to decode a single MMIO `mov` at `rip`.
+// SAFETY: Bounds-checked reads directly from mapped `GUEST_RAM_VADDR`.
+unsafe fn decode_mmio_instr(cr3: usize, rip: usize) -> Option<(bool, Option<usize>, u32, usize, usize)> {
+    let mut pa: Option<usize> = None;
+    let pml4_pa = cr3 & 0x000F_FFFF_FFFF_F000;
+    if pml4_pa + 4096 <= GUEST_RAM_BYTES {
+        let pml4e = core::ptr::read_volatile((GUEST_RAM_VADDR + pml4_pa + (((rip >> 39) & 0x1FF) * 8)) as *const u64);
+        if (pml4e & 1) != 0 {
+            let pdpt_pa = (pml4e as usize) & 0x000F_FFFF_FFFF_F000;
+            if pdpt_pa + 4096 <= GUEST_RAM_BYTES {
+                let pdpte = core::ptr::read_volatile((GUEST_RAM_VADDR + pdpt_pa + (((rip >> 30) & 0x1FF) * 8)) as *const u64);
+                if (pdpte & 1) != 0 {
+                    if (pdpte & 0x80) != 0 {
+                        pa = Some(((pdpte as usize) & 0x000F_FFFF_C000_0000) | (rip & 0x3FFF_FFFF));
+                    } else {
+                        let pd_pa = (pdpte as usize) & 0x000F_FFFF_FFFF_F000;
+                        if pd_pa + 4096 <= GUEST_RAM_BYTES {
+                            let pde = core::ptr::read_volatile((GUEST_RAM_VADDR + pd_pa + (((rip >> 21) & 0x1FF) * 8)) as *const u64);
+                            if (pde & 1) != 0 {
+                                if (pde & 0x80) != 0 {
+                                    pa = Some(((pde as usize) & 0x000F_FFFF_FFE0_0000) | (rip & 0x1F_FFFF));
+                                } else {
+                                    let pt_pa = (pde as usize) & 0x000F_FFFF_FFFF_F000;
+                                    if pt_pa + 4096 <= GUEST_RAM_BYTES {
+                                        let pte = core::ptr::read_volatile((GUEST_RAM_VADDR + pt_pa + (((rip >> 12) & 0x1FF) * 8)) as *const u64);
+                                        if (pte & 1) != 0 {
+                                            pa = Some(((pte as usize) & 0x000F_FFFF_FFFF_F000) | (rip & 0xFFF));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let phys = pa?;
+    if phys + 15 > GUEST_RAM_BYTES {
+        return None;
+    }
+    let mut b = [0u8; 15];
+    for i in 0..15 {
+        b[i] = core::ptr::read_volatile((GUEST_RAM_VADDR + phys + i) as *const u8);
+    }
+    let mut pos = 0usize;
+    let mut op16 = false;
+    let mut rex_w = false;
+    let mut rex_r = 0usize;
+    while pos < 4 {
+        let p = b[pos];
+        if p == 0x66 { op16 = true; pos += 1; }
+        else if (0x40..=0x4F).contains(&p) {
+            rex_w = (p & 0x08) != 0;
+            rex_r = if (p & 0x04) != 0 { 8 } else { 0 };
+            pos += 1;
+        } else { break; }
+    }
+    let op = b[pos];
+    pos += 1;
+    let mut is_movzx = false;
+    let mut zx_sz = 1usize;
+    let op2 = if op == 0x0F {
+        is_movzx = true;
+        let o2 = b[pos];
+        pos += 1;
+        zx_sz = if o2 == 0xB7 { 2 } else { 1 };
+        o2
+    } else { op };
+    let modrm = b[pos];
+    pos += 1;
+    let md = (modrm >> 6) & 3;
+    let reg = ((modrm >> 3) & 7) as usize | rex_r;
+    let rm = (modrm & 7) as usize;
+    if md != 3 && rm == 4 { pos += 1; }
+    if md == 1 { pos += 1; }
+    else if md == 2 { pos += 4; }
+    else if md == 0 && rm == 5 { pos += 4; }
+
+    if is_movzx {
+        if op2 == 0xB6 || op2 == 0xB7 {
+            return Some((false, Some(reg), 0, pos, zx_sz));
+        }
+        return None;
+    }
+
+    match op {
+        0x8B => Some((false, Some(reg), 0, pos, if rex_w { 8 } else if op16 { 2 } else { 4 })),
+        0x8A => Some((false, Some(reg), 0, pos, 1)),
+        0x89 => Some((true, Some(reg), 0, pos, if rex_w { 8 } else if op16 { 2 } else { 4 })),
+        0x88 => Some((true, Some(reg), 0, pos, 1)),
+        0xC7 => {
+            let imm = u32::from_le_bytes([b[pos], b[pos + 1], b[pos + 2], b[pos + 3]]);
+            Some((true, None, imm, pos + 4, if op16 { 2 } else { 4 }))
+        }
+        0xC6 => Some((true, None, b[pos] as u32, pos + 1, 1)),
+        _ => None,
+    }
+}
+
+/// Process legacy VirtIO-MMIO v1 block queue descriptors and return number of 512B sectors read.
+// SAFETY: All guest GPA addresses are bounds-checked against `GUEST_RAM_BYTES`.
+unsafe fn process_virtio_blk_queue(
+    ep: usize,
+    vq_pfn: u32,
+    vq_num: u32,
+    vq_align: u32,
+    vq_last_avail: &mut u16,
+) -> usize {
+    let qbase = (vq_pfn as usize) << 12;
+    let qn = vq_num as usize;
+    let avail_off = qn * 16;
+    let al = if vq_align == 0 { 4096usize } else { vq_align as usize };
+    let used_off = (avail_off + 6 + qn * 2 + al - 1) & !(al - 1);
+    if vq_pfn == 0 || qn == 0 || qbase + used_off + 4 + qn * 8 > GUEST_RAM_BYTES {
+        return 0;
+    }
+    let mut read_secs = 0usize;
+    let avail_idx = core::ptr::read_volatile((GUEST_RAM_VADDR + qbase + avail_off + 2) as *const u16);
+    while *vq_last_avail != avail_idx {
+        let ring_slot = (*vq_last_avail as usize) % qn;
+        let head = core::ptr::read_volatile((GUEST_RAM_VADDR + qbase + avail_off + 4 + ring_slot * 2) as *const u16) as usize;
+        let mut d_idx = head;
+        let mut req_type = 0u32;
+        let mut req_sector = 0u64;
+        let mut total_written = 0u32;
+        let mut req_ok = true;
+        let mut step = 0usize;
+        while step < qn && d_idx < qn {
+            let dp = GUEST_RAM_VADDR + qbase + d_idx * 16;
+            let addr = core::ptr::read_volatile(dp as *const u64) as usize;
+            let len = core::ptr::read_volatile((dp + 8) as *const u32) as usize;
+            let flags = core::ptr::read_volatile((dp + 12) as *const u16);
+            let next = core::ptr::read_volatile((dp + 14) as *const u16) as usize;
+            if step == 0 && addr + 16 <= GUEST_RAM_BYTES {
+                req_type = core::ptr::read_volatile((GUEST_RAM_VADDR + addr) as *const u32);
+                req_sector = core::ptr::read_volatile((GUEST_RAM_VADDR + addr + 8) as *const u64);
+                req_ok = req_type == 0;
+            } else if (flags & 2) != 0 && len == 1 && (flags & 1) == 0 && addr < GUEST_RAM_BYTES {
+                let st_b: u8 = if req_ok { 0 } else { 1 };
+                core::ptr::write_volatile((GUEST_RAM_VADDR + addr) as *mut u8, st_b);
+                total_written = total_written.wrapping_add(1);
+            } else if (flags & 2) != 0 && req_type == 0 && len >= 512 && addr + len <= GUEST_RAM_BYTES {
+                let mut left_secs = len / 512;
+                let mut cur_gpa = addr;
+                while left_secs > 0 {
+                    let chunk = left_secs.min(512);
+                    if !lvmm_disk_read_rpc(ep, req_sector, chunk, cur_gpa) {
+                        req_ok = false;
+                        break;
+                    }
+                    req_sector = req_sector.wrapping_add(chunk as u64);
+                    cur_gpa += chunk * 512;
+                    total_written = total_written.wrapping_add((chunk * 512) as u32);
+                    read_secs += chunk;
+                    left_secs -= chunk;
+                }
+            }
+            if (flags & 1) == 0 { break; }
+            d_idx = next;
+            step += 1;
+        }
+        let used_idx = core::ptr::read_volatile((GUEST_RAM_VADDR + qbase + used_off + 2) as *const u16);
+        let u_slot = (used_idx as usize) % qn;
+        let u_ptr = GUEST_RAM_VADDR + qbase + used_off + 4 + u_slot * 8;
+        core::ptr::write_volatile(u_ptr as *mut u32, head as u32);
+        core::ptr::write_volatile((u_ptr + 4) as *mut u32, total_written);
+        core::ptr::write_volatile((GUEST_RAM_VADDR + qbase + used_off + 2) as *mut u16, used_idx.wrapping_add(1));
+        *vq_last_avail = vq_last_avail.wrapping_add(1);
+    }
+    read_secs
+}
+
 /// Pure-integer Linux VM exit loop (zero SSE/XMM instructions!).
 #[inline(never)]
 extern "C" fn linux_vmm_thread_entry() -> ! {
@@ -426,7 +639,19 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
     let mut msr_exits = 0usize;
     let mut hlt_exits = 0usize;
     let mut irq_injected = 0usize;
+    let mut ept_exits = 0usize;
+    let mut disk_reads = 0usize;
     let mut status = 0usize; // 1 = LINUX_GUEST_DONE, 2 = unexpected exit, 3 = notif, 4 = max exits
+
+    let disk_sectors = LVMM_DISK_SECTORS.load(Ordering::Acquire) as u64;
+    let mut vq_sel: u32 = 0;
+    let mut vq_num: u32 = 0;
+    let mut vq_align: u32 = 4096;
+    let mut vq_pfn: u32 = 0;
+    let mut vq_last_avail: u16 = 0;
+    let mut vq_int_status: u32 = 0;
+    let mut vq_status: u32 = 0;
+    let mut vq_irq_pending: bool = false;
 
     // Minimal emulated UART 8250 state (COM1 @ 0x3F8..0x3FF).
     let mut com1_ier: u8 = 0;
@@ -454,7 +679,7 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
     let mut timer_pending: bool = false;
 
     let mut trace_idx = 0usize;
-    for _ in 0..200_000usize {
+    for _ in 0..1_500_000usize {
         let int_info = next_int_info;
         next_int_info = 0;
         // SAFETY: Dedicated Linux VMM thread runs X86VCPU.
@@ -468,7 +693,7 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
 
         // Read exit info + all 15 64-bit guest GP registers directly from VMM IPC buffer.
         // SAFETY: Reads MR4..MR24 directly from this VMM thread's mapped IpcBuffer.
-        let (qual, instr_len, gpa, rflags, guest_int, mut regs) = unsafe {
+        let (qual, instr_len, gpa, rflags, guest_int, guest_cr3, mut regs) = unsafe {
             let buf = &*(ipc_addr as *const IpcBuffer);
             let mut r = [0usize; 15];
             for i in 0..15 {
@@ -480,6 +705,7 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
                 core::ptr::read_volatile(&buf.msg[6]),
                 core::ptr::read_volatile(&buf.msg[7]),
                 core::ptr::read_volatile(&buf.msg[8]),
+                core::ptr::read_volatile(&buf.msg[9]),
                 r,
             )
         };
@@ -791,6 +1017,85 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
             EXIT_INT_WINDOW => {
                 // Guest is now interruptible! Inject pending timer IRQ below.
             }
+            EXIT_EPT_VIOLATION => {
+                ept_exits += 1;
+                if gpa >= VIRTIO_BLK_GPA && gpa < VIRTIO_BLK_GPA + VIRTIO_BLK_SIZE {
+                    let off = gpa - VIRTIO_BLK_GPA;
+                    // SAFETY: Decodes guest MMIO instruction via guest page tables inside mapped guest RAM.
+                    if let Some((is_write, xreg_opt, imm, dlen, sz)) = unsafe { decode_mmio_instr(guest_cr3, m0) } {
+                        if !is_write {
+                            let val64: u64 = match off {
+                                0x000 => 0x7472_6976,
+                                0x004 => 1,
+                                0x008 => if disk_sectors > 0 { 2 } else { 0 },
+                                0x00C => 0x554D_4551,
+                                0x010 => 0,
+                                0x034 => 128,
+                                0x040 => vq_pfn as u64,
+                                0x060 => vq_int_status as u64,
+                                0x070 => vq_status as u64,
+                                0x100..=0x107 => disk_sectors >> ((off - 0x100) * 8),
+                                _ => 0,
+                            };
+                            if let Some(xr) = xreg_opt {
+                                if let Some(vi) = x86_reg_to_vcpu_idx(xr) {
+                                    regs[vi] = match sz {
+                                        1 => val64 as usize & 0xFF,
+                                        2 => val64 as usize & 0xFFFF,
+                                        8 => val64 as usize,
+                                        _ => val64 as usize & 0xFFFF_FFFF,
+                                    };
+                                    dirty_regs = true;
+                                }
+                            }
+                        } else {
+                            let val: u32 = if let Some(xr) = xreg_opt {
+                                if let Some(vi) = x86_reg_to_vcpu_idx(xr) { regs[vi] as u32 } else { 0 }
+                            } else { imm };
+                            match off {
+                                0x030 => vq_sel = val,
+                                0x038 => if vq_sel == 0 { vq_num = val.min(128); },
+                                0x03C => if vq_sel == 0 { vq_align = if val == 0 { 4096 } else { val }; },
+                                0x040 => if vq_sel == 0 { vq_pfn = val; vq_last_avail = 0; },
+                                0x064 => {
+                                    vq_int_status &= !val;
+                                    if vq_int_status == 0 { vq_irq_pending = false; }
+                                }
+                                0x070 => {
+                                    vq_status = val;
+                                    if val == 0 { vq_pfn = 0; vq_last_avail = 0; vq_int_status = 0; vq_irq_pending = false; }
+                                }
+                                0x050 => {
+                                    if disk_sectors > 0 {
+                                        // SAFETY: Processes validated VirtIO vring inside mapped guest RAM.
+                                        disk_reads += unsafe {
+                                            process_virtio_blk_queue(ep, vq_pfn, vq_num, vq_align, &mut vq_last_avail)
+                                        };
+                                        vq_int_status |= 1;
+                                        vq_irq_pending = true;
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        next_rip = m0.wrapping_add(dlen);
+                    } else {
+                        status = 2;
+                        LVMM_LAST_REASON.store(m3, Ordering::Release);
+                        LVMM_LAST_QUAL.store(qual, Ordering::Release);
+                        LVMM_LAST_GPA.store(gpa, Ordering::Release);
+                        LVMM_LAST_RIP.store(m0, Ordering::Release);
+                        break;
+                    }
+                } else {
+                    status = 2;
+                    LVMM_LAST_REASON.store(m3, Ordering::Release);
+                    LVMM_LAST_QUAL.store(qual, Ordering::Release);
+                    LVMM_LAST_GPA.store(gpa, Ordering::Release);
+                    LVMM_LAST_RIP.store(m0, Ordering::Release);
+                    break;
+                }
+            }
             _ => {
                 status = 2;
                 LVMM_LAST_REASON.store(m3, Ordering::Release);
@@ -820,12 +1125,18 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
         }
         rip = next_rip;
 
-        // Inject pending COM1 IRQ4 or PIT IRQ0 via 8259A on the next VMEnter when IF=1.
+        // Inject pending VirtIO IRQ5, COM1 IRQ4, or PIT IRQ0 via 8259A on next VMEnter when IF=1.
+        let want_vq = vq_irq_pending && (pic1.imr & 0x20) == 0 && (pic1.isr & 0x20) == 0;
         let want_com1 = com1_thre_irq && (com1_ier & 0x02) != 0 && (pic1.imr & 0x10) == 0 && (pic1.isr & 0x10) == 0;
         let want_pit = timer_pending && (pic1.imr & 0x01) == 0 && (pic1.isr & 0x01) == 0;
-        if want_com1 || want_pit {
+        if want_vq || want_com1 || want_pit {
             if (rflags & (1 << 9)) != 0 && (guest_int & 0x3) == 0 {
-                if want_com1 {
+                if want_vq {
+                    let vec = (pic1.base_vec & 0xF8).wrapping_add(5) as usize;
+                    pic1.isr |= 0x20;
+                    irq_injected += 1;
+                    next_int_info = (1usize << 31) | vec;
+                } else if want_com1 {
                     let vec = (pic1.base_vec & 0xF8).wrapping_add(4) as usize;
                     pic1.isr |= 0x10;
                     irq_injected += 1;
@@ -853,6 +1164,8 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
     LVMM_MSR_EXITS.store(msr_exits, Ordering::Release);
     LVMM_HLT_EXITS.store(hlt_exits, Ordering::Release);
     LVMM_IRQ_INJECTED.store(irq_injected, Ordering::Release);
+    LVMM_EPT_EXITS.store(ept_exits, Ordering::Release);
+    LVMM_DISK_READS.store(disk_reads, Ordering::Release);
     // SAFETY: Wake rootserver once via valid Send EP cap.
     unsafe {
         lvmm_send(ep, message_info_new(status, 0, 0, 1), status);
@@ -901,9 +1214,9 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
     let vmm_tcb = base + 6;
     let vmm_ep = base + 7;
     let vmm_ipc = base + 8;
-    let guest_2m_base = base + 16; // 64 caps
-    let root_2m_base = guest_2m_base + GUEST_RAM_PAGES_2M; // 64 copied caps
-    *dest_slot += 16 + GUEST_RAM_PAGES_2M * 2 + 8;
+    let guest_2m_base = base + 16; // 130 caps (256 MiB RAM + 4 MiB efifb)
+    let root_2m_base = guest_2m_base + TOTAL_MAP_PAGES_2M; // 130 copied caps
+    *dest_slot += 16 + TOTAL_MAP_PAGES_2M * 2 + 8;
     crate::app_launcher::bump_dest_slot(*dest_slot);
 
     let vmm_ipc_va = ROOT_SCRATCH_VADDR + 12 * 4096;
@@ -949,8 +1262,11 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
         let (_d, r2, m2, _, _, _) = sel4_syscall(ept_pd, message_info_new(INV_X86_EPT_PD_MAP_VTX64, 0, 1, 2), 0, 0, 0, 0);
         if message_info_label(r2) != 0 { return Err(("EPT_PD_Map", ret_err(r2, m2))); }
 
-        // Retype & dual-map 64 × 2 MiB X86LargePage frames (128 MiB guest RAM).
-        for i in 0..GUEST_RAM_PAGES_2M {
+        let slave_secs = crate::app_launcher::identify_slave_disk(ipc).unwrap_or(0);
+        LVMM_DISK_SECTORS.store(slave_secs as usize, Ordering::Release);
+        println!("[linux-vm] secondary disk (drive=1) sectors={} ({} MiB)", slave_secs, slave_secs / 2048);
+
+        for i in 0..TOTAL_MAP_PAGES_2M {
             let gc = guest_2m_base + i;
             let rc = root_2m_base + i;
             let gpa = i * (2 * 1024 * 1024);
@@ -963,7 +1279,7 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
             ept_map_2m(gc, ept_pml4, gpa, ipc)
                 .map_err(|e| ("map 2M guest to EPT", e))?;
         }
-        println!("[linux-vm] mapped {} MiB guest RAM ({} x 2 MiB EPT pages)", GUEST_RAM_SIZE_MB, GUEST_RAM_PAGES_2M);
+        println!("[linux-vm] mapped {} MiB guest RAM + 4 MiB efifb @ 0x{:x} ({} x 2 MiB EPT pages)", GUEST_RAM_SIZE_MB, GUEST_FB_GPA, TOTAL_MAP_PAGES_2M);
 
         // Zero low structures + stream real Linux kernel & initramfs from VMMPAK1\0!
         core::ptr::write_bytes(GUEST_RAM_VADDR as *mut u8, 0, 0x10_0000);
@@ -988,8 +1304,26 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
             payload_len,
         );
 
-        // Build boot_params zero page @ 0x10000.
+        // Build boot_params zero page @ 0x10000 (exact Linux struct screen_info offsets!).
+        // Also populate screen_info.orig_video_isVGA=0x70 AND efi_info minimal marker so efifb probes!
         let zp = (GUEST_RAM_VADDR + GPA_BOOT_PARAMS) as *mut u8;
+        core::ptr::write_volatile(zp.add(0x00F), 0x70); // orig_video_isVGA = VIDEO_TYPE_EFI
+        core::ptr::write_unaligned(zp.add(0x012) as *mut u16, 1024); // lfb_width
+        core::ptr::write_unaligned(zp.add(0x014) as *mut u16, 768);  // lfb_height
+        core::ptr::write_unaligned(zp.add(0x016) as *mut u16, 32);   // lfb_depth
+        core::ptr::write_unaligned(zp.add(0x018) as *mut u32, GUEST_FB_GPA as u32);
+        core::ptr::write_unaligned(zp.add(0x01C) as *mut u32, 0x0040_0000);
+        core::ptr::write_unaligned(zp.add(0x024) as *mut u16, 4096); // lfb_linelength
+        core::ptr::write_volatile(zp.add(0x026), 8);
+        core::ptr::write_volatile(zp.add(0x027), 16);
+        core::ptr::write_volatile(zp.add(0x028), 8);
+        core::ptr::write_volatile(zp.add(0x029), 8);
+        core::ptr::write_volatile(zp.add(0x02A), 8);
+        core::ptr::write_volatile(zp.add(0x02B), 0);
+        core::ptr::write_volatile(zp.add(0x02C), 8);
+        core::ptr::write_volatile(zp.add(0x02D), 24);
+        core::ptr::write_unaligned(zp.add(0x036) as *mut u16, 0x02); // capabilities (u16)
+        core::ptr::write_unaligned(zp.add(0x03E) as *mut u32, 0);    // ext_lfb_base
         core::ptr::copy_nonoverlapping(bz_staging.add(0x1F1), zp.add(0x1F1), 0x290 - 0x1F1);
         core::ptr::write_volatile(zp.add(0x210), 0xFF); // type_of_loader
         core::ptr::write_volatile(zp.add(0x211), 0x81); // LOADED_HIGH | CAN_USE_HEAP
@@ -1010,7 +1344,7 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
         core::ptr::write_bytes(bz_staging, 0, bz_len);
 
         // Write kernel cmdline @ 0x20000.
-        let cmdline = b"console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200n8 rdinit=/init noapic nolapic pci=off 8250.nr_uarts=1 tsc=reliable lpj=2000000 mitigations=off nmi_watchdog=0 loglevel=6\0";
+        let cmdline = b"console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200n8 rdinit=/init noapic nolapic pci=off 8250.nr_uarts=1 tsc=reliable lpj=2000000 mitigations=off nmi_watchdog=0 loglevel=6 virtio_mmio.device=4K@0xD0000000:5\0";
         core::ptr::copy_nonoverlapping(cmdline.as_ptr(), (GUEST_RAM_VADDR + GPA_CMDLINE) as *mut u8, cmdline.len());
 
         // Write 64-bit guest GDT @ 0x1000 (CS=0x10, DS=0x18, TSS=0x20).
@@ -1125,15 +1459,33 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
         ctx.rflags = 0x2;
         sel4_tcb_write_registers(vmm_tcb, false, 0, &ctx, ipc)
             .map_err(|e| ("TCBWriteRegisters LVMM", e))?;
-        println!("[linux-vm] entering unmodified Linux 6.6.134-0-virt @ RIP=0x{:x} RSI=0x{:x}", GPA_KERNEL_ENTRY64, GPA_BOOT_PARAMS);
+        println!("[linux-vm] entering unmodified Linux 6.6.142-0-virt @ RIP=0x{:x} RSI=0x{:x}", GPA_KERNEL_ENTRY64, GPA_BOOT_PARAMS);
         sel4_tcb_resume(vmm_tcb).map_err(|e| ("TCBResume LVMM", e))?;
 
-        let (_b, _info, status, _, _, _) = sel4_recv(vmm_ep);
+        let status = loop {
+            let (_b, info, mr0, mr1, mr2, _) = sel4_recv(vmm_ep);
+            let lbl = message_info_label(info);
+            if lbl == STATUS_DISK_READ {
+                let lba = mr0 as u64;
+                let secs = mr1;
+                let dst_gpa = mr2;
+                let ok = if secs > 0 && secs <= 512 && dst_gpa + secs * 512 <= GUEST_RAM_BYTES {
+                    crate::app_launcher::read_slave_sectors_into(
+                        lba, secs, (GUEST_RAM_VADDR + dst_gpa) as *mut u8, ipc,
+                    )
+                } else {
+                    false
+                };
+                let _ = sel4_reply(message_info_new(0, 0, 0, 1), if ok { 0 } else { 1 }, 0, 0, 0);
+            } else {
+                break mr0;
+            }
+        };
         let _ = sel4_tcb_suspend(vmm_tcb);
 
         let con_len = CON_LEN.load(Ordering::Acquire).min(CON_BUF_CAP);
         println!(
-            "[linux-vm] stopped status={} exits={} (io={} cpuid={} msr={} hlt={} irq={}) console_bytes={}",
+            "[linux-vm] stopped status={} exits={} (io={} cpuid={} msr={} hlt={} irq={} ept={} disk_secs={}) console_bytes={}",
             status,
             LVMM_EXITS.load(Ordering::Acquire),
             LVMM_IO_EXITS.load(Ordering::Acquire),
@@ -1141,6 +1493,8 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
             LVMM_MSR_EXITS.load(Ordering::Acquire),
             LVMM_HLT_EXITS.load(Ordering::Acquire),
             LVMM_IRQ_INJECTED.load(Ordering::Acquire),
+            LVMM_EPT_EXITS.load(Ordering::Acquire),
+            LVMM_DISK_READS.load(Ordering::Acquire),
             con_len,
         );
         for s in core::ptr::addr_of!(PORT_STAT).as_ref().unwrap().iter() {
@@ -1182,7 +1536,7 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
     })();
 
     // Cleanly release temporary untyped & unmap guest RAM from rootserver.
-    for i in 0..GUEST_RAM_PAGES_2M {
+    for i in 0..TOTAL_MAP_PAGES_2M {
         let _ = sel4_x86_page_unmap(root_2m_base + i);
     }
     let _ = sel4_x86_page_unmap(vmm_ipc);

@@ -6634,14 +6634,14 @@
   },
   "evidence/q10/vtx64_guest_kvm_serial.log": {
     "file": "evidence/q10/vtx64_guest_kvm_serial.log",
-    "size_bytes": 116549,
-    "sha256": "a28e30f9de82bc1877650e9277ce774153cef13ca2f8efa8a44d457a464fb908",
+    "size_bytes": 126626,
+    "sha256": "a6947ff6d111f6ee4097aa0aa5f4f1f170cb3797e2e47bc77b3e220e410abc4f",
     "tool": "tests/run_all.py",
     "command_line": "python tests/run_all.py",
     "vm_name": "qemu-system-x86_64",
     "serial_capture_path": "q10/vtx64_guest_kvm_serial.log",
-    "start_time": "2026-12-30T04:54:03Z",
-    "end_time": "2026-12-30T04:54:03Z"
+    "start_time": "2026-12-30T05:50:03Z",
+    "end_time": "2026-12-30T05:50:03Z"
   },
   "evidence/q10/vtx_3app_stress_serial.log": {
     "file": "evidence/q10/vtx_3app_stress_serial.log",

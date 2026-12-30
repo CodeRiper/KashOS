@@ -620,7 +620,16 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
             BLK_OP_IDENTIFY | BLK_OP_INFO => match &mut backend {
                 ActiveStorageBackend::Ahci(ahci) => {
                     if is_slave {
-                        BLK_STATUS_ERR_NO_DEVICE
+                        if ahci.second_port.is_some() && ahci.second_total_sectors > 0 {
+                            write_u64(shared, 32, ahci.second_total_sectors);
+                            write_u32(shared, 40, 14);
+                            shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 14].copy_from_slice(b"AHCI SATA Disk");
+                            reply_r0 = ahci.second_total_sectors as usize;
+                            reply_r1 = 14;
+                            BLK_STATUS_OK
+                        } else {
+                            BLK_STATUS_ERR_NO_DEVICE
+                        }
                     } else {
                         write_u64(shared, 32, ahci.total_sectors);
                         write_u32(shared, 40, ahci.model_len as u32);
@@ -662,18 +671,26 @@ pub extern "C" fn _start(boot_gen: usize, driver_mode: usize, param: usize) -> !
             BLK_OP_READ => {
                 if count == 0 || count > BLK_MAX_SECTORS_PER_IPC {
                     BLK_STATUS_ERR_MALFORMED
-                } else if is_slave && !matches!(backend, ActiveStorageBackend::AtaPio) {
+                } else if is_slave && !matches!(backend, ActiveStorageBackend::AtaPio | ActiveStorageBackend::Ahci(_)) {
                     BLK_STATUS_ERR_NO_DEVICE
                 } else {
                     let bytes = count * 512;
                     let res = match &mut backend {
                         // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         ActiveStorageBackend::Ahci(ahci) => unsafe {
-                            ahci.read_sectors(
-                                lba,
-                                count,
-                                &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
-                            )
+                            if is_slave {
+                                ahci.read_sectors_slave(
+                                    lba,
+                                    count,
+                                    &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
+                                )
+                            } else {
+                                ahci.read_sectors(
+                                    lba,
+                                    count,
+                                    &mut shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + bytes],
+                                )
+                            }
                         },
                         // SAFETY: Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities.
                         ActiveStorageBackend::Virtio(virtio) => unsafe {
