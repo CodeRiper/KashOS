@@ -114,7 +114,134 @@ fn find_json_str_array(json: &str, key: &str) -> Option<Vec<String>> {
     Some(items)
 }
 
+const ALLOWED_KEYS: [&str; 9] = [
+    "app_id",
+    "version",
+    "entry",
+    "mem_quota_kib",
+    "cpu_share",
+    "permissions_requested",
+    "permissions_optional",
+    "sha256",
+    "signature",
+];
+
+fn skip_ws(b: &[u8], mut i: usize) -> usize {
+    while i < b.len() && matches!(b[i], b' ' | b'\t' | b'\r' | b'\n') {
+        i += 1;
+    }
+    i
+}
+
+fn scan_json_str(b: &[u8], mut i: usize) -> Option<(usize, &str)> {
+    if b.get(i) != Some(&b'"') {
+        return None;
+    }
+    i += 1;
+    let start = i;
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                let s = core::str::from_utf8(&b[start..i]).ok()?;
+                return Some((i + 1, s));
+            }
+            b'\\' => return None, // Reject escape ambiguity inside manifest strings.
+            c if c < 0x20 => return None,
+            _ => i += 1,
+        }
+    }
+    None
+}
+
+/// Strict bounded top-level JSON object validation: rejects duplicate keys, unknown keys,
+/// unclosed braces/arrays, non-whitespace trailing garbage, and oversized manifests (S7).
+fn validate_strict_manifest_keys(json: &str) -> Result<(), KappError> {
+    if json.is_empty() || json.len() > 16_384 {
+        return Err(KappError::MalformedManifest);
+    }
+    let b = json.as_bytes();
+    let mut i = skip_ws(b, 0);
+    if b.get(i) != Some(&b'{') {
+        return Err(KappError::MalformedManifest);
+    }
+    i = skip_ws(b, i + 1);
+    if b.get(i) == Some(&b'}') {
+        return Err(KappError::MalformedManifest);
+    }
+    let mut seen_mask: u16 = 0;
+    loop {
+        let (ni, key) = scan_json_str(b, i).ok_or(KappError::MalformedManifest)?;
+        let kidx = ALLOWED_KEYS
+            .iter()
+            .position(|k| *k == key)
+            .ok_or(KappError::MalformedManifest)?;
+        let bit = 1u16 << kidx;
+        if (seen_mask & bit) != 0 {
+            return Err(KappError::MalformedManifest); // Duplicate key refused.
+        }
+        seen_mask |= bit;
+        i = skip_ws(b, ni);
+        if b.get(i) != Some(&b':') {
+            return Err(KappError::MalformedManifest);
+        }
+        i = skip_ws(b, i + 1);
+        match b.get(i).copied().ok_or(KappError::MalformedManifest)? {
+            b'"' => {
+                let (end, _) = scan_json_str(b, i).ok_or(KappError::MalformedManifest)?;
+                i = end;
+            }
+            b'[' => {
+                i = skip_ws(b, i + 1);
+                if b.get(i) == Some(&b']') {
+                    i += 1;
+                } else {
+                    let mut count = 0usize;
+                    loop {
+                        let (end, _) = scan_json_str(b, i).ok_or(KappError::MalformedManifest)?;
+                        count += 1;
+                        if count > 32 {
+                            return Err(KappError::MalformedManifest);
+                        }
+                        i = skip_ws(b, end);
+                        match b.get(i).copied() {
+                            Some(b',') => i = skip_ws(b, i + 1),
+                            Some(b']') => {
+                                i += 1;
+                                break;
+                            }
+                            _ => return Err(KappError::MalformedManifest),
+                        }
+                    }
+                }
+            }
+            b'0'..=b'9' => {
+                let start = i;
+                while i < b.len() && b[i].is_ascii_digit() {
+                    i += 1;
+                }
+                if i == start || i - start > 18 {
+                    return Err(KappError::MalformedManifest);
+                }
+            }
+            _ => return Err(KappError::MalformedManifest),
+        }
+        i = skip_ws(b, i);
+        match b.get(i).copied() {
+            Some(b',') => i = skip_ws(b, i + 1),
+            Some(b'}') => {
+                i = skip_ws(b, i + 1);
+                if i != b.len() {
+                    return Err(KappError::MalformedManifest); // Trailing garbage refused.
+                }
+                return Ok(());
+            }
+            _ => return Err(KappError::MalformedManifest),
+        }
+    }
+}
+
 pub fn parse_manifest_json(json: &str) -> Result<KappManifest, KappError> {
+    validate_strict_manifest_keys(json)?;
     let app_id = find_json_str(json, "app_id").ok_or(KappError::MalformedManifest)?;
     let version = find_json_str(json, "version").ok_or(KappError::MalformedManifest)?;
     let entry = find_json_str(json, "entry").ok_or(KappError::MalformedManifest)?;
@@ -307,6 +434,44 @@ mod tests {
         assert_eq!(verify_kapp_bundle(&unsigned, &pk, false), Err(KappError::UnsignedRefused));
         let dev_ok = verify_kapp_bundle(&unsigned, &pk, true).unwrap();
         assert!(dev_ok.unsigned_dev_mode);
+    }
+
+    #[test]
+    fn s7_strict_manifest_rejects_dup_unknown_trailing_and_fuzz() {
+        let base_sha = "00".repeat(32);
+        // Duplicate key
+        let dup = alloc::format!(
+            "{{\"app_id\":\"a\",\"app_id\":\"b\",\"version\":\"1\",\"entry\":\"x\",\"mem_quota_kib\":4096,\"cpu_share\":10,\"sha256\":\"{}\",\"signature\":\"unsigned\"}}",
+            base_sha
+        );
+        assert_eq!(parse_manifest_json(&dup), Err(KappError::MalformedManifest));
+        // Unknown key
+        let unk = alloc::format!(
+            "{{\"app_id\":\"a\",\"evil\":1,\"version\":\"1\",\"entry\":\"x\",\"mem_quota_kib\":4096,\"cpu_share\":10,\"sha256\":\"{}\",\"signature\":\"unsigned\"}}",
+            base_sha
+        );
+        assert_eq!(parse_manifest_json(&unk), Err(KappError::MalformedManifest));
+        // Trailing garbage
+        let trl = alloc::format!(
+            "{{\"app_id\":\"a\",\"version\":\"1\",\"entry\":\"x\",\"mem_quota_kib\":4096,\"cpu_share\":10,\"sha256\":\"{}\",\"signature\":\"unsigned\"}} garbage",
+            base_sha
+        );
+        assert_eq!(parse_manifest_json(&trl), Err(KappError::MalformedManifest));
+        // Deterministic 500-case fuzz sweep: must never panic
+        let mut seed = 0x5EED_CAFE_1234_5678u64;
+        for _ in 0..500 {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            let len = ((seed >> 32) as usize) % 64;
+            let mut s = String::new();
+            for j in 0..len {
+                let c = b"{}\":[],0123456789abcdefghijklmnopqrstuvwxyz\\\""[((seed.wrapping_add(j as u64 * 31) >> 8) as usize) % 44];
+                s.push(c as char);
+            }
+            let _ = parse_manifest_json(&s);
+        }
+        // Oversized manifest
+        let big = " ".repeat(16_385);
+        assert_eq!(parse_manifest_json(&big), Err(KappError::MalformedManifest));
     }
 }
 

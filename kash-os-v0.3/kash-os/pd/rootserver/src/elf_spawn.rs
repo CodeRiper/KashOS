@@ -1404,13 +1404,60 @@ pub unsafe fn spawn_elf_domain(
     let mut mapped_root_slots: alloc::vec::Vec<usize> = alloc::vec::Vec::new();
     let mut mapped_pflags: alloc::vec::Vec<u32> = alloc::vec::Vec::new();
 
-    let elf_wx_attrs = |flags: u32| -> (usize, usize) {
+    let elf_wx_attrs = |flags: u32| -> Result<(usize, usize), usize> {
         let (rights, xn, wx_violation) = wx_attrs_pure(flags);
         if wx_violation {
             ELF_WX_VIOLATIONS.fetch_add(1, Ordering::Relaxed);
+            return Err(0xDEAD_0007);
         }
-        (rights, xn)
+        Ok((rights, xn))
     };
+
+    // S7: Pre-validate ALL PT_LOAD segments with checked arithmetic and refuse the whole ELF
+    // on any RWX segment or overlapping_wx page (W in one segment, X in another).
+    {
+        let mut seen_pages: alloc::vec::Vec<(usize, u32)> = alloc::vec::Vec::new();
+        for i in 0..e_phnum {
+            let off = i.checked_mul(e_phentsize).and_then(|v| e_phoff.checked_add(v)).ok_or(108usize)?;
+            let p_type = read_u32_le(elf, off).ok_or(108usize)?;
+            if p_type != 1 {
+                continue;
+            }
+            let p_flags = read_u32_le(elf, off.checked_add(4).ok_or(108usize)?).ok_or(108usize)?;
+            let p_offset = read_u64_le(elf, off.checked_add(8).ok_or(109usize)?).ok_or(109usize)? as usize;
+            let p_vaddr = read_u64_le(elf, off.checked_add(16).ok_or(110usize)?).ok_or(110usize)? as usize;
+            let p_filesz = read_u64_le(elf, off.checked_add(32).ok_or(111usize)?).ok_or(111usize)? as usize;
+            let p_memsz = read_u64_le(elf, off.checked_add(40).ok_or(112usize)?).ok_or(112usize)? as usize;
+            if p_memsz == 0 || p_vaddr >= 0x4000_0000 {
+                continue;
+            }
+            if p_filesz > p_memsz {
+                return Err(113);
+            }
+            if p_offset.checked_add(p_filesz).map(|end| end > elf.len()).unwrap_or(true) {
+                return Err(114);
+            }
+            let _ = p_vaddr.checked_add(p_memsz).ok_or(115usize)?;
+            // Reject PF_W | PF_X immediately before mapping any frame.
+            let _ = elf_wx_attrs(p_flags)?;
+            let sp = p_vaddr & !0xFFF;
+            let ep = p_vaddr.checked_add(p_memsz).and_then(|v| v.checked_add(0xFFF)).ok_or(115usize)? & !0xFFF;
+            let mut pg = sp;
+            while pg < ep {
+                if let Some((_, prev_f)) = seen_pages.iter_mut().find(|(vp, _)| *vp == pg) {
+                    let merged = *prev_f | p_flags;
+                    if (merged & 3) == 3 {
+                        ELF_WX_VIOLATIONS.fetch_add(1, Ordering::Relaxed);
+                        return Err(0xDEAD_0008); // overlapping_wx refused
+                    }
+                    *prev_f = merged;
+                } else {
+                    seen_pages.push((pg, p_flags));
+                }
+                pg = pg.checked_add(4096).ok_or(115usize)?;
+            }
+        }
+    }
 
     let page_shared_later = |cur_ph: usize, page: usize| -> Result<bool, usize> {
         for j in (cur_ph + 1)..e_phnum {
@@ -1466,7 +1513,7 @@ pub unsafe fn spawn_elf_domain(
             if let Some(pos) = mapped_vpages.iter().position(|&vp| vp == page) {
                 let frame_slot = mapped_root_slots[pos];
                 mapped_pflags[pos] |= p_flags;
-                let (e_rights, e_attr) = elf_wx_attrs(mapped_pflags[pos]);
+                let (e_rights, e_attr) = elf_wx_attrs(mapped_pflags[pos])?;
                 copy_via_scratch(
                     frame_slot,
                     false,
@@ -1529,7 +1576,7 @@ pub unsafe fn spawn_elf_domain(
                 }
 
                 if let Some((cached_vc, cached_idx)) = ro_cached {
-                    let (e_rights, e_attr) = elf_wx_attrs(p_flags);
+                    let (e_rights, e_attr) = elf_wx_attrs(p_flags)?;
                     ensure_pt(page, &mut pt_slots, dest_slot, ipc)?;
                     sel4_cnode_copy(
                         CAP_INIT_THREAD_CNODE,
@@ -1595,7 +1642,7 @@ pub unsafe fn spawn_elf_domain(
                     mapped_root_slots.push(target_slot);
                     mapped_pflags.push(p_flags);
                     if !shared_later {
-                        let (e_rights, e_attr) = elf_wx_attrs(p_flags);
+                        let (e_rights, e_attr) = elf_wx_attrs(p_flags)?;
                         ensure_pt(page, &mut pt_slots, dest_slot, ipc)?;
                         sel4_x86_page_map(target_slot, pml4, page, e_rights, e_attr, ipc)?;
                         if !use_dedicated_ut {
