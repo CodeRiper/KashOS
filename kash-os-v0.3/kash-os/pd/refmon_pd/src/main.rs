@@ -230,7 +230,30 @@ pub extern "C" fn _start() -> ! {
                         )
                     }
                 }
-                OP_KFS_SETUP | OP_KFS_PUT | OP_KFS_GET | OP_KFS_SCAN_RAW | OP_KFS_LIST | OP_KFS_DELETE | OP_PANIC_LOCK | OP_TIMED_LOG_CTL | OP_KFS_USER_SELFTEST => {
+                OP_PANIC_LOCK => {
+                    // S4: Only trusted UI may invoke OP_PANIC_LOCK (apps get DENIED).
+                    if actor != ACTOR_TRUSTED_UI {
+                        println!("[refmon-pd] REJECTED unauthorized OP_PANIC_LOCK from non-UI badge={}", badge);
+                        audit.append(badge, label, DenyCode::WrongChannel as usize);
+                        encode_denied(DenyCode::WrongChannel)
+                    } else {
+                        // SAFETY: Forward verified trusted UI panic lock over dedicated `EP_KASHFS` slot.
+                        let (_kd, k_info, km0, km1, km2, km3) = unsafe {
+                            sel4_call(
+                                EP_KASHFS,
+                                message_info_new(OP_PANIC_LOCK as usize, 0, 0, 4),
+                                badge,
+                                mr1,
+                                mr2,
+                                mr3,
+                            )
+                        };
+                        let kl = message_info_label(k_info);
+                        audit.append(badge, label, if kl == RES_DENIED as usize { km0 } else { 0 });
+                        (k_info, km0, km1, km2, km3)
+                    }
+                }
+                OP_KFS_SETUP | OP_KFS_PUT | OP_KFS_GET | OP_KFS_SCAN_RAW | OP_KFS_LIST | OP_KFS_DELETE | OP_TIMED_LOG_CTL | OP_KFS_USER_SELFTEST => {
                     // Forward to `kashfs-pd` with kernel badge injected as `mr0` (`payload` stays in `ipc.msg[4..68]`, up to 512 B)
                     let fwd_words = if label == OP_KFS_PUT { 68 } else { 12 };
                     // SAFETY: Call `kashfs-pd` over dedicated `EP_KASHFS` slot.

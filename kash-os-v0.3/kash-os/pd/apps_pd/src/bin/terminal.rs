@@ -169,11 +169,13 @@ pub extern "C" fn _start(badge: usize, _w: usize, _h: usize, has_tel: usize) -> 
                                 lines.push((0x30D158, format!("hw_flags=0x{:x} cores={} fb={}x{}", tel.hw_flags, tel.cpu_cores, tel.fb_w, tel.fb_h)));
                             }
                         }
-                        "lock" | "wipe" => {
-                            let mode = if c == "wipe" { 2usize } else { 1usize };
-                            // SAFETY: `EP_UI` Send cap signals panic lock to compositor/kashfs.
-                            unsafe { sel4_send(EP_UI, message_info_new(UI_CMD_PANIC_LOCKED, 0, 0, 1), mode, 0, 0, 0) };
-                            lines.push((0xFF9F0A, String::from("lock signal sent")));
+                        "lock" => {
+                            // S4: Request screen lock via ui-pd only; never trigger a wipe from Terminal.
+                            s.send_cmd(kash_app_abi::APP_CMD_LOCK, 0, "");
+                            lines.push((0xFF9F0A, String::from("screen lock requested via ui-pd")));
+                        }
+                        "wipe" => {
+                            lines.push((0xFF453A, String::from("DENIED: crypto-erase wipe is trusted-UI only (Settings -> Panic)")));
                         }
                         _ => lines.push((0xFF453A, format!("unknown: {}", c))),
                     }

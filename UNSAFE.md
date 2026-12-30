@@ -15,7 +15,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs` | 8 | 0 | 0 | 8 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs` | 24 | 0 | 0 | 24 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs` | 7 | 0 | 0 | 7 |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs` | 4 | 0 | 0 | 4 |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs` | 3 | 0 | 0 | 3 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs` | 22 | 0 | 0 | 22 |
 | `kash-os-v0.3/kash-os/pd/cell_pd/src/main.rs` | 32 | 0 | 0 | 32 |
 | `kash-os-v0.3/kash-os/pd/cellmgr/src/main.rs` | 3 | 0 | 0 | 3 |
@@ -31,7 +31,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs` | 4 | 0 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs` | 25 | 22 | 0 | 47 |
 | `kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs` | 7 | 0 | 0 | 7 |
-| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs` | 12 | 0 | 0 | 12 |
+| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs` | 13 | 0 | 0 | 13 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 64 | 21 | 0 | 85 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs` | 12 | 3 | 0 | 15 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/bootinfo.rs` | 3 | 1 | 0 | 4 |
@@ -124,7 +124,6 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:83` | unsafe block | `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `policy-pd`. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:117` | unsafe block | `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `kashfs-pd`. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:135` | unsafe block | `apps_pd::EP_REFMON` holds badged Call cap to `refmon-pd` -> `policy-pd`. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs:175` | unsafe block | `EP_UI` Send cap signals panic lock to compositor/kashfs. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs:40` | unsafe block | `APP_HEAP_MEM` is an isolated 256 KiB `.bss` array private to this PD; initialized once. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs:51` | unsafe block | Caller verified `has_telemetry` and rootserver mapped read-only shared telemetry frame at `TELEMETRY_VADDR`. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs:77` | unsafe block | `APP_SURFACE_VADDR` maps a 2 MiB RW page shared exclusively between this cell and `ui-pd`. |
@@ -282,7 +281,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1204` | unsafe block | Notify ui-pd via badge=5 to display Incorrect passphrase error. |
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1259` | unsafe block | Notify ui-pd via badge=5 to transition to desktop. |
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1275` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1658` | unsafe block | Reply to caller on `EP_KASHFS` and wait for next request. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1663` | unsafe block | Reply to caller on `EP_KASHFS` and wait for next request. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:92` | unsafe fn | Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_read`. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:94` | unsafe block | MMIO_VADDR holds mapped e1000 BAR0 CacheDisabled frames. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:98` | unsafe fn | MMIO_VADDR holds mapped e1000 BAR0 CacheDisabled frames. |
@@ -462,12 +461,13 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:165` | unsafe block | Call `policy-pd` with kernel-verified `actor` and length=7 so msg[4..7] transfer cleanly. |
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:189` | unsafe block | `pos < 64 <= 4096` in dedicated `BOUNCE_BUFFER`. |
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:199` | unsafe block | `BOUNCE_BUFFER` is 4096 owned writable bytes. |
-| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:237` | unsafe block | Call `kashfs-pd` over dedicated `EP_KASHFS` slot. |
-| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:258` | unsafe block | Forward trusted UI share/picker transfer (`mr1=dst_badge, mr2=slot, mr3=src_badge`). |
-| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:296` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:315` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:350` | unsafe block | seL4 IPC syscall using valid endpoint CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:375` | unsafe block | Reply to caller and receive next client IPC request on `EP_REFMON`. |
+| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:241` | unsafe block | Forward verified trusted UI panic lock over dedicated `EP_KASHFS` slot. |
+| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:260` | unsafe block | Call `kashfs-pd` over dedicated `EP_KASHFS` slot. |
+| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:281` | unsafe block | Forward trusted UI share/picker transfer (`mr1=dst_badge, mr2=slot, mr3=src_badge`). |
+| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:319` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:338` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:373` | unsafe block | seL4 IPC syscall using valid endpoint CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs:398` | unsafe block | Reply to caller and receive next client IPC request on `EP_REFMON`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:206` | unsafe block | Single-threaded rootserver initialization/event loop owns `LAUNCHER`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:216` | unsafe fn | Must be called once after `write_telemetry_snapshot` with valid BootInfo pointer and capability slots. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:230` | unsafe block | Ensure root scratch high PDPT/PD are allocated BEFORE app slot windows begin. |

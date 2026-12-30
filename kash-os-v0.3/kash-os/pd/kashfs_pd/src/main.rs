@@ -1546,31 +1546,36 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     (message_info_new(RES_OK as usize, 0, 0, 2), key_nz, raw_hits, 0, 0)
                 }
                 OP_PANIC_LOCK => {
-                    for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
-                        let _ = kash.panic_wipe(z);
+                    // S4 defense-in-depth: refuse OP_PANIC_LOCK from any non-UI caller.
+                    if mr0 != CELL_ID_UI as usize {
+                        println!("[kashfs-pd] REJECTED OP_PANIC_LOCK from non-UI cell={}", mr0);
+                        pack_response(Response::Denied(DenyCode::WrongChannel))
+                    } else {
+                        for z in [Zone::System, Zone::Application, Zone::Driver, Zone::Personal] {
+                            let _ = kash.panic_wipe(z);
+                        }
+                        let (dev_wiped, dev_nz_bytes, hw_san) =
+                            lock_or_erase_active_fs(active_fs.take(), mr1 == 2);
+                        active_fs = None;
+                        timed_log.destroy_key(0);
+                        backing_dev = None;
+                        disp_dev = None;
+                        session_unlocked = false;
+                        last_secret_len = 0;
+                        let _ = session_key.wipe_and_verify();
+                        let _ = disp_key.wipe_and_verify();
+                        let _ = disp_probe.wipe_and_verify();
+                        let _ = last_secret.wipe_and_verify();
+                        if dev_wiped {
+                            println!(
+                                "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device ({} nonzero bytes), hw_sanitize={}, cold-boot window closed",
+                                dev_nz_bytes,
+                                if hw_san { "executed" } else { "UNSUPPORTED" }
+                            );
+                        }
+                        println!("[kashfs-pd] PANIC LOCK: zones locked via IPC from cell={}", mr0);
+                        pack_response(Response::Ok)
                     }
-                    let (dev_wiped, dev_nz_bytes, hw_san) =
-                        lock_or_erase_active_fs(active_fs.take(), mr0 == 2);
-                    active_fs = None;
-                    timed_log.destroy_key(0);
-                    backing_dev = None;
-                    backing_dev = backing_dev;
-                    disp_dev = None;
-                    session_unlocked = false;
-                    last_secret_len = 0;
-                    let _ = session_key.wipe_and_verify();
-                    let _ = disp_key.wipe_and_verify();
-                    let _ = disp_probe.wipe_and_verify();
-                    let _ = last_secret.wipe_and_verify();
-                    if dev_wiped {
-                        println!(
-                            "[kashfs-pd] crypto-erase: volume master key + 8 header slots zeroized on device ({} nonzero bytes), hw_sanitize={}, cold-boot window closed",
-                            dev_nz_bytes,
-                            if hw_san { "executed" } else { "UNSUPPORTED" }
-                        );
-                    }
-                    println!("[kashfs-pd] PANIC LOCK: zones locked via IPC from cell={}", mr0);
-                    pack_response(Response::Ok)
                 }
                 OP_TIMED_LOG_CTL => {
                     if mr0 != CELL_ID_UI as usize {
