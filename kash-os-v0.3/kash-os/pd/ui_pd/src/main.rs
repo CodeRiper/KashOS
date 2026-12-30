@@ -423,14 +423,17 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                 APP_CMD_CLOSE_WINDOW => {
                     comp.desktop.close_remote_badge(badge);
                 }
-                APP_CMD_LOCK => {
+                APP_CMD_LOCK if badge == BADGE_APP_SETTINGS || badge == BADGE_APP_TERMINAL => {
                     comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Lock);
                 }
-                APP_CMD_SHUTDOWN => {
+                APP_CMD_SHUTDOWN if badge == BADGE_APP_SETTINGS || badge == BADGE_APP_TERMINAL => {
                     comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Shutdown);
                 }
-                APP_CMD_RESTART => {
+                APP_CMD_RESTART if badge == BADGE_APP_SETTINGS || badge == BADGE_APP_TERMINAL => {
                     comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Restart);
+                }
+                APP_CMD_LOCK | APP_CMD_SHUTDOWN | APP_CMD_RESTART => {
+                    println!("[ui-pd] DENIED power cmd={} from unauthorized badge={}", cmd.cmd_kind, badge);
                 }
                 APP_CMD_LINK_FLAP if badge == BADGE_APP_SETTINGS => {
                     // SAFETY: Non-blocking IPC forwards Settings MAC-rotation request to rootserver -> gateway-pd.
