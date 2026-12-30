@@ -96,19 +96,24 @@ pub fn is_iommu_enabled() -> bool {
 }
 
 #[inline(always)]
-pub fn inv_ioport_in8() -> usize { (if is_iommu_enabled() { 48 } else { 45 }) + vtx_offset() }
+pub fn vtx64_offset() -> usize {
+    if cfg!(feature = "vtx64") { 2 } else { 0 }
+}
+
 #[inline(always)]
-pub fn inv_ioport_in16() -> usize { (if is_iommu_enabled() { 49 } else { 46 }) + vtx_offset() }
+pub fn inv_ioport_in8() -> usize { (if is_iommu_enabled() { 48 } else { 45 }) + vtx_offset() + vtx64_offset() }
 #[inline(always)]
-pub fn inv_ioport_in32() -> usize { (if is_iommu_enabled() { 50 } else { 47 }) + vtx_offset() }
+pub fn inv_ioport_in16() -> usize { (if is_iommu_enabled() { 49 } else { 46 }) + vtx_offset() + vtx64_offset() }
 #[inline(always)]
-pub fn inv_ioport_out8() -> usize { (if is_iommu_enabled() { 51 } else { 48 }) + vtx_offset() }
+pub fn inv_ioport_in32() -> usize { (if is_iommu_enabled() { 50 } else { 47 }) + vtx_offset() + vtx64_offset() }
 #[inline(always)]
-pub fn inv_ioport_out16() -> usize { (if is_iommu_enabled() { 52 } else { 49 }) + vtx_offset() }
+pub fn inv_ioport_out8() -> usize { (if is_iommu_enabled() { 51 } else { 48 }) + vtx_offset() + vtx64_offset() }
 #[inline(always)]
-pub fn inv_ioport_out32() -> usize { (if is_iommu_enabled() { 53 } else { 50 }) + vtx_offset() }
+pub fn inv_ioport_out16() -> usize { (if is_iommu_enabled() { 52 } else { 49 }) + vtx_offset() + vtx64_offset() }
 #[inline(always)]
-pub fn inv_page_get_address() -> usize { if is_iommu_enabled() { 44 } else { 41 } }
+pub fn inv_ioport_out32() -> usize { (if is_iommu_enabled() { 53 } else { 50 }) + vtx_offset() + vtx64_offset() }
+#[inline(always)]
+pub fn inv_page_get_address() -> usize { (if is_iommu_enabled() { 44 } else { 41 }) + vtx64_offset() }
 
 pub const INVOCATION_X86_PAGE_MAP: usize = 39;
 pub const INVOCATION_X86_PAGE_UNMAP: usize = 40;
@@ -540,7 +545,7 @@ unsafe fn probe_ioport_alt(
 ) -> Result<usize, usize> {
     let mut last_err = 0usize;
     for (vtx, iommu) in [(true, false), (false, true), (true, true)] {
-        let lbl = base_label + (if iommu { 3 } else { 0 }) + (if vtx { 1 } else { 0 });
+        let lbl = base_label + (if iommu { 3 } else { 0 }) + (if vtx { 1 } else { 0 }) + vtx64_offset();
         let info = message_info_new(lbl, 0, 0, n_args);
         // SAFETY: Valid IOPort cap and mapped IpcBuffer.
         let (_dest, ret_info, mr0, _, _, _) = unsafe { sel4_call(ioport_cap, info, a0, a1, 0, 0) };

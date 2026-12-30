@@ -1171,6 +1171,20 @@ pub unsafe fn set_lazy_kapp_disk(ep_block: usize, shm_blk: usize) {
     LAZY_SHM_BLK = shm_blk;
 }
 
+/// Read the current live CNode allocation cursor inside `LAUNCHER`.
+// SAFETY: Single-threaded rootserver event loop.
+pub unsafe fn get_dest_slot() -> usize {
+    LAUNCHER.dest_slot
+}
+
+/// Advance `LAUNCHER.dest_slot` after external rootserver allocations (e.g. VT-x Linux guest).
+// SAFETY: Single-threaded rootserver event loop.
+pub unsafe fn bump_dest_slot(new_slot: usize) {
+    if new_slot > LAUNCHER.dest_slot {
+        LAUNCHER.dest_slot = new_slot;
+    }
+}
+
 /// Read a signed `.kapp` v2 bundle lazily from `KAPPPAK1` at `KAPP_PAK_LBA` via `storage-pd`.
 // SAFETY: Single-threaded rootserver; temporarily maps `LAZY_SHM_BLK` at `ROOT_SURFACE_SCRATCH_VADDR`.
 pub unsafe fn load_kapp_bundle_lazy(badge: usize, ipc: &mut IpcBuffer) -> Option<alloc::vec::Vec<u8>> {
@@ -1432,6 +1446,123 @@ pub unsafe fn load_lnx_blob_lazy(blob_id: u32, ipc: &mut IpcBuffer) -> Option<al
     let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_blk_sup, 64);
     st.dest_slot -= 1;
     out
+}
+
+const VMM_PAK_LBA: u64 = 220_000;
+const VMM_PAK_MAGIC: &[u8; 8] = b"VMMPAK1\x00";
+
+/// Stream a real Linux VM asset (`1` = `vmlinuz-virt`, `2` = `initramfs.cpio.gz`) from `VMMPAK1\0`
+/// directly into caller-owned mapped guest RAM (`dst_ptr[..max_len]`). Zero rootserver heap bloat!
+// SAFETY: Single-threaded rootserver; caller guarantees `dst_ptr` is writable for `max_len` bytes.
+#[cfg(feature = "vtx64")]
+pub unsafe fn load_vmm_blob_into_ptr(
+    blob_id: u32,
+    dst_ptr: *mut u8,
+    max_len: usize,
+    ipc: &mut IpcBuffer,
+) -> Option<usize> {
+    let ep_block = LAZY_EP_BLOCK;
+    let shm_blk = LAZY_SHM_BLK;
+    if ep_block == 0 || shm_blk == 0 || dst_ptr.is_null() {
+        return None;
+    }
+    let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+    let ep_blk_sup = st.dest_slot;
+    st.dest_slot += 1;
+    if sel4_cnode_mint(
+        CAP_INIT_THREAD_CNODE,
+        ep_blk_sup,
+        64,
+        CAP_INIT_THREAD_CNODE,
+        ep_block,
+        64,
+        RIGHTS_ALL,
+        BADGE_STORAGE_SUPERVISOR,
+        ipc,
+    )
+    .is_err()
+    {
+        st.dest_slot -= 1;
+        return None;
+    }
+    let mut written: Option<usize> = None;
+    if sel4_x86_page_map(shm_blk, CAP_INIT_THREAD_VSPACE, crate::elf_spawn::ROOT_SCRATCH_VADDR, 3, 0, ipc).is_ok() {
+        let shared = core::slice::from_raw_parts_mut(crate::elf_spawn::ROOT_SCRATCH_VADDR as *mut u8, 4096);
+        let read_chunk = |lba: u64, count: u32, shm: &mut [u8]| -> bool {
+            shm[0..4].copy_from_slice(&BLK_MAGIC.to_le_bytes());
+            shm[4..8].copy_from_slice(&BLK_OP_READ.to_le_bytes());
+            shm[8..12].copy_from_slice(&0u32.to_le_bytes());
+            shm[16..24].copy_from_slice(&lba.to_le_bytes());
+            shm[24..28].copy_from_slice(&count.to_le_bytes());
+            shm[28..32].copy_from_slice(&0u32.to_le_bytes());
+            compiler_fence(Ordering::SeqCst);
+            let (_d, info, _r0, _r1, _, _) = crate::syscall::sel4_syscall(
+                ep_blk_sup,
+                message_info_new(BLK_OP_READ as usize, 0, 0, 0),
+                0,
+                0,
+                0,
+                0,
+            );
+            compiler_fence(Ordering::SeqCst);
+            let st_code = u32::from_le_bytes([shm[28], shm[29], shm[30], shm[31]]);
+            message_info_label(info) == BLK_STATUS_OK as usize && st_code == BLK_STATUS_OK
+        };
+        if read_chunk(VMM_PAK_LBA, 1, shared) {
+            let hdr = &shared[BLK_DATA_OFFSET..BLK_DATA_OFFSET + 512];
+            if &hdr[0..8] == VMM_PAK_MAGIC {
+                let n = u32::from_le_bytes([hdr[8], hdr[9], hdr[10], hdr[11]]) as usize;
+                let mut found: Option<(u64, usize)> = None;
+                for i in 0..n.min(15) {
+                    let b = 16 + i * 32;
+                    let ent_id = u32::from_le_bytes([hdr[b], hdr[b + 1], hdr[b + 2], hdr[b + 3]]);
+                    if ent_id == blob_id {
+                        let off_b = u64::from_le_bytes([
+                            hdr[b + 4], hdr[b + 5], hdr[b + 6], hdr[b + 7],
+                            hdr[b + 8], hdr[b + 9], hdr[b + 10], hdr[b + 11],
+                        ]);
+                        let len_b = u64::from_le_bytes([
+                            hdr[b + 12], hdr[b + 13], hdr[b + 14], hdr[b + 15],
+                            hdr[b + 16], hdr[b + 17], hdr[b + 18], hdr[b + 19],
+                        ]) as usize;
+                        if len_b > 0 && len_b <= max_len && (off_b % 512) == 0 {
+                            found = Some((off_b, len_b));
+                        }
+                        break;
+                    }
+                }
+                if let Some((off_b, len_b)) = found {
+                    let start_lba = VMM_PAK_LBA + (off_b / 512);
+                    let total_secs = (len_b + 511) / 512;
+                    let mut done = 0usize;
+                    let mut out_pos = 0usize;
+                    let mut ok_all = true;
+                    while done < total_secs {
+                        let chunk = (total_secs - done).min(BLK_MAX_SECTORS_PER_IPC);
+                        if !read_chunk(start_lba + done as u64, chunk as u32, shared) {
+                            ok_all = false;
+                            break;
+                        }
+                        let take = (chunk * 512).min(len_b.saturating_sub(out_pos));
+                        core::ptr::copy_nonoverlapping(
+                            shared.as_ptr().add(BLK_DATA_OFFSET),
+                            dst_ptr.add(out_pos),
+                            take,
+                        );
+                        out_pos += take;
+                        done += chunk;
+                    }
+                    if ok_all && out_pos == len_b {
+                        written = Some(len_b);
+                    }
+                }
+            }
+        }
+        let _ = sel4_x86_page_unmap(shm_blk);
+    }
+    let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ep_blk_sup, 64);
+    st.dest_slot -= 1;
+    written
 }
 
 /// Dispatch `SUP_CMD_*` received on `p2h.ep_ui_ready` from `ui-pd`. Returns `true` if handled.

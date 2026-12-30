@@ -479,6 +479,42 @@ def create_fat32_esp_image(efi_file_path, output_img_path, total_size_mb=160, ke
             disk[loff + 512 : loff + 512 + len(l_blobs)] = l_blobs
             print(f"Installed lazy LNXPAK1 ({len(l_entries)} unmodified Linux ELFs, {l_off} B) at LBA {lnx_lba}")
 
+        # Optionally embed real Linux kernel + busybox initramfs (`VMMPAK1\0`) at LBA 220_000 for vtx64 VM guest.
+        if os.environ.get("KASH_EMBED_VMM") == "1":
+            vmm_lba = 220000
+            vmm_items = [
+                (1, "tmp/vmm_assets/vmlinuz-virt"),
+                (2, "tmp/vmm_assets/initramfs.cpio.gz"),
+            ]
+            v_entries = []
+            v_blobs = bytearray()
+            v_off = 512
+            for vid, rel_p in vmm_items:
+                if os.path.exists(rel_p):
+                    bdata = open(rel_p, "rb").read()
+                    h8 = hashlib.sha256(bdata).digest()[:8]
+                    v_entries.append((vid, v_off, len(bdata), h8))
+                    v_blobs.extend(bdata)
+                    pad = (512 - (len(bdata) % 512)) % 512
+                    v_blobs.extend(b"\x00" * pad)
+                    v_off += len(bdata) + pad
+            if v_entries and (vmm_lba + (v_off // 512)) < kashfs_part_start:
+                vhdr = bytearray(512)
+                vhdr[0:8] = b"VMMPAK1\x00"
+                struct.pack_into("<I", vhdr, 8, len(v_entries))
+                for idx, (vid, off_b, len_b, h8) in enumerate(v_entries):
+                    base = 16 + idx * 32
+                    struct.pack_into("<I", vhdr, base, vid)
+                    struct.pack_into("<Q", vhdr, base + 4, off_b)
+                    struct.pack_into("<Q", vhdr, base + 12, len_b)
+                    vhdr[base + 20 : base + 28] = h8
+                voff = vmm_lba * SECTOR_SIZE
+                disk[voff : voff + 512] = vhdr
+                disk[voff + 512 : voff + 512 + len(v_blobs)] = v_blobs
+                print(f"Installed VMMPAK1 ({len(v_entries)} Linux VM assets, {v_off} B) at LBA {vmm_lba}")
+            else:
+                print(f"WARNING: VMMPAK1 skipped (entries={len(v_entries)}, end_lba={vmm_lba + (v_off // 512)})")
+
     # Write to image file
     with open(output_img_path, "wb") as f:
         f.write(disk)

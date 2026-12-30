@@ -3,8 +3,8 @@
 Generated and verified by `tools/audit_unsafe.py` and enforced by `tools/no_fake_check.py` (`UNSAFE-DOC-AUDIT`).
 Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd/` requires BOTH a local `// SAFETY:` (or `/// # Safety`) comment in source AND an exact `file:line` entry below.
 
-- **Total audited entries:** 1217 (`920` blocks, `295` unsafe fns, `2` unsafe impls)
-- **Files with `unsafe`:** 56
+- **Total audited entries:** 1257 (`939` blocks, `316` unsafe fns, `2` unsafe impls)
+- **Files with `unsafe`:** 58
 - **Undocumented `unsafe` entries:** 0
 
 ## Per-File Summary
@@ -32,7 +32,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs` | 24 | 21 | 0 | 45 |
 | `kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs` | 7 | 0 | 0 | 7 |
 | `kash-os-v0.3/kash-os/pd/refmon_pd/src/main.rs` | 12 | 0 | 0 | 12 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 64 | 16 | 0 | 80 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs` | 64 | 19 | 0 | 83 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs` | 12 | 3 | 0 | 15 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/bootinfo.rs` | 3 | 1 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/cells.rs` | 42 | 3 | 0 | 45 |
@@ -44,7 +44,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs` | 4 | 0 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/lnx_runtime.rs` | 1 | 10 | 0 | 11 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs` | 6 | 3 | 0 | 9 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs` | 67 | 2 | 0 | 69 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs` | 69 | 2 | 0 | 71 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/meminfo.rs` | 15 | 11 | 0 | 26 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/opsec.rs` | 0 | 1 | 0 | 1 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/p10_iommu.rs` | 0 | 1 | 0 | 1 |
@@ -56,8 +56,10 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/q6_linux_runner.rs` | 0 | 11 | 0 | 11 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/refmon.rs` | 5 | 2 | 0 | 7 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs` | 86 | 8 | 0 | 94 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs` | 6 | 41 | 0 | 47 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs` | 6 | 42 | 0 | 48 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs` | 11 | 2 | 0 | 13 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs` | 13 | 8 | 0 | 21 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs` | 4 | 9 | 0 | 13 |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs` | 16 | 5 | 0 | 21 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/ahci.rs` | 0 | 9 | 0 | 9 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs` | 30 | 1 | 0 | 31 |
@@ -393,51 +395,51 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:356` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:374` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
 | `kash-os-v0.3/kash-os/pd/pd_rt/src/proto.rs:392` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:222` | unsafe block | seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:248` | unsafe fn | Caller must provide valid CPtr and configured IPC buffer if `length > 4` or `extra_caps > 0`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:265` | unsafe block | Follows x86_64 seL4 `syscall` register ABI; `r12` preserves `rsp` across non-MCS fastsyscall. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:292` | unsafe fn | Must be called from a domain owning receive rights on `ep_cap`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:309` | unsafe block | Follows x86_64 seL4 `SysReplyRecv (-2)` ABI; `r12` preserves `rsp`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:336` | unsafe fn | Caller must hold Receive capability at `src`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:346` | unsafe block | Follows x86_64 seL4 `SysRecv (-5)` ABI; `r12` preserves `rsp`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:370` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_nbrecv`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:380` | unsafe block | Follows x86_64 seL4 `SysNBRecv (-8)` ABI; `r12` preserves `rsp`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:405` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_yield`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:407` | unsafe block | seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:425` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_wait`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:433` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_ack`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:449` | unsafe fn | Caller must hold Send capability at `dest`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:452` | unsafe block | Follows x86_64 seL4 `SysSend (-3)` ABI; `r12` preserves `rsp`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:478` | unsafe fn | Caller must hold Send capability at `dest`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:481` | unsafe block | Follows x86_64 seL4 `SysNBSend (-4)` ABI; `r12` preserves `rsp`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:507` | unsafe fn | Valid only when holding an implicit caller reply capability. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:510` | unsafe block | Follows x86_64 seL4 `SysReply (-6)` ABI; `r12` preserves `rsp`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:534` | unsafe fn | Caller must hold a valid IOPort cap in `ioport_cap`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:546` | unsafe block | Valid IOPort cap and mapped IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:562` | unsafe fn | Caller must hold IOPort cap covering `port`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:565` | unsafe block | Caller must hold IOPort cap covering `port`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:570` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:577` | unsafe fn | Caller must hold IOPort cap covering `port`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:582` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:587` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:594` | unsafe fn | Caller must hold IOPort cap covering `port..=port+1`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:597` | unsafe block | Caller must hold IOPort cap covering `port..=port+1`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:602` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:609` | unsafe fn | Caller must hold IOPort cap covering `port..=port+1`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:614` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:619` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:626` | unsafe fn | Caller must hold IOPort cap covering `port..=port+3`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:629` | unsafe block | Caller must hold IOPort cap covering `port..=port+3`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:634` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:641` | unsafe fn | Caller must hold IOPort cap covering `port..=port+3`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:646` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:651` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:658` | unsafe fn | `page_cap` must be a valid CPtr to an X86 4K or LargePage capability. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:661` | unsafe block | `page_cap` must be a valid CPtr to an X86 4K or LargePage capability. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:674` | unsafe fn | Caller must hold valid TCB, CNode, PML4, and 4K frame capabilities, with `buffer_vaddr` mapped into `vspace_root`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:690` | unsafe block | Matches `decodeTCBConfigure` non-MCS argument order (`faultEP`, `cRootData`, `vRootData`, `bufferAddr`). |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:710` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_mint`. |
-| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:745` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_untyped_retype`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:227` | unsafe block | seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:253` | unsafe fn | Caller must provide valid CPtr and configured IPC buffer if `length > 4` or `extra_caps > 0`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:270` | unsafe block | Follows x86_64 seL4 `syscall` register ABI; `r12` preserves `rsp` across non-MCS fastsyscall. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:297` | unsafe fn | Must be called from a domain owning receive rights on `ep_cap`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:314` | unsafe block | Follows x86_64 seL4 `SysReplyRecv (-2)` ABI; `r12` preserves `rsp`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:341` | unsafe fn | Caller must hold Receive capability at `src`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:351` | unsafe block | Follows x86_64 seL4 `SysRecv (-5)` ABI; `r12` preserves `rsp`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:375` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_nbrecv`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:385` | unsafe block | Follows x86_64 seL4 `SysNBRecv (-8)` ABI; `r12` preserves `rsp`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:410` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_yield`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:412` | unsafe block | seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:430` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_wait`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:438` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_ack`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:454` | unsafe fn | Caller must hold Send capability at `dest`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:457` | unsafe block | Follows x86_64 seL4 `SysSend (-3)` ABI; `r12` preserves `rsp`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:483` | unsafe fn | Caller must hold Send capability at `dest`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:486` | unsafe block | Follows x86_64 seL4 `SysNBSend (-4)` ABI; `r12` preserves `rsp`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:512` | unsafe fn | Valid only when holding an implicit caller reply capability. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:515` | unsafe block | Follows x86_64 seL4 `SysReply (-6)` ABI; `r12` preserves `rsp`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:539` | unsafe fn | Caller must hold a valid IOPort cap in `ioport_cap`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:551` | unsafe block | Valid IOPort cap and mapped IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:567` | unsafe fn | Caller must hold IOPort cap covering `port`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:570` | unsafe block | Caller must hold IOPort cap covering `port`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:575` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:582` | unsafe fn | Caller must hold IOPort cap covering `port`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:587` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:592` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:599` | unsafe fn | Caller must hold IOPort cap covering `port..=port+1`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:602` | unsafe block | Caller must hold IOPort cap covering `port..=port+1`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:607` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:614` | unsafe fn | Caller must hold IOPort cap covering `port..=port+1`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:619` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:624` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:631` | unsafe fn | Caller must hold IOPort cap covering `port..=port+3`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:634` | unsafe block | Caller must hold IOPort cap covering `port..=port+3`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:639` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:646` | unsafe fn | Caller must hold IOPort cap covering `port..=port+3`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:651` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:656` | unsafe block | Valid IOPort cap held by caller; probes VTX/IOMMU invocation offset on first call. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:663` | unsafe fn | `page_cap` must be a valid CPtr to an X86 4K or LargePage capability. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:666` | unsafe block | `page_cap` must be a valid CPtr to an X86 4K or LargePage capability. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:679` | unsafe fn | Caller must hold valid TCB, CNode, PML4, and 4K frame capabilities, with `buffer_vaddr` mapped into `vspace_root`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:695` | unsafe block | Matches `decodeTCBConfigure` non-MCS argument order (`faultEP`, `cRootData`, `vRootData`, `bufferAddr`). |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:715` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_mint`. |
+| `kash-os-v0.3/kash-os/pd/pd_rt/src/syscall.rs:750` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_untyped_retype`. |
 | `kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs:62` | unsafe block | `IPC_BUFFER_VADDR` is mapped RW and configured in this TCB via `sel4_tcb_configure`. |
 | `kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs:65` | unsafe block | Slot 1 holds Receive capability on `EP_POLICY`. |
 | `kash-os-v0.3/kash-os/pd/policy_pd/src/main.rs:102` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
@@ -519,24 +521,27 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1100` | unsafe block | Delete temporary probe copy immediately. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1143` | unsafe block | Clean up injected positive-control test capability. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1169` | unsafe fn | Called once during single-threaded rootserver initialization. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1176` | unsafe fn | Single-threaded rootserver; temporarily maps `LAZY_SHM_BLK` at `ROOT_SURFACE_SCRATCH_VADDR`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1293` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1312` | unsafe block | Allocates an 8 MiB child untyped from rootserver's full RAM pool. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1323` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1337` | unsafe fn | Single-threaded rootserver; temporarily maps `LAZY_SHM_BLK` at `ROOT_SCRATCH_VADDR`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1439` | unsafe fn | Single-threaded rootserver event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1457` | unsafe block | Rootserver holds CAP_IO_PORT_CONTROL; Bochs VBE DISPI index/data ports are 0x01CE..=0x01CF. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1475` | unsafe block | `vbe_ioport_cap` covers Bochs VBE DISPI ports 0x01CE..=0x01CF. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1502` | unsafe block | Valid Send cap to `ui-pd` EP_UI. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1524` | unsafe block | Single-threaded rootserver executes ephemeral CPL3 Linux ELF and revokes its untyped. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1554` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1555` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1557` | unsafe block | Launch disk-loaded `.kapp` (SHA-256 + Ed25519 verified inside launch_kapp_bundle), then zero buffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1559` | unsafe block | Launch disk-loaded `.kapp` (SHA-256 + Ed25519 verified inside launch_kapp_bundle), then zero buffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1571` | unsafe block | Suspend, scrub surface, revoke 4 MiB untyped, notify UI. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1576` | unsafe block | Grant/revoke `SLOT_CELL_GW` in live child CNode. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1585` | unsafe block | Walk all live active app CNodes. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1595` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1176` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1182` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1190` | unsafe fn | Single-threaded rootserver; temporarily maps `LAZY_SHM_BLK` at `ROOT_SURFACE_SCRATCH_VADDR`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1307` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1326` | unsafe block | Allocates an 8 MiB child untyped from rootserver's full RAM pool. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1337` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1351` | unsafe fn | Single-threaded rootserver; temporarily maps `LAZY_SHM_BLK` at `ROOT_SCRATCH_VADDR`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1458` | unsafe fn | Single-threaded rootserver; caller guarantees `dst_ptr` is writable for `max_len` bytes. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1570` | unsafe fn | Single-threaded rootserver event loop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1588` | unsafe block | Rootserver holds CAP_IO_PORT_CONTROL; Bochs VBE DISPI index/data ports are 0x01CE..=0x01CF. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1606` | unsafe block | `vbe_ioport_cap` covers Bochs VBE DISPI ports 0x01CE..=0x01CF. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1633` | unsafe block | Valid Send cap to `ui-pd` EP_UI. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1655` | unsafe block | Single-threaded rootserver executes ephemeral CPL3 Linux ELF and revokes its untyped. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1685` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1686` | unsafe block | Launch signed embedded `.kapp` for `kind`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1688` | unsafe block | Launch disk-loaded `.kapp` (SHA-256 + Ed25519 verified inside launch_kapp_bundle), then zero buffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1690` | unsafe block | Launch disk-loaded `.kapp` (SHA-256 + Ed25519 verified inside launch_kapp_bundle), then zero buffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1702` | unsafe block | Suspend, scrub surface, revoke 4 MiB untyped, notify UI. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1707` | unsafe block | Grant/revoke `SLOT_CELL_GW` in live child CNode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1716` | unsafe block | Walk all live active app CNodes. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/app_launcher.rs:1726` | unsafe block | Single-threaded rootserver event loop reads `LAUNCHER`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:15` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_ep`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:42` | unsafe block | ep_coord holds rootserver Receive cap for app cell rendezvous; ipc is root IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/apps.rs:57` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `stop_and_cleanup`. |
@@ -702,75 +707,77 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs:235` | unsafe block | Single-threaded rootserver init records `refmon-pd` TCB handle. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs:429` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs:433` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:170` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_child_domain`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:294` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_snapshot`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:420` | unsafe block | bi_addr is passed by seL4 in RDI and points to a mapped 4 KiB frame |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:421` | unsafe block | bi_addr is passed by seL4 in RDI and points to a mapped 4 KiB frame |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:439` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:514` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:539` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:632` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:743` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:753` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:758` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:772` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:785` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:804` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:823` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:827` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:835` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:839` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:854` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:859` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:866` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:869` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:873` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:174` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_child_domain`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:298` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_snapshot`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:424` | unsafe block | bi_addr is passed by seL4 in RDI and points to a mapped 4 KiB frame |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:425` | unsafe block | bi_addr is passed by seL4 in RDI and points to a mapped 4 KiB frame |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:443` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:518` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:543` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:636` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:747` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:757` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:762` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:768` | unsafe block | Rootserver initialized heap/high VSpace and tests hardware VT-x/EPT 64-bit guest execution. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:782` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:795` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:814` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:833` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:837` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:845` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:849` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:864` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:869` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:876` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:879` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:885` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:895` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:903` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:921` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:925` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:932` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:941` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:956` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:960` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:967` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:973` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:982` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:987` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:991` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:999` | unsafe block | Run Q5b CPL3 Linux personality probe cleanly right after M1 slot cleanup. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1005` | unsafe block | Run Q6 unmodified Linux ELF gate cleanly right after Q5b probe cleanup. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1013` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1017` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1026` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1069` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1083` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1088` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1092` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1104` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1109` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1113` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1122` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1142` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1146` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1155` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1166` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1170` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1179` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1192` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1196` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1204` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1216` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1228` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1244` | unsafe block | Initialize `.kapp` isolated application launcher with valid BootInfo & P2 handles. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1262` | unsafe block | Run hostile-app containment, live CNode capgraph & 120-frame UI latency suite cleanly. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1270` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1278` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1279` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1281` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1286` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:883` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:889` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:895` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:905` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:913` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:931` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:935` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:942` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:951` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:966` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:970` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:977` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:983` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:992` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:997` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1001` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1009` | unsafe block | Run Q5b CPL3 Linux personality probe cleanly right after M1 slot cleanup. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1015` | unsafe block | Run Q6 unmodified Linux ELF gate cleanly right after Q5b probe cleanup. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1023` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1027` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1036` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1079` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1093` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1098` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1102` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1114` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1119` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1123` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1132` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1152` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1156` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1165` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1176` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1180` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1189` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1202` | unsafe block | Root CNode / Untyped capability manipulation using kernel-validated non-overlapping slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1206` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1214` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1226` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1238` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1254` | unsafe block | Initialize `.kapp` isolated application launcher with valid BootInfo & P2 handles. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1272` | unsafe block | Run hostile-app containment, live CNode capgraph & 120-frame UI latency suite cleanly. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1279` | unsafe block | Single-threaded rootserver after `storage-pd` lazy disk loader is initialized. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1292` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1300` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1301` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1303` | unsafe block | Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/main.rs:1308` | unsafe block | Rootserver orchestration invoking initialized BootInfo, Untyped pool, and child PD capability helpers. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/meminfo.rs:164` | unsafe block | Single-threaded rootserver BootInfo/Untyped POOL state initialized prior to multi-domain spawn. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/meminfo.rs:233` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `try_alloc_at`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/meminfo.rs:290` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_retype`. |
@@ -962,47 +969,48 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:46` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:51` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:58` | unsafe block | Single-threaded PD static state synchronized by sequential domain event loop. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:363` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_syscall`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:404` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_send`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:436` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_reply`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:466` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_reply_recv`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:507` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_recv`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:552` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_untyped_retype`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:586` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_priority`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:611` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_affinity`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:634` | unsafe fn | Caller must supply valid TCB capability slot and mapped IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:651` | unsafe fn | Caller must supply valid TCB capability slot and mapped IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:669` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_copy`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:701` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_mint`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:735` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_move`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:763` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_revoke`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:779` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_delete`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:795` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_asid_pool_assign`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:822` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_configure`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:854` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_space`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:909` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_write_registers`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:946` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_pdpt_map`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:965` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_directory_map`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:984` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_table_map`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1003` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_map`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1023` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_unmap`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1035` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_get_address`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1047` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_suspend`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1059` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_resume`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1071` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_control_issue`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1123` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_control_get_ioapic`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1161` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_control_get`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1188` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_set_notification`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1212` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_ack`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1231` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in8`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1253` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out8`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1276` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in16`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1298` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out16`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1321` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in32`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1343` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out32`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1366` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_io_page_table_map`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1384` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_map_io`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1404` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `mint_device_iospace`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:202` | unsafe fn | Caller TCB must have a configured `X86VCPU` and valid `EPTPML4` root attached. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:432` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_syscall`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:473` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_send`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:505` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_reply`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:535` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_reply_recv`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:576` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_recv`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:621` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_untyped_retype`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:655` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_priority`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:680` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_affinity`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:703` | unsafe fn | Caller must supply valid TCB capability slot and mapped IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:720` | unsafe fn | Caller must supply valid TCB capability slot and mapped IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:738` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_copy`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:770` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_mint`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:804` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_move`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:832` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_revoke`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:848` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_cnode_delete`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:864` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_asid_pool_assign`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:891` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_configure`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:923` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_set_space`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:978` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_write_registers`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1015` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_pdpt_map`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1034` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_directory_map`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1053` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_table_map`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1072` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_map`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1092` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_unmap`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1104` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_get_address`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1116` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_suspend`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1128` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_tcb_resume`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1140` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_control_issue`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1192` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_control_get_ioapic`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1230` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_control_get`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1257` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_set_notification`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1281` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_irq_handler_ack`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1300` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in8`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1322` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out8`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1345` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in16`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1367` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out16`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1390` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_in32`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1412` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_ioport_out32`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1435` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_io_page_table_map`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1453` | unsafe fn | Caller must supply valid capability slots, mapped IpcBuffer, and seL4 x86_64 ABI invariants for `sel4_x86_page_map_io`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs:1473` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `mint_device_iospace`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:16` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `read_cmos_unix_secs`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:100` | unsafe block | Set once by single-threaded rootserver during `run_milestone_m6` before IPC dispatch. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:111` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m6`. |
@@ -1016,6 +1024,40 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:351` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:353` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs:355` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:164` | unsafe fn | Dedicated Linux VMM thread owns its attached X86VCPU and EPT root. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:194` | unsafe fn | Dedicated Linux VMM thread invokes valid VCPU capability. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:233` | unsafe fn | Dedicated Linux VMM thread sends on a valid Send endpoint cap. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:256` | unsafe fn | Valid VCPU cap; writes VMCS field from VMM thread. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:262` | unsafe fn | Valid VCPU cap; writes IA32_{STAR,LSTAR,CSTAR,FMASK} MSRs from VMM thread. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:275` | unsafe fn | Valid VCPU cap and mapped VMM IpcBuffer; writes all 15 64-bit GP registers. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:294` | unsafe block | Single VMM thread appends before signaling completion EP. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:313` | unsafe block | Single VMM thread reading its own written buffer range. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:336` | unsafe block | CPUID is always available on x86_64; rbx preserved via xchg/push-pop. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:461` | unsafe block | Dedicated Linux VMM thread runs X86VCPU. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:471` | unsafe block | Reads MR4..MR24 directly from this VMM thread's mapped IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:505` | unsafe block | Single VMM thread updates static stats array. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:657` | unsafe block | Direct rootserver mapping of guest RAM at GUEST_RAM_VADDR. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:738` | unsafe block | Writes VMCS guest EFER. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:743` | unsafe block | Uses seL4 native syscall MSR switching. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:767` | unsafe block | Updates guest CR0/CR4/CR3 shadows cleanly. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:805` | unsafe block | Single VMM thread logs first 16 exits to static trace arrays. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:819` | unsafe block | Sync updated GP registers back into VCPU. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:857` | unsafe block | Wake rootserver once via valid Send EP cap. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:866` | unsafe fn | Caller supplies valid 2 MiB X86LargePage cap, EPT PML4 cap, and 2 MiB-aligned GPA. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:880` | unsafe fn | Single-threaded rootserver after `storage-pd` lazy disk loader is initialized. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:35` | unsafe fn | Dedicated VMM thread owns its attached X86VCPU and EPT root. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:65` | unsafe fn | Dedicated VMM thread sends on a valid Send endpoint cap. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:99` | unsafe block | Dedicated VMM thread owns its attached X86VCPU and EPT root. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:107` | unsafe block | Reads MR4..MR10 directly from this VMM thread's mapped IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:116` | unsafe block | Single VMM thread writes VMM_OUT_BUF before signaling VMM_DONE_EP. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:143` | unsafe block | Valid Send endpoint cap to wake rootserver once without touching SYSCALL_SAVED_RSP. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:248` | unsafe fn | Caller supplies valid capability slots and mapped IpcBuffer for vtx64 kernel invocations. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:259` | unsafe fn | Caller supplies valid VCPU cap and 15-register array (`EAX,EBX,ECX,EDX,ESI,EDI,EBP,R8..R15`). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:273` | unsafe fn | Caller supplies valid TCB and EPT PML4 capabilities. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:285` | unsafe fn | Caller supplies valid VCPU and TCB capabilities. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:297` | unsafe fn | Caller supplies valid EPT structure cap, EPT PML4 cap, and guest physical address. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:309` | unsafe fn | Caller supplies valid 4K frame cap, EPT PML4 cap, and guest physical address. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:324` | unsafe fn | Single-threaded rootserver with initialized `meminfo` pool and `dest_slot` cursor. |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs:71` | unsafe block | RDRAND instruction guarded by live CPUID leaf 1 feature check. |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs:89` | unsafe block | RDSEED instruction guarded by live CPUID leaf 7 feature check. |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs:107` | unsafe block | Unprivileged x86_64 RDTSC timestamp counter read. |

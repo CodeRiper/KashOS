@@ -89,78 +89,147 @@ pub fn inv_cnode_move() -> usize {
 }
 
 #[inline(always)]
+pub fn vtx64_offset() -> usize {
+    if cfg!(feature = "vtx64") { 2 } else { 0 }
+}
+
+#[inline(always)]
 pub fn inv_x86_pdpt_map() -> usize {
     33 + smp_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_page_directory_map() -> usize {
-    35 + smp_offset()
+    35 + smp_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_page_table_map() -> usize {
-    37 + smp_offset()
+    37 + smp_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_page_map() -> usize {
-    (if is_iommu_enabled() { 41 } else { 39 }) + smp_offset()
+    (if is_iommu_enabled() { 41 } else { 39 }) + smp_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_page_unmap() -> usize {
-    (if is_iommu_enabled() { 42 } else { 40 }) + smp_offset()
+    (if is_iommu_enabled() { 42 } else { 40 }) + smp_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_page_get_address() -> usize {
-    (if is_iommu_enabled() { 44 } else { 41 }) + smp_offset()
+    (if is_iommu_enabled() { 44 } else { 41 }) + smp_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_asid_pool_assign() -> usize {
-    (if is_iommu_enabled() { 46 } else { 43 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 46 } else { 43 }) + smp_offset() + vtx_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_control_issue() -> usize {
-    (if is_iommu_enabled() { 47 } else { 44 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 47 } else { 44 }) + smp_offset() + vtx_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in8() -> usize {
-    (if is_iommu_enabled() { 48 } else { 45 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 48 } else { 45 }) + smp_offset() + vtx_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in16() -> usize {
-    (if is_iommu_enabled() { 49 } else { 46 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 49 } else { 46 }) + smp_offset() + vtx_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_in32() -> usize {
-    (if is_iommu_enabled() { 50 } else { 47 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 50 } else { 47 }) + smp_offset() + vtx_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out8() -> usize {
-    (if is_iommu_enabled() { 51 } else { 48 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 51 } else { 48 }) + smp_offset() + vtx_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out16() -> usize {
-    (if is_iommu_enabled() { 52 } else { 49 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 52 } else { 49 }) + smp_offset() + vtx_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_ioport_out32() -> usize {
-    (if is_iommu_enabled() { 53 } else { 50 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 53 } else { 50 }) + smp_offset() + vtx_offset() + vtx64_offset()
 }
 
 #[inline(always)]
 pub fn inv_x86_irq_issue_ioapic() -> usize {
-    (if is_iommu_enabled() { 54 } else { 51 }) + smp_offset() + vtx_offset()
+    (if is_iommu_enabled() { 54 } else { 51 }) + smp_offset() + vtx_offset() + vtx64_offset()
+}
+
+/// Also check `vtx64_offset()` on first probe inside `sel4_x86_ioport_control_issue` (compiled with `vtx64` feature).
+/// Note: `INV_X86_*_VTX64` constants below match `/tmp/sel4_vtx64/gen_headers/arch/api/invocation.h`
+/// (`CONFIG_VTX=1, CONFIG_X86_64_VTX_64BIT_GUESTS=1, CONFIG_IOMMU=0`).
+pub const INV_X86_VCPU_READ_MSR_VTX64: usize = 35;
+pub const INV_X86_VCPU_WRITE_MSR_VTX64: usize = 36;
+pub const INV_X86_PAGE_MAP_EPT_VTX64: usize = 44;
+pub const INV_TCB_SET_EPT_ROOT_VTX64: usize = 56;
+pub const INV_X86_VCPU_SET_TCB_VTX64: usize = 57;
+pub const INV_X86_VCPU_READ_VMCS_VTX64: usize = 58;
+pub const INV_X86_VCPU_WRITE_VMCS_VTX64: usize = 59;
+pub const INV_X86_VCPU_ENABLE_IOPORT_VTX64: usize = 60;
+pub const INV_X86_VCPU_DISABLE_IOPORT_VTX64: usize = 61;
+pub const INV_X86_VCPU_WRITE_REGS_VTX64: usize = 62;
+pub const INV_X86_EPT_PDPT_MAP_VTX64: usize = 63;
+pub const INV_X86_EPT_PD_MAP_VTX64: usize = 65;
+pub const INV_X86_EPT_PT_MAP_VTX64: usize = 67;
+
+pub const OBJ_X86_VCPU_VTX: usize = 11;
+pub const OBJ_X86_EPT_PML4_VTX: usize = 12;
+pub const OBJ_X86_EPT_PDPT_VTX: usize = 13;
+pub const OBJ_X86_EPT_PD_VTX: usize = 14;
+pub const OBJ_X86_EPT_PT_VTX: usize = 15;
+pub const SEL4_X86_VCPU_BITS: usize = 14;
+pub const SEL4_X86_EPT_BITS: usize = 12;
+
+/// Invoke `seL4_SysVMEnter` (`-29`) to enter Intel VT-x/EPT guest non-root mode.
+/// Returns `(result_tag, mr0, mr1, mr2, mr3)`.
+///
+/// # Safety
+/// Caller TCB must have a configured `X86VCPU` and valid `EPTPML4` root attached.
+#[inline(always)]
+pub unsafe fn sel4_vmenter(
+    eip: usize,
+    control_ppc: usize,
+    interrupt_info: usize,
+) -> (usize, usize, usize, usize, usize) {
+    let mut info: usize = 3; // msg_len = 3 (EIP, PPC, INT_INFO)
+    let mut mr0: usize = eip;
+    let mut mr1: usize = control_ppc;
+    let mut mr2: usize = interrupt_info;
+    let mut mr3: usize = 0;
+    let mut badge: usize = 0;
+    core::arch::asm!(
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov [r11], rsp",
+        "syscall",
+        "lea r11, [rip + SYSCALL_SAVED_RSP]",
+        "mov rsp, [r11]",
+        inout("rdx") -29isize => _,
+        inout("rdi") badge,
+        inout("rsi") info,
+        inout("r10") mr0,
+        inout("r8")  mr1,
+        inout("r9")  mr2,
+        inout("r15") mr3,
+        out("rcx") _,
+        out("r11") _,
+        out("rax") _,
+        options(nostack),
+    );
+    let _ = badge;
+    (info, mr0, mr1, mr2, mr3)
 }
 
 /// Verified invocation labels for `CONFIG_VTX=1, CONFIG_IOMMU=0, CONFIG_X86_64_VTX_64BIT_GUESTS=0`

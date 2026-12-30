@@ -34,6 +34,10 @@ mod hostile_apps_test;
 mod q5b_probe;
 #[cfg(feature = "q6-linux")]
 mod q6_linux_runner;
+#[cfg(feature = "vtx64")]
+mod vtx_vmm;
+#[cfg(feature = "vtx64")]
+mod vtx_linux;
 pub mod lnx_runtime;
 pub mod kapp_bundles;
 mod m4_ipc;
@@ -759,6 +763,12 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             ALLOC.init(heap_base, heap_bytes);
         }
 
+        #[cfg(feature = "vtx64")]
+        // SAFETY: Rootserver initialized heap/high VSpace and tests hardware VT-x/EPT 64-bit guest execution.
+        unsafe {
+            let _ = vtx_vmm::run_vtx64_guest_probe(&mut dest_slot, ipc);
+        }
+
         #[cfg(all(feature = "selftest", not(feature = "cli-only")))]
         if ram_mib >= 52 {
         let slot_start_m1 = dest_slot;
@@ -1261,6 +1271,18 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
             // SAFETY: Run hostile-app containment, live CNode capgraph & 120-frame UI latency suite cleanly.
             unsafe {
                 hostile_apps_test::run_hostile_apps_suite(bi, &p2h, tsc_mhz, &mut dest_slot, ipc);
+            }
+        }
+        #[cfg(feature = "vtx64")]
+        if ram_mib >= 512 {
+            // SAFETY: Single-threaded rootserver after `storage-pd` lazy disk loader is initialized.
+            unsafe {
+                let live_slot = app_launcher::get_dest_slot();
+                if live_slot > dest_slot {
+                    dest_slot = live_slot;
+                }
+                let _ = vtx_linux::run_vtx64_linux_boot(&mut dest_slot, ipc);
+                app_launcher::bump_dest_slot(dest_slot);
             }
         }
         println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");

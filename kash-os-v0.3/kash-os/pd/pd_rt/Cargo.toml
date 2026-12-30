@@ -7,6 +7,7 @@ publish = false
 [features]
 default = []
 selftest = []
+vtx64 = []
 no-hardened-alloc = []
 no-update-verify = []
 updater = ["dep:ed25519-dalek", "dep:sha2"]

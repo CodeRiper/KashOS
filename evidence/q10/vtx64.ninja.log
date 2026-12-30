@@ -1,0 +1,43 @@
+ninja: Entering directory `/tmp/sel4_vtx64'
+[1/36] Generate dummy headers for prune compilation
+[2/36] Concatenating C files
+[3/36] Generating generated/invocations_all.json
+[4/36] Generate invocation header gen_headers/arch/api/invocation.h
+[5/36] Generate invocation header gen_headers/arch/api/sel4_invocation.h
+[6/36] Generate syscall invocations
+[7/36] Generate invocation header gen_headers/api/invocation.h
+[8/36] Creating C input file for preprocessor
+[9/36] Creating C input file for preprocessor
+[10/36] Building C object CMakeFiles/kernel_bf_gen_target_1_pbf_temp_lib.dir/kernel_bf_gen_target_1_pbf_temp.c.obj
+[11/36] Generating generated/plat_mode/machine/hardware.bf.pbf
+[12/36] Building C object CMakeFiles/kernel_all_pp_prune_wrapper_temp_lib.dir/kernel_all_pp_prune_wrapper_temp.c.obj
+[13/36] Generating kernel_all_pp_prune.c
+[14/36] Generating from generated/plat_mode/machine/hardware.bf.pbf
+[15/36] Creating C input file for preprocessor
+[16/36] Building C object CMakeFiles/kernel_bf_gen_target_11_pbf_temp_lib.dir/kernel_bf_gen_target_11_pbf_temp.c.obj
+[17/36] Generating generated/arch/object/structures.bf.pbf
+[18/36] Generating from generated/arch/object/structures.bf.pbf
+[19/36] Creating C input file for preprocessor
+[20/36] Building C object CMakeFiles/kernel_bf_gen_target_111_pbf_temp_lib.dir/kernel_bf_gen_target_111_pbf_temp.c.obj
+[21/36] Generating generated/sel4/shared_types.bf.pbf
+[22/36] Generating from generated/sel4/shared_types.bf.pbf
+[23/36] Creating C input file for preprocessor
+[24/36] Creating C input file for preprocessor
+[25/36] Building C object CMakeFiles/linker_ld_wrapper_temp_lib.dir/linker_ld_wrapper_temp.c.obj
+[26/36] Generating linker.lds_pp
+[27/36] Building C object CMakeFiles/kernel_i_wrapper_temp_lib.dir/kernel_all_copy.c.obj
+[28/36] Generating kernel_all.i
+[29/36] Generating circular_includes_valid
+[30/36] Building ASM object CMakeFiles/kernel.elf.dir/src/arch/x86/idle.S.obj
+[31/36] Building ASM object CMakeFiles/kernel.elf.dir/src/arch/x86/64/machine_asm.S.obj
+[32/36] Building ASM object CMakeFiles/kernel.elf.dir/src/arch/x86/64/head.S.obj
+[33/36] Building ASM object CMakeFiles/kernel.elf.dir/src/arch/x86/multiboot.S.obj
+[34/36] Building ASM object CMakeFiles/kernel.elf.dir/src/arch/x86/64/traps.S.obj
+[35/36] Building C object CMakeFiles/kernel.elf.dir/kernel_all.c.obj
+[36/36] Linking C executable kernel.elf
+ld.lld: warning: address (0x1000e8) of section .phys is not a multiple of alignment (16)
+ld.lld: warning: address (0x1012ef) of section .phys.bss is not a multiple of alignment (4096)
+ld.lld: warning: address (0xffffffff801082ef) of section .boot is not a multiple of alignment (16)
+ld.lld: warning: address (0xffffffff80828df2) of section .rodata is not a multiple of alignment (16)
+ld.lld: warning: address (0xffffffff80836e20) of section .skim_bss is not a multiple of alignment (64)
+ld.lld: warning: address (0xffffffff80a00002) of section .bss is not a multiple of alignment (8192)
