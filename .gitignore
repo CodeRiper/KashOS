@@ -46,6 +46,11 @@ evidence/p12/
 __pycache__/
 *.pyc
 
+# Private signing keys / seeds (S2: NEVER commit)
+*.seed
+*.key
+*.pem
+
 # IDE / Editor files
 .vscode/
 .idea/

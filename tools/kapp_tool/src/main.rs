@@ -29,18 +29,8 @@ fn load_or_create_seed(path: &str) -> [u8; 32] {
             return arr;
         }
     }
-    // Derive initial offline signing seed cleanly from OS entropy or create new file
-    let mut seed = [0u8; 32];
-    let mut h = Sha256::new();
-    h.update(b"kashos-offline-kapp-builder-seed-v2");
-    h.update(&std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_nanos()
-        .to_le_bytes());
-    seed.copy_from_slice(&h.finalize());
-    fs::write(path, &seed).expect("write seed");
-    seed
+    eprintln!("ERROR (S2): refusing to synthesize seed from timestamp; provide a 32-byte CSPRNG seed file outside the workspace at {path}");
+    process::exit(3);
 }
 
 fn main() {

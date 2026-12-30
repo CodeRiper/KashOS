@@ -34,7 +34,14 @@ def main(selftest: bool = False) -> bool:
     kapp_tool_exe = os.path.join(
         kapp_tool_dir, "target", "release", "kapp-tool.exe" if os.name == "nt" else "kapp-tool"
     )
-    seed_path = os.path.join(root_dir, "tools", "kapp_dev.seed")
+    seed_env = os.environ.get("KASH_SIGNING_SEED")
+    seed_path = os.path.abspath(seed_env if seed_env else os.path.join(os.path.expanduser("~"), ".kashos", "kapp_release.seed"))
+    if os.path.commonpath([root_dir, seed_path]) == root_dir:
+        print(f"ERROR (S2): signing seed MUST live outside workspace: {seed_path}")
+        return False
+    if not os.path.isfile(seed_path):
+        print(f"ERROR (S2): missing offline signing seed: {seed_path}")
+        return False
 
     res_t = subprocess.run(
         ["cargo", "build", "--release", "--offline"],
