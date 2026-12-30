@@ -1960,7 +1960,7 @@ impl Desktop {
         let mut click_count = 1;
         if pressed {
             let dist = { let (a, b) = (mouse.x - self.last_click.1.x, mouse.y - self.last_click.1.y); sqrt(a * a + b * b) };
-            if self.time - self.last_click.0 < 0.38 && dist < 6.0 { click_count = 2; self.last_click = (-10.0, mouse); } else { self.last_click = (self.time, mouse); }
+            if self.time - self.last_click.0 < 0.55 && dist < 12.0 { click_count = 2; self.last_click = (-10.0, mouse); } else { self.last_click = (self.time, mouse); }
         }
         // pointer "shake to locate"
         let dx = mouse.x - self.prev_mouse.x;

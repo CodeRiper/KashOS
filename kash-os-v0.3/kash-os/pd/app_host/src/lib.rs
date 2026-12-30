@@ -839,6 +839,24 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig, &mut last_over_widget, &mut settings_dirty_grace, &mut prev_rows, &mut prev_dims, &mut prev_over, &mut pending_dirty);
         } else {
             idle_spins = idle_spins.saturating_add(1);
+            // Re-send dirty notification if `ui-pd` has not yet acknowledged our latest `surf_seq`.
+            if pending_dirty.is_some() && surf_seq != 0 && (idle_spins & 3) == 0 {
+                let hdr = surf_hdr_mut();
+                let ack = u32::from_le_bytes([
+                    hdr[SURF_HDR_ACK_SEQ_OFF],
+                    hdr[SURF_HDR_ACK_SEQ_OFF + 1],
+                    hdr[SURF_HDR_ACK_SEQ_OFF + 2],
+                    hdr[SURF_HDR_ACK_SEQ_OFF + 3],
+                ]);
+                if ack == surf_seq {
+                    pending_dirty = None;
+                } else {
+                    // SAFETY: Non-blocking re-notify wakes `ui-pd` without stalling this app PD.
+                    unsafe {
+                        sel4_nbsend(EP_UI, message_info_new(UI_CMD_APP_SURFACE_DIRTY, 0, 0, 1), surf_seq as usize, 0, 0, 0);
+                    }
+                }
+            }
             // Adaptive backoff avoids hot busy-spinning across idle app PDs on 1-core hardware
             // while keeping click/key wake latency snappy instead of stalling inside huge spin loops.
             let pauses = if idle_spins >= 8 {

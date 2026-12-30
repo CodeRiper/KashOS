@@ -3,7 +3,7 @@
 Generated and verified by `tools/audit_unsafe.py` and enforced by `tools/no_fake_check.py` (`UNSAFE-DOC-AUDIT`).
 Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd/` requires BOTH a local `// SAFETY:` (or `/// # Safety`) comment in source AND an exact `file:line` entry below.
 
-- **Total audited entries:** 1267 (`942` blocks, `323` unsafe fns, `2` unsafe impls)
+- **Total audited entries:** 1268 (`943` blocks, `323` unsafe fns, `2` unsafe impls)
 - **Files with `unsafe`:** 58
 - **Undocumented `unsafe` entries:** 0
 
@@ -12,7 +12,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | File | Blocks | Unsafe Fns | Unsafe Impls | Total |
 |---|---:|---:|---:|---:|
 | `kash-os-v0.3/kash-os/pd/app_host/src/ipc_backend.rs` | 8 | 0 | 0 | 8 |
-| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs` | 7 | 0 | 0 | 7 |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs` | 8 | 0 | 0 | 8 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs` | 22 | 0 | 0 | 22 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs` | 7 | 0 | 0 | 7 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs` | 4 | 0 | 0 | 4 |
@@ -88,7 +88,8 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:208` | unsafe block | `dst` is 4096-aligned and holds `w*h*4 <= MAX_SURF_PIX_BYTES`. |
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:233` | unsafe block | `EP_UI` holds Send-only cap badged with this app's kernel identity; non-blocking avoids stalling app. |
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:700` | unsafe block | Reads fixed-size reply mailbox written by `ui-pd` inside our mapped 2 MiB surface header. |
-| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:853` | unsafe block | Voluntarily yield CPU slice back to scheduler when idle. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:855` | unsafe block | Non-blocking re-notify wakes `ui-pd` without stalling this app PD. |
+| `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:871` | unsafe block | Voluntarily yield CPU slice back to scheduler when idle. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:30` | unsafe block | `IPC_BUFFER_VADDR` is mapped RW in child PD. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:35` | unsafe block | `EP_COORD` receives deterministic hostile command opcodes from rootserver selftest. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:39` | unsafe block | Valid `EP_COORD` reply capability. |
@@ -273,9 +274,9 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1076` | unsafe block | Notify ui-pd via badge=5 (BADGE_KASHFS_TO_UI) to start desktop. |
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1101` | unsafe block | Valid EP_UI Send cap (badge=5). |
 | `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1138` | unsafe block | Notify ui-pd via badge=5 to display Incorrect passphrase error. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1168` | unsafe block | Notify ui-pd via badge=5 to transition to desktop. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1184` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
-| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1564` | unsafe block | Reply to caller on `EP_KASHFS` and wait for next request. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1193` | unsafe block | Notify ui-pd via badge=5 to transition to desktop. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1209` | unsafe block | Slot 1 holds EP_KASHFS Receive cap. |
+| `kash-os-v0.3/kash-os/pd/kashfs_pd/src/main.rs:1592` | unsafe block | Reply to caller on `EP_KASHFS` and wait for next request. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:92` | unsafe fn | Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_read`. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:94` | unsafe block | MMIO_VADDR holds mapped e1000 BAR0 CacheDisabled frames. |
 | `kash-os-v0.3/kash-os/pd/net_pd/src/main.rs:98` | unsafe fn | MMIO_VADDR holds mapped e1000 BAR0 CacheDisabled frames. |

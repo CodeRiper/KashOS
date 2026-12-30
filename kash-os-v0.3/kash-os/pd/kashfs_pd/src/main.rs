@@ -1149,6 +1149,31 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                         live_attempts = 0;
                         fill_hw_entropy(session_key.as_mut_slice(), b"kashos-session-live");
                         session_unlocked = true;
+                        // Re-mount an encrypted in-RAM KashFS Personal zone (XChaCha20-Poly1305)
+                        // because early boot PANIC LOCK self-tests wiped the initial test zone.
+                        if active_fs.is_none() && kash.list("/personal").is_err() {
+                            let dev = SharedMemDev::new(KASHFS_DEV_BLOCKS);
+                            match kash.create_zone(
+                                Zone::Personal,
+                                dev.clone(),
+                                CpuEntropyRng,
+                                session_key.as_slice(),
+                                m4_kdf,
+                                false,
+                                Options::new(),
+                            ) {
+                                Ok(()) => {
+                                    backing_dev = Some(dev);
+                                    println!(
+                                        "[kashfs-pd] live Zone::Personal mounted ({}, RAM-backed 512KiB)",
+                                        kashfs::CIPHER_NAME
+                                    );
+                                }
+                                Err(e) => {
+                                    println!("[kashfs-pd] live Zone::Personal mount FAILED err={:?}", e);
+                                }
+                            }
+                        }
                         println!(
                             "[kashfs-pd] unlock OK -> live RAM session mounted (tier m={}KiB t={} reduced={}); passphrase frame readback: {} nonzero bytes of 4096",
                             tier_kdf.mem_kib,
@@ -1259,14 +1284,14 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                             let dlen = read_bytes_from_ipc(ipc, mr1, &mut data_buf);
                             let mut path_buf = [0u8; 64];
                             let file_path = format_zone_slot(zdir, mr2, &mut path_buf);
-                            let ok = if let Some(ref mut fs) = active_fs {
+                            let res = if let Some(ref mut fs) = active_fs {
                                 let _ = fs.mkdir(zdir);
-                                fs.write_file(file_path, &data_buf[..dlen]).and_then(|_| fs.commit()).is_ok()
+                                fs.write_file(file_path, &data_buf[..dlen]).and_then(|_| fs.commit())
                             } else {
                                 let _ = kash.mkdir(zdir);
-                                kash.write_file(file_path, &data_buf[..dlen]).is_ok()
+                                kash.write_file(file_path, &data_buf[..dlen])
                             };
-                            if ok {
+                            if res.is_ok() {
                                 let save_n = dlen.min(last_secret.as_mut_slice().len());
                                 last_secret.as_mut_slice()[..save_n].copy_from_slice(&data_buf[..save_n]);
                                 last_secret_len = save_n;
@@ -1277,6 +1302,10 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                                 );
                                 pack_response(Response::Ok)
                             } else {
+                                println!(
+                                    "[kashfs-pd] write_file FAILED {} ({} B) slot={} mounted={} err={:?} by cell={}",
+                                    file_path, dlen, mr2, active_fs.is_some(), res.err(), caller
+                                );
                                 data_buf.zeroize();
                                 pack_response(Response::Denied(DenyCode::BadState))
                             }
@@ -1347,7 +1376,6 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                             let ok = if let Some(ref mut fs) = active_fs {
                                 fs.remove(file_path).and_then(|_| fs.commit()).is_ok()
                             } else {
-                                let _ = kash.write_file(file_path, b"temp");
                                 kash.remove(file_path).is_ok()
                             };
                             if ok {

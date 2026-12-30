@@ -62,9 +62,14 @@ pub struct Files {
     live_synced: bool,
     /// Inline file/driver info viewer `(title, body)` for text/CLI/driver entries.
     info_modal: Option<(String, String)>,
+    /// Inline file viewer/editor modal `(name, field, is_personal_kashfs, slot_opt, status_msg)`.
+    edit_modal: Option<(String, FieldState, bool, Option<usize>, String)>,
     /// Live encrypted slot count reported by `kashfs-pd` for `/personal` zone (`None` if unavailable/denied).
     kfs_live: Option<usize>,
 }
+
+/// Slot `0` in `/personal` (zone `1`) stores the encrypted UTF-8 manifest (`name\tslot\tsize\n`).
+const KFS_MANIFEST_SLOT: usize = 0;
 
 fn kfs_slot_for_name(name: &str) -> usize {
     if name == "test.txt" { return 1; }
@@ -76,13 +81,39 @@ fn kfs_slot_for_name(name: &str) -> usize {
     10 + (h as usize % 240)
 }
 
+fn encode_kfs_manifest(entries: &[(String, usize, usize)]) -> Vec<u8> {
+    let mut out = String::new();
+    for (name, slot, size) in entries {
+        let line = format!("{}\t{}\t{}\n", name.replace(['\t', '\n', '\r'], " "), slot, size);
+        if out.len() + line.len() > 512 { break; }
+        out.push_str(&line);
+    }
+    out.into_bytes()
+}
+
+fn parse_kfs_manifest(bytes: &[u8]) -> Vec<(String, usize, usize)> {
+    let mut out = Vec::new();
+    if let Ok(s) = core::str::from_utf8(bytes) {
+        for line in s.lines() {
+            let mut parts = line.split('\t');
+            let Some(nm) = parts.next() else { continue };
+            let Some(sl) = parts.next().and_then(|v| v.parse::<usize>().ok()) else { continue };
+            let sz = parts.next().and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+            if !nm.is_empty() && sl > 0 && sl <= 255 {
+                out.push((String::from(nm), sl, sz));
+            }
+        }
+    }
+    out
+}
+
 impl Files {
     pub fn new() -> Files {
         let mut s = Files {
             all: false, path: alloc::vec![String::from("Documents")], back: Vec::new(), fwd: Vec::new(), sel: None, list_view: 0,
             search: FieldState::default(), scroll: Scroll::default(), sort: Sort::Name, asc: true, trans: Spring::new(1.0, 0.32, 0.9), trans_dir: 1.0, ctx: None, ctx_t: Spring::new(0.0, 0.2, 0.9),
             vault_prompt: None, vault_msg: (String::new(), true),
-            clip: None, bg_ctx: None, name_prompt: None, live_synced: false, info_modal: None,
+            clip: None, bg_ctx: None, name_prompt: None, live_synced: false, info_modal: None, edit_modal: None,
             kfs_live: None,
         };
         s.trans.snap(1.0);
@@ -162,6 +193,18 @@ impl Files {
     fn in_personal(&self) -> bool {
         self.path.first().map(|p| p == "personal").unwrap_or(false)
     }
+    fn persist_personal_manifest(&mut self, cx: &mut Ctx) {
+        let p = alloc::vec![String::from("personal")];
+        let mut entries: Vec<(String, usize, usize)> = Vec::new();
+        for ch in cx.sys.fs.node(&p).children.iter() {
+            if ch.kind != FileKind::Folder && ch.kind != FileKind::Vault {
+                entries.push((ch.name.clone(), kfs_slot_for_name(&ch.name), ch.size as usize));
+            }
+        }
+        let raw = encode_kfs_manifest(&entries);
+        let _ = cx.sys.backend.with(|b| b.fs_write(1, KFS_MANIFEST_SLOT, &raw));
+        self.kfs_live = cx.sys.backend.with(|b| b.fs_list(1)).ok();
+    }
     fn sync_live_if_available(&mut self, cx: &mut Ctx, force: bool) {
         if self.live_synced && !force {
             return;
@@ -173,6 +216,24 @@ impl Files {
             cx.sys.fs.sync_live_system(pd_list, hw.as_ref(), st.as_ref());
         }
         self.kfs_live = cx.sys.backend.with(|b| b.fs_list(1)).ok();
+        if self.kfs_live.is_some() {
+            let mut entries: Vec<(String, usize, usize)> = Vec::new();
+            if let Ok(mbytes) = cx.sys.backend.with(|b| b.fs_read(1, KFS_MANIFEST_SLOT)) {
+                entries = parse_kfs_manifest(&mbytes);
+            }
+            let personal_path = alloc::vec![String::from("personal")];
+            if entries.is_empty() {
+                if let Ok(tb) = cx.sys.backend.with(|b| b.fs_read(1, 1)) {
+                    if !tb.is_empty() {
+                        entries.push((String::from("test.txt"), 1, tb.len()));
+                    }
+                }
+            }
+            for (nm, slot, _sz) in entries.iter() {
+                let data = cx.sys.backend.with(|b| b.fs_read(1, *slot)).unwrap_or_default();
+                let _ = cx.sys.fs.write_file(&personal_path, nm, data);
+            }
+        }
         self.live_synced = true;
     }
     fn open_item(&mut self, it: &Node, cx: &mut Ctx) {
@@ -201,8 +262,16 @@ impl Files {
             FileKind::App => {
                 let k = match it.name.as_str() { "Terminal" => Some(AppKind::Terminal), "System Settings" => Some(AppKind::Settings), "Notes" => Some(AppKind::Notes), "Browser" => Some(AppKind::Browser),
                     "Photos" => Some(AppKind::Photos), "Music" => Some(AppKind::Music), "Messages" => Some(AppKind::Messages), "Files" => Some(AppKind::Files),
+                    "About KashOS" => Some(AppKind::About),
                     "Videos" => Some(AppKind::Player), "Activity Monitor" => Some(AppKind::ActivityMonitor), "Calculator" => Some(AppKind::Calculator), "Install KashOS" => Some(AppKind::Installer), _ => None };
                 if let Some(k) = k { cx.cmds.push(Cmd::Open(k)); }
+                else if it.name.ends_with(".deb") || it.name.ends_with(".kapp") {
+                    let body = alloc::format!(
+                        "Package: {}\nSize: {}\n\nRight-click -> \"Install to Applications...\" to register as an isolated .kapp capsule.\n\nLinux VM status (VMM-5): Alpine Linux 6.6.142 + ext4 + simpledrm + lynx 2.9.3 + Xvfb + firefox-esr 140.15.0esr CLI are verified at boot in seL4 VT-x/EPT. Live interactive GUI window (VMM-6) is next.",
+                        it.name, fmt_size(it.size)
+                    );
+                    self.info_modal = Some((alloc::format!("Package: {}", it.name), body));
+                }
             }
             FileKind::Exec => {
                 let desc = core::str::from_utf8(&it.content).unwrap_or("Command-line builtin tool").trim();
@@ -222,19 +291,33 @@ impl Files {
             FileKind::Image | FileKind::Video => { let mut p = self.path.clone(); p.push(it.name.clone()); cx.cmds.push(Cmd::OpenFile(p.join("/"))); }
             FileKind::Audio => cx.cmds.push(Cmd::Open(AppKind::Music)),
             FileKind::Text | FileKind::Code | FileKind::Doc => {
+                let in_p = self.in_personal();
+                let slot_opt = if in_p { Some(kfs_slot_for_name(&it.name)) } else { None };
                 let mut real_bytes = cx.sys.fs.read_file(&self.path, &it.name).unwrap_or(&it.content).to_vec();
-                if real_bytes.is_empty() && self.in_personal() {
-                    if let Ok(kb) = cx.sys.backend.with(|b| b.fs_read(1, kfs_slot_for_name(&it.name))) {
-                        real_bytes = kb;
+                if real_bytes.is_empty() && in_p {
+                    if let Some(slot) = slot_opt {
+                        if let Ok(kb) = cx.sys.backend.with(|b| b.fs_read(1, slot)) {
+                            real_bytes = kb;
+                        }
                     }
                 }
-                if !real_bytes.is_empty() {
-                    let preview = core::str::from_utf8(&real_bytes).unwrap_or("(binary document)");
-                    let clipped: String = preview.chars().take(600).collect();
-                    self.info_modal = Some((it.name.clone(), clipped));
+                let mut f = FieldState::default();
+                let msg = if let Ok(txt) = core::str::from_utf8(&real_bytes) {
+                    f.text = txt.chars().take(500).collect();
+                    f.caret = f.text.chars().count();
+                    if f.text.is_empty() {
+                        if in_p { String::from("Empty encrypted file — type and click Save to KashFS") }
+                        else { String::from("Sample entry (no bytes on disk). Click Save to copy into /personal KashFS.") }
+                    } else if in_p {
+                        String::from("Decrypted from KashFS XChaCha20-Poly1305 (/personal)")
+                    } else {
+                        String::from("Loaded from local buffer")
+                    }
                 } else {
-                    cx.cmds.push(Cmd::Open(AppKind::Notes));
-                }
+                    String::from("Binary file — preview unavailable")
+                };
+                f.focused = true;
+                self.edit_modal = Some((it.name.clone(), f, in_p, slot_opt, msg));
             }
             _ => {
                 if it.name.ends_with(".deb") || it.name.ends_with(".kapp") {
@@ -256,7 +339,7 @@ impl Files {
                         cx.cmds.push(Cmd::Toast(format!("Running native Linux ELF “{}” (LNXPAK1, CPL3)", pkg)));
                     } else {
                         let body = alloc::format!(
-                            "Package: {}\nSize: {}\n\nRight-click → \"Install to Applications…\" to register it as an isolated .kapp capsule (all 13 permissions default-DENY in Settings → Privacy & Security).\n\nNote: Built-in CPL3 ELF tools (hello, true, uname, echo) run directly without a VM. Full glibc GUI / raw-socket Debian .deb apps (lynx, netsurf-fb, Firefox ESR) require a VT-x/EPT Linux VM cell (not yet active in this build).",
+                            "Package: {}\nSize: {}\n\nRight-click -> \"Install to Applications...\" to register it as an isolated .kapp capsule (all 13 permissions default-DENY in Settings -> Privacy & Security).\n\nLinux VM status (VMM-5): Alpine Linux 6.6.142 + ext4 + simpledrm + lynx 2.9.3 + Xvfb + firefox-esr 140.15.0esr CLI verified in seL4 VT-x/EPT. Live interactive GUI window (VMM-6) is not wired yet.",
                             it.name,
                             fmt_size(it.size),
                         );
@@ -345,7 +428,7 @@ impl App for Files {
         let view = Rect::new(content.x, 0.0, content.w, area.h - bottom_bar);
         cx.cv.push_clip(Rect::new(content.x, 0.0, content.w, area.h));
         let hover_content = cx.hover(content);
-        if cx.io.focused && self.name_prompt.is_none() && self.vault_prompt.is_none() && self.info_modal.is_none() {
+        if cx.io.focused && self.name_prompt.is_none() && self.vault_prompt.is_none() && self.info_modal.is_none() && self.edit_modal.is_none() {
             let keys: Vec<KeyEv> = cx.io.keys.clone();
             for k in keys {
                 if self.search.focused { continue; }
@@ -530,6 +613,31 @@ impl App for Files {
             let pb = Rect::new(vr.x - 10.0 - 38.0, ty, 38.0, bh);
             if cx.glass_icon_button("fperm", pb, Icon::Shield, true) { cx.cmds.push(Cmd::OpenPermissions(n)); }
         }
+        // Quick single-click action pills (Open selected item, + File in writable folders)
+        let mut act_x = vr.x - 10.0 - if sel_reg.is_some() { 48.0 } else { 0.0 };
+        if let Some(sel_nm) = self.sel.clone() {
+            if let Some(sel_node) = items.iter().find(|c| c.name == sel_nm).cloned() {
+                let ow = 64.0;
+                let obr = Rect::new(act_x - ow, ty, ow, bh);
+                if obr.x > tr.right() + 8.0 {
+                    if cx.button("fopen_sel", obr, "Open", true) {
+                        self.open_item(&sel_node, cx);
+                    }
+                    act_x = obr.x - 8.0;
+                }
+            }
+        }
+        if !vfs::is_protected_dir(&self.path) && !self.in_vault() {
+            let nw = 66.0;
+            let nbr = Rect::new(act_x - nw, ty, nw, bh);
+            if nbr.x > tr.right() + 8.0 {
+                if cx.button("fnew_file", nbr, "+ File", false) {
+                    let mut f = FieldState::default();
+                    f.focused = true;
+                    self.name_prompt = Some((1, String::new(), f));
+                }
+            }
+        }
         if self.all {
             // unlocked chip: one click shuts the gate again (icon-only when the toolbar is tight)
             let limit = vr.x - 10.0 - if sel_reg.is_some() { 48.0 } else { 0.0 };
@@ -583,13 +691,13 @@ impl App for Files {
         } else if self.in_personal() {
             match self.kfs_live {
                 Some(n) => format!("{} item{} · KashFS XChaCha20-Poly1305 ({} slot{})", items.len(), if items.len() == 1 { "" } else { "s" }, n, if n == 1 { "" } else { "s" }),
-                None => format!("{} item{} · in-RAM snapshot", items.len(), if items.len() == 1 { "" } else { "s" }),
+                None => format!("{} item{} · KashFS offline (RAM session)", items.len(), if items.len() == 1 { "" } else { "s" }),
             }
         } else {
             let avail_str = match cx.sys.backend.with(|b| b.storage()) {
-                Ok(si) if si.disk_present && si.kashfs_bytes > 0 => format!("{} KashFS", fmt_size(si.kashfs_bytes)),
-                Ok(si) if si.disk_present && si.total_bytes > 0 => format!("{}", fmt_size(si.total_bytes)),
-                _ => String::from("in-RAM snapshot · zone-isolated"),
+                Ok(si) if si.disk_present && si.kashfs_bytes > 0 => format!("{} KashFS · real files in /personal", fmt_size(si.kashfs_bytes)),
+                Ok(si) if si.disk_present && si.total_bytes > 0 => format!("{} · real files in /personal", fmt_size(si.total_bytes)),
+                _ => String::from("sample view · save real files in /personal"),
             };
             format!("{} item{} · {}", items.len(), if items.len() == 1 { "" } else { "s" }, avail_str)
         };
@@ -608,6 +716,7 @@ impl App for Files {
         let mut y = 58.0;
         let mut locs: Vec<(&str, Icon, u32, &str)> = alloc::vec![
             ("Kash HD", Icon::Disk, 0x8E8E93, ""),
+            ("Personal (KashFS)", Icon::Folder, 0x30D158, "personal"),
             ("CLI Applications", Icon::Terminal, 0x30D158, "CLI Applications"),
             ("Drivers", Icon::Chip, 0xFF9F0A, "Drivers"),
             ("Vault", Icon::Lock, 0xBF5AF2, "Vault"),
@@ -732,7 +841,7 @@ impl App for Files {
                         Ok(()) => {
                             if self.in_personal() {
                                 let _ = cx.sys.backend.with(|b| b.fs_delete(1, kfs_slot_for_name(&name)));
-                                self.kfs_live = cx.sys.backend.with(|b| b.fs_list(1)).ok();
+                                self.persist_personal_manifest(cx);
                             }
                             self.sel = None;
                             cx.cmds.push(Cmd::Toast(format!("Deleted “{}”", name)));
@@ -795,7 +904,8 @@ impl App for Files {
             let fr = Rect::new(mr.x + 20.0, mr.y + 52.0, mr.w - 40.0, 32.0);
             let sub = cx.text_field("fname_modal", fr, &mut st, "Enter name…", None);
             let do_cancel = cx.button("fname_cancel", Rect::new(mr.x + 20.0, mr.y + 108.0, 96.0, 30.0), "Cancel", false);
-            let do_ok = sub || cx.button("fname_ok", Rect::new(mr.right() - 120.0, mr.y + 108.0, 100.0, 30.0), "OK", true);
+            let btn_ok = cx.button("fname_ok", Rect::new(mr.right() - 120.0, mr.y + 108.0, 100.0, 30.0), "OK", true);
+            let do_ok = sub || btn_ok;
             if do_cancel {
             } else if do_ok {
                 let nm = st.text.trim();
@@ -806,14 +916,15 @@ impl App for Files {
                 };
                 match res {
                     Ok(()) => {
+                        let mut kfs_note = String::new();
                         if self.in_personal() && mode == 1 {
                             match cx.sys.backend.with(|b| b.fs_write(1, kfs_slot_for_name(nm), b"")) {
-                                Ok(()) => { self.kfs_live = cx.sys.backend.with(|b| b.fs_list(1)).ok(); }
-                                Err(_) => {}
+                                Ok(()) => self.persist_personal_manifest(cx),
+                                Err(_) => { kfs_note = String::from(" (RAM only — KashFS write failed)"); }
                             }
                         }
                         self.sel = Some(String::from(nm));
-                        cx.cmds.push(Cmd::Toast(format!("{} “{}”", match mode { 0 => "Created folder", 1 => "Created file", _ => "Renamed to" }, nm)));
+                        cx.cmds.push(Cmd::Toast(format!("{} “{}”{}", match mode { 0 => "Created folder", 1 => "Created file", _ => "Renamed to" }, nm, kfs_note)));
                     }
                     Err(e) => cx.cmds.push(Cmd::Toast(format!("Error: {}", e))),
                 }
@@ -850,16 +961,58 @@ impl App for Files {
                 cx.cmds.push(Cmd::Toast(String::from("Private Vault locked & RAM wiped")));
             }
         }
+        if let Some((nm, mut st, in_p, slot_opt, status_msg)) = self.edit_modal.take() {
+            let mw = 520.0; let mh = 236.0;
+            let mr = Rect::new(area.w * 0.5 - mw * 0.5, area.h * 0.5 - mh * 0.5, mw, mh);
+            cx.cv.fill_rect(Rect::new(0.0, 0.0, area.w, area.h), Color::rgba(0, 0, 0, 90));
+            cx.cv.shadow_rrect(mr.offset(0.0, 10.0), 18.0, 26.0, th.shadow(0.35), true);
+            cx.glass(mr, GlassKind::Popover, 18.0);
+            cx.text(mr.x + 20.0, mr.y + 30.0, &nm, 15.0, Weight::Bold, th.label());
+            let sub_fit = cx.fonts.fit(&status_msg, 11.5, Weight::Regular, mw - 40.0);
+            cx.text(mr.x + 20.0, mr.y + 50.0, &sub_fit, 11.5, Weight::Regular, th.label2());
+            let fr = Rect::new(mr.x + 20.0, mr.y + 68.0, mr.w - 40.0, 36.0);
+            let enter = cx.text_field("fedit_body", fr, &mut st, "Type file contents (max 512 B for KashFS)...", None);
+            let preview_fit = cx.fonts.fit(if st.text.is_empty() { "(empty)" } else { &st.text }, 12.0, Weight::Regular, mw - 44.0);
+            cx.text(mr.x + 22.0, mr.y + 128.0, &preview_fit, 12.0, Weight::Regular, th.label());
+            let save_lbl = if in_p { "Save to KashFS" } else { "Save to /personal" };
+            let do_close = cx.button("fedit_close", Rect::new(mr.x + 20.0, mr.bottom() - 48.0, 100.0, 32.0), "Close", false);
+            let btn_save = cx.button("fedit_save", Rect::new(mr.right() - 170.0, mr.bottom() - 48.0, 150.0, 32.0), save_lbl, true);
+            let do_save = enter || btn_save;
+            if do_close {
+                // close modal
+            } else if do_save {
+                let bytes = st.text.as_bytes();
+                let save_n = bytes.len().min(512);
+                let target_slot = slot_opt.unwrap_or_else(|| kfs_slot_for_name(&nm));
+                let target_dir = alloc::vec![String::from("personal")];
+                let _ = cx.sys.fs.write_file(&target_dir, &nm, bytes[..save_n].to_vec());
+                if !in_p {
+                    let _ = cx.sys.fs.write_file(&self.path, &nm, bytes[..save_n].to_vec());
+                }
+                let ok_kfs = cx.sys.backend.with(|b| b.fs_write(1, target_slot, &bytes[..save_n])).is_ok();
+                if ok_kfs {
+                    self.persist_personal_manifest(cx);
+                    cx.cmds.push(Cmd::Toast(format!("Saved “{}” ({} B) encrypted to KashFS /personal", nm, save_n)));
+                    self.edit_modal = Some((nm, st, true, Some(target_slot), format!("Saved {} B to KashFS XChaCha20-Poly1305 (slot {})", save_n, target_slot)));
+                } else {
+                    cx.cmds.push(Cmd::Toast(format!("Saved “{}” in RAM buffer (KashFS backend denied/offline)", nm)));
+                    self.edit_modal = Some((nm, st, in_p, slot_opt, String::from("Saved locally in RAM (KashFS unavailable)")));
+                }
+            } else {
+                self.edit_modal = Some((nm, st, in_p, slot_opt, status_msg));
+            }
+        }
         if let Some(mut st) = self.vault_prompt.take() {
             let need_set = cx.sys.vault_pass.is_empty();
-            let mw = 360.0;
+            let mw = 440.0;
             let mh = 190.0;
             let mr = Rect::new(area.w * 0.5 - mw * 0.5, area.h * 0.5 - mh * 0.5, mw, mh);
             cx.cv.fill_rect(Rect::new(0.0, 0.0, area.w, area.h), Color::rgba(0, 0, 0, 90));
             cx.cv.shadow_rrect(mr.offset(0.0, 10.0), 18.0, 26.0, th.shadow(0.35), true);
             cx.glass(mr, GlassKind::Popover, 18.0);
             cx.text(mr.x + 20.0, mr.y + 32.0, if need_set { "Set Private Vault Passphrase" } else { "Unlock Private Vault" }, 15.0, Weight::Bold, th.label());
-            cx.text(mr.x + 20.0, mr.y + 52.0, "Separate from login passphrase · zero thumbnails/recents · 2m auto-lock", 11.0, Weight::Regular, th.label2());
+            let vsub = cx.fonts.fit("Separate from login passphrase · zero thumbnails/recents · 2m auto-lock", 11.0, Weight::Regular, mw - 40.0);
+            cx.text(mr.x + 20.0, mr.y + 52.0, &vsub, 11.0, Weight::Regular, th.label2());
             let fr = Rect::new(mr.x + 20.0, mr.y + 70.0, mr.w - 40.0, 32.0);
             let sub = cx.text_field("fvault_pw", fr, &mut st, if need_set { "At least 6 chars (unique)" } else { "Enter Vault passphrase" }, None);
             if !self.vault_msg.0.is_empty() {
@@ -868,7 +1021,8 @@ impl App for Files {
             let cancel_r = Rect::new(mr.x + 20.0, mr.y + 138.0, 100.0, 30.0);
             let ok_r = Rect::new(mr.right() - 130.0, mr.y + 138.0, 110.0, 30.0);
             let do_cancel = cx.button("fvault_cancel", cancel_r, "Cancel", false);
-            let do_ok = sub || cx.button("fvault_ok", ok_r, if need_set { "Create Vault" } else { "Unlock" }, true);
+            let btn_ok = cx.button("fvault_ok", ok_r, if need_set { "Create Vault" } else { "Unlock" }, true);
+            let do_ok = sub || btn_ok;
             if do_cancel {
                 self.vault_msg = (String::new(), true);
             } else if do_ok {

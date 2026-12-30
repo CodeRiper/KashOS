@@ -446,7 +446,7 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
                     }
                     println!("[ui-pd] display mode change requested: {}x{}", nw, nh);
                 }
-                APP_CMD_LINUX_RUN if badge == BADGE_APP_TERMINAL => {
+                APP_CMD_LINUX_RUN if badge == BADGE_APP_TERMINAL || badge == BADGE_APP_FILES => {
                     let s = cmd.as_str();
                     let bytes = s.as_bytes();
                     let n = bytes.len().min(112);
