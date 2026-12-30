@@ -27,8 +27,17 @@ use crate::syscall::{
 const ROOT_SURFACE_SCRATCH_VADDR: usize = 0x80_0A00_0000;
 const APP_UNTYPED_BITS_SMALL: usize = 22; // 4 MiB for minimal probe cells (hostile_app)
 const APP_UNTYPED_BITS_FULL: usize = 23; // 8 MiB for full kash-ui-core app_host PDs (2M surf + 4M heap + 2M ELF/meta)
-const APP_PRIORITY: usize = 228;
+const APP_PRIORITY: usize = 220; // Strictly below ui-pd (prio 228) so apps cannot starve compositor (S8).
+const APP_PRIORITY_FLOOR: usize = 212;
 const CHILD_HEAP_VADDR: usize = 0x4000_0000;
+
+/// Map signed manifest `cpu_share` (1..=100) to seL4 scheduling priority strictly `< ui-pd` (228) (S8).
+#[inline]
+pub fn effective_app_priority(cpu_share: u16) -> usize {
+    let clamped = (cpu_share as usize).clamp(1, 100);
+    let span = APP_PRIORITY - APP_PRIORITY_FLOOR;
+    (APP_PRIORITY_FLOOR + (clamped * span) / 100).min(APP_PRIORITY)
+}
 
 #[derive(Clone, Copy)]
 pub struct AppCellInstance {
@@ -454,7 +463,33 @@ pub unsafe fn launch_kapp_bundle(
     };
 
     let is_hostile_early = badge == BADGE_APP_HOSTILE;
-    let want_ut_bits = if is_hostile_early { APP_UNTYPED_BITS_SMALL } else { APP_UNTYPED_BITS_FULL };
+    let mem_quota_kib = verified.manifest.mem_quota_kib;
+    let cpu_share = verified.manifest.cpu_share;
+    let effective_prio = effective_app_priority(cpu_share);
+    let want_ut_bits = if is_hostile_early {
+        APP_UNTYPED_BITS_SMALL
+    } else if mem_quota_kib >= 8192 {
+        APP_UNTYPED_BITS_FULL
+    } else if mem_quota_kib >= 4096 {
+        APP_UNTYPED_BITS_SMALL
+    } else {
+        crate::println!(
+            "[kapp-sup] REFUSED launch badge={}: signed mem_quota_kib={} below 4096 KiB minimum",
+            badge,
+            mem_quota_kib
+        );
+        return Err(KappError::Truncated);
+    };
+    let want_ut_kib = 1u32 << (want_ut_bits - 10);
+    if mem_quota_kib < want_ut_kib {
+        crate::println!(
+            "[kapp-sup] REFUSED launch badge={}: untyped {} KiB exceeds signed mem_quota_kib={}",
+            badge,
+            want_ut_kib,
+            mem_quota_kib
+        );
+        return Err(KappError::Truncated);
+    }
     let has_pooled_ut = (0..st.free_ut_len).any(|i| st.free_ut_pool[i].1 == want_ut_bits);
     let free_bytes = crate::meminfo::get_free_bytes();
     const MIN_FREE_LAUNCH_BYTES: usize = 8 * 1024 * 1024;
@@ -727,7 +762,7 @@ pub unsafe fn launch_kapp_bundle(
         heap_2m_pages: 0,
         heap_4k_pages: 0,
         alloc_heap_pd: has_heap_2m,
-        priority: APP_PRIORITY,
+        priority: effective_prio,
         arg_rdi: badge,
         arg_rsi: default_wh.0,
         arg_rdx: default_wh.1,
@@ -825,12 +860,15 @@ pub unsafe fn launch_kapp_bundle(
     };
 
     crate::println!(
-        "[kapp-sup] launched {} badge={} pid={} slot={} tcb=#{} surf_pa=0x{:x} dev_mode={}",
+        "[kapp-sup] launched {} badge={} pid={} slot={} tcb=#{} prio={} quota_kib={} cpu_share={} surf_pa=0x{:x} dev_mode={}",
         pd_name,
         badge,
         pid,
         slot_idx,
         dom.tcb,
+        effective_prio,
+        mem_quota_kib,
+        cpu_share,
         surf_paddr,
         verified.unsigned_dev_mode
     );
