@@ -37,6 +37,9 @@ getrandom = { version = "0.2", optional = true }
 aes = { version = "0.8", optional = true, features = ["zeroize"] }
 ctr = { version = "0.9", optional = true, features = ["zeroize"] }
 
+[target.'cfg(target_os = "none")'.dependencies]
+blake3 = { version = "1", default-features = false, features = ["zeroize", "pure"] }
+
 [[bench]]
 name = "throughput"
 harness = false
