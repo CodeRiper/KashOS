@@ -1733,29 +1733,19 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                 println!("[ui-pd] sleep requested: UNSUPPORTED (no power management driver)");
             }
             UiEvent::AllFilesAuth { login: _, mut passphrase } => {
-                let mut exp_h = pd_rt::entropy::Sha256::new();
-                exp_h.update(b"kash");
-                let expected = exp_h.finalize();
-                let mut got_h = pd_rt::entropy::Sha256::new();
-                got_h.update(passphrase.as_bytes());
-                let got = got_h.finalize();
-                let mut diff = 0u8;
-                for i in 0..32 {
-                    diff |= got[i] ^ expected[i];
-                }
-                let ok = !passphrase.is_empty() && diff == 0;
+                // S6: Verify strictly in kashfs-pd (zero hardcoded password in ui-pd!).
+                let plen = passphrase.len().min(64);
+                let shm = shm_pass_mut();
+                write_u32(shm, 8, plen as u32);
+                write_u32(shm, 12, 0);
+                shm[16..16 + plen].copy_from_slice(&passphrase.as_bytes()[..plen]);
+                compiler_fence(Ordering::SeqCst);
                 passphrase.zeroize();
-                comp.desktop.all_files_result(ok);
-                comp.desktop.windows_force_dirty = true;
-                if ok {
-                    if let Some(slot) = comp.desktop.remote_slot_for_badge(BADGE_APP_FILES) {
-                        let cw = 920usize.min(MAX_SURF_W);
-                        let ch = 620usize.min(MAX_SURF_H);
-                        // SAFETY: `slot` is actively mapped for `files-app`; push unlocked state immediately.
-                        unsafe { push_ui_sync_to_slot(&comp, slot, cw, ch, 0xFFFF); }
-                    }
+                // SAFETY: Valid badged Send cap to `kashfs-pd`; verdict returns via `UI_CMD_ALL_FILES_VERDICT`.
+                unsafe {
+                    nb_send_svc(EP_KASHFS, message_info_new(OP_VERIFY_ALL_FILES as usize, 0, 0, 1), 1, 0, 0, 0);
                 }
-                println!("[ui-pd] AllFiles vault unlock verdict={}", if ok { "OK" } else { "DENIED" });
+                println!("[ui-pd] AllFiles unlock forwarded to kashfs-pd (no hardcoded passphrase)");
             }
             _ => {}
         }
@@ -2803,6 +2793,24 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     } else {
                         comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(alloc::format!("WARNING: key wipe reported {} nonzero byte(s)", nz)));
                     }
+                }
+                UI_CMD_ALL_FILES_VERDICT => {
+                    let ok = mr1 != 0;
+                    let live_mode = mr2 != 0;
+                    comp.desktop.all_files_result(ok);
+                    comp.desktop.windows_force_dirty = true;
+                    if ok {
+                        if let Some(slot) = comp.desktop.remote_slot_for_badge(BADGE_APP_FILES) {
+                            let cw = 920usize.min(MAX_SURF_W);
+                            let ch = 620usize.min(MAX_SURF_H);
+                            // SAFETY: `slot` is actively mapped for `files-app`; push unlocked state immediately.
+                            unsafe { push_ui_sync_to_slot(&comp, slot, cw, ch, 0xFFFF); }
+                        }
+                        if live_mode {
+                            comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(alloc::string::String::from("No KashFS disk partition found — live RAM session active")));
+                        }
+                    }
+                    println!("[ui-pd] AllFiles verdict from kashfs-pd: ok={} live_mode={}", ok, live_mode);
                 }
                 UI_CMD_SLOTS_SCRUBBED => {
                     println!("[kashfs-pd] unused header slots scrubbed ({} slots)", mr1);

@@ -718,5 +718,9 @@ pub const OP_TIMED_LOG_CTL: u32 = 0x0114;
 pub const NTFN_LOCK_BIT: usize = 1 << 0;
 pub const NTFN_WIPE_BIT: usize = 1 << 1;
 
+/// S6: All Files passphrase verification via `kashfs-pd` (no hardcoded password in `ui-pd`).
+pub const OP_VERIFY_ALL_FILES: u32 = 0x0115;
+pub const UI_CMD_ALL_FILES_VERDICT: usize = 36; // mr1 = ok (1/0), mr2 = live_mode (1/0)
+
 
 

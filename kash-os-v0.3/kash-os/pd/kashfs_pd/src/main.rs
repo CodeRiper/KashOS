@@ -704,6 +704,8 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
 
     let mut hda_throttled_checked = false;
     let mut live_attempts: u32 = 0;
+    // S6: User-chosen ephemeral session passphrase hash (no hardcoded default password!).
+    let mut live_pass_hash: Option<[u8; 32]> = None;
     // S3: Non-blocking deadline-based backoff (never stalls IPC loop with `tsc_sleep_secs`).
     let mut unlock_backoff_until_tsc: u64 = 0;
 
@@ -783,6 +785,41 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                 }
                 // SAFETY: Slot 1 holds EP_KASHFS Receive cap.
                 (badge, info, mr0, mr1, mr2, mr3) = unsafe { sel4_recv(EP_KASHFS) };
+                continue;
+            }
+            if label == OP_VERIFY_ALL_FILES {
+                let shm = shm_pass_mut();
+                let plen = (u32::from_le_bytes([shm[8], shm[9], shm[10], shm[11]]) as usize).min(64);
+                let mut pbuf = Zeroizing::new([0u8; 64]);
+                pbuf[..plen].copy_from_slice(&shm[16..16 + plen]);
+                // SAFETY: Zeroizes owned mapped 4 KiB shared passphrase frame immediately after copy.
+                let _ = unsafe { zeroize_and_verify(shm.as_mut_ptr(), 4096) };
+                let ok = if plen == 0 {
+                    false
+                } else if let Some(exp) = live_pass_hash {
+                    let mut gh = Sha256::new();
+                    gh.update(&pbuf[..plen]);
+                    let got = gh.finalize();
+                    let mut diff = 0u8;
+                    for i in 0..32 { diff |= got[i] ^ exp[i]; }
+                    diff == 0
+                } else {
+                    // Fail closed if no session or disk passphrase has been established yet.
+                    false
+                };
+                pbuf.zeroize();
+                // SAFETY: Valid EP_UI Send cap returning All Files verification verdict.
+                unsafe {
+                    sel4_send(
+                        EP_UI,
+                        message_info_new(UI_MSG_CONTROL, 0, 0, 3),
+                        UI_CMD_ALL_FILES_VERDICT,
+                        ok as usize,
+                        active_fs.is_none() as usize,
+                        0,
+                    );
+                    (badge, info, mr0, mr1, mr2, mr3) = sel4_recv(EP_KASHFS);
+                }
                 continue;
             }
             if label == OP_SCRUB_SLOTS {
@@ -1178,19 +1215,32 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                         }
                     }
                 } else {
-                    // Live RAM session (no persistent disk volume): enforce exact passphrase ("kash")
-                    // via SHA-256 constant-time compare — reject empty or any wrong passphrase.
-                    let mut exp_h = Sha256::new();
-                    exp_h.update(b"kash");
-                    let expected_hash = exp_h.finalize();
-                    let mut got_h = Sha256::new();
-                    got_h.update(&pass[..plen]);
-                    let got_hash = got_h.finalize();
-                    let mut diff = 0u8;
-                    for i in 0..32 {
-                        diff |= got_hash[i] ^ expected_hash[i];
-                    }
-                    let pass_ok = plen > 0 && diff == 0;
+                    // S6: NO hardcoded default password!
+                    // When no KashFS disk partition exists, require the user to choose a session passphrase
+                    // (>= 4 chars) on first unlock, then verify against its SHA-256 hash on re-unlock.
+                    let pass_ok = if plen == 0 {
+                        false
+                    } else if let Some(expected_hash) = live_pass_hash {
+                        let mut got_h = Sha256::new();
+                        got_h.update(&pass[..plen]);
+                        let got_hash = got_h.finalize();
+                        let mut diff = 0u8;
+                        for i in 0..32 {
+                            diff |= got_hash[i] ^ expected_hash[i];
+                        }
+                        diff == 0
+                    } else if plen >= 4 {
+                        let mut nh = Sha256::new();
+                        nh.update(&pass[..plen]);
+                        let h = nh.finalize();
+                        let mut arr = [0u8; 32];
+                        arr.copy_from_slice(&h);
+                        live_pass_hash = Some(arr);
+                        println!("[kashfs-pd] NO KashFS disk partition found — live RAM session passphrase set by user (not persisted to disk)");
+                        true
+                    } else {
+                        false
+                    };
                     pass.zeroize();
                     duress.zeroize();
                     if !pass_ok {
