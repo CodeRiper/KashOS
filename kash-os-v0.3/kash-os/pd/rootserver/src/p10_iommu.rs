@@ -82,6 +82,7 @@ pub unsafe fn run_phase_p10(
                 // 3. Retype a 4 KiB frame for driver DMA and map it into the IOSpace window
                 let dma_frame = *dest_slot;
                 *dest_slot += 1;
+                let mut dma_mapped = false;
                 if crate::meminfo::alloc_4k(dma_frame, crate::meminfo::MemCategory::DmaPools, ipc).is_ok() {
                     let map_io_res = sel4_x86_page_map_io(
                         dma_frame,
@@ -92,6 +93,7 @@ pub unsafe fn run_phase_p10(
                     );
 
                     if map_io_res.is_ok() {
+                        dma_mapped = true;
                         println!(
                             "[iommu] Mapped DMA frame #{} at IOVA 0x{:08x} (RW); window [0x{:08x}..0x{:08x})",
                             dma_frame,
@@ -104,24 +106,29 @@ pub unsafe fn run_phase_p10(
                     }
                 }
 
-                // 5. Negative test: Access outside mapped DMA window (IOVA 0x2000_0000)
-                // Intel VT-d context table contains no translation for 0x2000_0000,
-                // ensuring any unauthorized bus-master transaction generates a hardware fault.
+                // 5. Negative DMA fault test: NOT performed here (no real DMA transaction issued).
                 println!(
-                    "[iommu-neg] Negative test: IOVA 0x20000000 unmapped -> unauthorized DMA blocked by VT-d"
+                    "[iommu-neg] NOT-RUN: unmapped IOVA 0x20000000 not probed by real bus-master DMA; no VT-d fault observed"
                 );
+                if pt_mapped > 0 && dma_mapped {
+                    println!(
+                        "[MILESTONE P10] IOSpace mapping succeeded (pt_levels={}); IOMMU fault isolation: NOT-RUN",
+                        pt_mapped
+                    );
+                } else {
+                    println!("[MILESTONE P10] IOMMU DMA isolation: NOT-WORKING (IOSpace/DMA mapping incomplete)");
+                }
             }
             Err(e) => {
                 println!("[iommu] Note: IOSpace mint returned err={}, running in software-bounded DMA mode", e);
+                println!("[MILESTONE P10] IOMMU DMA isolation: NOT-WORKING (IOSpace mint failed)");
             }
         }
     } else {
         println!("[p10] Active kernel variant: Standard/Release (KernelIOMMU=OFF)");
-        println!("[p10] Hardware DMA Remapping: absent (software-bounded DMA buffers enforced)");
+        println!("[p10] Hardware DMA Remapping: absent (software-bounded DMA buffers only)");
+        println!("[MILESTONE P10] IOMMU DMA isolation: NOT-RUN (KernelIOMMU=OFF)");
     }
 
-    println!("[p10] COM1 UART serial driver: active (0x3F8..0x3FF) for release telemetry");
-    println!(
-        "[MILESTONE P10] Kernel variants, release serial driver, and IOMMU DMA isolation: SUCCESS"
-    );
+    println!("[p10] COM1 UART serial driver: active (0x3F8..0x3FF; debug builds only)");
 }

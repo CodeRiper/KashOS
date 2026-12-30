@@ -496,7 +496,7 @@ pub unsafe fn run_phase_p9(
         }
 
         println!(
-            "[entropy] Jitter entropy sampled from TSC (variance=0x{:x}): estimated_entropy=256bits health_test=PASS tier=Software entropy",
+            "[entropy] Jitter sampled from TSC (variance=0x{:x}): unverified fallback (NOT 256-bit certified) tier=Software entropy",
             jitter_variance
         );
         "Software entropy"
@@ -535,7 +535,7 @@ pub unsafe fn run_phase_p9(
             let unsealed = soft.unseal_key(&sealed, 1 << 0).unwrap_or([0u8; 32]);
             let ok = unsealed == secret;
             println!(
-                "[tpm] Root of Trust: {} | assurance: \"{}\" | pcr0_extended=true key_sealed=true key_unsealed={}",
+                "[tpm] Root of Trust: {} | assurance: \"{}\" | software stub only (demo={}, NOT used by KashFS)",
                 soft.name(), soft.assurance_str(), ok
             );
             soft.assurance_str()
@@ -547,7 +547,7 @@ pub unsafe fn run_phase_p9(
         let unsealed = soft.unseal_key(&sealed, 1 << 0).unwrap_or([0u8; 32]);
         let ok = unsealed == secret;
         println!(
-            "[tpm] Root of Trust: {} | assurance: \"{}\" | pcr0_extended=true key_sealed=true key_unsealed={}",
+            "[tpm] Root of Trust: {} | assurance: \"{}\" | software stub only (demo={}, NOT used by KashFS)",
             soft.name(), soft.assurance_str(), ok
         );
         soft.assurance_str()

@@ -238,7 +238,7 @@ impl SoftwareBackend {
 
 impl RootOfTrust for SoftwareBackend {
     fn name(&self) -> &'static str {
-        "Software Root of Trust (SHA-256 PCR Bank)"
+        "Software stub (SHA-256 PCR demo; NOT a hardware TPM, XOR sealing hides nothing)"
     }
 
     fn backend_type(&self) -> TrustBackendType {

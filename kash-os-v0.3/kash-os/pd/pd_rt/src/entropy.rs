@@ -250,14 +250,46 @@ pub fn rdseed64() -> Option<u64> {
     None
 }
 
-/// Fill `dst` with CPU hardware entropy derived from RDSEED/RDRAND or TSC/PIT/PMT jitter pool,
-/// strictly validated by NIST SP 800-90B continuous health testing.
+/// True when the CPU exposes hardware RNG (`RDRAND` or `RDSEED`) via CPUID (S9).
+#[inline]
+pub fn has_hw_entropy() -> bool {
+    has_rdrand() || has_rdseed()
+}
+
+/// Checked entropy fill for new persistent volume keys (S9):
+/// refuses to run on CPUs lacking both `RDRAND` and `RDSEED` unless at least 32 bytes
+/// of extra user/device entropy are supplied.
+pub fn fill_hw_entropy_checked(
+    dst: &mut [u8],
+    domain: &[u8],
+    user_extra: &[u8],
+) -> Result<(), &'static str> {
+    if !has_hw_entropy() && user_extra.len() < 32 {
+        return Err("no RDRAND/RDSEED and <32B external entropy supplied");
+    }
+    fill_hw_entropy_with_extra(dst, domain, user_extra);
+    Ok(())
+}
+
+/// Fill `dst` with CPU hardware entropy derived from RDSEED/RDRAND (when present) or
+/// weak TSC jitter fallback. Continuous repetition/APT checks run on SHA-256 output
+/// and are NOT a formal NIST SP 800-90B certification (S9).
 pub fn fill_hw_entropy(dst: &mut [u8], domain: &[u8]) {
+    fill_hw_entropy_with_extra(dst, domain, &[]);
+}
+
+fn fill_hw_entropy_with_extra(dst: &mut [u8], domain: &[u8], user_extra: &[u8]) {
     if !LOGGED_SOURCE.swap(true, Ordering::Relaxed) {
-        if has_rdrand() {
-            crate::println!("[entropy] source=RDRAND+RDSEED");
+        if has_rdrand() || has_rdseed() {
+            crate::println!(
+                "[entropy] source={}{}",
+                if has_rdrand() { "RDRAND" } else { "" },
+                if has_rdseed() { "+RDSEED" } else { "" }
+            );
         } else {
-            crate::println!("[entropy] source=TSC-jitter+PIT/HPET-drift (no-RDRAND fallback, 256-bit pool, SP 800-90B verified)");
+            crate::println!(
+                "[entropy] source=TSC-jitter (WEAK: no RDRAND/RDSEED; NOT SP 800-90B certified; health test runs on SHA-256 output only)"
+            );
         }
     }
 
@@ -268,6 +300,9 @@ pub fn fill_hw_entropy(dst: &mut [u8], domain: &[u8]) {
     while offset < dst.len() {
         let mut h = Sha256::new();
         h.update(domain);
+        if !user_extra.is_empty() {
+            h.update(user_extra);
+        }
         h.update(&counter.to_le_bytes());
         // SAFETY: `_rdtsc()` reads CPU time-stamp counter (ring-3 allowed on QEMU/PC).
         let t0 = unsafe { _rdtsc() };
