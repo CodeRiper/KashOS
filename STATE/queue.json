@@ -18,10 +18,10 @@
   {
     "id": "Q3",
     "title": "Lazy .kapp loading + low-RAM (64 MiB CLI, 80 MiB desktop 8/8, SeaBIOS 8/8, <8 MiB launch refusal)",
-    "status": "REAL-PROVEN",
+    "status": "NOT-WORKING",
     "evidence_paths": ["evidence/q3/lazy_kapp_result.json", "evidence/q3/lazy_kapp_tamper_ctrl.serial.log", "evidence/q3/cli64_result.json", "evidence/apps/click_dock_result.json", "evidence/apps/click_dock_serial.log", "evidence/r14/session/result.json"],
-    "last_update": "2026-12-24T10:26:00Z",
-    "blocker": "G-LAZY-KAPP REAL-PROVEN (-3,198,976 B / -37.6% rootserver 8,509,672 -> 5,310,696 B; ALL 9/9 Dock badges [10,11,12,13,15,16,17,18,19] loaded on-demand from KAPPPAK1 LBA 200000+ via storage-pd, wipe_nz=0; tampered-disk ctrl at LBA 200001+1000 caught valid_signed=false & refused badge=10). Default desktop now boots 64 MiB (fatal=False, 1/8 m6_ui) and 80 MiB (57 MiB usable, 25.8 MiB free, 2/8 m1+m6); 512M/1024M REAL-PROVEN 8/8; cli-only rescue tier REAL-PROVEN (9.57s). Honest limits: <=104 MiB usable skips heavy M7-M12/hostile suites, SeaBIOS 256M 6/8 (no GOP)."
+    "last_update": "2026-12-30T12:35:00Z",
+    "blocker": "S10 truth correction: 80 MiB default desktop is 2/8 (NOT 8/8), 64 MiB default desktop is 1/8, 128 MiB is 2/8, SeaBIOS 256M is 6/8; only 512M/1024M reach 8/8. G-LAZY-KAPP itself (-3.2 MiB rootserver, 9/9 on-demand loads) and cli-only 64 MiB rescue tier (9.57s) work, but full 80 MiB desktop target is NOT-WORKING."
   },
   {
     "id": "Q4",
@@ -50,10 +50,10 @@
   {
     "id": "Q7",
     "title": ".deb -> .kapp install pipeline + kash-deb Rust crate + macOS-style install flow + Settings 13-permission wizard",
-    "status": "REAL-PROVEN",
+    "status": "REAL-UNPROVEN",
     "evidence_paths": ["evidence/q7/G-DEB-PARSE/result.json", "evidence/q7/G-DEB-UI-FLOW/result.json", "kash-os-v0.3/kash-os/crates/kash-deb/src/lib.rs", "kash-ui/kash-ui/crates/kash-ui-core/src/registry.rs", "tools/kash_deb_install.py"],
-    "last_update": "2026-12-24T10:31:30Z",
-    "blocker": "G-DEB-PARSE + G-DEB-UI-FLOW REAL-PROVEN! kash-deb (#![forbid(unsafe_code)], 4/4 tests, 16-case malicious corpus, offline Packages resolver, crypto-erase uninstall); kash-ui-core Files 'Install to Applications…' & 'Uninstall & Wipe Zone…', Privacy & Security 13 default-DENY perms toggle + Uninstall & Crypto-Erase row, system app overwrite/uninstall refused, G-UI-FREEZE 0.0000%. Note: dynamic glibc binary execution stays tracked under Q6."
+    "last_update": "2026-12-30T12:35:00Z",
+    "blocker": "S10 truth correction: kash-deb library passes host unit tests (#![forbid(unsafe_code)], 16-case malicious corpus), but kash-deb and kash-perm are NOT linked into any PD, so live .deb parsing and 13-permission runtime enforcement in policy_pd are NOT wired yet. Files UI now honestly reports '.deb install is not supported yet'."
   },
   {
     "id": "Q8",

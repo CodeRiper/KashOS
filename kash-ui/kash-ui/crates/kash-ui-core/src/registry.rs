@@ -211,9 +211,9 @@ impl Registry {
             e("kash-usb-hid.kdrv", Driver, None, "0.2", 190_000, ks, true, true, "Oct 8", "USB keyboard and mouse", &[(Usb, Allow), (InputDev, Allow), (IoPorts, Allow)]),
             e("kash-nvme.kdrv", Driver, None, "0.2", 340_000, ks, true, true, "Oct 8", "NVMe storage controller", &[(Storage, Allow), (Dma, Allow), (IoPorts, Allow)]),
             e("kash-ps2.kdrv", Driver, None, "0.2", 40_000, ks, true, true, "Oct 8", "PS/2 input", &[(InputDev, Allow), (IoPorts, Allow)]),
-            e("kash-bt.kdrv", Driver, None, "0.1", 260_000, ks, true, true, "Oct 8", "Bluetooth controller", &[(Bluetooth, Allow), (Usb, Allow), (IoPorts, Allow)]),
-            e("kash-hda.kdrv", Driver, None, "0.1", 180_000, ks, true, true, "Oct 8", "HD audio codec", &[(Microphone, Ask), (Dma, Allow), (IoPorts, Allow)]),
-            e("rtl8821-wifi.kdrv", Driver, None, "5.2", 1_200_000, "Community (unsigned)", false, false, "Oct 11", "Third-party Wi-Fi adapter", &[(Dma, Ask), (Network, Ask), (KernelMem, Ask), (IoPorts, Ask)]),
+            e("kash-bt.kdrv", Driver, None, "0.1", 260_000, ks, true, true, "Oct 8", "Catalog only — no Bluetooth driver loaded", &[(Bluetooth, Allow), (Usb, Allow), (IoPorts, Allow)]),
+            e("kash-hda.kdrv", Driver, None, "0.1", 180_000, ks, true, true, "Oct 8", "Catalog only — no HD audio driver loaded", &[(Microphone, Ask), (Dma, Allow), (IoPorts, Allow)]),
+            e("rtl8821-wifi.kdrv", Driver, None, "5.2", 1_200_000, "Community (unsigned)", false, false, "Oct 11", "Catalog only — no third-party Wi-Fi driver loaded", &[(Dma, Ask), (Network, Ask), (KernelMem, Ask), (IoPorts, Ask)]),
         ];
         let downloads = alloc::vec![
             Download { name: String::from("phantom-kernel.iso"), kind: FileKind::Iso, size: 11_300_000, date: String::from("Today") },

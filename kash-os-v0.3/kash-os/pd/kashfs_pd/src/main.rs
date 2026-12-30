@@ -1220,26 +1220,25 @@ pub extern "C" fn _start(boot_info_word: usize, heap_bytes: usize) -> ! {
                     // (>= 4 chars) on first unlock, then verify against its SHA-256 hash on re-unlock.
                     let pass_ok = if plen == 0 {
                         false
-                    } else if let Some(expected_hash) = live_pass_hash {
+                    } else {
                         let mut got_h = Sha256::new();
                         got_h.update(&pass[..plen]);
                         let got_hash = got_h.finalize();
-                        let mut diff = 0u8;
-                        for i in 0..32 {
-                            diff |= got_hash[i] ^ expected_hash[i];
+                        if let Some(expected_hash) = live_pass_hash {
+                            let mut diff = 0u8;
+                            for i in 0..32 {
+                                diff |= got_hash[i] ^ expected_hash[i];
+                            }
+                            diff == 0
+                        } else if plen >= 4 {
+                            let mut arr = [0u8; 32];
+                            arr.copy_from_slice(&got_hash);
+                            live_pass_hash = Some(arr);
+                            println!("[kashfs-pd] NO KashFS disk partition found — live RAM session passphrase set by user (not persisted to disk)");
+                            true
+                        } else {
+                            false
                         }
-                        diff == 0
-                    } else if plen >= 4 {
-                        let mut nh = Sha256::new();
-                        nh.update(&pass[..plen]);
-                        let h = nh.finalize();
-                        let mut arr = [0u8; 32];
-                        arr.copy_from_slice(&h);
-                        live_pass_hash = Some(arr);
-                        println!("[kashfs-pd] NO KashFS disk partition found — live RAM session passphrase set by user (not persisted to disk)");
-                        true
-                    } else {
-                        false
                     };
                     pass.zeroize();
                     duress.zeroize();

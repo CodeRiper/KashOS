@@ -339,7 +339,7 @@ impl Files {
                         cx.cmds.push(Cmd::Toast(format!("Running native Linux ELF “{}” (LNXPAK1, CPL3)", pkg)));
                     } else {
                         let body = alloc::format!(
-                            "Package: {}\nSize: {}\n\nRight-click -> \"Install to Applications...\" to register it as an isolated .kapp capsule (all 13 permissions default-DENY in Settings -> Privacy & Security).\n\nLinux VM status (VMM-5): Alpine Linux 6.6.142 + ext4 + simpledrm + lynx 2.9.3 + Xvfb + firefox-esr 140.15.0esr CLI verified in seL4 VT-x/EPT. Live interactive GUI window (VMM-6) is not wired yet.",
+                            "Package: {}\nSize: {}\n\nInstalling .deb files into isolated .kapp capsules is not supported yet (kash-deb parsing and 13-permission enforcement in policy_pd are not wired).\n\nLinux VM status (VMM-5): Alpine Linux 6.6.142 + ext4 + simpledrm + lynx 2.9.3 + Xvfb + firefox-esr 140.15.0esr CLI verified in seL4 VT-x/EPT. Live interactive GUI window (VMM-6) is not wired yet.",
                             it.name,
                             fmt_size(it.size),
                         );
@@ -808,14 +808,10 @@ impl App for Files {
                     1 => cx.cmds.push(Cmd::OpenPermissions(name.clone())),
                     3 => {
                         let app_name = name.trim_end_matches(".deb").trim_end_matches(".kapp");
-                        let now = cx.sys.unix_secs;
-                        match cx.sys.reg.install_deb_capsule(app_name, "0.1.0", 0, "Local package", now) {
-                            Ok(_) => {
-                                cx.cmds.push(Cmd::Toast(format!("Installed “{}” (13 perms default-DENY)", app_name)));
-                                cx.cmds.push(Cmd::OpenPermissions(String::from(app_name)));
-                            }
-                            Err(e) => cx.cmds.push(Cmd::Toast(format!("Install refused: {}", e))),
-                        }
+                        cx.cmds.push(Cmd::Toast(format!(
+                            "Installing “{}” is not supported yet (kash-deb & 13-perm enforcement not wired in PD)",
+                            app_name
+                        )));
                     }
                     4 => {
                         let now = cx.sys.unix_secs;
