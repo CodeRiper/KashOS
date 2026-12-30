@@ -11,7 +11,7 @@ use crate::elf_spawn::{
     alloc_zeroed_persistent_frame, alloc_zeroed_shared_frame, audit_root_cnode,
     drop_root_shared_templates, reclaim_and_remap_cnode_frames, record_tmp_ioport_deleted,
     spawn_elf_domain, ExtraCapGrant, IoPortGrant, SharedFrameGrant, SpawnConfig, CHILD_MMIO_VADDR,
-    CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND,
+    CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_CALL_CLIENT, RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND,
 };
 use crate::manifest::{parse_manifest, KASH_MANIFEST_TOML, PciBarSpec};
 use crate::syscall::{
@@ -861,7 +861,7 @@ pub unsafe fn run_p1_drivers_and_ui(
         ExtraCapGrant {
             child_slot: 1,
             src_cap: ep_block,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: BADGE_STORAGE_INSTALLER,
         },
         ExtraCapGrant {
@@ -1058,7 +1058,7 @@ pub unsafe fn run_p1_drivers_and_ui(
         ExtraCapGrant {
             child_slot: 1,
             src_cap: ep_frame_tx,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: BADGE_GW_TO_NET,
         },
         ExtraCapGrant {
@@ -1282,7 +1282,7 @@ pub unsafe fn run_p1_drivers_and_ui(
             CAP_INIT_THREAD_CNODE,
             ep_block,
             64,
-            RIGHTS_ALL,
+            RIGHTS_CALL_CLIENT,
             CELL_ID_PERSONAL as usize,
             ipc,
         )
@@ -1361,7 +1361,7 @@ pub unsafe fn run_p1_drivers_and_ui(
             CAP_INIT_THREAD_CNODE,
             ep_block,
             64,
-            RIGHTS_ALL,
+            RIGHTS_CALL_CLIENT,
             BADGE_STORAGE_SUPERVISOR,
             ipc,
         )
@@ -1666,7 +1666,7 @@ pub unsafe fn run_p1_drivers_and_ui(
             CAP_INIT_THREAD_CNODE,
             p2h.ep_ui,
             64,
-            RIGHTS_ALL,
+            RIGHTS_WRITE_SEND,
             BADGE_ROOT_TO_UI,
             ipc,
         )
@@ -1682,7 +1682,7 @@ pub unsafe fn run_p1_drivers_and_ui(
             CAP_INIT_THREAD_CNODE,
             ep_gw_ctl,
             64,
-            RIGHTS_ALL,
+            RIGHTS_CALL_CLIENT,
             BADGE_SUP_TO_GW,
             ipc,
         )

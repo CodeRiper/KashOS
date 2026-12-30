@@ -16,7 +16,7 @@ use crate::syscall::{
     message_info_label, message_info_new, sel4_cnode_mint, sel4_recv, sel4_send, sel4_syscall,
     CAP_INIT_THREAD_CNODE,
 };
-use crate::elf_spawn::RIGHTS_ALL;
+use crate::elf_spawn::RIGHTS_WRITE_SEND;
 
 const HOSTILE_SEND_OTHER_APP: usize = 1;
 const HOSTILE_READ_OTHER_ZONE: usize = 2;
@@ -28,6 +28,7 @@ const HOSTILE_MEMORY_BOMB: usize = 7;
 const HOSTILE_FORK_BOMB: usize = 8;
 const HOSTILE_INFINITE_LOOP: usize = 9;
 const HOSTILE_PING_ALIVE: usize = 10;
+const HOSTILE_RECV_REFMON: usize = 11;
 
 #[inline]
 fn rdtsc() -> u64 {
@@ -178,7 +179,7 @@ pub unsafe fn run_hostile_apps_suite(
             CAP_INIT_THREAD_CNODE,
             p2h.ep_ui,
             64,
-            RIGHTS_ALL,
+            RIGHTS_WRITE_SEND,
             BADGE_KASHFS_TO_UI,
             ipc,
         )
@@ -278,13 +279,31 @@ pub unsafe fn run_hostile_apps_suite(
         // SAFETY: Revoke faulted cell & verify 2 MiB surface zeroed.
         let _ = unsafe { close_kapp_by_badge(BADGE_APP_HOSTILE, false, ipc) };
     }
+    // SAFETY: Respawn clean hostile probe cell for S1 receive-right denial probe.
+    h_slot = unsafe { launch_kapp_bundle(BADGE_APP_HOSTILE, KAPP_HOSTILE, false, ipc) }.ok();
+    if let Some((ep, _, _, _)) = get_app_coord_and_tcb(BADGE_APP_HOSTILE) {
+        ep_coord = ep;
+    }
+
+    // S1 Probe: hostile app calls `seL4_Recv` on `SLOT_APP_REFMON` -> MUST trigger kernel CapFault!
+    let mut c_s1_recv_denied = false;
+    if let Some(slot_i) = h_slot {
+        // SAFETY: Fire asynchronous Send; child invokes `seL4_Recv(SLOT_APP_REFMON)` -> CapFault if allowRead==0.
+        unsafe { sel4_send(ep_coord, message_info_new(HOSTILE_RECV_REFMON, 0, 0, 1), HOSTILE_RECV_REFMON, 0, 0, 0) };
+        if let Some((flbl, fip, faddr)) = await_fault_on_badge(p2h.ep_ui_ready, 0xFA10 + slot_i) {
+            crate::println!("[hostile] s1_recv_refmon: caught real seL4 CapFault lbl={} ip=0x{:x} addr=0x{:x}", flbl, fip, faddr);
+            c_s1_recv_denied = flbl == 1; // seL4_Fault_CapFault == 1
+        }
+        // SAFETY: Revoke faulted probe cell & respawn clean instance for Vector 9.
+        let _ = unsafe { close_kapp_by_badge(BADGE_APP_HOSTILE, false, ipc) };
+    }
     // SAFETY: Respawn clean hostile probe cell for infinite-spin UI latency check.
     let _ = unsafe { launch_kapp_bundle(BADGE_APP_HOSTILE, KAPP_HOSTILE, false, ipc) };
     if let Some((ep, _, _, _)) = get_app_coord_and_tcb(BADGE_APP_HOSTILE) {
         ep_coord = ep;
     }
 
-    // Vector 9: Infinite CPU spin loop (`prio 224`) + 120-frame compositor UI `p95 <= 33 ms` test (`prio 235`)!
+    // Vector 9: Infinite CPU spin loop + 120-frame compositor UI `p95 <= 33 ms` test!
     let c9_ack = call_hostile(ep_coord, HOSTILE_INFINITE_LOOP, 0).is_ok();
     let mut frame_tenths: Vec<usize> = Vec::with_capacity(120);
     let mhz = tsc_mhz.max(1000) as u64;
@@ -312,11 +331,11 @@ pub unsafe fn run_hostile_apps_suite(
     // SAFETY: Suspend & zeroize test calculator app cell.
     let nz_c = unsafe { close_kapp_by_badge(BADGE_APP_CALCULATOR, false, ipc) };
 
-    let all_ok = sign_ok && capgraph_ok && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9
+    let all_ok = sign_ok && capgraph_ok && c1 && c2 && c3 && c4 && c5 && c6 && c7 && c8 && c9 && c_s1_recv_denied
         && nz_h == 0 && nz_t == 0 && nz_c == 0;
     crate::println!(
-        "[HOSTILE_SUITE] pass={} sign={} capgraph={} c1={} c2={} c3={} c4={} c5={} c6={} c7={} c8={} c9={} ui_p50={}.{}ms ui_p95={}.{}ms wipe_nz={}",
-        all_ok, sign_ok, capgraph_ok, c1, c2, c3, c4, c5, c6, c7, c8, c9,
+        "[HOSTILE_SUITE] pass={} sign={} capgraph={} c1={} c2={} c3={} c4={} c5={} c6={} c7={} c8={} c9={} s1_recv_denied={} ui_p50={}.{}ms ui_p95={}.{}ms wipe_nz={}",
+        all_ok, sign_ok, capgraph_ok, c1, c2, c3, c4, c5, c6, c7, c8, c9, c_s1_recv_denied,
         p50_t / 10, p50_t % 10, p95_t / 10, p95_t % 10, nz_h + nz_t + nz_c
     );
 }

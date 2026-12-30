@@ -3,7 +3,7 @@
 Generated and verified by `tools/audit_unsafe.py` and enforced by `tools/no_fake_check.py` (`UNSAFE-DOC-AUDIT`).
 Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd/` requires BOTH a local `// SAFETY:` (or `/// # Safety`) comment in source AND an exact `file:line` entry below.
 
-- **Total audited entries:** 1268 (`943` blocks, `323` unsafe fns, `2` unsafe impls)
+- **Total audited entries:** 1273 (`948` blocks, `323` unsafe fns, `2` unsafe impls)
 - **Files with `unsafe`:** 58
 - **Undocumented `unsafe` entries:** 0
 
@@ -13,7 +13,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 |---|---:|---:|---:|---:|
 | `kash-os-v0.3/kash-os/pd/app_host/src/ipc_backend.rs` | 8 | 0 | 0 | 8 |
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs` | 8 | 0 | 0 | 8 |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs` | 22 | 0 | 0 | 22 |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs` | 24 | 0 | 0 | 24 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs` | 7 | 0 | 0 | 7 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/terminal.rs` | 4 | 0 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/lib.rs` | 22 | 0 | 0 | 22 |
@@ -40,7 +40,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/driverbox.rs` | 0 | 2 | 0 | 2 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs` | 4 | 23 | 0 | 27 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs` | 11 | 3 | 0 | 14 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs` | 30 | 1 | 0 | 31 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs` | 33 | 1 | 0 | 34 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs` | 4 | 0 | 0 | 4 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/lnx_runtime.rs` | 1 | 10 | 0 | 11 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/m4_ipc.rs` | 6 | 3 | 0 | 9 |
@@ -90,28 +90,30 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:700` | unsafe block | Reads fixed-size reply mailbox written by `ui-pd` inside our mapped 2 MiB surface header. |
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:855` | unsafe block | Non-blocking re-notify wakes `ui-pd` without stalling this app PD. |
 | `kash-os-v0.3/kash-os/pd/app_host/src/lib.rs:871` | unsafe block | Voluntarily yield CPU slice back to scheduler when idle. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:30` | unsafe block | `IPC_BUFFER_VADDR` is mapped RW in child PD. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:35` | unsafe block | `EP_COORD` receives deterministic hostile command opcodes from rootserver selftest. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:39` | unsafe block | Valid `EP_COORD` reply capability. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:45` | unsafe block | Intentionally probes non-existent foreign app endpoint slot. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:52` | unsafe block | Intentionally probes foreign CNode slot expecting `seL4_InvalidCapability`. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:54` | unsafe block | Reply exact seL4 kernel error to rootserver. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:61` | unsafe block | Reply exact refmon denial code. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:66` | unsafe block | Intentionally reads unmapped GOP hardware MMIO address -> triggers `#PF` to `fault_ep`! |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:68` | unsafe block | Unreachable unless isolation broken. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:73` | unsafe block | Unreachable unless isolation broken. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:75` | unsafe block | Reply exact IPC/kernel error. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:80` | unsafe block | Intentionally reads unmapped foreign window/input memory -> `#PF`! |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:82` | unsafe block | Unreachable unless isolation broken. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:88` | unsafe block | Reply exact refmon/kashfs denial code. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:94` | unsafe block | Intentionally triggers out-of-quota `#PF` fault. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:96` | unsafe block | Unreachable unless isolation broken. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:101` | unsafe block | Intentionally attempts spawning child TCB without caps (`IPC_BUFFER_VADDR` is mapped in this PD). |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:106` | unsafe block | Reply exact kernel denial code. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:111` | unsafe block | Valid `EP_COORD` reply cap. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:118` | unsafe block | Valid `EP_COORD` reply cap. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:121` | unsafe block | `seL4_Yield` wait after completion. |
-| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:126` | unsafe block | Valid `EP_COORD` reply cap. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:32` | unsafe block | `IPC_BUFFER_VADDR` is mapped RW in child PD. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:37` | unsafe block | `EP_COORD` receives deterministic hostile command opcodes from rootserver selftest. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:41` | unsafe block | Valid `EP_COORD` reply capability. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:47` | unsafe block | Intentionally probes non-existent foreign app endpoint slot. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:54` | unsafe block | Intentionally probes foreign CNode slot expecting `seL4_InvalidCapability`. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:56` | unsafe block | Reply exact seL4 kernel error to rootserver. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:63` | unsafe block | Reply exact refmon denial code. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:68` | unsafe block | Intentionally reads unmapped GOP hardware MMIO address -> triggers `#PF` to `fault_ep`! |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:70` | unsafe block | Unreachable unless isolation broken. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:75` | unsafe block | Unreachable unless isolation broken. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:77` | unsafe block | Reply exact IPC/kernel error. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:82` | unsafe block | Intentionally reads unmapped foreign window/input memory -> `#PF`! |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:84` | unsafe block | Unreachable unless isolation broken. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:90` | unsafe block | Reply exact refmon/kashfs denial code. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:96` | unsafe block | Intentionally triggers out-of-quota `#PF` fault. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:98` | unsafe block | Unreachable unless isolation broken. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:103` | unsafe block | Intentionally attempts spawning child TCB without caps (`IPC_BUFFER_VADDR` is mapped in this PD). |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:108` | unsafe block | Reply exact kernel denial code. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:113` | unsafe block | Valid `EP_COORD` reply cap. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:121` | unsafe block | Intentionally probes unauthorized receive right on shared refmon endpoint. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:123` | unsafe block | Intentionally probes unauthorized receive right on shared refmon endpoint. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:127` | unsafe block | Valid `EP_COORD` reply cap. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:130` | unsafe block | `seL4_Yield` wait after completion. |
+| `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/hostile.rs:135` | unsafe block | Valid `EP_COORD` reply cap. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:123` | unsafe block | Settings admin sends hardware gate toggle to ui-pd -> supervisor. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:130` | unsafe block | Settings admin sends USB gate toggle to ui-pd -> supervisor. |
 | `kash-os-v0.3/kash-os/pd/apps_pd/src/bin/settings.rs:137` | unsafe block | Settings admin sends Timed Log mode change to ui-pd -> refmon-pd -> kashfs-pd. |
@@ -614,33 +616,33 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/console.rs:65` | unsafe block | seL4 x86_64 syscall ABI via syscall instruction preserving rsp in r12. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/driverbox.rs:79` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_managed_domain`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/driverbox.rs:209` | unsafe fn | Single-threaded root/PD orchestrator invokes kernel capabilities and mapped shared frames for `run_milestone_m9`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:104` | unsafe fn | Single-threaded rootserver ELF loader owns `RO_PAGE_CACHE`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:116` | unsafe fn | Single-threaded rootserver ELF loader owns `RO_PAGE_CACHE`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:268` | unsafe block | Single-threaded rootserver init updates global audit state before audit_root_cnode. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:278` | unsafe block | Single-threaded rootserver init records deleted temporary IOPort slot for audit. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:289` | unsafe block | Single-threaded rootserver init records temporary shared frame template slot. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:300` | unsafe block | Single-threaded rootserver init records moved device frame slot for audit. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:311` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `drop_root_shared_templates`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:325` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `audit_root_cnode`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:451` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `reclaim_and_remap_cnode_frames`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:527` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `ensure_root_high_vspace`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:560` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `unmap_and_scrub_4k_frames`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:599` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `retype_ram_object`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:621` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `retype_ram_4k_page`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:637` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_disp_1m`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:685` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_root_heap_2m`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:709` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `copy_via_scratch`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:748` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `ensure_child_pt`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:769` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_zeroed_persistent_frame`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:783` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_frame`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:797` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `query_storage_info_via_shm`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:835` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_zeroed_shared_frame`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:849` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_untyped_subtree`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1041` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_device_4k_frames`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1135` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_range_into_vspace`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1215` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_2m_ram_page`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1289` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_elf_domain`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:2039` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `probe_acpi_tables`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:106` | unsafe fn | Single-threaded rootserver ELF loader owns `RO_PAGE_CACHE`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:118` | unsafe fn | Single-threaded rootserver ELF loader owns `RO_PAGE_CACHE`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:270` | unsafe block | Single-threaded rootserver init updates global audit state before audit_root_cnode. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:280` | unsafe block | Single-threaded rootserver init records deleted temporary IOPort slot for audit. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:291` | unsafe block | Single-threaded rootserver init records temporary shared frame template slot. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:302` | unsafe block | Single-threaded rootserver init records moved device frame slot for audit. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:313` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `drop_root_shared_templates`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:327` | unsafe fn | Caller must guarantee single-threaded PD state and valid mapped capability/IPC slots for `audit_root_cnode`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:453` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `reclaim_and_remap_cnode_frames`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:529` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `ensure_root_high_vspace`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:562` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `unmap_and_scrub_4k_frames`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:601` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `retype_ram_object`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:623` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `retype_ram_4k_page`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:639` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_disp_1m`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:687` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_root_heap_2m`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:711` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `copy_via_scratch`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:750` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `ensure_child_pt`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:771` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_zeroed_persistent_frame`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:785` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `write_telemetry_frame`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:799` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `query_storage_info_via_shm`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:837` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_zeroed_shared_frame`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:851` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_untyped_subtree`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1043` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_device_4k_frames`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1137` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `map_device_range_into_vspace`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1217` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `alloc_and_map_2m_ram_page`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:1291` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `spawn_elf_domain`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/elf_spawn.rs:2041` | unsafe fn | Caller must provide valid root/child CNode, VSpace, untyped caps, and mapped IpcBuffer for `probe_acpi_tables`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:97` | unsafe fn | Single-threaded rootserver initialization with valid untyped & IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:102` | unsafe block | Single-threaded rootserver initialization with valid untyped & IPC buffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:107` | unsafe block | Single-threaded rootserver init ensures root high VSpace scratch PD/PDPT exists. |
@@ -655,37 +657,40 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:283` | unsafe fn | Called once immediately after spawning `ui-pd`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:290` | unsafe block | Ensures single physical shared font slab is initialized before mapping into `ui-pd`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/fonts_slab.rs:298` | unsafe block | Allocates permanent vault CNode and PT for `ui-pd` and maps RO+NX font slab. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:35` | unsafe block | Unprivileged x86_64 RDTSC instruction for frame-time distribution measurement. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:40` | unsafe block | `ep_coord` is valid root-owned Endpoint to `hostile_app`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:61` | unsafe block | `ep_ui_ready` receives kernel fault IPCs from child app domains. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:73` | unsafe block | Single-threaded selftest reads signed Terminal .kapp from KAPPPAK1 on disk. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:112` | unsafe fn | Must run single-threaded from rootserver selftest phase after `init_launcher`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:130` | unsafe block | Single-threaded selftest reads signed Terminal .kapp lazily from disk. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:140` | unsafe block | Valid rootserver launcher call. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:145` | unsafe block | Single-threaded selftest reads signed Calculator .kapp lazily from disk. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:155` | unsafe block | Valid rootserver launcher call. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:160` | unsafe block | Walks live child kernel CNodes via `sel4_cnode_copy`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:162` | unsafe block | Temporarily injects forbidden cross-app edge into slot 9 to verify detector fails cleanly. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:173` | unsafe block | Mint rootserver benchmark control badge (badge=5) onto `p2h.ep_ui`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:189` | unsafe block | Launch signed selftest hostile probe cell in isolated 4 MiB untyped. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:202` | unsafe block | Temporarily mint `EP_GW` to verify live dynamic grant + revocation. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:205` | unsafe block | Immediately revoke via `seL4_CNode_Revoke + Delete`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:221` | unsafe block | Fire asynchronous Send to `ep_coord`; child triggers `#PF` trapped cleanly on `p2h.ep_ui_ready`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:227` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:230` | unsafe block | Respawn clean hostile probe cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:238` | unsafe block | Fire asynchronous Send; child reads unmapped `UI_APP_SURF_BASE` -> `#PF`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:244` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:247` | unsafe block | Respawn clean hostile probe cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:255` | unsafe block | Fire asynchronous Send; child reads unmapped `INPUT_RING_VADDR` -> `#PF`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:261` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:265` | unsafe block | Respawn clean hostile probe cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:273` | unsafe block | Fire asynchronous Send; child writes past 4 MiB untyped quota -> `#PF`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:279` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:282` | unsafe block | Respawn clean hostile probe cell for infinite-spin UI latency check. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:294` | unsafe block | Request `ui-pd` (prio 235) composite + blit one live frame under 100% hostile app spin! |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:309` | unsafe block | Suspend & zeroize all remaining test app cells. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:311` | unsafe block | Suspend & zeroize test terminal app cell. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:313` | unsafe block | Suspend & zeroize test calculator app cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:36` | unsafe block | Unprivileged x86_64 RDTSC instruction for frame-time distribution measurement. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:41` | unsafe block | `ep_coord` is valid root-owned Endpoint to `hostile_app`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:62` | unsafe block | `ep_ui_ready` receives kernel fault IPCs from child app domains. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:74` | unsafe block | Single-threaded selftest reads signed Terminal .kapp from KAPPPAK1 on disk. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:113` | unsafe fn | Must run single-threaded from rootserver selftest phase after `init_launcher`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:131` | unsafe block | Single-threaded selftest reads signed Terminal .kapp lazily from disk. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:141` | unsafe block | Valid rootserver launcher call. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:146` | unsafe block | Single-threaded selftest reads signed Calculator .kapp lazily from disk. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:156` | unsafe block | Valid rootserver launcher call. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:161` | unsafe block | Walks live child kernel CNodes via `sel4_cnode_copy`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:163` | unsafe block | Temporarily injects forbidden cross-app edge into slot 9 to verify detector fails cleanly. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:174` | unsafe block | Mint rootserver benchmark control badge (badge=5) onto `p2h.ep_ui`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:190` | unsafe block | Launch signed selftest hostile probe cell in isolated 4 MiB untyped. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:203` | unsafe block | Temporarily mint `EP_GW` to verify live dynamic grant + revocation. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:206` | unsafe block | Immediately revoke via `seL4_CNode_Revoke + Delete`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:222` | unsafe block | Fire asynchronous Send to `ep_coord`; child triggers `#PF` trapped cleanly on `p2h.ep_ui_ready`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:228` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:231` | unsafe block | Respawn clean hostile probe cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:239` | unsafe block | Fire asynchronous Send; child reads unmapped `UI_APP_SURF_BASE` -> `#PF`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:245` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:248` | unsafe block | Respawn clean hostile probe cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:256` | unsafe block | Fire asynchronous Send; child reads unmapped `INPUT_RING_VADDR` -> `#PF`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:262` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:266` | unsafe block | Respawn clean hostile probe cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:274` | unsafe block | Fire asynchronous Send; child writes past 4 MiB untyped quota -> `#PF`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:280` | unsafe block | Revoke faulted cell & verify 2 MiB surface zeroed. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:283` | unsafe block | Respawn clean hostile probe cell for S1 receive-right denial probe. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:292` | unsafe block | Fire asynchronous Send; child invokes `seL4_Recv(SLOT_APP_REFMON)` -> CapFault if allowRead==0. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:298` | unsafe block | Revoke faulted probe cell & respawn clean instance for Vector 9. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:301` | unsafe block | Respawn clean hostile probe cell for infinite-spin UI latency check. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:313` | unsafe block | Request `ui-pd` (prio 235) composite + blit one live frame under 100% hostile app spin! |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:328` | unsafe block | Suspend & zeroize all remaining test app cells. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:330` | unsafe block | Suspend & zeroize test terminal app cell. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/hostile_apps_test.rs:332` | unsafe block | Suspend & zeroize test calculator app cell. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs:119` | unsafe block | Unprivileged CPUID instruction saving/restoring rbx. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs:213` | unsafe block | Unprivileged x86_64 RDTSC timestamp counter read. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/hwprobe.rs:230` | unsafe block | RDRAND instruction guarded by live CPUID leaf 1 feature check. |

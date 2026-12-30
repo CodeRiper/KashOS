@@ -3,7 +3,7 @@
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
     spawn_elf_domain, ExtraCapGrant, IoPortGrant, SharedFrameGrant, SpawnConfig,
-    CHILD_PASS_VADDR, CHILD_SURFACE_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_WRITE_SEND,
+    CHILD_PASS_VADDR, CHILD_SURFACE_VADDR, RIGHTS_ALL, RIGHTS_CALL_CLIENT, RIGHTS_READ_RECV, RIGHTS_WRITE_SEND,
 };
 use crate::supervisor::P2SharedHandles;
 use crate::syscall::sel4_recv;
@@ -158,13 +158,13 @@ pub unsafe fn run_milestone_m6(
         ExtraCapGrant {
             child_slot: 3,
             src_cap: p2h.ep_kashfs,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: BADGE_UI_TO_KASHFS,
         },
         ExtraCapGrant {
             child_slot: 4,
             src_cap: p2h.ep_refmon,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: CELL_ID_UI as usize,
         },
     ];
@@ -269,7 +269,7 @@ pub unsafe fn run_milestone_m6(
                 crate::syscall::CAP_INIT_THREAD_CNODE,
                 p2h.ep_ui,
                 64,
-                RIGHTS_ALL,
+                RIGHTS_WRITE_SEND,
                 pd_rt::proto::BADGE_ROOT_TO_UI,
                 ipc,
             )

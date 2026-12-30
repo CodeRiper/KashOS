@@ -21,6 +21,8 @@ pub const HOSTILE_MEMORY_BOMB: usize = 7;
 pub const HOSTILE_FORK_BOMB: usize = 8;
 pub const HOSTILE_INFINITE_LOOP: usize = 9;
 pub const HOSTILE_PING_ALIVE: usize = 10;
+/// S1: Attempt `seL4_Recv` on `SLOT_APP_REFMON` — MUST trigger kernel `CapFault` (no `allowRead` right).
+pub const HOSTILE_RECV_REFMON: usize = 11;
 
 #[no_mangle]
 #[link_section = ".text._start"]
@@ -112,6 +114,13 @@ pub extern "C" fn _start(badge: usize) -> ! {
                 loop {
                     core::hint::spin_loop();
                 }
+            }
+            HOSTILE_RECV_REFMON => {
+                // S1: Attempt `seL4_Recv` on `SLOT_APP_REFMON` — kernel MUST fault with CapFault (no allowRead).
+                // SAFETY: Intentionally probes unauthorized receive right on shared refmon endpoint.
+                let (b, info, _, _, _, _) = unsafe { sel4_recv(SLOT_APP_REFMON) };
+                // Unreachable if S1 is enforced; otherwise proves compromised app can intercept refmon IPC!
+                unsafe { sel4_reply(message_info_new(RES_DENIED as usize, 0, 0, 2), b, message_info_label(info), 0, 0) };
             }
             CMD_DONE => {
                 // SAFETY: Valid `EP_COORD` reply cap.

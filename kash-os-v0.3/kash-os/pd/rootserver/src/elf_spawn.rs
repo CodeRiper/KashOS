@@ -44,6 +44,8 @@ pub const ROOT_ACPI_VADDR: usize = 0x80_0400_0000;
 pub const RIGHTS_WRITE_SEND: usize = 1;
 pub const RIGHTS_READ_RECV: usize = 2;
 pub const RIGHTS_RW: usize = 3;
+/// Client Call capability: `capAllowWrite (0x1) | capAllowGrantReply (0x8)` — zero Recv/Grant authority (S1).
+pub const RIGHTS_CALL_CLIENT: usize = 0x9;
 pub const RIGHTS_ALL: usize = 0xF;
 
 pub const SEL4_X86_CACHE_DISABLED: usize = 2;

@@ -5,7 +5,7 @@ use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
     alloc_and_map_2m_ram_page, alloc_and_map_disp_1m, spawn_elf_domain, unmap_and_scrub_4k_frames,
     ExtraCapGrant, SharedFrameGrant, SpawnConfig, SpawnedElfDomain, CHILD_HEAP_VADDR,
-    CHILD_SURFACE_VADDR, RIGHTS_ALL, RIGHTS_RW,
+    CHILD_SURFACE_VADDR, RIGHTS_ALL, RIGHTS_CALL_CLIENT, RIGHTS_RW, RIGHTS_WRITE_SEND,
 };
 use crate::m4_ipc::CELL_PD_ELF;
 use crate::manifest::{parse_manifest, KASH_MANIFEST_TOML};
@@ -175,7 +175,7 @@ pub unsafe fn run_milestone_m8(
             CAP_INIT_THREAD_CNODE,
             p2h.ep_ui,
             64,
-            RIGHTS_ALL,
+            RIGHTS_WRITE_SEND,
             BADGE_KASHFS_TO_UI,
             ipc,
         )
@@ -190,7 +190,7 @@ pub unsafe fn run_milestone_m8(
                 CAP_INIT_THREAD_CNODE,
                 p2h.ep_kashfs,
                 64,
-                RIGHTS_ALL,
+                RIGHTS_CALL_CLIENT,
                 BADGE_REFMON_TO_KASHFS,
                 ipc,
             )
@@ -208,7 +208,7 @@ pub unsafe fn run_milestone_m8(
         ExtraCapGrant {
             child_slot: 1,
             src_cap: p2h.ep_refmon,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: CELL_ID_PERSONAL as usize,
         },
         ExtraCapGrant {
@@ -222,7 +222,7 @@ pub unsafe fn run_milestone_m8(
         ExtraCapGrant {
             child_slot: 1,
             src_cap: p2h.ep_refmon,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: CELL_ID_WORK as usize,
         },
         ExtraCapGrant {
@@ -275,7 +275,7 @@ pub unsafe fn run_milestone_m8(
         ExtraCapGrant {
             child_slot: 1,
             src_cap: p2h.ep_refmon,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: CELL_ID_UNTRUSTED as usize,
         },
         ExtraCapGrant {

@@ -9,7 +9,7 @@
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
     spawn_elf_domain, ExtraCapGrant, SharedFrameGrant, SpawnConfig, CHILD_PASS_VADDR,
-    CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND,
+    CHILD_SHARED_VADDR, RIGHTS_ALL, RIGHTS_CALL_CLIENT, RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND,
 };
 use crate::supervisor::P2SharedHandles;
 use crate::syscall::{
@@ -120,7 +120,7 @@ pub unsafe fn run_milestone_m4(
         ExtraCapGrant {
             child_slot: 2,
             src_cap: p2h.ep_block,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: BADGE_STORAGE_KASHFS,
         },
         ExtraCapGrant {
@@ -146,8 +146,8 @@ pub unsafe fn run_milestone_m4(
     ];
     let refmon_caps = [
         ExtraCapGrant { child_slot: 1, src_cap: ep_refmon, rights: RIGHTS_READ_RECV, badge: 0 },
-        ExtraCapGrant { child_slot: 2, src_cap: ep_policy, rights: RIGHTS_ALL, badge: BADGE_REFMON_TO_POLICY },
-        ExtraCapGrant { child_slot: 3, src_cap: ep_kashfs, rights: RIGHTS_ALL, badge: BADGE_REFMON_TO_KASHFS },
+        ExtraCapGrant { child_slot: 2, src_cap: ep_policy, rights: RIGHTS_CALL_CLIENT, badge: BADGE_REFMON_TO_POLICY },
+        ExtraCapGrant { child_slot: 3, src_cap: ep_kashfs, rights: RIGHTS_CALL_CLIENT, badge: BADGE_REFMON_TO_KASHFS },
     ];
 
     let _pol_pd = match spawn_elf_domain(
@@ -247,7 +247,7 @@ pub unsafe fn run_milestone_m4(
                       dest_slot: &mut usize,
                       ipc: &mut IpcBuffer| {
         let caps = [
-            ExtraCapGrant { child_slot: 1, src_cap: ep_refmon, rights: RIGHTS_ALL, badge },
+            ExtraCapGrant { child_slot: 1, src_cap: ep_refmon, rights: RIGHTS_CALL_CLIENT, badge },
             ExtraCapGrant { child_slot: 2, src_cap: coord_ep, rights: RIGHTS_ALL, badge },
         ];
         spawn_elf_domain(

@@ -3,7 +3,7 @@
 //! and end-to-end verification.
 
 use crate::bootinfo::{BootInfo, IpcBuffer};
-use crate::elf_spawn::{spawn_elf_domain, ExtraCapGrant, SpawnConfig, RIGHTS_ALL, RIGHTS_WRITE_SEND};
+use crate::elf_spawn::{spawn_elf_domain, ExtraCapGrant, SpawnConfig, RIGHTS_ALL, RIGHTS_CALL_CLIENT, RIGHTS_WRITE_SEND};
 use crate::supervisor::P2SharedHandles;
 use crate::syscall::*;
 use pd_rt::proto::*;
@@ -111,7 +111,7 @@ pub unsafe fn run_milestone_m12(
             ExtraCapGrant {
                 child_slot: 1, // EP_REFMON
                 src_cap: p2h.ep_refmon,
-                rights: RIGHTS_ALL,
+                rights: RIGHTS_CALL_CLIENT,
                 badge,
             },
             ExtraCapGrant {
@@ -123,7 +123,7 @@ pub unsafe fn run_milestone_m12(
             ExtraCapGrant {
                 child_slot: SLOT_CELL_GW, // 3: Gateway
                 src_cap: p2h.ep_gw_ctl,
-                rights: RIGHTS_ALL,
+                rights: RIGHTS_CALL_CLIENT,
                 badge,
             },
             ExtraCapGrant {

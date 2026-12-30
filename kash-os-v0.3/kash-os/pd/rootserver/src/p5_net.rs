@@ -3,7 +3,7 @@
 
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
-    spawn_elf_domain, ExtraCapGrant, SpawnConfig, SpawnedElfDomain, RIGHTS_ALL,
+    spawn_elf_domain, ExtraCapGrant, SpawnConfig, SpawnedElfDomain, RIGHTS_ALL, RIGHTS_CALL_CLIENT,
 };
 use crate::m4_ipc::CELL_PD_ELF;
 use crate::syscall::{
@@ -82,7 +82,7 @@ pub unsafe fn run_p5_network(
             CAP_INIT_THREAD_CNODE,
             ep_gw_ctl,
             64,
-            RIGHTS_ALL,
+            RIGHTS_CALL_CLIENT,
             BADGE_SUP_TO_GW,
             ipc,
         )
@@ -137,7 +137,7 @@ pub unsafe fn run_p5_network(
         ExtraCapGrant {
             child_slot: SLOT_CELL_GW,
             src_cap: ep_gw_ctl,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: BADGE_CELL_WORK_NET,
         },
     ];
@@ -151,7 +151,7 @@ pub unsafe fn run_p5_network(
         ExtraCapGrant {
             child_slot: SLOT_CELL_GW,
             src_cap: ep_gw_ctl,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge: BADGE_CELL_UNTRUSTED_NET,
         },
     ];

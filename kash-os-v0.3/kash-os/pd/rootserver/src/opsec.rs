@@ -8,7 +8,7 @@
 
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
-    ensure_root_high_vspace, spawn_elf_domain, ExtraCapGrant, SpawnConfig, RIGHTS_ALL, RIGHTS_RW,
+    ensure_root_high_vspace, spawn_elf_domain, ExtraCapGrant, SpawnConfig, RIGHTS_ALL, RIGHTS_CALL_CLIENT, RIGHTS_RW,
     SEL4_X86_EXECUTE_NEVER,
 };
 use crate::supervisor::P2SharedHandles;
@@ -239,7 +239,7 @@ pub unsafe fn run_milestone_m11(
         CAP_INIT_THREAD_CNODE,
         p2h.ep_block,
         64,
-        RIGHTS_ALL,
+        RIGHTS_CALL_CLIENT,
         BADGE_STORAGE_SUPERVISOR,
         ipc,
     )
@@ -282,7 +282,7 @@ pub unsafe fn run_milestone_m11(
         CAP_INIT_THREAD_CNODE,
         p2h.ep_kashfs,
         64,
-        RIGHTS_ALL,
+        RIGHTS_CALL_CLIENT,
         BADGE_UI_TO_KASHFS,
         ipc,
     )

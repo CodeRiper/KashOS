@@ -14,8 +14,8 @@ use pd_rt::proto::*;
 use crate::bootinfo::{BootInfo, IpcBuffer};
 use crate::elf_spawn::{
     alloc_zeroed_shared_frame, ensure_root_high_vspace, spawn_elf_domain, ExtraCapGrant,
-    SharedFrameGrant, SpawnConfig, SpawnedElfDomain, RIGHTS_ALL, RIGHTS_READ_RECV, RIGHTS_RW,
-    RIGHTS_WRITE_SEND, SEL4_X86_EXECUTE_NEVER,
+    SharedFrameGrant, SpawnConfig, SpawnedElfDomain, RIGHTS_ALL, RIGHTS_CALL_CLIENT,
+    RIGHTS_READ_RECV, RIGHTS_RW, RIGHTS_WRITE_SEND, SEL4_X86_EXECUTE_NEVER,
 };
 use crate::syscall::{
     message_info_label, message_info_new, sel4_cnode_copy, sel4_cnode_delete, sel4_cnode_mint, sel4_cnode_revoke,
@@ -239,7 +239,7 @@ pub unsafe fn init_launcher(
             CAP_INIT_THREAD_CNODE,
             ep_ui,
             64,
-            RIGHTS_ALL,
+            RIGHTS_WRITE_SEND,
             BADGE_ROOT_TO_UI,
             ipc,
         )
@@ -644,7 +644,7 @@ pub unsafe fn launch_kapp_bundle(
         caps_buf[caps_len] = ExtraCapGrant {
             child_slot: SLOT_APP_REFMON,
             src_cap: st.ep_refmon,
-            rights: RIGHTS_ALL,
+            rights: RIGHTS_CALL_CLIENT,
             badge,
         };
         caps_len += 1;
@@ -982,7 +982,7 @@ pub unsafe fn set_app_net_cap(badge: usize, allow: bool, ipc: &mut IpcBuffer) ->
                 CAP_INIT_THREAD_CNODE,
                 st.ep_gw_ctl,
                 64,
-                RIGHTS_ALL,
+                RIGHTS_CALL_CLIENT,
                 badge,
                 ipc,
             )
@@ -1025,7 +1025,7 @@ pub unsafe fn audit_live_app_cnodes(inject_forbidden_edge: bool, ipc: &mut IpcBu
                     CAP_INIT_THREAD_CNODE,
                     st.ep_ui,
                     64,
-                    RIGHTS_ALL,
+                    RIGHTS_READ_RECV,
                     0xBAD,
                     ipc,
                 )
@@ -1203,7 +1203,7 @@ pub unsafe fn load_kapp_bundle_lazy(badge: usize, ipc: &mut IpcBuffer) -> Option
         CAP_INIT_THREAD_CNODE,
         ep_block,
         64,
-        RIGHTS_ALL,
+        RIGHTS_CALL_CLIENT,
         BADGE_STORAGE_SUPERVISOR,
         ipc,
     )
@@ -1364,7 +1364,7 @@ pub unsafe fn load_lnx_blob_lazy(blob_id: u32, ipc: &mut IpcBuffer) -> Option<al
         CAP_INIT_THREAD_CNODE,
         ep_block,
         64,
-        RIGHTS_ALL,
+        RIGHTS_CALL_CLIENT,
         BADGE_STORAGE_SUPERVISOR,
         ipc,
     )
@@ -1476,7 +1476,7 @@ pub unsafe fn load_vmm_blob_into_ptr(
         CAP_INIT_THREAD_CNODE,
         ep_block,
         64,
-        RIGHTS_ALL,
+        RIGHTS_CALL_CLIENT,
         BADGE_STORAGE_SUPERVISOR,
         ipc,
     )
@@ -1580,7 +1580,7 @@ pub unsafe fn identify_slave_disk(ipc: &mut IpcBuffer) -> Option<u64> {
     if sel4_cnode_mint(
         CAP_INIT_THREAD_CNODE, ep_blk_sup, 64,
         CAP_INIT_THREAD_CNODE, ep_block, 64,
-        RIGHTS_ALL, BADGE_STORAGE_SUPERVISOR, ipc,
+        RIGHTS_CALL_CLIENT, BADGE_STORAGE_SUPERVISOR, ipc,
     ).is_err() {
         st.dest_slot -= 1;
         return None;
@@ -1631,7 +1631,7 @@ pub unsafe fn read_slave_sectors_into(
     if sel4_cnode_mint(
         CAP_INIT_THREAD_CNODE, ep_blk_sup, 64,
         CAP_INIT_THREAD_CNODE, ep_block, 64,
-        RIGHTS_ALL, BADGE_STORAGE_SUPERVISOR, ipc,
+        RIGHTS_CALL_CLIENT, BADGE_STORAGE_SUPERVISOR, ipc,
     ).is_err() {
         st.dest_slot -= 1;
         return false;
