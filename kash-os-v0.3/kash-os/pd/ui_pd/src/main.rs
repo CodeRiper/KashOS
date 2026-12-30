@@ -361,6 +361,13 @@ unsafe fn read_and_update_app_surface(comp: &mut UiCompositor, badge: usize, slo
         let px = unsafe { core::slice::from_raw_parts((base.add(APP_SURF_PIX_OFFSET) as *const u32).add(start_px), row_px) };
         comp.desktop.update_remote_surface_rows(badge, meta.dirty_seq, meta.w, meta.h, meta.over_widget, y0, dh, px);
     }
+    // Acknowledge copied `dirty_seq` so `app_host` can clear its un-ACKed dirty-row union.
+    // SAFETY: `base + SURF_HDR_ACK_SEQ_OFF` lies strictly inside the mapped 64-byte surface header.
+    unsafe {
+        let ack_ptr = base.add(kash_app_abi::surface::SURF_HDR_ACK_SEQ_OFF) as *mut u32;
+        core::ptr::write_volatile(ack_ptr, meta.dirty_seq);
+    }
+    compiler_fence(Ordering::SeqCst);
 
     // Drain optional AppCmdOut from `[APP_CMD_OFFSET..]` validated strictly against caller badge.
     // SAFETY: `APP_CMD_OFFSET + APP_CMD_BYTES <= 4096` within mapped surface header.

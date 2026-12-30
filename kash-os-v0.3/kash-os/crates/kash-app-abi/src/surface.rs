@@ -22,6 +22,8 @@ pub const SURF_HDR_PIX_FMT_OFF: usize = 48;
 pub const SURF_HDR_OVER_WIDGET_OFF: usize = 49;
 /// Offset of `overflow_count: u32` inside the 64-byte surface header (52..56).
 pub const SURF_HDR_OVERFLOW_OFF: usize = 52;
+/// Offset of `ui_ack_seq: u32` written by `ui-pd` after copying a flush (60..64).
+pub const SURF_HDR_ACK_SEQ_OFF: usize = 60;
 /// Byte offset of `UiSyncHeader` inside the 4 KiB surface header (`2560..2816`).
 pub const UI_SYNC_OFFSET: usize = 2560;
 /// Byte offset of `AppCmdOut` ring/slot inside the 4 KiB surface header (`3584..3840`).

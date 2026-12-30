@@ -26,7 +26,7 @@ use kash_app_abi::{
     INPUT_KIND_KEY, INPUT_KIND_MOVE, INPUT_KIND_PASTE, INPUT_KIND_RESYNC, INPUT_KIND_UP,
     INPUT_KIND_WHEEL, LNX_REPLY_BYTES, LNX_REPLY_MAGIC, LNX_REPLY_OFFSET,
     MAX_SURF_H, MAX_SURF_PIX_BYTES, MAX_SURF_W, PIX_FMT_ARGB32, PIX_FMT_RGB24,
-    SURF_HDR_OVER_WIDGET_OFF, UI_SYNC_BYTES, UI_SYNC_OFFSET,
+    SURF_HDR_ACK_SEQ_OFF, SURF_HDR_OVER_WIDGET_OFF, UI_SYNC_BYTES, UI_SYNC_OFFSET,
 };
 use kash_ui_core::anim::Anims;
 use kash_ui_core::app::App;
@@ -118,6 +118,7 @@ fn flush_canvas(
     prev_rows: &mut Vec<u64>,
     prev_dims: &mut (usize, usize),
     prev_over: &mut bool,
+    pending_dirty: &mut Option<(usize, usize)>,
 ) -> bool {
     let w = (cv.w.max(1) as usize).min(MAX_SURF_W);
     let h = (cv.h.max(1) as usize).min(MAX_SURF_H);
@@ -130,6 +131,7 @@ fn flush_canvas(
         prev_rows.clear();
         prev_rows.resize(h, 0);
         *prev_dims = (w, h);
+        *pending_dirty = None;
     }
 
     let mut y_min = h;
@@ -144,6 +146,30 @@ fn flush_canvas(
         }
     }
 
+    let hdr_ro = surf_hdr_mut();
+    let ack_seq = u32::from_le_bytes([
+        hdr_ro[SURF_HDR_ACK_SEQ_OFF],
+        hdr_ro[SURF_HDR_ACK_SEQ_OFF + 1],
+        hdr_ro[SURF_HDR_ACK_SEQ_OFF + 2],
+        hdr_ro[SURF_HDR_ACK_SEQ_OFF + 3],
+    ]);
+    let unacked = *seq != 0 && ack_seq != *seq;
+    if unacked {
+        if let Some((py0, py1)) = *pending_dirty {
+            let cy0 = py0.min(h.saturating_sub(1));
+            let cy1 = py1.min(h.saturating_sub(1));
+            if y_min >= h {
+                y_min = cy0;
+                y_max = cy1;
+            } else {
+                y_min = y_min.min(cy0);
+                y_max = y_max.max(cy1);
+            }
+        }
+    } else {
+        *pending_dirty = None;
+    }
+
     if y_min >= h {
         if *prev_over != over_widget {
             *prev_over = over_widget;
@@ -156,6 +182,7 @@ fn flush_canvas(
     *prev_over = over_widget;
     let y0 = y_min;
     let dh = y_max - y_min + 1;
+    *pending_dirty = Some((y0, y_max));
 
     // SAFETY: `APP_SURFACE_VADDR + APP_SURF_PIX_OFFSET` holds `MAX_SURF_PIX_BYTES` writable bytes.
     let dst = unsafe {
@@ -538,6 +565,8 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
     let mut prev_rows: Vec<u64> = Vec::new();
     let mut prev_dims: (usize, usize) = (0, 0);
     let mut prev_over = false;
+    let mut pending_dirty: Option<(usize, usize)> = None;
+    let mut settle_frames: u8 = 0;
     let mut time_s = 0.0f32;
     let mut idle_spins = 0u32;
     let mut hb_seq = 0u32;
@@ -557,7 +586,8 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                      settings_dirty_grace: &mut u8,
                      prev_rows: &mut Vec<u64>,
                      prev_dims: &mut (usize, usize),
-                     prev_over: &mut bool| {
+                     prev_over: &mut bool,
+                     pending_dirty: &mut Option<(usize, usize)>| {
         let th = theme_from_sys(sys);
         fonts.bold = sys.bold_text;
         cv.clear(th.window_bg());
@@ -582,7 +612,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             app.draw(&mut cx, area);
         }
         *last_over_widget = over;
-        let _ = flush_canvas(badge, cv, surf_seq, over, prev_rows, prev_dims, prev_over);
+        let _ = flush_canvas(badge, cv, surf_seq, over, prev_rows, prev_dims, prev_over, pending_dirty);
 
         for c in cmds {
             *cmd_seq = cmd_seq.wrapping_add(1).max(1);
@@ -624,7 +654,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
 
     // Initial full frame immediately on launch.
     let init_io = Io { mouse, down: false, pressed: false, released: false, right_pressed: false, click_count: 0, wheel: Pt::new(0.0, 0.0), keys: Vec::new(), dt: 0.016, time: 0.0, hot: true, focused: true };
-    draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &init_io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig, &mut last_over_widget, &mut settings_dirty_grace, &mut prev_rows, &mut prev_dims, &mut prev_over);
+    draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &init_io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig, &mut last_over_widget, &mut settings_dirty_grace, &mut prev_rows, &mut prev_dims, &mut prev_over, &mut pending_dirty);
     #[cfg(feature = "selftest")]
     pd_rt::println!("[app-host] initial flush badge={} {}x{} seq={}", badge, w, h, surf_seq);
 
@@ -782,7 +812,13 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
             let hdr = surf_hdr_mut();
             hdr[56..60].copy_from_slice(&hb_seq.to_le_bytes());
         }
-        if dirty || (app.animating() && idle_spins >= 2) {
+        if pressed || released || right_pressed || !keys.is_empty() {
+            settle_frames = 2;
+        }
+        if dirty || settle_frames > 0 || (app.animating() && idle_spins >= 2) {
+            if !dirty && settle_frames > 0 {
+                settle_frames = settle_frames.saturating_sub(1);
+            }
             idle_spins = 0;
             time_s += 0.016;
             anims.step(0.016);
@@ -800,7 +836,7 @@ fn run_app_with_heap<A: App>(badge: usize, init_w: usize, init_h: usize, flags_w
                 hot: true,
                 focused: true,
             };
-            draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig, &mut last_over_widget, &mut settings_dirty_grace, &mut prev_rows, &mut prev_dims, &mut prev_over);
+            draw_once(&mut app, &mut cv, &mut fonts, &mut scratch, &mut anims, &mut sys, &io, &mut surf_seq, &mut cmd_seq, &mut last_set_sig, &mut last_over_widget, &mut settings_dirty_grace, &mut prev_rows, &mut prev_dims, &mut prev_over, &mut pending_dirty);
         } else {
             idle_spins = idle_spins.saturating_add(1);
             // Adaptive backoff avoids hot busy-spinning across idle app PDs on 1-core hardware
