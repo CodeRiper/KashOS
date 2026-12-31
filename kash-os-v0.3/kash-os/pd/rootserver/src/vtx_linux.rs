@@ -160,8 +160,8 @@ static LVMM_INTERACTIVE: AtomicUsize = AtomicUsize::new(0);
 static LVMM_STOP_REQ: AtomicUsize = AtomicUsize::new(0);
 static LVMM_ACTIVE: AtomicUsize = AtomicUsize::new(0);
 
-// Lock-free SPSC ring buffer feeding typed keystrokes from ui-pd into guest COM1 RX (`0x3F8`).
-const KBD_CAP: usize = 64;
+// Lock-free SPSC ring buffer feeding typed keystrokes & framed XTEST events from ui-pd into guest COM1 RX (`0x3F8`).
+const KBD_CAP: usize = 512;
 static mut KBD_BUF: [u8; KBD_CAP] = [0u8; KBD_CAP];
 static KBD_HEAD: AtomicUsize = AtomicUsize::new(0);
 static KBD_TAIL: AtomicUsize = AtomicUsize::new(0);
@@ -199,24 +199,71 @@ pub fn push_guest_key(ch: u8) {
     KBD_HEAD.store(head.wrapping_add(1), Ordering::Release);
 }
 
+#[inline]
+fn push_guest_bytes(bytes: &[u8]) {
+    if LVMM_ACTIVE.load(Ordering::Acquire) == 0 {
+        return;
+    }
+    let head = KBD_HEAD.load(Ordering::Acquire);
+    let tail = KBD_TAIL.load(Ordering::Acquire);
+    if head.wrapping_sub(tail) + bytes.len() > KBD_CAP {
+        return;
+    }
+    for (i, b) in bytes.iter().enumerate() {
+        // SAFETY: Single producer (rootserver main loop) reserves full frame before advancing `KBD_HEAD`.
+        unsafe {
+            core::ptr::write_volatile(
+                core::ptr::addr_of_mut!(KBD_BUF).cast::<u8>().add((head.wrapping_add(i)) % KBD_CAP),
+                *b,
+            );
+        }
+    }
+    KBD_HEAD.store(head.wrapping_add(bytes.len()), Ordering::Release);
+}
+
+/// Forward a pointer motion or button/wheel event into the guest's `kash_xinput` (`[0x1B,'K','M'|'B',...]`).
+pub fn push_guest_ptr(btn: u8, down: u8, lx: i16, ly: i16) {
+    let xb = (lx as u16).to_le_bytes();
+    let yb = (ly as u16).to_le_bytes();
+    if btn == 0 {
+        push_guest_bytes(&[0x1B, b'K', b'M', xb[0], xb[1], yb[0], yb[1]]);
+    } else {
+        push_guest_bytes(&[0x1B, b'K', b'B', btn, down, xb[0], xb[1], yb[0], yb[1]]);
+    }
+}
+
+/// Forward a full X11 keysym into the guest's `kash_xinput` (`[0x1B,'K','X',ks_le32]`).
+pub fn push_guest_xkey(keysym: u32) {
+    let kb = keysym.to_le_bytes();
+    push_guest_bytes(&[0x1B, b'K', b'X', kb[0], kb[1], kb[2], kb[3]]);
+}
+
 struct InteractiveVm {
     active: bool,
+    slots_reserved: bool,
+    frames_allocated: bool,
     app_id: usize,
     ut: usize,
+    base: usize,
     vmm_tcb: usize,
     vmm_ipc: usize,
     root_2m_base: usize,
+    guest_2m_base: usize,
     ui_fb_caps: [usize; 2],
     disk_ep_tx: usize,
 }
 
 static mut INTERACTIVE_VM: InteractiveVm = InteractiveVm {
     active: false,
+    slots_reserved: false,
+    frames_allocated: false,
     app_id: 0,
     ut: 0,
+    base: 0,
     vmm_tcb: 0,
     vmm_ipc: 0,
     root_2m_base: 0,
+    guest_2m_base: 0,
     ui_fb_caps: [0; 2],
     disk_ep_tx: 0,
 };
@@ -1782,14 +1829,31 @@ pub unsafe fn start_interactive_vm(
         return true;
     }
 
-    let ut_slot = *dest_slot;
-    *dest_slot += 1;
-    if crate::meminfo::alloc_untyped(20, ut_slot, ipc).is_err() {
-        println!("[linux-vm] interactive SKIP: could not allocate 1 MiB metadata untyped");
-        return false;
+    // Reserve CNode slots and 640 MiB+4 MiB 2 MiB frames ONCE so reopening Firefox ESR
+    // never exhausts rootserver's 4096-slot CNode (fixes the slot #4269 / 0x10AD cap fault!).
+    let ivm = &mut *core::ptr::addr_of_mut!(INTERACTIVE_VM);
+    if !ivm.slots_reserved {
+        let ut_slot = *dest_slot;
+        *dest_slot += 1;
+        if crate::meminfo::alloc_untyped(20, ut_slot, ipc).is_err() {
+            println!("[linux-vm] interactive SKIP: could not allocate 1 MiB metadata untyped");
+            return false;
+        }
+        let base = *dest_slot;
+        *dest_slot += 16 + TOTAL_MAP_PAGES_2M * 2 + 8;
+        crate::app_launcher::bump_dest_slot(*dest_slot);
+        ivm.ut = ut_slot;
+        ivm.base = base;
+        ivm.guest_2m_base = base + 16;
+        ivm.root_2m_base = ivm.guest_2m_base + TOTAL_MAP_PAGES_2M;
+        ivm.ui_fb_caps = [base + 9, base + 10];
+        ivm.disk_ep_tx = base + 7;
+        ivm.vmm_tcb = base + 6;
+        ivm.vmm_ipc = base + 8;
+        ivm.slots_reserved = true;
     }
-    let ut = ut_slot;
-    let base = *dest_slot;
+    let ut = ivm.ut;
+    let base = ivm.base;
     let vcpu = base;
     let ept_pml4 = base + 1;
     let ept_pdpt = base + 2;
@@ -1801,10 +1865,9 @@ pub unsafe fn start_interactive_vm(
     let vmm_ipc = base + 8;
     let ui_fb_cap0 = base + 9;
     let ui_fb_cap1 = base + 10;
-    let guest_2m_base = base + 16;
-    let root_2m_base = guest_2m_base + TOTAL_MAP_PAGES_2M;
-    *dest_slot += 16 + TOTAL_MAP_PAGES_2M * 2 + 8;
-    crate::app_launcher::bump_dest_slot(*dest_slot);
+    let guest_2m_base = ivm.guest_2m_base;
+    let root_2m_base = ivm.root_2m_base;
+    let already_alloc = ivm.frames_allocated;
 
     let vmm_ipc_va = ROOT_SCRATCH_VADDR + 12 * 4096;
 
@@ -1862,8 +1925,10 @@ pub unsafe fn start_interactive_vm(
             let gc = guest_2m_base + i;
             let rc = root_2m_base + i;
             let gpa = i * (2 * 1024 * 1024);
-            crate::meminfo::alloc_2m(gc, crate::meminfo::MemCategory::PdHeaps, ipc)
-                .map_err(|e| ("alloc 2M guest page", e))?;
+            if !already_alloc {
+                crate::meminfo::alloc_2m(gc, crate::meminfo::MemCategory::PdHeaps, ipc)
+                    .map_err(|e| ("alloc 2M guest page", e))?;
+            }
             sel4_cnode_copy(CAP_INIT_THREAD_CNODE, rc, 64, CAP_INIT_THREAD_CNODE, gc, 64, RIGHTS_RW, ipc)
                 .map_err(|e| ("copy 2M guest cap", e))?;
             sel4_x86_page_map(rc, CAP_INIT_THREAD_VSPACE, GUEST_RAM_VADDR + gpa, RIGHTS_RW, 0, ipc)
@@ -1871,6 +1936,7 @@ pub unsafe fn start_interactive_vm(
             ept_map_2m(gc, ept_pml4, gpa, ipc)
                 .map_err(|e| ("map 2M guest to EPT", e))?;
         }
+        ivm.frames_allocated = true;
 
         // Map guest `simpledrm` `/dev/fb0` (4 MiB) strictly READ-ONLY + NX into `ui-pd`!
         let fb_gc0 = guest_2m_base + GUEST_RAM_PAGES_2M;
@@ -1955,10 +2021,11 @@ pub unsafe fn start_interactive_vm(
             core::ptr::write_volatile(pd.add(i), ((i * 0x20_0000) as u64) | 0x0083);
         }
 
-        // Priority 228 matches `ui-pd` (228) so `seL4_Yield()` round-robins cleanly on 1 core without starving the VM!
+        // Priority 220 matches `.kapp` apps (Files/Settings) and stays strictly below `ui-pd` (228)
+        // so `ui-pd` always preempts Firefox instantaneously and native apps never starve!
         sel4_tcb_configure(vmm_tcb, disk_ep_tx, CAP_INIT_THREAD_CNODE, 0, CAP_INIT_THREAD_VSPACE, 0, vmm_ipc_va, vmm_ipc, ipc)
             .map_err(|e| ("TCBConfigure LVMM", e))?;
-        sel4_tcb_set_priority(vmm_tcb, CAP_INIT_THREAD_TCB, 228, ipc)
+        sel4_tcb_set_priority(vmm_tcb, CAP_INIT_THREAD_TCB, 220, ipc)
             .map_err(|e| ("TCBSetPriority LVMM", e))?;
         ipc.caps_or_badges[0] = ept_pml4;
         let (_d, rt, mt, _, _, _) = sel4_syscall(vmm_tcb, message_info_new(INV_TCB_SET_EPT_ROOT_VTX64, 0, 1, 0), 0, 0, 0, 0);
@@ -2049,8 +2116,14 @@ pub unsafe fn start_interactive_vm(
         LVMM_ACTIVE.store(0, Ordering::Release);
         let _ = sel4_x86_page_unmap(ui_fb_cap0);
         let _ = sel4_x86_page_unmap(ui_fb_cap1);
-        for i in 0..TOTAL_MAP_PAGES_2M { let _ = sel4_x86_page_unmap(root_2m_base + i); }
+        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ui_fb_cap0, 64);
+        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, ui_fb_cap1, 64);
+        for i in 0..TOTAL_MAP_PAGES_2M {
+            let _ = sel4_x86_page_unmap(root_2m_base + i);
+            let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, root_2m_base + i, 64);
+        }
         let _ = sel4_x86_page_unmap(vmm_ipc);
+        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, disk_ep_tx, 64);
         let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, ut, 64);
         println!("[linux-vm] interactive START FAILED at {}: code={} (0x{:x})", stage, code, code);
         if ep_ui_root_tx != 0 {
@@ -2059,22 +2132,14 @@ pub unsafe fn start_interactive_vm(
         return false;
     }
 
-    let vm = &mut *core::ptr::addr_of_mut!(INTERACTIVE_VM);
-    *vm = InteractiveVm {
-        active: true,
-        app_id,
-        ut,
-        vmm_tcb,
-        vmm_ipc,
-        root_2m_base,
-        ui_fb_caps: [ui_fb_cap0, ui_fb_cap1],
-        disk_ep_tx,
-    };
+    ivm.active = true;
+    ivm.app_id = app_id;
     println!(
-        "[linux-vm] VMM-6 interactive STARTED app_id={} ({}) fb_ro_va=0x{:x} prio=228",
+        "[linux-vm] VMM-8 interactive STARTED app_id={} ({}) fb_ro_va=0x{:x} prio=220 reused_frames={}",
         app_id,
         if app_id == 2 { "lynx" } else { "firefox-esr" },
-        pd_rt::proto::LINUX_FB_VADDR
+        pd_rt::proto::LINUX_FB_VADDR,
+        already_alloc
     );
     if ep_ui_root_tx != 0 {
         let _ = sel4_send(ep_ui_root_tx, message_info_new(pd_rt::proto::UI_CMD_LINUX_VM_STATE, 0, 0, 4), 1, 960, 720, app_id);
@@ -2082,7 +2147,7 @@ pub unsafe fn start_interactive_vm(
     true
 }
 
-/// Suspend and revoke the interactive VMM-6 Linux VM and unmap its RO framebuffer from `ui-pd`.
+/// Suspend and revoke the interactive VMM Linux VM, zeroize guest RAM, and recycle CNode slots.
 // SAFETY: Single-threaded rootserver event loop; only touches owned capabilities in `INTERACTIVE_VM`.
 pub unsafe fn stop_interactive_vm(ep_ui_root_tx: usize) {
     let vm = &mut *core::ptr::addr_of_mut!(INTERACTIVE_VM);
@@ -2094,15 +2159,22 @@ pub unsafe fn stop_interactive_vm(ep_ui_root_tx: usize) {
     let _ = sel4_tcb_suspend(vm.vmm_tcb);
     let _ = sel4_x86_page_unmap(vm.ui_fb_caps[0]);
     let _ = sel4_x86_page_unmap(vm.ui_fb_caps[1]);
+    let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, vm.ui_fb_caps[0], 64);
+    let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, vm.ui_fb_caps[1], 64);
+    // Zeroize guest RAM & FB before recycling slots for anti-forensic hygiene.
+    core::ptr::write_bytes(GUEST_RAM_VADDR as *mut u8, 0, TOTAL_MAP_PAGES_2M * 2 * 1024 * 1024);
     for i in 0..TOTAL_MAP_PAGES_2M {
+        let _ = sel4_x86_page_unmap(vm.guest_2m_base + i);
         let _ = sel4_x86_page_unmap(vm.root_2m_base + i);
+        let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, vm.root_2m_base + i, 64);
     }
     let _ = sel4_x86_page_unmap(vm.vmm_ipc);
+    let _ = sel4_cnode_delete(CAP_INIT_THREAD_CNODE, vm.disk_ep_tx, 64);
     let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, vm.ut, 64);
     vm.active = false;
     flush_guest_console();
     println!(
-        "[linux-vm] VMM-6 interactive STOPPED & revoked (status={} last_reason={} qual=0x{:x} gpa=0x{:x} rip=0x{:x})",
+        "[linux-vm] VMM-8 interactive STOPPED & recycled (status={} last_reason={} qual=0x{:x} gpa=0x{:x} rip=0x{:x})",
         LVMM_STATUS.load(Ordering::Relaxed),
         LVMM_LAST_REASON.load(Ordering::Relaxed),
         LVMM_LAST_QUAL.load(Ordering::Relaxed),

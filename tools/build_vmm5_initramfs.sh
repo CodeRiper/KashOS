@@ -9,9 +9,11 @@ mkdir -p "$INIT_DIR"/{bin,sbin,etc,proc,sys,dev,tmp,run,mnt/root,lib/modules}
 # Matching Alpine 6.6.142-0-virt kernel
 cp /tmp/alpine_mods/ext/boot/vmlinuz-virt "$ROOT/tmp/vmm_assets/vmlinuz-virt"
 
-# Build static fbcopy (/dev/fb0 banner, tail & Xvfb->fb0 bridge)
+# Build static fbcopy (/dev/fb0 banner, tail & Xvfb->fb0 bridge) + kash_xinput (XTEST input bridge)
 gcc -O2 -static -Wall "$ROOT/tools/fbcopy.c" -o "$INIT_DIR/bin/fbcopy"
 chmod 755 "$INIT_DIR/bin/fbcopy"
+gcc -O2 -static -Wall "$ROOT/tools/kash_xinput.c" -o "$INIT_DIR/bin/kash_xinput"
+chmod 755 "$INIT_DIR/bin/kash_xinput"
 
 # busybox-static
 TMP_BB="/tmp/vmm5_bb"
@@ -125,11 +127,14 @@ if grep -q "kash_mode=interactive" /proc/cmdline 2>/dev/null; then
             if [ -f /mnt/root/tmp/Xvfb_screen0 ] && [ -e /dev/fb0 ]; then
                 echo "XVFB_FB_BRIDGE_OK"
                 /bin/fbcopy --xwd /mnt/root/tmp/Xvfb_screen0 &
+                /bin/kash_xinput /mnt/root/tmp/.X11-unix/X0 2>&1 &
                 printf 'user_pref("dom.ipc.processCount", 1);\nuser_pref("layers.acceleration.disabled", true);\nuser_pref("browser.shell.checkDefaultBrowser", false);\n' > /mnt/root/tmp/ffprof/user.js
                 DISPLAY=:0 chroot /mnt/root /usr/lib/firefox-esr/firefox-esr --no-remote --profile /tmp/ffprof --width 960 --height 720 > /tmp/firefox.log 2>&1 &
                 FFPID=\$!
                 echo "FIREFOX_LAUNCHED PID=\$FFPID"
                 (sleep 15; echo "--- FF_LOG_15S ---"; cat /tmp/firefox.log | head -n 20) &
+                echo "LINUX_GUEST_READY"
+                while true; do sleep 60; done
             else
                 echo "XVFB_FB_BRIDGE_MISSING"
                 cat /tmp/xvfb.log

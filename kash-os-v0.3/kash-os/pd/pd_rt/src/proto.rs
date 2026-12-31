@@ -298,6 +298,7 @@ pub const INPUT_LBL_USB_REL: usize = 5;
 pub const INPUT_LBL_USB_ABS: usize = 6;
 pub const INPUT_LBL_MOUSE_BATCH: usize = 7;
 pub const INPUT_LBL_RING_WAKE: usize = 14;
+pub const INPUT_LBL_FRAME_TICK: usize = 15;
 
 pub const INPUT_RING_VADDR: usize = 0x3502_0000;
 pub const INPUT_RING_MAGIC: u32 = 0x494E_5052; // "INPR"
@@ -714,6 +715,8 @@ pub const SUP_CMD_SET_DISPLAY_MODE: usize = 115;
 pub const SUP_CMD_LINUX_VM_START: usize = 116;
 pub const SUP_CMD_LINUX_VM_STOP: usize = 117;
 pub const SUP_CMD_LINUX_VM_KEY: usize = 118;
+pub const SUP_CMD_LINUX_VM_PTR: usize = 119;
+pub const SUP_CMD_LINUX_VM_XKEY: usize = 120;
 /// Read-only 4 MiB guest `simpledrm` `/dev/fb0` (1024x768x32) mapped in `ui-pd`.
 pub const LINUX_FB_VADDR: usize = 0x3B00_0000;
 /// Unique badge used by the interactive Linux VMM thread for `STATUS_DISK_READ` RPCs.

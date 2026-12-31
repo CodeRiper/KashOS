@@ -1840,6 +1840,22 @@ pub unsafe fn handle_supervisor_ipc(mr0: usize, mr1: usize, mr2: usize, _mr3: us
             crate::vtx_linux::push_guest_key(mr1 as u8);
             true
         }
+        SUP_CMD_LINUX_VM_PTR => {
+            #[cfg(feature = "vtx64")]
+            {
+                let btn = (mr1 & 0xFF) as u8;
+                let down = ((mr1 >> 8) & 0xFF) as u8;
+                let lx = (mr2 & 0xFFFF) as u16 as i16;
+                let ly = ((mr2 >> 16) & 0xFFFF) as u16 as i16;
+                crate::vtx_linux::push_guest_ptr(btn, down, lx, ly);
+            }
+            true
+        }
+        SUP_CMD_LINUX_VM_XKEY => {
+            #[cfg(feature = "vtx64")]
+            crate::vtx_linux::push_guest_xkey(mr1 as u32);
+            true
+        }
         SUP_CMD_LINUX_RUN => {
             let req_len = mr1.min(112);
             let mut cmd_bytes = [0u8; 112];

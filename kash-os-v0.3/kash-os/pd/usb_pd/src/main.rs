@@ -1768,6 +1768,7 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
 
     let mut hid_log_count = 0usize;
     let mut ehci_log_count = 0usize;
+    let mut tick_div = 0u32;
     loop {
         // 1. If no active HIDs need polling, block until an IPC arrives to prevent starvation
         if active_hid_count == 0 {
@@ -1831,6 +1832,14 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
                 let _ = sel4_irq_handler_ack(IRQ_HANDLER_RTC);
                 let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x70, 0x0C);
                 let _ = sel4_x86_ioport_in8(IOPORT_RTC, 0x71);
+            }
+            tick_div = tick_div.wrapping_add(1);
+            if tick_div >= 6 {
+                tick_div = 0;
+                // SAFETY: Non-blocking ~10.6 Hz wake tick lets `ui-pd` block in `sel4_recv` at 0% idle spin.
+                unsafe {
+                    let _ = sel4_nbsend(EP_UI, message_info_new(pd_rt::proto::INPUT_LBL_FRAME_TICK, 0, 0, 0), 0, 0, 0, 0);
+                }
             }
         } else {
             // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
