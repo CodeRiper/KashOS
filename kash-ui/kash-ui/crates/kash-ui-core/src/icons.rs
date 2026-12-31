@@ -873,3 +873,70 @@ pub fn allfiles_tile(cv: &mut Canvas, r: Rect, open: bool, dark: bool) {
     for (k, a) in [(0.8f32, 70u8), (1.8, 44), (3.0, 22)] { draw_icon(cv, ic, gr.offset(0.0, k * s), b.darken(0.6).fade(a as f32 / 255.0 * if dark { 1.6 } else { 1.0 })); }
     draw_icon(cv, ic, gr, if dark { Color::rgba(240, 244, 255, 245) } else { Color::WHITE });
 }
+/// Native KashOS glossy squircle icon for Firefox ESR (Linux VM).
+pub fn firefox_esr_tile(cv: &mut Canvas, r: Rect, dark: bool) {
+    let s = r.w / 64.0;
+    let lt = if dark { 0.62 } else { 1.0 };
+    // Deep twilight-indigo glass tile matching native Dock proportions & sheen
+    let c0 = Color::hex(if dark { 0x3D2673 } else { 0x4E3394 });
+    let c1 = Color::hex(if dark { 0x0B0B1F } else { 0x16143D });
+    tile_ex(cv, r, c0, c1, lt);
+    let (cx, cy) = (r.cx(), r.cy() + 1.0 * s);
+    // Soft ambient halo beneath the globe
+    cv.fill_circle(cx, cy + 1.5 * s, 22.0 * s, Paint::Radial {
+        c: Pt::new(cx, cy + 1.5 * s),
+        r: 22.0 * s,
+        c0: Color::rgba(255, 110, 40, if dark { 68 } else { 52 }),
+        c1: Color::rgba(0, 0, 0, 0),
+    });
+    // Outer sweeping magenta-to-coral flame crescent
+    cv.arc(cx - 0.5 * s, cy + 0.5 * s, 18.2 * s, 0.35, 5.25, 7.2 * s, Color::hex(0xE82864));
+    // Mid luminous fiery orange wrap
+    cv.arc(cx - 0.2 * s, cy + 0.2 * s, 16.5 * s, 0.65, 5.10, 6.2 * s, Color::hex(0xFF6B1A));
+    // Inner glowing amber-gold swirl highlight
+    cv.arc(cx - 0.8 * s, cy - 0.5 * s, 14.8 * s, 1.35, 4.70, 4.0 * s, Color::hex(0xFFD038));
+    // Glowing curled tail tip (top-left flame peak)
+    cv.fill_circle(cx - 11.5 * s, cy - 12.2 * s, 5.2 * s, Paint::Radial {
+        c: Pt::new(cx - 12.0 * s, cy - 13.0 * s),
+        r: 5.5 * s,
+        c0: Color::hex(0xFFE169),
+        c1: Color::hex(0xFF7B24),
+    });
+    cv.fill_poly(&[
+        Pt::new(cx - 17.0 * s, cy - 15.8 * s),
+        Pt::new(cx - 10.2 * s, cy - 16.2 * s),
+        Pt::new(cx - 14.8 * s, cy - 8.2 * s),
+    ], Color::hex(0xFFB332));
+    // Rich cobalt-to-violet shaded inner globe
+    let gr = 12.2 * s;
+    cv.fill_circle(cx + 0.8 * s, cy + 0.6 * s, gr, Paint::Radial {
+        c: Pt::new(cx - 3.0 * s, cy - 3.8 * s),
+        r: gr * 1.35,
+        c0: Color::hex(0x7898FF),
+        c1: Color::hex(0x2A2380),
+    });
+    // Subtle sunlit top specular highlight on the globe
+    cv.arc(cx + 0.8 * s, cy + 0.6 * s, gr - 1.2 * s, 3.65, 5.35, 1.2 * s, Color::rgba(255, 255, 255, 130));
+    // Curled orange fox snout/arm hugging right side of the globe
+    cv.arc(cx + 2.0 * s, cy - 1.0 * s, 11.2 * s, -0.55, 1.05, 3.6 * s, Color::hex(0xFF8C24));
+    // Crisp top ear peak (upper-right glow)
+    cv.fill_poly(&[
+        Pt::new(cx + 5.5 * s, cy - 10.5 * s),
+        Pt::new(cx + 12.0 * s, cy - 18.0 * s),
+        Pt::new(cx + 13.8 * s, cy - 7.5 * s),
+    ], Color::hex(0xFF7B1F));
+    cv.fill_poly(&[
+        Pt::new(cx + 7.2 * s, cy - 10.8 * s),
+        Pt::new(cx + 11.3 * s, cy - 15.6 * s),
+        Pt::new(cx + 12.2 * s, cy - 8.8 * s),
+    ], Color::hex(0xFFD147));
+}
+/// Native KashOS glossy squircle icon for Lynx (Linux VM text browser).
+pub fn lynx_tile(cv: &mut Canvas, r: Rect, dark: bool) {
+    let s = r.w / 64.0;
+    let lt = if dark { 0.60 } else { 1.0 };
+    tile_ex(cv, r, Color::hex(if dark { 0x1D5D73 } else { 0x2DD4BF }), Color::hex(if dark { 0x071C26 } else { 0x0E7490 }), lt);
+    let gr = Rect::new(r.x + 14.0 * s, r.y + 14.0 * s, 36.0 * s, 36.0 * s);
+    draw_icon(cv, Icon::Terminal, gr.offset(0.0, 1.5 * s), Color::rgba(0, 20, 40, 110));
+    draw_icon(cv, Icon::Terminal, gr, Color::WHITE);
+}

@@ -774,8 +774,8 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
             status = 5;
             break;
         }
-        if interactive && (exits & 0x3FF) == 0 && exits > 0 {
-            // SAFETY: Cooperatively yield CPU so `ui-pd` stays responsive on 1-core QEMU.
+        if interactive && (exits & 0x7F) == 0 && exits > 0 {
+            // SAFETY: Cooperatively yield every 128 exits so `ui-pd` and pointer stay silky-smooth on 1 core.
             unsafe { lvmm_yield() };
         }
         let int_info = next_int_info;
@@ -1183,6 +1183,10 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
                                         };
                                         vq_int_status |= 1;
                                         vq_irq_pending = true;
+                                        if interactive {
+                                            // SAFETY: Yield immediately after each virtio-blk RPC so `ui-pd` (prio 228) stays responsive during heavy Firefox ext4 reads.
+                                            unsafe { lvmm_yield() };
+                                        }
                                     }
                                 }
                                 _ => {}
@@ -1770,8 +1774,8 @@ pub unsafe fn start_interactive_vm(
                 ep_ui_root_tx,
                 message_info_new(pd_rt::proto::UI_CMD_LINUX_VM_STATE, 0, 0, 4),
                 1,
-                1024,
-                768,
+                960,
+                720,
                 vm.app_id,
             );
         }
@@ -1895,12 +1899,12 @@ pub unsafe fn start_interactive_vm(
 
         let zp = (GUEST_RAM_VADDR + GPA_BOOT_PARAMS) as *mut u8;
         core::ptr::write_volatile(zp.add(0x00F), 0x70);
-        core::ptr::write_unaligned(zp.add(0x012) as *mut u16, 1024);
-        core::ptr::write_unaligned(zp.add(0x014) as *mut u16, 768);
+        core::ptr::write_unaligned(zp.add(0x012) as *mut u16, 960);
+        core::ptr::write_unaligned(zp.add(0x014) as *mut u16, 720);
         core::ptr::write_unaligned(zp.add(0x016) as *mut u16, 32);
         core::ptr::write_unaligned(zp.add(0x018) as *mut u32, GUEST_FB_GPA as u32);
         core::ptr::write_unaligned(zp.add(0x01C) as *mut u32, 0x0040_0000);
-        core::ptr::write_unaligned(zp.add(0x024) as *mut u16, 4096);
+        core::ptr::write_unaligned(zp.add(0x024) as *mut u16, 960 * 4);
         core::ptr::write_volatile(zp.add(0x026), 8);
         core::ptr::write_volatile(zp.add(0x027), 16);
         core::ptr::write_volatile(zp.add(0x028), 8);
@@ -2073,7 +2077,7 @@ pub unsafe fn start_interactive_vm(
         pd_rt::proto::LINUX_FB_VADDR
     );
     if ep_ui_root_tx != 0 {
-        let _ = sel4_send(ep_ui_root_tx, message_info_new(pd_rt::proto::UI_CMD_LINUX_VM_STATE, 0, 0, 4), 1, 1024, 768, app_id);
+        let _ = sel4_send(ep_ui_root_tx, message_info_new(pd_rt::proto::UI_CMD_LINUX_VM_STATE, 0, 0, 4), 1, 960, 720, app_id);
     }
     true
 }

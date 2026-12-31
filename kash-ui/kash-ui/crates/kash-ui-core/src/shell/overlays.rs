@@ -344,13 +344,16 @@ impl Launchpad {
             cx.cv.shadow_rrect(ir.offset(0.0, 6.0), sz * 0.225, 14.0, Color::rgba(0, 0, 0, (90.0 * ez) as u8), false);
             match item {
                 LpItem::Native(k, _) => cx.app_icon(*k, ir),
-                LpItem::Linux(_, _, ic, col) => {
-                    cx.cv.fill_rrect(ir, sz * 0.225, Color::hex(*col).fade(ez));
-                    let p = sz * 0.24;
-                    draw_icon(cx.cv, *ic, Rect::new(ir.x + p, ir.y + p, sz - 2.0 * p, sz - 2.0 * p), Color::rgba(255, 255, 255, (245.0 * ez) as u8));
-                    let badge = Rect::new(ir.right() - 34.0, ir.bottom() - 16.0, 34.0, 15.0);
-                    cx.cv.fill_rrect(badge, 7.0, Color::rgba(15, 23, 42, (215.0 * ez) as u8));
-                    cx.text_in(badge, "VM", 9.0, Weight::Bold, Color::rgba(255, 255, 255, (240.0 * ez) as u8), Align::Center);
+                LpItem::Linux(id, _, _, _) => {
+                    if *id == "firefox-esr" {
+                        crate::icons::firefox_esr_tile(cx.cv, ir, true);
+                    } else {
+                        crate::icons::lynx_tile(cx.cv, ir, true);
+                    }
+                    let badge = Rect::new(ir.right() - 32.0, ir.bottom() - 16.0, 31.0, 15.0);
+                    cx.cv.fill_rrect(badge, 7.5, Color::rgba(14, 18, 28, (220.0 * ez) as u8));
+                    cx.cv.stroke_rrect(badge, 7.5, 0.8, Color::rgba(255, 255, 255, (75.0 * ez) as u8));
+                    cx.text_in(badge, "VM", 8.5, Weight::Bold, Color::rgba(255, 255, 255, (240.0 * ez) as u8), Align::Center);
                 }
             }
             let w = cx.measure(name, 13.0, Weight::Medium);

@@ -3,7 +3,7 @@
 Generated and verified by `tools/audit_unsafe.py` and enforced by `tools/no_fake_check.py` (`UNSAFE-DOC-AUDIT`).
 Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd/` requires BOTH a local `// SAFETY:` (or `/// # Safety`) comment in source AND an exact `file:line` entry below.
 
-- **Total audited entries:** 1309 (`978` blocks, `329` unsafe fns, `2` unsafe impls)
+- **Total audited entries:** 1324 (`993` blocks, `329` unsafe fns, `2` unsafe impls)
 - **Files with `unsafe`:** 58
 - **Undocumented `unsafe` entries:** 0
 
@@ -58,14 +58,14 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/supervisor.rs` | 86 | 8 | 0 | 94 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/syscall.rs` | 6 | 43 | 0 | 49 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/ui.rs` | 11 | 2 | 0 | 13 |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs` | 21 | 15 | 0 | 36 |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs` | 22 | 15 | 0 | 37 |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs` | 4 | 9 | 0 | 13 |
 | `kash-os-v0.3/kash-os/pd/storage/src/main.rs` | 16 | 5 | 0 | 21 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/ahci.rs` | 0 | 11 | 0 | 11 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/main.rs` | 30 | 1 | 0 | 31 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/nvme.rs` | 0 | 8 | 0 | 8 |
 | `kash-os-v0.3/kash-os/pd/storage_pd/src/virtio.rs` | 0 | 10 | 0 | 10 |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs` | 112 | 8 | 0 | 120 |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs` | 126 | 8 | 0 | 134 |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/ehci.rs` | 0 | 11 | 0 | 11 |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs` | 48 | 2 | 0 | 50 |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs` | 1 | 27 | 0 | 28 |
@@ -1059,7 +1059,7 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:511` | unsafe fn | Dedicated VMM thread calls rootserver on `vmm_ep` (reply-gated). |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:541` | unsafe fn | Bounds-checked reads directly from mapped `GUEST_RAM_VADDR`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:641` | unsafe fn | All guest GPA addresses are bounds-checked against `GUEST_RAM_BYTES`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:779` | unsafe block | Cooperatively yield CPU so `ui-pd` stays responsive on 1-core QEMU. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:779` | unsafe block | Cooperatively yield every 128 exits so `ui-pd` and pointer stay silky-smooth on 1 core. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:784` | unsafe block | Dedicated Linux VMM thread runs X86VCPU. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:794` | unsafe block | Reads MR4..MR24 directly from this VMM thread's mapped IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:829` | unsafe block | Single VMM thread updates static stats array. |
@@ -1070,16 +1070,17 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1124` | unsafe block | Yield immediately on guest HLT so desktop compositor gets full CPU. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1135` | unsafe block | Decodes guest MMIO instruction via guest page tables inside mapped guest RAM. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1181` | unsafe block | Processes validated VirtIO vring inside mapped guest RAM. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1220` | unsafe block | Single VMM thread logs first 16 exits to static trace arrays. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1234` | unsafe block | Sync updated GP registers back into VCPU. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1283` | unsafe block | Wake rootserver once via valid Send EP cap (boot mode only; interactive mode polls stop/disk). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1289` | unsafe block | Parks finished VMM thread cooperatively via seL4_SysYield (-7). |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1294` | unsafe fn | Caller supplies valid 2 MiB X86LargePage cap, EPT PML4 cap, and 2 MiB-aligned GPA. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1308` | unsafe fn | Single-threaded rootserver after `storage-pd` lazy disk loader is initialized. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1699` | unsafe block | Single-threaded rootserver reads bytes published by `CON_LEN` Acquire load. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1721` | unsafe fn | Bounds-checks guest GPA before writing read sectors into mapped `GUEST_RAM_VADDR`. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1757` | unsafe fn | Single-threaded rootserver event loop; caller supplies valid `ui_pml4` and EP caps. |
-| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:2083` | unsafe fn | Single-threaded rootserver event loop; only touches owned capabilities in `INTERACTIVE_VM`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1188` | unsafe block | Yield immediately after each virtio-blk RPC so `ui-pd` (prio 228) stays responsive during heavy Firefox ext4 reads. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1224` | unsafe block | Single VMM thread logs first 16 exits to static trace arrays. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1238` | unsafe block | Sync updated GP registers back into VCPU. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1287` | unsafe block | Wake rootserver once via valid Send EP cap (boot mode only; interactive mode polls stop/disk). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1293` | unsafe block | Parks finished VMM thread cooperatively via seL4_SysYield (-7). |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1298` | unsafe fn | Caller supplies valid 2 MiB X86LargePage cap, EPT PML4 cap, and 2 MiB-aligned GPA. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1312` | unsafe fn | Single-threaded rootserver after `storage-pd` lazy disk loader is initialized. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1703` | unsafe block | Single-threaded rootserver reads bytes published by `CON_LEN` Acquire load. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1725` | unsafe fn | Bounds-checks guest GPA before writing read sectors into mapped `GUEST_RAM_VADDR`. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:1761` | unsafe fn | Single-threaded rootserver event loop; caller supplies valid `ui_pml4` and EP caps. |
+| `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_linux.rs:2087` | unsafe fn | Single-threaded rootserver event loop; only touches owned capabilities in `INTERACTIVE_VM`. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:35` | unsafe fn | Dedicated VMM thread owns its attached X86VCPU and EPT root. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:65` | unsafe fn | Dedicated VMM thread sends on a valid Send endpoint cap. |
 | `kash-os-v0.3/kash-os/pd/rootserver/src/vtx_vmm.rs:99` | unsafe block | Dedicated VMM thread owns its attached X86VCPU and EPT root. |
@@ -1228,72 +1229,86 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1490` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
 | `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1504` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
 | `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1513` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1551` | unsafe block | Single-threaded `ui-pd` owns `LINUX_VM_WIN`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1557` | unsafe block | Single-threaded `ui-pd` owns `LINUX_VM_WIN`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1572` | unsafe block | Single-threaded `ui-pd` owns `LINUX_VM_WIN`; `LINUX_FB_VADDR` is mapped RO (4 MiB) only while `open == true`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1592` | unsafe block | Bounded within `fb.w x fb.h` mapped framebuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1600` | unsafe block | Bounded within `fb.w x fb.h` mapped framebuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1609` | unsafe block | Bounded within `fb.w x fb.h` mapped framebuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1625` | unsafe block | Bounded within `fb.w x fb.h` mapped framebuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1643` | unsafe block | `LINUX_FB_VADDR` is mapped 4 MiB RO (1024*768*4 = 3 MiB < 4 MiB). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1646` | unsafe block | Bounded within `fb.w x fb.h` mapped framebuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1655` | unsafe block | Non-blocking request to rootserver supervisor to boot interactive VMM-6 Linux VM. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1679` | unsafe block | Non-blocking policy update avoids compositor stall if `refmon-pd` is suspended. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1721` | unsafe block | Non-blocking send avoids compositor freeze if `kashfs-pd` is suspended. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1746` | unsafe block | Slot 3 holds badged EP_KASHFS Send cap (non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1758` | unsafe block | Lock wipes in-RAM clipboard bytes & caches immediately and alerts kashfs-pd + usb-pd. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1769` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor (non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1776` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor (non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1793` | unsafe block | Forwards UI event strictly into the focused app's own mapped InputRing. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1814` | unsafe block | Deliver RAM clipboard bytes strictly on user Paste gesture into focused slot. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1819` | unsafe block | Non-blocking call to refmon-pd avoids compositor stall. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1829` | unsafe block | Trusted UI forwards explicit cross-zone Share Sheet selection (non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1836` | unsafe block | Notify rootserver `.kapp` verifier of Developer Mode switch (non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1845` | unsafe block | Flush hang ring and reliably deliver shutdown IPC to rootserver. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1856` | unsafe block | Flush hang ring and reliably deliver reboot IPC to rootserver. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1865` | unsafe block | seL4 non-blocking IPC syscall avoids stalling UI frame loop. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1876` | unsafe block | Forward Hardware Gate revokes to rootserver supervisor (non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1895` | unsafe block | Valid badged Send cap to `kashfs-pd`; verdict returns via `UI_CMD_ALL_FILES_VERDICT`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1911` | unsafe block | Single-threaded `ui-pd` owns `LAST_WIN_DIMS` and active mapped `slot`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1922` | unsafe block | Forward explicit unlocked hub approval from `/dev/tty3` or UI to rootserver supervisor (non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2124` | unsafe block | Rootserver mapped heap at CHILD_HEAP_VADDR (0x4000_0000). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2132` | unsafe block | IPC buffer mapped RW at IPC_BUFFER_VADDR. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2184` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2190` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2210` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2417` | unsafe block | Non-blocking selftest-only Send cap `EP_UI_READY` to rootserver supervisor. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2432` | unsafe block | Non-blocking key injection into rootserver COM1 RX ring. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2469` | unsafe block | Single-threaded `ui-pd` closes Linux VM overlay & asks rootserver to revoke VM. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2520` | unsafe block | Non-blocking receive on EP_UI during compositor animation or live Linux VM window. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2530` | unsafe block | Cooperatively yields timeslice so VMM thread (prio 228) runs cleanly. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2540` | unsafe block | Cooperatively yields timeslice so VMM thread (prio 228) runs cleanly. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2571` | unsafe block | Yield timeslice during animation so `app_host` and driver PDs stay responsive. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2578` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2596` | unsafe block | Single-threaded ui-pd enforces Settings->Data&Sensors CLIP_CLEAR TTL on in-RAM clipboard. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2619` | unsafe block | `slot_idx` is actively mapped at `UI_APP_SURF_BASE + slot_idx * stride`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2641` | unsafe block | Single-threaded `ui-pd` writes `RAM_CLIPBOARD` for TTL window. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2676` | unsafe block | Zeroize RAM caches once, run `UiEvent::Locked` (single OP_PANIC_LOCK send), |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2682` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor (non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2688` | unsafe block | Non-blocking call to refmon-pd avoids compositor freeze. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2693` | unsafe block | Forward privileged Settings action (`BADGE_APP_SETTINGS`) non-blocking. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2709` | unsafe block | Single-threaded `ui-pd` resets command sequence when slot is freshly bound. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2721` | unsafe block | Slot `mr1` was just mapped by rootserver for newly launched app `mr0`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2723` | unsafe block | Pull any early frame painted before UI_CMD_APP_LAUNCHED arrived. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2740` | unsafe block | Zeroize transient clipboard/cache buffers on app close. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2788` | unsafe block | Single-threaded `ui-pd` updates floating Linux VM window geometry. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2828` | unsafe block | Reads packed stdout words from ui-pd's own mapped IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2845` | unsafe block | Valid mapped surface slot `slot_idx` owned by `terminal-app`. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2869` | unsafe block | Explicit lock clears volatile caches + notifies supervisor/kashfs ONCE. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2890` | unsafe block | Idle lock triggers key & cache scrub cleanly ONCE. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2912` | unsafe block | Auto-reboot signals supervisor hardware reset (`TERM_CMD_SHUTDOWN`, 2, non-blocking). |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2947` | unsafe block | Notify supervisor USB airlock without blocking if rootserver is servicing boot/app IPC. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3005` | unsafe block | Non-blocking send avoids compositor freeze. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3025` | unsafe block | Lock/panic wipes volatile UI clipboard & caches cleanly without AB-BA blocking on EP_UI_READY. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3055` | unsafe block | `slot` is actively mapped for `files-app`; push unlocked state immediately. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3110` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3163` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3221` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1553` | unsafe block | Single-threaded `ui-pd` owns `LINUX_VM_WIN`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1559` | unsafe block | Single-threaded `ui-pd` owns `LINUX_VM_WIN`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1575` | unsafe block | Single-threaded `ui-pd` owns `LINUX_VM_WIN`; `LINUX_FB_VADDR` is mapped RO (4 MiB) only while `open == true`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1594` | unsafe block | Single-threaded `ui-pd` owns `LINUX_VM_BAR_CACHE`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1633` | unsafe block | Bounded within `fb.w x fb.h`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1641` | unsafe block | Bounded within `fb.w x fb.h`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1657` | unsafe block | Bounded within `fb.w x fb.h`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1662` | unsafe block | Bounded hairline left border. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1666` | unsafe block | Within mapped guest FB. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1668` | unsafe block | Within mapped GOP framebuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1673` | unsafe block | `LINUX_FB_VADDR` is mapped 4 MiB RO (960*720*4 = 2.76 MiB < 4 MiB). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1675` | unsafe block | Within mapped guest FB. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1678` | unsafe block | Pointer is verified 8-byte aligned and bounded within mapped GOP framebuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1683` | unsafe block | Within mapped guest FB. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1685` | unsafe block | Within mapped GOP framebuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1689` | unsafe block | Bounded hairline right border. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1713` | unsafe block | Clamped inside 4 MiB mapped guest FB. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1715` | unsafe block | Clamped inside 4 MiB mapped guest FB. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1717` | unsafe block | Clamped inside 4 MiB mapped guest FB. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1719` | unsafe block | Clamped inside 4 MiB mapped guest FB. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1730` | unsafe block | Bounded write inside mapped GOP framebuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1745` | unsafe block | Single-threaded `ui-pd` owns `LINUX_VM_WIN`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1756` | unsafe block | `total <= 960*720` bytes `< 4 MiB` mapped RO frame. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1768` | unsafe block | Non-blocking request to rootserver supervisor to boot interactive VMM-6 Linux VM. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1792` | unsafe block | Non-blocking policy update avoids compositor stall if `refmon-pd` is suspended. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1834` | unsafe block | Non-blocking send avoids compositor freeze if `kashfs-pd` is suspended. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1859` | unsafe block | Slot 3 holds badged EP_KASHFS Send cap (non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1871` | unsafe block | Lock wipes in-RAM clipboard bytes & caches immediately and alerts kashfs-pd + usb-pd. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1882` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor (non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1889` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor (non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1906` | unsafe block | Forwards UI event strictly into the focused app's own mapped InputRing. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1927` | unsafe block | Deliver RAM clipboard bytes strictly on user Paste gesture into focused slot. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1932` | unsafe block | Non-blocking call to refmon-pd avoids compositor stall. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1942` | unsafe block | Trusted UI forwards explicit cross-zone Share Sheet selection (non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1949` | unsafe block | Notify rootserver `.kapp` verifier of Developer Mode switch (non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1958` | unsafe block | Flush hang ring and reliably deliver shutdown IPC to rootserver. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1969` | unsafe block | Flush hang ring and reliably deliver reboot IPC to rootserver. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1978` | unsafe block | seL4 non-blocking IPC syscall avoids stalling UI frame loop. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:1989` | unsafe block | Forward Hardware Gate revokes to rootserver supervisor (non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2008` | unsafe block | Valid badged Send cap to `kashfs-pd`; verdict returns via `UI_CMD_ALL_FILES_VERDICT`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2024` | unsafe block | Single-threaded `ui-pd` owns `LAST_WIN_DIMS` and active mapped `slot`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2035` | unsafe block | Forward explicit unlocked hub approval from `/dev/tty3` or UI to rootserver supervisor (non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2237` | unsafe block | Rootserver mapped heap at CHILD_HEAP_VADDR (0x4000_0000). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2245` | unsafe block | IPC buffer mapped RW at IPC_BUFFER_VADDR. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2297` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2303` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2323` | unsafe block | Pointer dereference / volatile access bounded by kernel-mapped frame or valid aligned Rust allocation. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2530` | unsafe block | Non-blocking selftest-only Send cap `EP_UI_READY` to rootserver supervisor. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2545` | unsafe block | Non-blocking key injection into rootserver COM1 RX ring. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2582` | unsafe block | Single-threaded `ui-pd` closes Linux VM overlay & asks rootserver to revoke VM. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2633` | unsafe block | Non-blocking receive on EP_UI during compositor animation or live Linux VM window. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2647` | unsafe block | Cooperatively yields timeslice so VMM thread (prio 228) runs cleanly. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2656` | unsafe block | Cooperatively yields timeslice so VMM thread (prio 228) runs cleanly. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2687` | unsafe block | Yield timeslice during animation so `app_host` and driver PDs stay responsive. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2694` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2712` | unsafe block | Single-threaded ui-pd enforces Settings->Data&Sensors CLIP_CLEAR TTL on in-RAM clipboard. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2735` | unsafe block | `slot_idx` is actively mapped at `UI_APP_SURF_BASE + slot_idx * stride`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2757` | unsafe block | Single-threaded `ui-pd` writes `RAM_CLIPBOARD` for TTL window. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2792` | unsafe block | Zeroize RAM caches once, run `UiEvent::Locked` (single OP_PANIC_LOCK send), |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2798` | unsafe block | Valid Send cap `EP_UI_READY` to rootserver supervisor (non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2804` | unsafe block | Non-blocking call to refmon-pd avoids compositor freeze. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2809` | unsafe block | Forward privileged Settings action (`BADGE_APP_SETTINGS`) non-blocking. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2825` | unsafe block | Single-threaded `ui-pd` resets command sequence when slot is freshly bound. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2837` | unsafe block | Slot `mr1` was just mapped by rootserver for newly launched app `mr0`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2839` | unsafe block | Pull any early frame painted before UI_CMD_APP_LAUNCHED arrived. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2856` | unsafe block | Zeroize transient clipboard/cache buffers on app close. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2904` | unsafe block | Single-threaded `ui-pd` updates floating Linux VM window geometry. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2951` | unsafe block | Reads packed stdout words from ui-pd's own mapped IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2968` | unsafe block | Valid mapped surface slot `slot_idx` owned by `terminal-app`. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:2992` | unsafe block | Explicit lock clears volatile caches + notifies supervisor/kashfs ONCE. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3013` | unsafe block | Idle lock triggers key & cache scrub cleanly ONCE. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3035` | unsafe block | Auto-reboot signals supervisor hardware reset (`TERM_CMD_SHUTDOWN`, 2, non-blocking). |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3070` | unsafe block | Notify supervisor USB airlock without blocking if rootserver is servicing boot/app IPC. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3128` | unsafe block | Non-blocking send avoids compositor freeze. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3148` | unsafe block | Lock/panic wipes volatile UI clipboard & caches cleanly without AB-BA blocking on EP_UI_READY. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3178` | unsafe block | `slot` is actively mapped for `files-app`; push unlocked state immediately. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3233` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3286` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3344` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/ui_pd/src/main.rs:3467` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/ehci.rs:94` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `dma_page`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/ehci.rs:102` | unsafe fn | Caller must uphold hardware, capability, and pointer preconditions required by `new`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/ehci.rs:243` | unsafe fn | Caller must ensure valid mapped EHCI MMIO window for `read_portsc`. |
@@ -1342,19 +1357,19 @@ Every `unsafe` block, `unsafe fn`, and `unsafe impl` in `kash-os-v0.3/kash-os/pd
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1541` | unsafe block | Driver owns EHCI MMIO/DMA exclusively inside `usb-pd`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1576` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1583` | unsafe block | VSpace / IOPort / IOSpace capability syscall within authorized driver or rootserver slots. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1603` | unsafe block | IPC Buffer configured for usb-pd. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1676` | unsafe block | Driver owns xHCI MMIO + DMA pages 16..19 exclusively inside `usb-pd`. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1742` | unsafe block | Driver owns EHCI MMIO/DMA exclusively inside `usb-pd`. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1754` | unsafe block | Driver owns xHCI MMIO/DMA exclusively inside `usb-pd`. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1772` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1777` | unsafe block | seL4 Reply syscall for blocking IPC caller on `EP_USB`. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1784` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1789` | unsafe block | Non-blocking reply on `EP_USB` so HID polling continues immediately. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1796` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1811` | unsafe block | Driver owns EHCI controller exclusively inside `usb-pd`. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1823` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1825` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
-| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1832` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1606` | unsafe block | IPC Buffer configured for usb-pd. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1679` | unsafe block | Driver owns xHCI MMIO + DMA pages 16..19 exclusively inside `usb-pd`. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1745` | unsafe block | Driver owns EHCI MMIO/DMA exclusively inside `usb-pd`. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1757` | unsafe block | Driver owns xHCI MMIO/DMA exclusively inside `usb-pd`. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1775` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1780` | unsafe block | seL4 Reply syscall for blocking IPC caller on `EP_USB`. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1787` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1792` | unsafe block | Non-blocking reply on `EP_USB` so HID polling continues immediately. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1799` | unsafe block | Driver device operation using exclusively owned CacheDisabled MMIO / DMA / IOPort capabilities. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1814` | unsafe block | Driver owns EHCI controller exclusively inside `usb-pd`. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1826` | unsafe block | TCB / IRQ capability management on kernel-validated domain slots. |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1830` | unsafe block | Unmask IOAPIC edge-triggered IRQ 8 BEFORE reading Reg C (0x0C) so the |
+| `kash-os-v0.3/kash-os/pd/usb_pd/src/main.rs:1837` | unsafe block | seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:93` | unsafe fn | Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_read32`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:99` | unsafe fn | Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_write32`. |
 | `kash-os-v0.3/kash-os/pd/usb_pd/src/xhci.rs:105` | unsafe fn | Caller must ensure mapped CacheDisabled MMIO window is valid for `mmio_read64`. |

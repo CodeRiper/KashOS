@@ -811,12 +811,12 @@ impl Dock {
                 Item::Docs => cx.tile_cached_fast(if dark { 721 } else { 720 }, *r, glass, is_busy, &|cv, rr| docs_tile(cv, rr, dark)),
                 Item::Pics => cx.tile_cached_fast(if dark { 723 } else { 722 }, *r, glass, is_busy, &|cv, rr| pics_tile(cv, rr, dark)),
                 Item::FirefoxVm => {
-                    cx.cv.fill_rrect(*r, r.w * 0.2237, Color::hex(0xFF6B2B));
-                    let ir = Rect::new(r.x + r.w * 0.2, r.y + r.h * 0.2, r.w * 0.6, r.h * 0.6);
-                    crate::icons::draw_icon(cx.cv, Icon::Globe, ir, Color::WHITE);
-                    let br = Rect::new(r.right() - 22.0, r.bottom() - 15.0, 22.0, 14.0);
-                    cx.cv.fill_rrect(br, 6.0, Color::rgba(18, 22, 30, 235));
-                    cx.text_in(br, "VM", 8.5, Weight::Bold, Color::WHITE, Align::Center);
+                    cx.tile_cached_fast(if dark { 729 } else { 728 }, *r, glass, is_busy, &|cv, rr| crate::icons::firefox_esr_tile(cv, rr, dark));
+                    // Subtle native-style glass "VM" pill at bottom-right
+                    let br = Rect::new(r.right() - 22.0, r.bottom() - 14.0, 21.0, 13.0);
+                    cx.cv.fill_rrect(br, 6.5, Color::rgba(14, 18, 28, 220));
+                    cx.cv.stroke_rrect(br, 6.5, 0.8, Color::rgba(255, 255, 255, 70));
+                    cx.text_in(br, "VM", 8.0, Weight::Bold, Color::rgba(255, 255, 255, 235), Align::Center);
                 }
                 Item::AllFiles => {
                     // a lock tile that shares the baseline, size and magnification of every other icon

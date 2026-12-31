@@ -107,6 +107,7 @@ if grep -q "kash_mode=interactive" /proc/cmdline 2>/dev/null; then
         chmod 700 /mnt/root/tmp/ffrun 2>/dev/null || true
         chmod 1777 /mnt/root/tmp /mnt/root/var/lib/xkb /mnt/root/var/tmp 2>/dev/null || true
         export HOME=/tmp/ffhome TMPDIR=/tmp/ffrun XDG_RUNTIME_DIR=/tmp/ffrun GDK_BACKEND=x11 MOZ_ENABLE_WAYLAND=0 GTK_IM_MODULE=gtk-im-context-simple MOZ_DISABLE_CONTENT_SANDBOX=1 MOZ_DISABLE_SOCKET_PROCESS_SANDBOX=1 MOZ_DISABLE_RDD_SANDBOX=1 MOZ_DISABLE_UTILITY_SANDBOX=1 MOZ_DISABLE_GMP_SANDBOX=1 MOZ_DISABLE_GPU_SANDBOX=1 LIBGL_ALWAYS_SOFTWARE=1
+        [ -e /mnt/root/etc/machine-id ] || printf '0123456789abcdef0123456789abcdef\n' > /mnt/root/tmp/machine-id 2>/dev/null || true
         if [ "\$KAPP" = "lynx" ]; then
             echo "=== Lynx 2.9.3 (Alpine Linux 6.6.142 on seL4 VT-x/EPT) ===" > /tmp/kash_tty.log
             chroot /mnt/root /usr/bin/lynx --version >> /tmp/kash_tty.log 2>&1 || true
@@ -115,8 +116,8 @@ if grep -q "kash_mode=interactive" /proc/cmdline 2>/dev/null; then
             echo "Type commands in KashOS or press Close to stop VM." >> /tmp/kash_tty.log
             /bin/fbcopy --tail /tmp/kash_tty.log "Lynx 2.9.3 — Linux 6.6.142 (seL4 VT-x/EPT)" &
         else
-            [ -e /dev/fb0 ] && /bin/fbcopy --banner "Starting Xvfb (1024x768x24) + Firefox ESR 140.15.0esr..." "Please wait while Firefox loads from ext4..."
-            chroot /mnt/root /usr/bin/Xvfb :0 -screen 0 1024x768x24 -fbdir /tmp -xkbdir /usr/share/X11/xkb -nolisten tcp -ac > /tmp/xvfb.log 2>&1 &
+            [ -e /dev/fb0 ] && /bin/fbcopy --banner "Starting Xvfb (960x720x24) + Firefox ESR 140.15.0esr..." "Please wait while Firefox loads from ext4..."
+            chroot /mnt/root /usr/bin/Xvfb :0 -screen 0 960x720x24 -fbdir /tmp -xkbdir /usr/share/X11/xkb -nolisten tcp -ac > /tmp/xvfb.log 2>&1 &
             for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
                 [ -f /mnt/root/tmp/Xvfb_screen0 ] && break
                 sleep 1
@@ -125,7 +126,7 @@ if grep -q "kash_mode=interactive" /proc/cmdline 2>/dev/null; then
                 echo "XVFB_FB_BRIDGE_OK"
                 /bin/fbcopy --xwd /mnt/root/tmp/Xvfb_screen0 &
                 printf 'user_pref("dom.ipc.processCount", 1);\nuser_pref("layers.acceleration.disabled", true);\nuser_pref("browser.shell.checkDefaultBrowser", false);\n' > /mnt/root/tmp/ffprof/user.js
-                DISPLAY=:0 chroot /mnt/root /usr/lib/firefox-esr/firefox-esr --no-remote --profile /tmp/ffprof --width 1024 --height 768 > /tmp/firefox.log 2>&1 &
+                DISPLAY=:0 chroot /mnt/root /usr/lib/firefox-esr/firefox-esr --no-remote --profile /tmp/ffprof --width 960 --height 720 > /tmp/firefox.log 2>&1 &
                 FFPID=\$!
                 echo "FIREFOX_LAUNCHED PID=\$FFPID"
                 (sleep 15; echo "--- FF_LOG_15S ---"; cat /tmp/firefox.log | head -n 20) &

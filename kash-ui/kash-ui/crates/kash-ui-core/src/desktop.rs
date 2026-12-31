@@ -1385,6 +1385,123 @@ impl Desktop {
         v
     }
 
+    /// Draw a native KashOS title bar (`w × h`) for an isolated Linux VM window (VMM-7).
+    pub fn render_native_vm_titlebar(&mut self, w: usize, h: usize, is_lynx: bool, close_hover: bool) -> Canvas {
+        let mut cv = Canvas::new(w as i32, h as i32);
+        let th = self.th;
+        let dark = th.is_dark();
+        let bg0 = if dark { Color::hex(0x2B2F3B) } else { Color::hex(0xF6F7FA) };
+        let bg1 = if dark { Color::hex(0x1E222B) } else { Color::hex(0xE8EBF1) };
+        let border = if dark { Color::rgba(255, 255, 255, 28) } else { Color::rgba(0, 0, 0, 26) };
+        let r = Rect::new(0.0, 0.0, w as f32, h as f32);
+        // Native KashOS title bar fills full rect (top corners are anti-aliased cleanly during blit).
+        cv.fill_rect(r, Paint::VGrad { y0: 0.0, y1: h as f32, c0: bg0, c1: bg1 });
+        cv.fill_rect(Rect::new(0.0, 0.0, w as f32, 1.0), if dark { Color::rgba(255, 255, 255, 36) } else { Color::rgba(255, 255, 255, 190) });
+        cv.fill_rect(Rect::new(0.0, (h - 1) as f32, w as f32, 1.0), border);
+        // Mini native app icon (20x20)
+        let ir = Rect::new(14.0, (h as f32 - 22.0) * 0.5, 22.0, 22.0);
+        if is_lynx {
+            crate::icons::lynx_tile(&mut cv, ir, dark);
+        } else {
+            crate::icons::firefox_esr_tile(&mut cv, ir, dark);
+        }
+        // Title + subtle "Linux VM" pill
+        let title = if is_lynx { "Lynx" } else { "Firefox ESR" };
+        let ink = th.label();
+        let tw = self.fonts.measure(title, 13.0, Weight::Semibold);
+        self.fonts.draw_in(&mut cv, Rect::new(44.0, 0.0, tw + 6.0, h as f32), title, 13.0, Weight::Semibold, ink, Align::Left);
+        let px = 44.0 + tw + 10.0;
+        let pr = Rect::new(px, (h as f32 - 18.0) * 0.5, 58.0, 18.0);
+        cv.fill_rrect(pr, 9.0, if dark { Color::rgba(255, 255, 255, 22) } else { Color::rgba(0, 0, 0, 14) });
+        cv.stroke_rrect(pr, 9.0, 0.8, border);
+        self.fonts.draw_in(&mut cv, pr, "Linux VM", 9.5, Weight::Medium, th.label2(), Align::Center);
+        // Native KashOS caption buttons (-, [], X) with exact red radial glow on X hover
+        let cym = h as f32 * 0.5;
+        let bx_close = w as f32 - 22.0;
+        let bx_max = w as f32 - 58.0;
+        let bx_min = w as f32 - 94.0;
+        if close_hover {
+            let gc = Color::rgb(255, 64, 44);
+            cv.fill_circle(bx_close, cym, 24.0, Paint::Radial { c: Pt::new(bx_close, cym), r: 24.0, c0: gc.fade(0.62), c1: gc.fade(0.0) });
+            cv.fill_circle(bx_close, cym, 12.0, Paint::Radial { c: Pt::new(bx_close, cym), r: 12.0, c0: Color::rgb(255, 150, 120).fade(0.75), c1: gc.fade(0.0) });
+        }
+        let g_ink = ink.fade(0.78);
+        let x_ink = if close_hover { Color::WHITE } else { g_ink };
+        cv.line(Pt::new(bx_min - 4.5, cym + 3.0), Pt::new(bx_min + 4.5, cym + 3.0), 1.6, g_ink);
+        cv.stroke_rrect(Rect::new(bx_max - 4.5, cym - 4.2, 9.0, 8.4), 1.2, 1.3, g_ink);
+        cv.line(Pt::new(bx_close - 4.3, cym - 4.3), Pt::new(bx_close + 4.3, cym + 4.3), 1.7, x_ink);
+        cv.line(Pt::new(bx_close + 4.3, cym - 4.3), Pt::new(bx_close - 4.3, cym + 4.3), 1.7, x_ink);
+        let _ = r;
+        cv
+    }
+    /// Returns `true` when the active desktop theme is dark mode.
+    #[inline]
+    pub fn is_dark_mode(&self) -> bool { self.th.is_dark() }
+
+    /// Overlay the native KashOS cursor directly onto `fb` clipped strictly to `[cx0..cx1, cy0..cy1]`.
+    pub fn draw_cursor_on_fb(
+        &self,
+        fb_ptr: *mut u32,
+        fb_w: usize,
+        fb_h: usize,
+        stride_px: usize,
+        mx: f32,
+        my: f32,
+        cx0: usize,
+        cy0: usize,
+        cx1: usize,
+        cy1: usize,
+    ) {
+        // `Canvas::px` is opaque `0x00RRGGBB` (no alpha channel), so extract exact Porter-Duff
+        // coverage + premultiplied RGB by rendering over black and white backgrounds.
+        let mut cur_b = Canvas::new(28, 32);
+        let mut cur_w = Canvas::new(28, 32);
+        cur_b.clear(Color::BLACK);
+        cur_w.clear(Color::WHITE);
+        let s = self.cur_scale.x.max(1.0);
+        draw_cursor(&mut cur_b, 4.0, 4.0, CursorShape::Arrow, s);
+        draw_cursor(&mut cur_w, 4.0, 4.0, CursorShape::Arrow, s);
+        let ox = mx as isize - 4;
+        let oy = my as isize - 4;
+        let min_x = cx0.min(fb_w) as isize;
+        let max_x = cx1.min(fb_w) as isize;
+        let min_y = cy0.min(fb_h) as isize;
+        let max_y = cy1.min(fb_h) as isize;
+        for cy in 0..cur_b.h as usize {
+            let dy = oy + cy as isize;
+            if dy < min_y || dy >= max_y { continue; }
+            for cx in 0..cur_b.w as usize {
+                let dx = ox + cx as isize;
+                if dx < min_x || dx >= max_x { continue; }
+                let idx = cy * cur_b.w as usize + cx;
+                let pb = cur_b.px[idx];
+                let pw = cur_w.px[idx];
+                let br = ((pb >> 16) & 0xFF) as i32;
+                let bg = ((pb >> 8) & 0xFF) as i32;
+                let bb = (pb & 0xFF) as i32;
+                let wr = ((pw >> 16) & 0xFF) as i32;
+                let wg = ((pw >> 8) & 0xFF) as i32;
+                let wb = (pw & 0xFF) as i32;
+                let diff = (wr - br).max(wg - bg).max(wb - bb).clamp(0, 255);
+                let sa = (255 - diff) as u32;
+                if sa == 0 { continue; }
+                let dst_off = dy as usize * stride_px + dx as usize;
+                let out = if sa == 255 {
+                    pb & 0x00FF_FFFF
+                } else {
+                    // SAFETY: Caller guarantees `fb_ptr` covers `fb_h * stride_px` pixels and `(dx, dy)` is in bounds.
+                    let dp = unsafe { fb_ptr.add(dst_off).read_volatile() };
+                    let inv = 255 - sa;
+                    let r = (br as u32 + (((dp >> 16) & 0xFF) * inv) / 255).min(255);
+                    let g = (bg as u32 + (((dp >> 8) & 0xFF) * inv) / 255).min(255);
+                    let b = (bb as u32 + ((dp & 0xFF) * inv) / 255).min(255);
+                    (r << 16) | (g << 8) | b
+                };
+                // SAFETY: Bounded write inside mapped GOP framebuffer.
+                unsafe { fb_ptr.add(dst_off).write_volatile(out); }
+            }
+        }
+    }
     /// Start the boot sequence: optional firmware POST screen → logo → lock screen.
     pub fn start_boot(&mut self, bios: bool) { self.boot = 9.0; self.lock.start_boot(bios); self.scene_valid = false; }
     /// Lock the session now (what Ctrl+Shift+L and the Apple menu do).

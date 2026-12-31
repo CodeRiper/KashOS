@@ -9,8 +9,8 @@
 #include <sys/mman.h>
 #include <unistd.h>
 
-#define FB_W 1024
-#define FB_H 768
+#define FB_W 960
+#define FB_H 720
 #define FB_BYTES (FB_W * FB_H * 4)
 
 // Compact 5x7 ASCII glyphs for printable chars 0x20..0x7E (only columns, bit0=top).
@@ -166,8 +166,10 @@ int main(int argc, char **argv) {
                         uint32_t row[FB_W];
                         for (uint32_t y = 0; y < ch; y++) {
                             if (read(xfd, row, cw * 4) == (ssize_t)(cw * 4)) {
+                                uint32_t *dst = fb + y * FB_W;
                                 for (uint32_t x = 0; x < cw; x++) {
-                                    fb[y * FB_W + x] = row[x] | 0xFF000000u;
+                                    uint32_t px = row[x] | 0xFF000000u;
+                                    if (dst[x] != px) dst[x] = px;
                                 }
                             }
                             if (bpl > cw * 4) lseek(xfd, (off_t)(bpl - cw * 4), SEEK_CUR);
@@ -176,7 +178,7 @@ int main(int argc, char **argv) {
                 }
                 close(xfd);
             }
-            usleep(180000);
+            usleep(120000);
         }
     }
 

@@ -1516,7 +1516,7 @@ impl UiCompositor {
                 }
             }
         }
-        dirty_blit_linux_overlay(fb);
+        dirty_blit_linux_overlay(fb, &mut self.desktop, self.ptr.x, self.ptr.y);
         (spans, dirty_px)
     }
 }
@@ -1536,14 +1536,16 @@ struct LinuxVmWin {
 static mut LINUX_VM_WIN: LinuxVmWin = LinuxVmWin {
     open: false,
     app_id: 1,
-    gw: 1024,
-    gh: 768,
-    x: 288,
-    y: 72,
-    w: 864,
-    h: 648,
+    gw: 960,
+    gh: 720,
+    x: 240,
+    y: 44,
+    w: 960,
+    h: 720,
 };
 static LINUX_VM_LAST_REFRESH: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static LINUX_VM_LAST_HASH: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+static mut LINUX_VM_BAR_CACHE: Option<(usize, bool, bool, usize, kash_ui_core::gfx::Canvas)> = None;
 
 #[inline]
 fn linux_vm_is_open() -> bool {
@@ -1558,22 +1560,23 @@ fn linux_vm_close_hit(px: f32, py: f32) -> bool {
     if !vm.open {
         return false;
     }
-    let bx0 = (vm.x + vm.w).saturating_sub(36) as f32;
-    let bx1 = (vm.x + vm.w).saturating_sub(6) as f32;
+    let bx0 = (vm.x + vm.w).saturating_sub(38) as f32;
+    let bx1 = (vm.x + vm.w).saturating_sub(4) as f32;
     let by0 = vm.y as f32 + 4.0;
-    let by1 = vm.y as f32 + 30.0;
+    let by1 = vm.y as f32 + 34.0;
     px >= bx0 && px <= bx1 && py >= by0 && py <= by1
 }
 
-/// Blit the live read-only guest `simpledrm` `/dev/fb0` (`LINUX_FB_VADDR`, 1024x768x32)
-/// straight onto the KashOS desktop framebuffer inside a floating window with a Close `X` button.
-fn dirty_blit_linux_overlay(fb: &mut Fb) {
+/// Blit the live read-only guest `simpledrm` `/dev/fb0` (`LINUX_FB_VADDR`, 960x720x32)
+/// inside a TRUE native KashOS rounded window with crisp 1:1 copy (or bilinear fallback)
+/// and the native OS cursor drawn directly on top (VMM-7).
+fn dirty_blit_linux_overlay(fb: &mut Fb, desktop: &mut Desktop, mx: f32, my: f32) {
     // SAFETY: Single-threaded `ui-pd` owns `LINUX_VM_WIN`; `LINUX_FB_VADDR` is mapped RO (4 MiB) only while `open == true`.
     let vm = unsafe { *core::ptr::addr_of!(LINUX_VM_WIN) };
     if !vm.open || vm.gw == 0 || vm.gh == 0 {
         return;
     }
-    let bar_h = 34usize;
+    let bar_h = 38usize;
     let x0 = vm.x.min(fb.w.saturating_sub(64));
     let y0 = vm.y.min(fb.h.saturating_sub(64));
     let dw = vm.w.min(fb.w.saturating_sub(x0));
@@ -1582,70 +1585,180 @@ fn dirty_blit_linux_overlay(fb: &mut Fb) {
         return;
     }
 
-    // 1. Dark glass title bar + crisp 1px border + red Close button (`X`).
-    for dy in 0..bar_h {
-        let row = (y0 + dy) * fb.stride_px;
-        let bg = if dy == 0 || dy == bar_h - 1 { 0x3A4254u32 } else { 0x1C212Cu32 };
-        for dx in 0..dw {
-            let c = if dx == 0 || dx == dw - 1 { 0x3A4254u32 } else { bg };
-            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
-            unsafe { fb.ptr.add(row + x0 + dx).write_volatile(c); }
-        }
-    }
-    // Status dot (green) at left of title bar.
-    for dy in 12..22 {
-        let row = (y0 + dy) * fb.stride_px;
-        for dx in 14..24 {
-            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
-            unsafe { fb.ptr.add(row + x0 + dx).write_volatile(0x30D158u32); }
-        }
-    }
-    // Tiny label bar color indicator (orange=Firefox ESR, teal=Lynx).
-    let accent = if vm.app_id == 2 { 0x22B8CFu32 } else { 0xFF6B2Bu32 };
-    for dy in 10..24 {
-        let row = (y0 + dy) * fb.stride_px;
-        for dx in 34..120 {
-            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
-            unsafe { fb.ptr.add(row + x0 + dx).write_volatile(accent); }
-        }
-    }
-    // Close button (`X`) at top-right (`[dw-34..dw-8, 5..29]`).
-    let cx0 = dw.saturating_sub(34);
-    let cx1 = dw.saturating_sub(8);
-    for dy in 5..29 {
-        let row = (y0 + dy) * fb.stride_px;
-        for dx in cx0..cx1 {
-            let lx = dx - cx0;
-            let ly = dy - 5;
-            let on_x = (lx >= 7 && lx <= 18 && ly >= 6 && ly <= 17)
-                && ((lx as isize - ly as isize - 1).abs() <= 1
-                    || ((lx + ly) as isize - 24).abs() <= 1);
-            let col = if on_x { 0xFFFFFFu32 } else { 0xFF453Au32 };
-            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
-            unsafe { fb.ptr.add(row + x0 + dx).write_volatile(col); }
-        }
-    }
+    let close_hover = linux_vm_close_hit(mx, my);
+    let is_lynx = vm.app_id == 2;
+    let is_dark = desktop.is_dark_mode();
 
-    // 2. Live scaled blit straight from read-only guest `simpledrm` `/dev/fb0`!
-    let src_ptr = LINUX_FB_VADDR as *const u32;
-    let gw = vm.gw;
-    let gh = vm.gh;
-    for dy in 0..dh {
-        let sy = (dy * gh) / dh;
-        let srow = sy * gw;
-        let drow = (y0 + bar_h + dy) * fb.stride_px;
+    // 1. Cached native KashOS title bar (re-rendered only when width, theme, app, or X hover changes).
+    // SAFETY: Single-threaded `ui-pd` owns `LINUX_VM_BAR_CACHE`.
+    let bar_cv = unsafe {
+        let slot = &mut *core::ptr::addr_of_mut!(LINUX_VM_BAR_CACHE);
+        let need_rebuild = match slot {
+            Some((cw, cl, cd, ch_key, _)) => *cw != dw || *cl != is_lynx || *cd != is_dark || (*ch_key != close_hover as usize),
+            None => true,
+        };
+        if need_rebuild {
+            *slot = Some((dw, is_lynx, is_dark, close_hover as usize, desktop.render_native_vm_titlebar(dw, bar_h, is_lynx, close_hover)));
+        }
+        &slot.as_ref().unwrap().4
+    };
+    let border_col: u32 = if is_dark { 0x3A4050 } else { 0xC6CBD4 };
+    let corner_r = 12.0f32;
+    for dy in 0..bar_h {
+        let drow = (y0 + dy) * fb.stride_px;
         for dx in 0..dw {
-            let c = if dx == 0 || dx == dw - 1 || dy == dh - 1 {
-                0x3A4254u32
+            // `Canvas::px` is opaque `0x00RRGGBB`, so anti-alias the top two rounded corners directly.
+            let p = bar_cv.px[dy * bar_cv.w as usize + dx] & 0x00FF_FFFF;
+            let a: u32 = if (dx < 12 || dx + 12 >= dw) && dy < 12 {
+                let cx = if dx < 12 { 11.5 - dx as f32 } else { dx as f32 - (dw as f32 - 12.5) };
+                let cy = 11.5 - dy as f32;
+                let dist = kash_ui_core::mathf::sqrt(cx * cx + cy * cy);
+                if dist >= corner_r + 0.5 {
+                    continue;
+                } else if dist <= corner_r - 0.5 {
+                    255
+                } else {
+                    ((corner_r + 0.5 - dist) * 255.0) as u32
+                }
             } else {
-                let sx = (dx * gw) / dw;
-                // SAFETY: `LINUX_FB_VADDR` is mapped 4 MiB RO (1024*768*4 = 3 MiB < 4 MiB).
-                unsafe { src_ptr.add(srow + sx).read_volatile() & 0x00FF_FFFF }
+                255
             };
-            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
+            let is_side = (dx == 0 || dx + 1 == dw) && dy >= 12;
+            let c = if is_side {
+                border_col
+            } else if a >= 255 {
+                p
+            } else {
+                // SAFETY: Bounded within `fb.w x fb.h`.
+                let dp = unsafe { fb.ptr.add(drow + x0 + dx).read_volatile() };
+                let inv = 255 - a;
+                let rr = ((((p >> 16) & 0xFF) * a) + (((dp >> 16) & 0xFF) * inv)) / 255;
+                let gg = ((((p >> 8) & 0xFF) * a) + (((dp >> 8) & 0xFF) * inv)) / 255;
+                let bb = (((p & 0xFF) * a) + ((dp & 0xFF) * inv)) / 255;
+                (rr << 16) | (gg << 8) | bb
+            };
+            // SAFETY: Bounded within `fb.w x fb.h`.
             unsafe { fb.ptr.add(drow + x0 + dx).write_volatile(c); }
         }
     }
+
+    // 2. Razor-sharp 1:1 `u64` copy when `dw == gw && dh == gh` (0 division, 0 aliasing!), else bilinear fallback.
+    let src_ptr = LINUX_FB_VADDR as *const u32;
+    let gw = vm.gw;
+    let gh = vm.gh;
+    if dw == gw && dh == gh {
+        for dy in 0..dh {
+            let srow = dy * gw;
+            let drow = (y0 + bar_h + dy) * fb.stride_px + x0;
+            let is_bot = dy + 1 == dh;
+            if is_bot {
+                for dx in 0..dw {
+                    // SAFETY: Bounded within `fb.w x fb.h`.
+                    unsafe { fb.ptr.add(drow + dx).write_volatile(border_col); }
+                }
+            } else {
+                let mut dx = 1usize;
+                // SAFETY: Bounded hairline left border.
+                unsafe { fb.ptr.add(drow).write_volatile(border_col); }
+                // Ensure 8-byte alignment before paired u64 volatile writes.
+                if dx + 1 < dw && (((fb.ptr as usize).wrapping_add((drow + dx) * 4)) & 7) != 0 {
+                    // SAFETY: Within mapped guest FB.
+                    let p = unsafe { src_ptr.add(srow + dx).read_volatile() } & 0x00FF_FFFF;
+                    // SAFETY: Within mapped GOP framebuffer.
+                    unsafe { fb.ptr.add(drow + dx).write_volatile(p); }
+                    dx += 1;
+                }
+                while dx + 2 < dw {
+                    // SAFETY: `LINUX_FB_VADDR` is mapped 4 MiB RO (960*720*4 = 2.76 MiB < 4 MiB).
+                    let p0 = unsafe { src_ptr.add(srow + dx).read_volatile() } & 0x00FF_FFFF;
+                    // SAFETY: Within mapped guest FB.
+                    let p1 = unsafe { src_ptr.add(srow + dx + 1).read_volatile() } & 0x00FF_FFFF;
+                    let pair = (p0 as u64) | ((p1 as u64) << 32);
+                    // SAFETY: Pointer is verified 8-byte aligned and bounded within mapped GOP framebuffer.
+                    unsafe { (fb.ptr.add(drow + dx) as *mut u64).write_volatile(pair); }
+                    dx += 2;
+                }
+                while dx + 1 < dw {
+                    // SAFETY: Within mapped guest FB.
+                    let p = unsafe { src_ptr.add(srow + dx).read_volatile() } & 0x00FF_FFFF;
+                    // SAFETY: Within mapped GOP framebuffer.
+                    unsafe { fb.ptr.add(drow + dx).write_volatile(p); }
+                    dx += 1;
+                }
+                // SAFETY: Bounded hairline right border.
+                unsafe { fb.ptr.add(drow + dw - 1).write_volatile(border_col); }
+            }
+        }
+    } else {
+        // 16.16 fixed-point bilinear downscaler for smaller resolutions (zero nearest-neighbor jaggedness!)
+        let sx_step = ((gw - 1) << 16) / (dw.saturating_sub(1).max(1));
+        let sy_step = ((gh - 1) << 16) / (dh.saturating_sub(1).max(1));
+        for dy in 0..dh {
+            let fy = dy * sy_step;
+            let y_i = (fy >> 16).min(gh - 1);
+            let y_j = (y_i + 1).min(gh - 1);
+            let wy = (fy >> 8) & 0xFF;
+            let iwy = 256 - wy;
+            let drow = (y0 + bar_h + dy) * fb.stride_px + x0;
+            for dx in 0..dw {
+                let c = if dx == 0 || dx + 1 == dw || dy + 1 == dh {
+                    border_col
+                } else {
+                    let fx = dx * sx_step;
+                    let x_i = (fx >> 16).min(gw - 1);
+                    let x_j = (x_i + 1).min(gw - 1);
+                    let wx = (fx >> 8) & 0xFF;
+                    let iwx = 256 - wx;
+                    // SAFETY: Clamped inside 4 MiB mapped guest FB.
+                    let c00 = unsafe { src_ptr.add(y_i * gw + x_i).read_volatile() };
+                    // SAFETY: Clamped inside 4 MiB mapped guest FB.
+                    let c10 = unsafe { src_ptr.add(y_i * gw + x_j).read_volatile() };
+                    // SAFETY: Clamped inside 4 MiB mapped guest FB.
+                    let c01 = unsafe { src_ptr.add(y_j * gw + x_i).read_volatile() };
+                    // SAFETY: Clamped inside 4 MiB mapped guest FB.
+                    let c11 = unsafe { src_ptr.add(y_j * gw + x_j).read_volatile() };
+                    let w00 = (iwx * iwy) >> 8;
+                    let w10 = (wx * iwy) >> 8;
+                    let w01 = (iwx * wy) >> 8;
+                    let w11 = (wx * wy) >> 8;
+                    let rr = (((c00 >> 16) & 0xFF) * w00 as u32 + ((c10 >> 16) & 0xFF) * w10 as u32 + ((c01 >> 16) & 0xFF) * w01 as u32 + ((c11 >> 16) & 0xFF) * w11 as u32) >> 8;
+                    let gg = (((c00 >> 8) & 0xFF) * w00 as u32 + ((c10 >> 8) & 0xFF) * w10 as u32 + ((c01 >> 8) & 0xFF) * w01 as u32 + ((c11 >> 8) & 0xFF) * w11 as u32) >> 8;
+                    let bb = ((c00 & 0xFF) * w00 as u32 + (c10 & 0xFF) * w10 as u32 + (c01 & 0xFF) * w01 as u32 + (c11 & 0xFF) * w11 as u32) >> 8;
+                    (rr << 16) | (gg << 8) | bb
+                };
+                // SAFETY: Bounded write inside mapped GOP framebuffer.
+                unsafe { fb.ptr.add(drow + dx).write_volatile(c); }
+            }
+        }
+    }
+
+    // 3. Draw crisp native OS cursor strictly clipped inside the Linux window (zero ghosting outside border).
+    let win_y1 = y0 + bar_h + dh;
+    if mx >= x0 as f32 - 4.0 && mx < (x0 + dw) as f32 + 28.0 && my >= y0 as f32 - 4.0 && my < win_y1 as f32 + 32.0 {
+        desktop.draw_cursor_on_fb(fb.ptr, fb.w, fb.h, fb.stride_px, mx, my, x0, y0, x0 + dw, win_y1);
+    }
+}
+
+/// Fast 256-sample FNV-1a checksum of the guest framebuffer so idle refresh skips redundant blits.
+fn linux_fb_quick_hash() -> u64 {
+    // SAFETY: Single-threaded `ui-pd` owns `LINUX_VM_WIN`.
+    let vm = unsafe { *core::ptr::addr_of!(LINUX_VM_WIN) };
+    if !vm.open || vm.gw == 0 || vm.gh == 0 {
+        return 0;
+    }
+    let total = vm.gw * vm.gh;
+    let step = (total / 256).max(1);
+    let src_ptr = LINUX_FB_VADDR as *const u32;
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut idx = 0usize;
+    while idx < total {
+        // SAFETY: `total <= 960*720` bytes `< 4 MiB` mapped RO frame.
+        let v = unsafe { src_ptr.add(idx).read_volatile() } as u64;
+        h ^= v;
+        h = h.wrapping_mul(0x100_0000_01b3);
+        idx += step;
+    }
+    h
 }
 
 fn drain_desktop_events(comp: &mut UiCompositor) {
@@ -2522,9 +2635,13 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         let now_tsc = rdtsc();
                         if linux_vm_is_open() && !comp.desktop.is_animating() {
                             let prev_rf = LINUX_VM_LAST_REFRESH.load(Ordering::Relaxed);
-                            if now_tsc.wrapping_sub(prev_rf) >= cycles_per_sec / 8 {
+                            if now_tsc.wrapping_sub(prev_rf) >= cycles_per_sec / 10 {
                                 LINUX_VM_LAST_REFRESH.store(now_tsc, Ordering::Relaxed);
-                                dirty_blit_linux_overlay(&mut fb);
+                                let h = linux_fb_quick_hash();
+                                if h != LINUX_VM_LAST_HASH.load(Ordering::Relaxed) {
+                                    LINUX_VM_LAST_HASH.store(h, Ordering::Relaxed);
+                                    dirty_blit_linux_overlay(&mut fb, &mut comp.desktop, comp.ptr.x, comp.ptr.y);
+                                }
                             }
                             // SAFETY: Cooperatively yields timeslice so VMM thread (prio 228) runs cleanly.
                             unsafe { sel4_yield(); }
@@ -2535,7 +2652,6 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                             for _ in 0..512 {
                                 core::hint::spin_loop();
                             }
-                            // SAFETY: Yield timeslice until next 60 Hz frame deadline.
                             // SAFETY: Cooperatively yields timeslice so VMM thread (prio 228) runs cleanly.
                             unsafe { sel4_yield(); }
                             continue;
@@ -2792,20 +2908,27 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         vm.app_id = app_id;
                         vm.gw = gw;
                         vm.gh = gh;
-                        vm.w = 864.min(fb.w.saturating_sub(48));
-                        vm.h = (vm.w * gh) / gw;
-                        if vm.h + 150 > fb.h {
-                            vm.h = fb.h.saturating_sub(150);
-                            vm.w = (vm.h * gw) / gh;
+                        // Prefer exact 1:1 native copy (960x720 fits cleanly inside 1440x900 above Dock!)
+                        if gw <= fb.w.saturating_sub(48) && gh + 132 <= fb.h {
+                            vm.w = gw;
+                            vm.h = gh;
+                        } else {
+                            vm.w = 960.min(fb.w.saturating_sub(48));
+                            vm.h = (vm.w * gh) / gw;
+                            if vm.h + 132 > fb.h {
+                                vm.h = fb.h.saturating_sub(132);
+                                vm.w = (vm.h * gw) / gh;
+                            }
                         }
                         vm.x = fb.w.saturating_sub(vm.w) / 2;
-                        vm.y = 56;
+                        vm.y = 44;
                         LINUX_VM_LAST_REFRESH.store(rdtsc(), Ordering::Relaxed);
+                        LINUX_VM_LAST_HASH.store(0, Ordering::Relaxed);
                     }
                 }
                 if active {
-                    println!("[ui-pd] interactive Linux VM ONLINE {}x{} app_id={}", gw, gh, app_id);
-                    dirty_blit_linux_overlay(&mut fb);
+                    println!("[ui-pd] interactive Linux VM ONLINE {}x{} app_id={} (native 1:1 chrome)", gw, gh, app_id);
+                    dirty_blit_linux_overlay(&mut fb, &mut comp.desktop, comp.ptr.x, comp.ptr.y);
                 } else {
                     println!("[ui-pd] interactive Linux VM OFFLINE app_id={}", app_id);
                     comp.desktop.windows_force_dirty = true;

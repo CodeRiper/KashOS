@@ -1589,9 +1589,12 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
             let old_b = sel4_x86_ioport_in8(IOPORT_RTC, 0x71).unwrap_or(0x02);
             let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x70, 0x0B);
             let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x71, old_b | 0x40); // Periodic Interrupt Enable
+            // CRITICAL (VMM-7): Unmask IOAPIC edge-triggered IRQ 8 FIRST, then read Reg C (0x0C)
+            // to guarantee the IRQ 8 line drops LOW while already unmasked (prevents permanent
+            // missed-edge deadlock if a 64 Hz tick fired during preemption).
+            let _ = sel4_irq_handler_ack(IRQ_HANDLER_RTC);
             let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x70, 0x0C);
             let _ = sel4_x86_ioport_in8(IOPORT_RTC, 0x71);
-            let _ = sel4_irq_handler_ack(IRQ_HANDLER_RTC);
         }
         println!("[usb-pd] 64 Hz hardware RTC IRQ 8 timer armed for interrupt-paced xHCI HID polling");
         true
@@ -1821,11 +1824,13 @@ pub extern "C" fn _start(has_controller: usize, has_rtc_irq: usize) -> ! {
         if rtc_irq_active {
             // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
             let _ = unsafe { sel4_wait(NTFN_RTC) };
-            // SAFETY: TCB / IRQ capability management on kernel-validated domain slots.
+            // SAFETY: Unmask IOAPIC edge-triggered IRQ 8 BEFORE reading Reg C (0x0C) so the
+            // line ALWAYS transitions LOW -> HIGH while unmasked — eliminates the permanent
+            // missed-edge mouse/keyboard freeze under heavy load or VM exits.
             unsafe {
+                let _ = sel4_irq_handler_ack(IRQ_HANDLER_RTC);
                 let _ = sel4_x86_ioport_out8(IOPORT_RTC, 0x70, 0x0C);
                 let _ = sel4_x86_ioport_in8(IOPORT_RTC, 0x71);
-                let _ = sel4_irq_handler_ack(IRQ_HANDLER_RTC);
             }
         } else {
             // SAFETY: seL4 IPC syscall using valid endpoint/notification CPtr and mapped thread IpcBuffer.
