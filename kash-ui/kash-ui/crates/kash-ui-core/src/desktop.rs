@@ -1439,6 +1439,7 @@ impl Desktop {
             return;
         }
         self.lock.phase = Phase::Run;
+        self.lock.idle = 0.0;
         self.lock.show.set(0.0);
         let cur = self.sys.users.cur();
         if self.tty_lines.len() >= 3 {

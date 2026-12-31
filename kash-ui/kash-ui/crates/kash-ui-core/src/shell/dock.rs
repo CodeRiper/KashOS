@@ -26,10 +26,10 @@ pub const DEFAULT_PINNED: [AppKind; 9] = [
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Item { Launchpad, App(AppKind), Downloads, Trash, Docs, Pics, AllFiles }
+pub enum Item { Launchpad, App(AppKind), FirefoxVm, Downloads, Trash, Docs, Pics, AllFiles }
 impl Item {
-    fn id(self) -> u32 { match self { Item::Launchpad => 100, Item::App(k) => k as u32, Item::Downloads => 101, Item::Trash => 102, Item::Docs => 103, Item::Pics => 104, Item::AllFiles => 105 } }
-    fn name(self) -> &'static str { match self { Item::Launchpad => "Launchpad", Item::App(k) => k.name(), Item::Downloads => "Downloads", Item::Trash => "Trash", Item::Docs => "Documents", Item::Pics => "Pictures", Item::AllFiles => "All Files" } }
+    fn id(self) -> u32 { match self { Item::Launchpad => 100, Item::App(k) => k as u32, Item::FirefoxVm => 106, Item::Downloads => 101, Item::Trash => 102, Item::Docs => 103, Item::Pics => 104, Item::AllFiles => 105 } }
+    fn name(self) -> &'static str { match self { Item::Launchpad => "Launchpad", Item::App(k) => k.name(), Item::FirefoxVm => "Firefox ESR [VM]", Item::Downloads => "Downloads", Item::Trash => "Trash", Item::Docs => "Documents", Item::Pics => "Pictures", Item::AllFiles => "All Files" } }
     /// a folder whose contents open as a stack above the Dock
     fn is_stack(self) -> bool { matches!(self, Item::Downloads | Item::Docs | Item::Pics) }
     fn folder(self) -> &'static str { match self { Item::Docs => "Documents", Item::Pics => "Pictures", _ => "Downloads" } }
@@ -76,7 +76,7 @@ fn pill_rim(cv: &mut Canvas, r: Rect, rad: f32, dark: bool, k: f32) {
 struct Slot { id: u32, scale: Spring, hop: f32, press: Spring, grow: Spring, off: Spring, ind: Spring, ind_seen: bool }
 
 #[derive(Clone, PartialEq)]
-enum Act { Keep(AppKind), Unkeep(AppKind), Open(AppKind), Quit(AppKind), Show(&'static str), Perms(String), Launchpad, DlOpen, DlView(usize), DlClear, TrashOpen, TrashEmpty, FolderOpen(&'static str), AfOpen, AfLock }
+enum Act { Keep(AppKind), Unkeep(AppKind), Open(AppKind), Quit(AppKind), Show(&'static str), Perms(String), Launchpad, FirefoxVm, DlOpen, DlView(usize), DlClear, TrashOpen, TrashEmpty, FolderOpen(&'static str), AfOpen, AfLock }
 struct Row { label: String, act: Option<Act>, check: bool, sep: bool, danger: bool }
 impl Row {
     fn head(s: &str) -> Row { Row { label: String::from(s), act: None, check: false, sep: false, danger: false } }
@@ -402,6 +402,9 @@ impl Dock {
                 let sv = cx.sys.stack_view;
                 v.push(Row::chk("View as Fan", Act::DlView(0), sv == 0)); v.push(Row::chk("View as Grid", Act::DlView(1), sv == 1)); v.push(Row::chk("View as List", Act::DlView(2), sv == 2));
             }
+            Item::FirefoxVm => {
+                v.push(Row::act("Open Firefox ESR (Linux VM)", Act::FirefoxVm));
+            }
             Item::AllFiles => {
                 if cx.sys.access.unlocked { v.push(Row::act("Open All Files", Act::AfOpen)); v.push(Row::sep()); v.push(Row::bad("Lock All Files", Act::AfLock)); }
                 else { v.push(Row::act("Unlock All Files…", Act::AfOpen)); }
@@ -419,6 +422,7 @@ impl Dock {
             Act::Show(p) => cx.cmds.push(Cmd::OpenPath(String::from(p))),
             Act::Perms(n) => cx.cmds.push(Cmd::OpenPermissions(n)),
             Act::Launchpad => cx.cmds.push(Cmd::Launchpad),
+            Act::FirefoxVm => cx.cmds.push(Cmd::LaunchLinux(String::from("firefox-esr"))),
             Act::DlOpen => cx.cmds.push(Cmd::OpenPath(String::from("Downloads"))),
             Act::DlView(v) => { cx.sys.stack_view = v; }
             Act::DlClear => { cx.sys.reg.clear_downloads(); cx.cmds.push(Cmd::Toast(String::from("Downloads cleared"))); }
@@ -441,9 +445,10 @@ impl Dock {
         // ── model: apps | folders | All Files, each its own glass pill (or folders after a divider in the main pill) ──
         #[derive(Clone, Copy, PartialEq)]
         enum Brk { None, Div, Pill }
-        fn add_apps(items: &mut Vec<Item>, brk: &mut Vec<Brk>, first: Brk, pinned: &[AppKind], recents: &[AppKind]) {
+        fn add_apps(items: &mut Vec<Item>, brk: &mut Vec<Brk>, first: Brk, pinned: &[AppKind], recents: &[AppKind], vtx_ff: bool) {
             items.push(Item::Launchpad); brk.push(first);
             for k in pinned.iter() { items.push(Item::App(*k)); brk.push(Brk::None); }
+            if vtx_ff { items.push(Item::FirefoxVm); brk.push(Brk::None); }
             for (j, k) in recents.iter().enumerate() { items.push(Item::App(*k)); brk.push(if j == 0 { Brk::Div } else { Brk::None }); }
         }
         fn add_folders(items: &mut Vec<Item>, brk: &mut Vec<Brk>, first: Brk, folders: &[Item], trash: bool, split: bool) {
@@ -463,9 +468,9 @@ impl Dock {
         let rec: &[AppKind] = if cx.sys.dock_recents { recents } else { &[] };
         if split && cx.sys.dock_folders_left && has_folders {
             add_folders(&mut items, &mut brk, Brk::None, &folders, trash, true);
-            add_apps(&mut items, &mut brk, Brk::Pill, &self.pinned, rec);
+            add_apps(&mut items, &mut brk, Brk::Pill, &self.pinned, rec, cx.sys.vtx_linux_available);
         } else {
-            add_apps(&mut items, &mut brk, Brk::None, &self.pinned, rec);
+            add_apps(&mut items, &mut brk, Brk::None, &self.pinned, rec, cx.sys.vtx_linux_available);
             if has_folders { add_folders(&mut items, &mut brk, if split { Brk::Pill } else { Brk::Div }, &folders, trash, split); }
         }
         let af_on = cx.sys.dock_allfiles;
@@ -762,6 +767,7 @@ impl Dock {
         if let Some(it) = left_click {
             match it {
                 Item::App(k) => cx.cmds.push(Cmd::Open(k)),
+                Item::FirefoxVm => cx.cmds.push(Cmd::LaunchLinux(String::from("firefox-esr"))),
                 Item::Launchpad => cx.cmds.push(Cmd::Launchpad),
                 Item::Downloads | Item::Docs | Item::Pics => { self.stack_of = if self.stack_of == Some(it.id()) { None } else { Some(it.id()) }; self.menu = None; }
                 Item::Trash => cx.cmds.push(Cmd::Toast(String::from("Trash is empty"))),
@@ -804,6 +810,14 @@ impl Dock {
                 Item::Trash => cx.trash_icon_gf(*r, glass, is_busy),
                 Item::Docs => cx.tile_cached_fast(if dark { 721 } else { 720 }, *r, glass, is_busy, &|cv, rr| docs_tile(cv, rr, dark)),
                 Item::Pics => cx.tile_cached_fast(if dark { 723 } else { 722 }, *r, glass, is_busy, &|cv, rr| pics_tile(cv, rr, dark)),
+                Item::FirefoxVm => {
+                    cx.cv.fill_rrect(*r, r.w * 0.2237, Color::hex(0xFF6B2B));
+                    let ir = Rect::new(r.x + r.w * 0.2, r.y + r.h * 0.2, r.w * 0.6, r.h * 0.6);
+                    crate::icons::draw_icon(cx.cv, Icon::Globe, ir, Color::WHITE);
+                    let br = Rect::new(r.right() - 22.0, r.bottom() - 15.0, 22.0, 14.0);
+                    cx.cv.fill_rrect(br, 6.0, Color::rgba(18, 22, 30, 235));
+                    cx.text_in(br, "VM", 8.5, Weight::Bold, Color::WHITE, Align::Center);
+                }
                 Item::AllFiles => {
                     // a lock tile that shares the baseline, size and magnification of every other icon
                     let open = cx.sys.access.unlocked;

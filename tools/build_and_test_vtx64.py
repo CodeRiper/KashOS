@@ -29,7 +29,7 @@ def main():
     print("[1/4] Building child PDs with pd_rt/vtx64...")
     pd_args = [
         "cargo", "build", "--release", "--target", "x86_64-unknown-none", "--offline",
-        "--features", "pd_rt/selftest,pd_rt/vtx64,kashfs_pd/selftest,installer_pd/selftest,gateway_pd/selftest,ui_pd/selftest",
+        "--features", "pd_rt/selftest,pd_rt/vtx64,kashfs_pd/selftest,installer_pd/selftest,gateway_pd/selftest,ui_pd/selftest,ui_pd/vtx64",
     ]
     for pd in CHILD_PDS:
         pd_args.extend(["-p", pd])

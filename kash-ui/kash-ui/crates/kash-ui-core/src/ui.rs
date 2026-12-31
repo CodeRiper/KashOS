@@ -368,6 +368,8 @@ pub struct SysState {
     pub pending_usb_hub_approve: Option<u32>,
     /// Pending interactive Linux VM launch request (`"firefox-esr"` or `"lynx"`).
     pub pending_linux_vm: Option<String>,
+    /// True when the running seL4 kernel includes VT-x/EPT Linux VM support (`vtx64`).
+    pub vtx_linux_available: bool,
 }
 
 /// Machine numbers only the kernel knows. Give them to `Desktop::set_host_stats`; the System widget shows what is present.
@@ -501,6 +503,7 @@ impl SysState {
             share_picker_modal: None,
             pending_usb_hub_approve: None,
             pending_linux_vm: None,
+            vtx_linux_available: false,
         };
         s.fs.sync_users(&s.users);
         s

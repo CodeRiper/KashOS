@@ -878,6 +878,7 @@ impl SysBackend for UiSysBackend {
     }
 
     fn panic_wipe(&mut self) -> Result<(), BackendErr> {
+        println!("[ui-pd] NTFN_LOCK src=panic_wipe");
         // SAFETY: S3 non-dropping bound notification signal to `kashfs-pd`.
         unsafe { sel4_signal(EP_KFS_LOCK_NTFN); }
         Ok(())
@@ -1134,6 +1135,7 @@ impl UiCompositor {
         desktop.boot = 9.0;
         desktop.lock.start_boot(false);
         desktop.set_lock_kernel_verify(true);
+        desktop.sys.vtx_linux_available = cfg!(feature = "vtx64");
         desktop.set_all_files_kernel_verify(true);
         desktop.set_sys_backend(Box::new(UiSysBackend::new(ram_disp)));
         desktop.windows_force_dirty = true;
@@ -1757,6 +1759,7 @@ fn drain_desktop_events(comp: &mut UiCompositor) {
                     let _ = clear_ram_clipboard();
                     let _ = zeroize_hang_ring();
                     nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
+                    println!("[ui-pd] NTFN_LOCK src=ui_event_locked");
                     sel4_signal(EP_KFS_LOCK_NTFN);
                 }
             }
@@ -2392,13 +2395,12 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         } else if ctrl_down && alt_down && (sc == 0x40 || sc == 0x07) {
                             #[cfg(feature = "selftest")]
                             run_bench_600(&mut comp, &mut fb, tsc_mhz);
-                        } else if sc == 0x58 && !(cfg!(feature = "selftest") && ctrl_down && alt_down && eff_shift) {
+                        } else if !is_ext && sc == 0x58 && !comp.desktop.lock.is_locked() && !(cfg!(feature = "selftest") && ctrl_down && alt_down && eff_shift) {
+                            println!("[ui-pd] F12 ring hotkey pressed -> locking desktop (src=f12_ring)");
                             comp.desktop.lock_now();
                             comp.desktop.lock.show.snap(1.0);
                             comp.desktop.windows_force_dirty = true;
                             comp.desktop.scene_valid = false;
-                            // SAFETY: S3 non-dropping bound notification signal to `kashfs-pd`.
-                            unsafe { sel4_signal(EP_KFS_LOCK_NTFN); }
                             comp.step_frames(&[], 0.05, 5);
                             comp.dirty_blit(&mut fb);
                             drain_desktop_events(&mut comp);
@@ -2856,16 +2858,21 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
             } else if lbl == UI_CMD_USB_AIRLOCK_STATE {
                 println!("[ui-pd] usb_airlock vid_pid=0x{:x} ok={} clean={} blocked_exec={}", mr0, mr1, mr2, mr3);
             } else if lbl == UI_CMD_LOCK_NOW {
+                println!("[ui-pd] NTFN_LOCK src=cmd_lock_now");
+                let was_locked = comp.desktop.lock.is_locked();
                 comp.desktop.lock_now();
                 comp.desktop.lock.snap_settled();
                 comp.desktop.windows_force_dirty = true;
                 comp.desktop.scene_valid = false;
                 comp.desktop.lock_scene_valid = false;
-                // SAFETY: Explicit lock clears volatile caches + notifies supervisor/kashfs.
+                // SAFETY: Explicit lock clears volatile caches + notifies supervisor/kashfs ONCE.
                 unsafe {
                     let _ = zeroize_volatile_caches(&mut comp);
                     nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
                     sel4_signal(EP_KFS_LOCK_NTFN);
+                }
+                if !was_locked {
+                    comp.desktop.lock.events.retain(|e| !matches!(e, UiEvent::Locked));
                 }
                 comp.step_frames(&[], 0.05, 1);
                 comp.dirty_blit(&mut fb);
@@ -2878,13 +2885,14 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     comp.desktop.lock.idle += dt_s;
                     comp.step_frames(&[], 0.05, 1);
                     if comp.desktop.lock.is_locked() {
-                        println!("[ui-pd] idle auto-lock fired (idle_s={}) -> zeroizing caches & keys", comp.desktop.lock.idle as u64);
-                        // SAFETY: Idle lock triggers key & cache scrub cleanly.
+                        println!("[ui-pd] idle auto-lock fired (idle_s={}) -> zeroizing caches & keys (src=idle_autolock)", comp.desktop.lock.idle as u64);
+                        // SAFETY: Idle lock triggers key & cache scrub cleanly ONCE.
                         unsafe {
                             let _ = zeroize_volatile_caches(&mut comp);
                             nb_send_svc(EP_UI_READY, message_info_new(SUP_CMD_USB_SESSION, 0, 0, 2), SUP_CMD_USB_SESSION, USB_SESSION_LOCKED, 0, 0);
                             sel4_signal(EP_KFS_LOCK_NTFN);
                         }
+                        comp.desktop.lock.events.retain(|e| !matches!(e, UiEvent::Locked));
                         comp.dirty_blit(&mut fb);
                     }
                 } else {
@@ -2944,6 +2952,7 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                     );
                     comp.desktop.enter(proof);
                     comp.desktop.lock_result(LockResult::Ok);
+                    comp.desktop.lock.idle = 0.0;
                     comp.desktop.lock.show.snap(0.0);
                     comp.desktop.windows_force_dirty = true;
                     comp.desktop.scene_valid = false;
@@ -3006,6 +3015,8 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 }
                 UI_CMD_PANIC_LOCKED => {
                     comp.desktop.lock_now();
+                    // `kashfs-pd` ALREADY executed NTFN LOCK/WIPE; do NOT echo `UiEvent::Locked` back!
+                    comp.desktop.lock.events.retain(|e| !matches!(e, UiEvent::Locked));
                     comp.desktop.lock.snap_settled();
                     comp.desktop.windows_force_dirty = true;
                     comp.desktop.scene_valid = false;
@@ -3322,9 +3333,10 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                         }
                     }
 
-                    if sc == 0x58 {
-                        println!("[ui-pd] F12 panic/lock hotkey pressed -> locking desktop");
+                    if !is_ext && sc == 0x58 && !comp.desktop.lock.is_locked() {
+                        println!("[ui-pd] F12 panic/lock hotkey pressed -> locking desktop (src=f12_irq)");
                         comp.desktop.lock_now();
+                        comp.desktop.lock.events.retain(|e| !matches!(e, UiEvent::Locked));
                         comp.desktop.lock.show.snap(1.0);
                         comp.desktop.windows_force_dirty = true;
                         comp.desktop.scene_valid = false;

@@ -6,6 +6,7 @@ publish = false
 
 [features]
 selftest = []
+vtx64 = []
 
 [dependencies]
 pd_rt = { path = "../pd_rt" }
