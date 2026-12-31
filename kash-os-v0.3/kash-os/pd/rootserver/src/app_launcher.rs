@@ -1792,6 +1792,54 @@ pub unsafe fn handle_supervisor_ipc(mr0: usize, mr1: usize, mr2: usize, _mr3: us
             }
             true
         }
+        SUP_CMD_LINUX_VM_START => {
+            #[cfg(feature = "vtx64")]
+            {
+                let st = &mut *core::ptr::addr_of_mut!(LAUNCHER);
+                let mut slot = st.dest_slot;
+                // SAFETY: Single-threaded rootserver event loop starts interactive VMM-6 guest.
+                let _ = unsafe {
+                    crate::vtx_linux::start_interactive_vm(
+                        mr1,
+                        st.ui_pml4,
+                        st.ep_ui_ready,
+                        st.ep_ui_root_tx,
+                        &mut slot,
+                        ipc,
+                    )
+                };
+                st.dest_slot = slot;
+            }
+            #[cfg(not(feature = "vtx64"))]
+            {
+                let st = &*core::ptr::addr_of!(LAUNCHER);
+                if st.ep_ui_root_tx != 0 {
+                    let _ = sel4_send(
+                        st.ep_ui_root_tx,
+                        message_info_new(UI_CMD_LINUX_VM_STATE, 0, 0, 4),
+                        0,
+                        0,
+                        0,
+                        mr1,
+                    );
+                }
+            }
+            true
+        }
+        SUP_CMD_LINUX_VM_STOP => {
+            #[cfg(feature = "vtx64")]
+            {
+                let st = &*core::ptr::addr_of!(LAUNCHER);
+                // SAFETY: Single-threaded rootserver event loop stops and revokes interactive VMM-6 guest.
+                unsafe { crate::vtx_linux::stop_interactive_vm(st.ep_ui_root_tx) };
+            }
+            true
+        }
+        SUP_CMD_LINUX_VM_KEY => {
+            #[cfg(feature = "vtx64")]
+            crate::vtx_linux::push_guest_key(mr1 as u8);
+            true
+        }
         SUP_CMD_LINUX_RUN => {
             let req_len = mr1.min(112);
             let mut cmd_bytes = [0u8; 112];

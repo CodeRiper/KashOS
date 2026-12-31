@@ -1514,11 +1514,158 @@ impl UiCompositor {
                 }
             }
         }
+        dirty_blit_linux_overlay(fb);
         (spans, dirty_px)
     }
 }
 
+#[derive(Clone, Copy)]
+struct LinuxVmWin {
+    open: bool,
+    app_id: usize,
+    gw: usize,
+    gh: usize,
+    x: usize,
+    y: usize,
+    w: usize,
+    h: usize,
+}
+
+static mut LINUX_VM_WIN: LinuxVmWin = LinuxVmWin {
+    open: false,
+    app_id: 1,
+    gw: 1024,
+    gh: 768,
+    x: 288,
+    y: 72,
+    w: 864,
+    h: 648,
+};
+static LINUX_VM_LAST_REFRESH: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+#[inline]
+fn linux_vm_is_open() -> bool {
+    // SAFETY: Single-threaded `ui-pd` owns `LINUX_VM_WIN`.
+    unsafe { (*core::ptr::addr_of!(LINUX_VM_WIN)).open }
+}
+
+#[inline]
+fn linux_vm_close_hit(px: f32, py: f32) -> bool {
+    // SAFETY: Single-threaded `ui-pd` owns `LINUX_VM_WIN`.
+    let vm = unsafe { *core::ptr::addr_of!(LINUX_VM_WIN) };
+    if !vm.open {
+        return false;
+    }
+    let bx0 = (vm.x + vm.w).saturating_sub(36) as f32;
+    let bx1 = (vm.x + vm.w).saturating_sub(6) as f32;
+    let by0 = vm.y as f32 + 4.0;
+    let by1 = vm.y as f32 + 30.0;
+    px >= bx0 && px <= bx1 && py >= by0 && py <= by1
+}
+
+/// Blit the live read-only guest `simpledrm` `/dev/fb0` (`LINUX_FB_VADDR`, 1024x768x32)
+/// straight onto the KashOS desktop framebuffer inside a floating window with a Close `X` button.
+fn dirty_blit_linux_overlay(fb: &mut Fb) {
+    // SAFETY: Single-threaded `ui-pd` owns `LINUX_VM_WIN`; `LINUX_FB_VADDR` is mapped RO (4 MiB) only while `open == true`.
+    let vm = unsafe { *core::ptr::addr_of!(LINUX_VM_WIN) };
+    if !vm.open || vm.gw == 0 || vm.gh == 0 {
+        return;
+    }
+    let bar_h = 34usize;
+    let x0 = vm.x.min(fb.w.saturating_sub(64));
+    let y0 = vm.y.min(fb.h.saturating_sub(64));
+    let dw = vm.w.min(fb.w.saturating_sub(x0));
+    let dh = vm.h.min(fb.h.saturating_sub(y0 + bar_h));
+    if dw < 64 || dh < 64 {
+        return;
+    }
+
+    // 1. Dark glass title bar + crisp 1px border + red Close button (`X`).
+    for dy in 0..bar_h {
+        let row = (y0 + dy) * fb.stride_px;
+        let bg = if dy == 0 || dy == bar_h - 1 { 0x3A4254u32 } else { 0x1C212Cu32 };
+        for dx in 0..dw {
+            let c = if dx == 0 || dx == dw - 1 { 0x3A4254u32 } else { bg };
+            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
+            unsafe { fb.ptr.add(row + x0 + dx).write_volatile(c); }
+        }
+    }
+    // Status dot (green) at left of title bar.
+    for dy in 12..22 {
+        let row = (y0 + dy) * fb.stride_px;
+        for dx in 14..24 {
+            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
+            unsafe { fb.ptr.add(row + x0 + dx).write_volatile(0x30D158u32); }
+        }
+    }
+    // Tiny label bar color indicator (orange=Firefox ESR, teal=Lynx).
+    let accent = if vm.app_id == 2 { 0x22B8CFu32 } else { 0xFF6B2Bu32 };
+    for dy in 10..24 {
+        let row = (y0 + dy) * fb.stride_px;
+        for dx in 34..120 {
+            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
+            unsafe { fb.ptr.add(row + x0 + dx).write_volatile(accent); }
+        }
+    }
+    // Close button (`X`) at top-right (`[dw-34..dw-8, 5..29]`).
+    let cx0 = dw.saturating_sub(34);
+    let cx1 = dw.saturating_sub(8);
+    for dy in 5..29 {
+        let row = (y0 + dy) * fb.stride_px;
+        for dx in cx0..cx1 {
+            let lx = dx - cx0;
+            let ly = dy - 5;
+            let on_x = (lx >= 7 && lx <= 18 && ly >= 6 && ly <= 17)
+                && ((lx as isize - ly as isize - 1).abs() <= 1
+                    || ((lx + ly) as isize - 24).abs() <= 1);
+            let col = if on_x { 0xFFFFFFu32 } else { 0xFF453Au32 };
+            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
+            unsafe { fb.ptr.add(row + x0 + dx).write_volatile(col); }
+        }
+    }
+
+    // 2. Live scaled blit straight from read-only guest `simpledrm` `/dev/fb0`!
+    let src_ptr = LINUX_FB_VADDR as *const u32;
+    let gw = vm.gw;
+    let gh = vm.gh;
+    for dy in 0..dh {
+        let sy = (dy * gh) / dh;
+        let srow = sy * gw;
+        let drow = (y0 + bar_h + dy) * fb.stride_px;
+        for dx in 0..dw {
+            let c = if dx == 0 || dx == dw - 1 || dy == dh - 1 {
+                0x3A4254u32
+            } else {
+                let sx = (dx * gw) / dw;
+                // SAFETY: `LINUX_FB_VADDR` is mapped 4 MiB RO (1024*768*4 = 3 MiB < 4 MiB).
+                unsafe { src_ptr.add(srow + sx).read_volatile() & 0x00FF_FFFF }
+            };
+            // SAFETY: Bounded within `fb.w x fb.h` mapped framebuffer.
+            unsafe { fb.ptr.add(drow + x0 + dx).write_volatile(c); }
+        }
+    }
+}
+
 fn drain_desktop_events(comp: &mut UiCompositor) {
+    if let Some(linux_app) = comp.desktop.sys.pending_linux_vm.take() {
+        let app_id: usize = if linux_app == "lynx" { 2 } else { 1 };
+        // SAFETY: Non-blocking request to rootserver supervisor to boot interactive VMM-6 Linux VM.
+        unsafe {
+            nb_send_svc(
+                EP_UI_READY,
+                message_info_new(SUP_CMD_LINUX_VM_START, 0, 0, 2),
+                SUP_CMD_LINUX_VM_START,
+                app_id,
+                0,
+                0,
+            );
+        }
+        println!("[ui-pd] requested interactive Linux VM start app={} (id={})", linux_app, app_id);
+        comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(alloc::format!(
+            "Starting {} inside seL4 VT-x/EPT Linux 6.6 VM...",
+            if app_id == 2 { "Lynx 2.9.3" } else { "Firefox ESR 140.15.0esr" }
+        )));
+    }
     let perm_updates = core::mem::take(&mut comp.desktop.sys.reg.pending_sync);
     for (app_idx, perm, state, _ts) in perm_updates {
         let grant = match state {
@@ -2270,6 +2417,29 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                                 }
                             }
                         } else if let Some(kev) = decode_key_ev(sc, eff_shift, ctrl_down, alt_down, caps_lock, num_lock, is_ext) {
+                            if linux_vm_is_open() {
+                                let ch_opt: Option<u8> = match kev.key {
+                                    Key::Char if kev.ch.is_ascii() => Some(kev.ch as u8),
+                                    Key::Space => Some(b' '),
+                                    Key::Enter => Some(b'\n'),
+                                    Key::Backspace => Some(0x7F),
+                                    _ => None,
+                                };
+                                if let Some(ch) = ch_opt {
+                                    // SAFETY: Non-blocking key injection into rootserver COM1 RX ring.
+                                    unsafe {
+                                        nb_send_svc(
+                                            EP_UI_READY,
+                                            message_info_new(SUP_CMD_LINUX_VM_KEY, 0, 0, 2),
+                                            SUP_CMD_LINUX_VM_KEY,
+                                            ch as usize,
+                                            0,
+                                            0,
+                                        );
+                                    }
+                                    continue;
+                                }
+                            }
                             if sc == 0x1C {
                                 need_submit = true;
                                 println!("[ui-pd] key scancode=0x1c SUBMIT");
@@ -2292,6 +2462,27 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
             }
 
             if ring_btn_changed {
+                if comp.ptr.left && linux_vm_close_hit(comp.ptr.x, comp.ptr.y) {
+                    // SAFETY: Single-threaded `ui-pd` closes Linux VM overlay & asks rootserver to revoke VM.
+                    unsafe {
+                        (*core::ptr::addr_of_mut!(LINUX_VM_WIN)).open = false;
+                        nb_send_svc(
+                            EP_UI_READY,
+                            message_info_new(SUP_CMD_LINUX_VM_STOP, 0, 0, 1),
+                            SUP_CMD_LINUX_VM_STOP,
+                            0,
+                            0,
+                            0,
+                        );
+                    }
+                    comp.desktop.windows_force_dirty = true;
+                    comp.desktop.scene_valid = false;
+                    comp.prev_fb_init = false;
+                    comp.step_frames(&[], 0.016, 1);
+                    comp.dirty_blit(&mut fb);
+                    println!("[ui-pd] interactive Linux VM window closed by user");
+                    continue;
+                }
                 let now_tsc = rdtsc();
                 render_pointer_frame(
                     &mut comp, &mut fb, now_tsc, &mut last_render_tsc, &mut last_tsc, cycles_per_sec, &mut motion_dirty,
@@ -2322,17 +2513,28 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
         let (badge, info, mr0, mr1, mr2, mr3) = match pending_msg.take() {
             Some(m) => m,
             None => {
-                if comp.desktop.is_animating() && !is_awaiting_paint_active(rdtsc(), cycles_per_sec) {
-                    // SAFETY: Non-blocking receive on EP_UI during compositor animation.
+                if (comp.desktop.is_animating() || linux_vm_is_open()) && !is_awaiting_paint_active(rdtsc(), cycles_per_sec) {
+                    // SAFETY: Non-blocking receive on EP_UI during compositor animation or live Linux VM window.
                     let msg = unsafe { sel4_nbrecv(EP_UI) };
                     if msg.0 == 0 && msg.1 == 0 {
                         let now_tsc = rdtsc();
+                        if linux_vm_is_open() && !comp.desktop.is_animating() {
+                            let prev_rf = LINUX_VM_LAST_REFRESH.load(Ordering::Relaxed);
+                            if now_tsc.wrapping_sub(prev_rf) >= cycles_per_sec / 8 {
+                                LINUX_VM_LAST_REFRESH.store(now_tsc, Ordering::Relaxed);
+                                dirty_blit_linux_overlay(&mut fb);
+                            }
+                            // SAFETY: Cooperatively yields timeslice so VMM thread (prio 228) runs cleanly.
+                            unsafe { sel4_yield(); }
+                            continue;
+                        }
                         let elapsed = now_tsc.wrapping_sub(last_render_tsc);
                         if elapsed < frame_cycles {
                             for _ in 0..512 {
                                 core::hint::spin_loop();
                             }
                             // SAFETY: Yield timeslice until next 60 Hz frame deadline.
+                            // SAFETY: Cooperatively yields timeslice so VMM thread (prio 228) runs cleanly.
                             unsafe { sel4_yield(); }
                             continue;
                         }
@@ -2574,6 +2776,41 @@ pub extern "C" fn _start(width: usize, height: usize, stride_px: usize, boot_inf
                 } else {
                     comp.desktop.push_cmd(kash_ui_core::ui::Cmd::Toast(alloc::string::String::from("Runtime mode switch unsupported on this firmware")));
                     println!("[ui-pd] display resize refused/unsupported by hardware ({}x{})", mr0, mr1);
+                }
+            } else if lbl == UI_CMD_LINUX_VM_STATE {
+                let active = mr0 != 0;
+                let gw = mr1.max(1);
+                let gh = mr2.max(1);
+                let app_id = mr3;
+                // SAFETY: Single-threaded `ui-pd` updates floating Linux VM window geometry.
+                unsafe {
+                    let vm = &mut *core::ptr::addr_of_mut!(LINUX_VM_WIN);
+                    vm.open = active;
+                    if active {
+                        vm.app_id = app_id;
+                        vm.gw = gw;
+                        vm.gh = gh;
+                        vm.w = 864.min(fb.w.saturating_sub(48));
+                        vm.h = (vm.w * gh) / gw;
+                        if vm.h + 150 > fb.h {
+                            vm.h = fb.h.saturating_sub(150);
+                            vm.w = (vm.h * gw) / gh;
+                        }
+                        vm.x = fb.w.saturating_sub(vm.w) / 2;
+                        vm.y = 56;
+                        LINUX_VM_LAST_REFRESH.store(rdtsc(), Ordering::Relaxed);
+                    }
+                }
+                if active {
+                    println!("[ui-pd] interactive Linux VM ONLINE {}x{} app_id={}", gw, gh, app_id);
+                    dirty_blit_linux_overlay(&mut fb);
+                } else {
+                    println!("[ui-pd] interactive Linux VM OFFLINE app_id={}", app_id);
+                    comp.desktop.windows_force_dirty = true;
+                    comp.desktop.scene_valid = false;
+                    comp.prev_fb_init = false;
+                    comp.step_frames(&[], 0.016, 1);
+                    comp.dirty_blit(&mut fb);
                 }
             } else if lbl == UI_CMD_HW_GATE_STATE {
                 println!("[ui-pd] hw_gate synced revoked_mask=0x{:x} lockdown={}", mr0, mr1);

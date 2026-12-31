@@ -114,6 +114,8 @@ pub enum Cmd {
     RotateMac,
     /// Run an unmodified Debian x86_64 Linux ELF via `rootserver::lnx_runtime` (`LNXPAK1`).
     LinuxRun(String),
+    /// Start an interactive Linux 6.6.142 app inside the seL4 VT-x/EPT VM (`firefox-esr` / `lynx`).
+    LaunchLinux(String),
     /// Request runtime display mode change (e.g. Bochs VBE DISPI under QEMU/VBox).
     SetDisplayMode(u32, u32),
     MissionControl,
@@ -364,6 +366,8 @@ pub struct SysState {
     pub share_picker_modal: Option<(usize, usize)>,
     /// Pending unlocked USB Hub approval request (`Some(vid<<16 | pid)` or `Some(0)` for any pending hub).
     pub pending_usb_hub_approve: Option<u32>,
+    /// Pending interactive Linux VM launch request (`"firefox-esr"` or `"lynx"`).
+    pub pending_linux_vm: Option<String>,
 }
 
 /// Machine numbers only the kernel knows. Give them to `Desktop::set_host_stats`; the System widget shows what is present.
@@ -496,6 +500,7 @@ impl SysState {
             sys_perm_modal: None,
             share_picker_modal: None,
             pending_usb_hub_approve: None,
+            pending_linux_vm: None,
         };
         s.fs.sync_users(&s.users);
         s

@@ -265,7 +265,11 @@ impl Files {
                     "About KashOS" => Some(AppKind::About),
                     "Videos" => Some(AppKind::Player), "Activity Monitor" => Some(AppKind::ActivityMonitor), "Calculator" => Some(AppKind::Calculator), "Install KashOS" => Some(AppKind::Installer), _ => None };
                 if let Some(k) = k { cx.cmds.push(Cmd::Open(k)); }
-                else if it.name.ends_with(".deb") || it.name.ends_with(".kapp") {
+                else if it.name == "Firefox ESR (.deb)" {
+                    cx.cmds.push(Cmd::LaunchLinux(String::from("firefox-esr")));
+                } else if it.name == "lynx (.deb)" {
+                    cx.cmds.push(Cmd::LaunchLinux(String::from("lynx")));
+                } else if it.name.ends_with(".deb") || it.name.ends_with(".kapp") {
                     let body = alloc::format!(
                         "Package: {}\nSize: {}\n\nRight-click -> \"Install to Applications...\" to register as an isolated .kapp capsule.\n\nLinux VM status (VMM-5): Alpine Linux 6.6.142 + ext4 + simpledrm + lynx 2.9.3 + Xvfb + firefox-esr 140.15.0esr CLI are verified at boot in seL4 VT-x/EPT. Live interactive GUI window (VMM-6) is next.",
                         it.name, fmt_size(it.size)

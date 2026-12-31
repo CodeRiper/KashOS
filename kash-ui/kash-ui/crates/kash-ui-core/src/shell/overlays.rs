@@ -301,8 +301,17 @@ impl Launchpad {
         }
         self.blink += cx.io.dt;
         let q = self.text.to_lowercase();
-        let mut apps: Vec<(AppKind, String)> = Vec::new();
-        for a in cx.sys.reg.apps.iter() { if let Some(k) = a.kind { if q.is_empty() || a.name.to_lowercase().contains(&q) { apps.push((k, a.name.clone())); } } }
+        enum LpItem { Native(AppKind, String), Linux(&'static str, String, Icon, u32) }
+        let mut apps: Vec<LpItem> = Vec::new();
+        for a in cx.sys.reg.apps.iter() { if let Some(k) = a.kind { if q.is_empty() || a.name.to_lowercase().contains(&q) { apps.push(LpItem::Native(k, a.name.clone())); } } }
+        for (id, label, ic, col) in [
+            ("firefox-esr", "Firefox ESR", Icon::Globe, 0xFF6B2B),
+            ("lynx", "Lynx (Linux)", Icon::Terminal, 0x22B8CF),
+        ] {
+            if q.is_empty() || label.to_lowercase().contains(&q) || "linux".contains(&q) {
+                apps.push(LpItem::Linux(id, String::from(label), ic, col));
+            }
+        }
         // search pill
         let sw = 300.0;
         let sr = Rect::new(screen.cx() - sw * 0.5, 58.0 - (1.0 - t) * 10.0, sw, 38.0);
@@ -319,8 +328,10 @@ impl Launchpad {
         let gw = cols as f32 * cell_w; let gh = rows as f32 * cell_h;
         let gx = screen.cx() - gw * 0.5; let gy = (screen.h * 0.5 - gh * 0.5 + 20.0).max(130.0);
         let mut launch: Option<AppKind> = None;
+        let mut launch_linux: Option<&'static str> = None;
         let mut over_cell = false;
-        for (i, (k, name)) in apps.iter().enumerate() {
+        for (i, item) in apps.iter().enumerate() {
+            let name = match item { LpItem::Native(_, n) | LpItem::Linux(_, n, _, _) => n.as_str() };
             let (c, r) = (i % cols, i / cols);
             let cell = Rect::new(gx + c as f32 * cell_w, gy + r as f32 * cell_h, cell_w, cell_h);
             let ti = sat(self.t.x * 1.7 - i as f32 * 0.035);
@@ -331,19 +342,45 @@ impl Launchpad {
             let sz = 88.0 * (0.78 + 0.22 * ez) * (1.0 + 0.07 * hz);
             let ir = Rect::new(cell.cx() - sz * 0.5, cell.y + 14.0 + (88.0 - sz) * 0.5, sz, sz);
             cx.cv.shadow_rrect(ir.offset(0.0, 6.0), sz * 0.225, 14.0, Color::rgba(0, 0, 0, (90.0 * ez) as u8), false);
-            cx.app_icon(*k, ir);
+            match item {
+                LpItem::Native(k, _) => cx.app_icon(*k, ir),
+                LpItem::Linux(_, _, ic, col) => {
+                    cx.cv.fill_rrect(ir, sz * 0.225, Color::hex(*col).fade(ez));
+                    let p = sz * 0.24;
+                    draw_icon(cx.cv, *ic, Rect::new(ir.x + p, ir.y + p, sz - 2.0 * p, sz - 2.0 * p), Color::rgba(255, 255, 255, (245.0 * ez) as u8));
+                    let badge = Rect::new(ir.right() - 34.0, ir.bottom() - 16.0, 34.0, 15.0);
+                    cx.cv.fill_rrect(badge, 7.0, Color::rgba(15, 23, 42, (215.0 * ez) as u8));
+                    cx.text_in(badge, "VM", 9.0, Weight::Bold, Color::rgba(255, 255, 255, (240.0 * ez) as u8), Align::Center);
+                }
+            }
             let w = cx.measure(name, 13.0, Weight::Medium);
             cx.text(cell.cx() - w * 0.5, cell.y + 124.0, name, 13.0, Weight::Medium, Color::rgba(255, 255, 255, (235.0 * ez) as u8));
-            if cx.io.released && hv { launch = Some(*k); }
+            if cx.io.released && hv {
+                match item {
+                    LpItem::Native(k, _) => launch = Some(*k),
+                    LpItem::Linux(id, _, _, _) => launch_linux = Some(*id),
+                }
+            }
         }
         if apps.is_empty() { cx.text_in(Rect::new(0.0, screen.h * 0.45, screen.w, 24.0), "No Results", 18.0, Weight::Medium, Color::rgba(255, 255, 255, (180.0 * t) as u8), Align::Center); }
         let _ = over_cell;
         if cx.io.pressed && self.open && !over_cell && !sr.contains(cx.io.mouse.x, cx.io.mouse.y) { self.open = false; }
-        if self.open { for k in cx.io.keys.iter() { if k.key == Key::Enter { if let Some((kk, _)) = apps.first() { launch = Some(*kk); } } } }
+        if self.open {
+            for k in cx.io.keys.iter() {
+                if k.key == Key::Enter {
+                    match apps.first() {
+                        Some(LpItem::Native(kk, _)) => launch = Some(*kk),
+                        Some(LpItem::Linux(id, _, _, _)) => launch_linux = Some(*id),
+                        None => {}
+                    }
+                }
+            }
+        }
         // page dots
         let dy = screen.bottom() - 120.0;
         cx.cv.fill_circle(screen.cx(), dy, 3.5, Color::rgba(255, 255, 255, (210.0 * t) as u8));
         if let Some(k) = launch { cx.cmds.push(Cmd::Open(k)); self.open = false; }
+        if let Some(id) = launch_linux { cx.cmds.push(Cmd::LaunchLinux(String::from(id))); self.open = false; }
     }
 }
 

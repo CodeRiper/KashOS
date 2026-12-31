@@ -13,14 +13,14 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 
 const RIGHTS_RW: usize = 0x03;
 
-/// Virtual address in rootserver where the 256 MiB guest RAM + 4 MiB efifb is directly mapped.
+/// Virtual address in rootserver where the 640 MiB guest RAM + 4 MiB efifb is directly mapped.
 const GUEST_RAM_VADDR: usize = 0x100_0000_0000; // PML4[2] (1 TiB), completely unused in rootserver
-const GUEST_RAM_SIZE_MB: usize = 256;
-const GUEST_RAM_PAGES_2M: usize = GUEST_RAM_SIZE_MB / 2; // 128 × 2 MiB
+const GUEST_RAM_SIZE_MB: usize = 640;
+const GUEST_RAM_PAGES_2M: usize = GUEST_RAM_SIZE_MB / 2; // 320 × 2 MiB
 const GUEST_RAM_BYTES: usize = GUEST_RAM_SIZE_MB * 1024 * 1024;
-const GUEST_FB_GPA: usize = 0x1000_0000; // 256 MiB (4 MiB linear ARGB framebuffer: 1024x768x32)
+const GUEST_FB_GPA: usize = GUEST_RAM_BYTES; // 640 MiB (4 MiB linear ARGB framebuffer: 1024x768x32)
 const GUEST_FB_PAGES_2M: usize = 2; // 4 MiB
-const TOTAL_MAP_PAGES_2M: usize = GUEST_RAM_PAGES_2M + GUEST_FB_PAGES_2M; // 130 × 2 MiB
+const TOTAL_MAP_PAGES_2M: usize = GUEST_RAM_PAGES_2M + GUEST_FB_PAGES_2M; // 322 × 2 MiB
 const VIRTIO_BLK_GPA: usize = 0xD000_0000; // 4 KiB virtio-mmio v1 block device (IRQ 5)
 const VIRTIO_BLK_SIZE: usize = 0x1000;
 const STATUS_DISK_READ: usize = 10;
@@ -130,6 +130,9 @@ const MSR_IA32_FMASK: u32 = 0xC000_0084;
 const CON_BUF_CAP: usize = 32 * 1024;
 static mut CON_BUF: [u8; CON_BUF_CAP] = [0u8; CON_BUF_CAP];
 static CON_LEN: AtomicUsize = AtomicUsize::new(0);
+static LAST_ECHO_LEN: AtomicUsize = AtomicUsize::new(0);
+static LVMM_DISK_RPC_COUNT: AtomicUsize = AtomicUsize::new(0);
+static LVMM_STATUS: AtomicUsize = AtomicUsize::new(0);
 
 static LVMM_DONE_EP: AtomicUsize = AtomicUsize::new(0);
 static LVMM_VCPU_CAP: AtomicUsize = AtomicUsize::new(0);
@@ -153,6 +156,88 @@ static mut TRACE_QUAL: [usize; 16] = [0; 16];
 static mut PORT_STAT: [(u16, u32); 16] = [(0, 0); 16];
 static LVMM_HLT_EXITS: AtomicUsize = AtomicUsize::new(0);
 static LVMM_IRQ_INJECTED: AtomicUsize = AtomicUsize::new(0);
+static LVMM_INTERACTIVE: AtomicUsize = AtomicUsize::new(0);
+static LVMM_STOP_REQ: AtomicUsize = AtomicUsize::new(0);
+static LVMM_ACTIVE: AtomicUsize = AtomicUsize::new(0);
+
+// Lock-free SPSC ring buffer feeding typed keystrokes from ui-pd into guest COM1 RX (`0x3F8`).
+const KBD_CAP: usize = 64;
+static mut KBD_BUF: [u8; KBD_CAP] = [0u8; KBD_CAP];
+static KBD_HEAD: AtomicUsize = AtomicUsize::new(0);
+static KBD_TAIL: AtomicUsize = AtomicUsize::new(0);
+
+#[inline(always)]
+fn kbd_has_data() -> bool {
+    KBD_HEAD.load(Ordering::Acquire) != KBD_TAIL.load(Ordering::Acquire)
+}
+
+#[inline(always)]
+fn kbd_pop() -> Option<u8> {
+    let tail = KBD_TAIL.load(Ordering::Acquire);
+    let head = KBD_HEAD.load(Ordering::Acquire);
+    if tail == head {
+        return None;
+    }
+    // SAFETY: Single consumer (VMM thread) reads slot before advancing `KBD_TAIL`.
+    let b = unsafe { core::ptr::read_volatile(core::ptr::addr_of!(KBD_BUF).cast::<u8>().add(tail % KBD_CAP)) };
+    KBD_TAIL.store(tail.wrapping_add(1), Ordering::Release);
+    Some(b)
+}
+
+/// Enqueue one ASCII byte from `ui-pd` into the interactive Linux guest's COM1 RX ring.
+pub fn push_guest_key(ch: u8) {
+    if LVMM_ACTIVE.load(Ordering::Acquire) == 0 {
+        return;
+    }
+    let head = KBD_HEAD.load(Ordering::Acquire);
+    let tail = KBD_TAIL.load(Ordering::Acquire);
+    if head.wrapping_sub(tail) >= KBD_CAP {
+        return;
+    }
+    // SAFETY: Single producer (rootserver main loop) writes slot before advancing `KBD_HEAD`.
+    unsafe { core::ptr::write_volatile(core::ptr::addr_of_mut!(KBD_BUF).cast::<u8>().add(head % KBD_CAP), ch) };
+    KBD_HEAD.store(head.wrapping_add(1), Ordering::Release);
+}
+
+struct InteractiveVm {
+    active: bool,
+    app_id: usize,
+    ut: usize,
+    vmm_tcb: usize,
+    vmm_ipc: usize,
+    root_2m_base: usize,
+    ui_fb_caps: [usize; 2],
+    disk_ep_tx: usize,
+}
+
+static mut INTERACTIVE_VM: InteractiveVm = InteractiveVm {
+    active: false,
+    app_id: 0,
+    ut: 0,
+    vmm_tcb: 0,
+    vmm_ipc: 0,
+    root_2m_base: 0,
+    ui_fb_caps: [0; 2],
+    disk_ep_tx: 0,
+};
+
+/// Thread-private `seL4_SysYield (-7)` so the interactive VMM yields CPU cleanly to `ui-pd`.
+// SAFETY: Unprivileged seL4 yield syscall using thread-private stack slot.
+#[inline(always)]
+unsafe fn lvmm_yield() {
+    core::arch::asm!(
+        "lea r11, [rip + LVMM_SAVED_RSP]",
+        "mov [r11], rsp",
+        "syscall",
+        "lea r11, [rip + LVMM_SAVED_RSP]",
+        "mov rsp, [r11]",
+        inout("rdx") -7isize => _,
+        out("rcx") _,
+        out("r11") _,
+        out("rax") _,
+        options(nostack),
+    );
+}
 
 #[no_mangle]
 static mut LVMM_SAVED_RSP: usize = 0;
@@ -304,6 +389,9 @@ fn con_push(b: u8, len: &mut usize) {
             core::ptr::write_volatile(core::ptr::addr_of_mut!(CON_BUF).cast::<u8>().add(*len), b);
         }
         *len += 1;
+        if b == b'\n' {
+            CON_LEN.store(*len, Ordering::Release);
+        }
     }
 }
 
@@ -678,8 +766,18 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
     let mut timer_div: usize = 0;
     let mut timer_pending: bool = false;
 
+    let interactive = LVMM_INTERACTIVE.load(Ordering::Acquire) != 0;
+    let max_exits: usize = if interactive { usize::MAX } else { 1_500_000 };
     let mut trace_idx = 0usize;
-    for _ in 0..1_500_000usize {
+    for _ in 0..max_exits {
+        if interactive && LVMM_STOP_REQ.load(Ordering::Acquire) != 0 {
+            status = 5;
+            break;
+        }
+        if interactive && (exits & 0x3FF) == 0 && exits > 0 {
+            // SAFETY: Cooperatively yield CPU so `ui-pd` stays responsive on 1-core QEMU.
+            unsafe { lvmm_yield() };
+        }
         let int_info = next_int_info;
         next_int_info = 0;
         // SAFETY: Dedicated Linux VMM thread runs X86VCPU.
@@ -753,7 +851,7 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
                                     if (com1_ier & 0x02) != 0 {
                                         com1_thre_irq = true;
                                     }
-                                    if b == b'\n' && con_contains(con_len, b"LINUX_GUEST_DONE") {
+                                    if !interactive && b == b'\n' && con_contains(con_len, b"LINUX_GUEST_DONE") {
                                         status = 1;
                                         break;
                                     }
@@ -814,10 +912,18 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
                         }
                     } else {
                         let rval: u32 = match port {
-                            0x3F8 => if (com1_lcr & 0x80) != 0 { com1_dll as u32 } else { 0 },
+                            0x3F8 => if (com1_lcr & 0x80) != 0 {
+                                com1_dll as u32
+                            } else if interactive {
+                                kbd_pop().unwrap_or(0) as u32
+                            } else {
+                                0
+                            },
                             0x3F9 => if (com1_lcr & 0x80) != 0 { com1_dlm as u32 } else { com1_ier as u32 },
                             0x3FA => {
-                                if com1_thre_irq && (com1_ier & 0x02) != 0 {
+                                if interactive && kbd_has_data() && (com1_ier & 0x01) != 0 {
+                                    0x04 // IIR: Received Data Available
+                                } else if com1_thre_irq && (com1_ier & 0x02) != 0 {
                                     com1_thre_irq = false;
                                     0x02 // IIR: THRE interrupt pending
                                 } else {
@@ -826,7 +932,7 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
                             }
                             0x3FB => com1_lcr as u32,
                             0x3FC => com1_mcr as u32,
-                            0x3FD => 0x60, // LSR: THRE | TEMT (TX ready)
+                            0x3FD => 0x60 | (if interactive && kbd_has_data() { 0x01 } else { 0x00 }), // LSR: THRE|TEMT (+DR)
                             0x3FE => 0xB0, // MSR: CTS | DSR | DCD
                             0x3FF => com1_scr as u32,
                             0x2F8..=0x2FF | 0x3E8..=0x3EF | 0x2E8..=0x2EF => 0xFF,
@@ -888,7 +994,7 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
                         regs[4] = ptr;
                         if rep { regs[2] = 0; }
                         dirty_regs = true;
-                        if con_contains(con_len, b"LINUX_GUEST_DONE") {
+                        if !interactive && con_contains(con_len, b"LINUX_GUEST_DONE") {
                             status = 1;
                             break;
                         }
@@ -1013,6 +1119,10 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
                 if (pic1.imr & 0x01) == 0 && pic1.isr == 0 {
                     timer_pending = true;
                 }
+                if interactive {
+                    // SAFETY: Yield immediately on guest HLT so desktop compositor gets full CPU.
+                    unsafe { lvmm_yield() };
+                }
             }
             EXIT_INT_WINDOW => {
                 // Guest is now interruptible! Inject pending timer IRQ below.
@@ -1125,9 +1235,10 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
         }
         rip = next_rip;
 
-        // Inject pending VirtIO IRQ5, COM1 IRQ4, or PIT IRQ0 via 8259A on next VMEnter when IF=1.
+        // Inject pending VirtIO IRQ5, COM1 IRQ4 (TX/RX), or PIT IRQ0 via 8259A on next VMEnter when IF=1.
         let want_vq = vq_irq_pending && (pic1.imr & 0x20) == 0 && (pic1.isr & 0x20) == 0;
-        let want_com1 = com1_thre_irq && (com1_ier & 0x02) != 0 && (pic1.imr & 0x10) == 0 && (pic1.isr & 0x10) == 0;
+        let want_com1_rx = interactive && kbd_has_data() && (com1_ier & 0x01) != 0 && (pic1.imr & 0x10) == 0 && (pic1.isr & 0x10) == 0;
+        let want_com1 = (want_com1_rx || (com1_thre_irq && (com1_ier & 0x02) != 0)) && (pic1.imr & 0x10) == 0 && (pic1.isr & 0x10) == 0;
         let want_pit = timer_pending && (pic1.imr & 0x01) == 0 && (pic1.isr & 0x01) == 0;
         if want_vq || want_com1 || want_pit {
             if (rflags & (1 << 9)) != 0 && (guest_int & 0x3) == 0 {
@@ -1157,6 +1268,7 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
     if status == 0 {
         status = 4;
     }
+    LVMM_STATUS.store(status, Ordering::Release);
     CON_LEN.store(con_len, Ordering::Release);
     LVMM_EXITS.store(exits, Ordering::Release);
     LVMM_IO_EXITS.store(io_exits, Ordering::Release);
@@ -1166,12 +1278,15 @@ extern "C" fn linux_vmm_thread_entry() -> ! {
     LVMM_IRQ_INJECTED.store(irq_injected, Ordering::Release);
     LVMM_EPT_EXITS.store(ept_exits, Ordering::Release);
     LVMM_DISK_READS.store(disk_reads, Ordering::Release);
-    // SAFETY: Wake rootserver once via valid Send EP cap.
-    unsafe {
-        lvmm_send(ep, message_info_new(status, 0, 0, 1), status);
+    // SAFETY: Wake rootserver once via valid Send EP cap (boot mode only; interactive mode polls stop/disk).
+    if !interactive {
+        unsafe {
+            lvmm_send(ep, message_info_new(status, 0, 0, 1), status);
+        }
     }
     loop {
-        core::hint::spin_loop();
+        // SAFETY: Parks finished VMM thread cooperatively via seL4_SysYield (-7).
+        unsafe { lvmm_yield() };
     }
 }
 
@@ -1445,12 +1560,17 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
         if message_info_label(rr) != 0 { return Err(("VCPUWriteRegisters", ret_err(rr, mr))); }
 
         // Start Linux VMM thread.
+        LVMM_INTERACTIVE.store(0, Ordering::Release);
+        LVMM_STOP_REQ.store(0, Ordering::Release);
         LVMM_DONE_EP.store(vmm_ep, Ordering::Release);
         LVMM_VCPU_CAP.store(vcpu, Ordering::Release);
         LVMM_IPC_ADDR.store(vmm_ipc_va, Ordering::Release);
         LVMM_PPC.store(ppc, Ordering::Release);
         LVMM_RIP.store(GPA_KERNEL_ENTRY64, Ordering::Release);
         CON_LEN.store(0, Ordering::Release);
+        LAST_ECHO_LEN.store(0, Ordering::Release);
+        LVMM_DISK_RPC_COUNT.store(0, Ordering::Release);
+        LVMM_STATUS.store(0, Ordering::Release);
 
         let stack_top = ((core::ptr::addr_of!(LVMM_STACK) as usize + 65536 - 16) & !0xF) - 8;
         let mut ctx = UserContext::default();
@@ -1559,5 +1679,433 @@ pub unsafe fn run_vtx64_linux_boot(dest_slot: &mut usize, ipc: &mut IpcBuffer) -
             println!("[linux-vm] FAILED at {}: code={} (0x{:x})", stage, code, code);
             false
         }
+    }
+}
+
+/// Echo any new guest COM1 bytes recorded since last flush to host serial log.
+pub fn flush_guest_console() {
+    let cur = CON_LEN.load(Ordering::Acquire).min(CON_BUF_CAP);
+    let mut prev = LAST_ECHO_LEN.load(Ordering::Acquire).min(cur);
+    if cur <= prev {
+        return;
+    }
+    // Print in small chunks so serial log stays readable.
+    while prev < cur {
+        let end = (prev + 120).min(cur);
+        let mut line = [0u8; 120];
+        let mut n = 0usize;
+        while prev < end {
+            // SAFETY: Single-threaded rootserver reads bytes published by `CON_LEN` Acquire load.
+            let ch = unsafe { core::ptr::read_volatile(core::ptr::addr_of!(CON_BUF).cast::<u8>().add(prev)) };
+            prev += 1;
+            if ch == b'\r' {
+                continue;
+            }
+            if ch == b'\n' {
+                break;
+            }
+            line[n] = if (0x20..=0x7E).contains(&ch) { ch } else { b'.' };
+            n += 1;
+        }
+        if n > 0 {
+            if let Ok(s) = core::str::from_utf8(&line[..n]) {
+                println!("[lvmm-con] {}", s);
+            }
+        }
+    }
+    LAST_ECHO_LEN.store(cur, Ordering::Release);
+}
+
+/// Serve a `STATUS_DISK_READ` RPC sent by the interactive Linux VMM thread (badge `BADGE_LVMM_DISK`).
+// SAFETY: Bounds-checks guest GPA before writing read sectors into mapped `GUEST_RAM_VADDR`.
+pub unsafe fn handle_disk_read_ipc(mr0: usize, mr1: usize, mr2: usize, ipc: &mut IpcBuffer) {
+    let lba = mr0 as u64;
+    let secs = mr1;
+    let dst_gpa = mr2;
+    let cnt = LVMM_DISK_RPC_COUNT.fetch_add(1, Ordering::Relaxed) + 1;
+    if cnt == 1 || (cnt & 0x7F) == 0 {
+        println!(
+            "[lvmm-disk] rpc#{} lba={} secs={} exits={} status={}",
+            cnt,
+            lba,
+            secs,
+            LVMM_EXITS.load(Ordering::Relaxed),
+            LVMM_STATUS.load(Ordering::Relaxed)
+        );
+        flush_guest_console();
+    }
+    let ok = if LVMM_ACTIVE.load(Ordering::Acquire) != 0
+        && secs > 0
+        && secs <= 512
+        && dst_gpa.checked_add(secs * 512).map(|end| end <= GUEST_RAM_BYTES).unwrap_or(false)
+    {
+        crate::app_launcher::read_slave_sectors_into(
+            lba,
+            secs,
+            (GUEST_RAM_VADDR + dst_gpa) as *mut u8,
+            ipc,
+        )
+    } else {
+        false
+    };
+    let _ = sel4_reply(message_info_new(0, 0, 0, 1), if ok { 0 } else { 1 }, 0, 0, 0);
+}
+
+/// Launch the interactive VMM-6 Linux 6.6.142 VM (`app_id`: 1=firefox-esr, 2=lynx) and map
+/// its 4 MiB `simpledrm` `/dev/fb0` (1024x768x32) read-only into `ui-pd` at `LINUX_FB_VADDR`.
+// SAFETY: Single-threaded rootserver event loop; caller supplies valid `ui_pml4` and EP caps.
+pub unsafe fn start_interactive_vm(
+    app_id: usize,
+    ui_pml4: usize,
+    ep_ui_ready: usize,
+    ep_ui_root_tx: usize,
+    dest_slot: &mut usize,
+    ipc: &mut IpcBuffer,
+) -> bool {
+    if LVMM_ACTIVE.load(Ordering::Acquire) != 0 {
+        println!("[linux-vm] interactive VM already running; notifying ui-pd");
+        let vm = &*core::ptr::addr_of!(INTERACTIVE_VM);
+        if ep_ui_root_tx != 0 {
+            let _ = sel4_send(
+                ep_ui_root_tx,
+                message_info_new(pd_rt::proto::UI_CMD_LINUX_VM_STATE, 0, 0, 4),
+                1,
+                1024,
+                768,
+                vm.app_id,
+            );
+        }
+        return true;
+    }
+
+    let ut_slot = *dest_slot;
+    *dest_slot += 1;
+    if crate::meminfo::alloc_untyped(20, ut_slot, ipc).is_err() {
+        println!("[linux-vm] interactive SKIP: could not allocate 1 MiB metadata untyped");
+        return false;
+    }
+    let ut = ut_slot;
+    let base = *dest_slot;
+    let vcpu = base;
+    let ept_pml4 = base + 1;
+    let ept_pdpt = base + 2;
+    let ept_pd = base + 3;
+    let root_pdpt = base + 4;
+    let root_pd = base + 5;
+    let vmm_tcb = base + 6;
+    let disk_ep_tx = base + 7;
+    let vmm_ipc = base + 8;
+    let ui_fb_cap0 = base + 9;
+    let ui_fb_cap1 = base + 10;
+    let guest_2m_base = base + 16;
+    let root_2m_base = guest_2m_base + TOTAL_MAP_PAGES_2M;
+    *dest_slot += 16 + TOTAL_MAP_PAGES_2M * 2 + 8;
+    crate::app_launcher::bump_dest_slot(*dest_slot);
+
+    let vmm_ipc_va = ROOT_SCRATCH_VADDR + 12 * 4096;
+
+    let res = (|| -> Result<(), (&'static str, usize)> {
+        sel4_untyped_retype(ut, OBJ_X86_VCPU_VTX, SEL4_X86_VCPU_BITS, CAP_INIT_THREAD_CNODE, vcpu, 1, ipc)
+            .map_err(|e| ("retype VCPU", e))?;
+        sel4_untyped_retype(ut, OBJ_X86_EPT_PML4_VTX, SEL4_X86_EPT_BITS, CAP_INIT_THREAD_CNODE, ept_pml4, 1, ipc)
+            .map_err(|e| ("retype EPT_PML4", e))?;
+        sel4_untyped_retype(ut, OBJ_X86_EPT_PDPT_VTX, SEL4_X86_EPT_BITS, CAP_INIT_THREAD_CNODE, ept_pdpt, 1, ipc)
+            .map_err(|e| ("retype EPT_PDPT", e))?;
+        sel4_untyped_retype(ut, OBJ_X86_EPT_PD_VTX, SEL4_X86_EPT_BITS, CAP_INIT_THREAD_CNODE, ept_pd, 1, ipc)
+            .map_err(|e| ("retype EPT_PD", e))?;
+        sel4_untyped_retype(ut, OBJ_X86_PDPT, 0, CAP_INIT_THREAD_CNODE, root_pdpt, 1, ipc)
+            .map_err(|e| ("retype root PDPT", e))?;
+        sel4_untyped_retype(ut, OBJ_X86_PAGE_DIR, 0, CAP_INIT_THREAD_CNODE, root_pd, 1, ipc)
+            .map_err(|e| ("retype root PD", e))?;
+        sel4_untyped_retype(ut, OBJ_TCB, 11, CAP_INIT_THREAD_CNODE, vmm_tcb, 1, ipc)
+            .map_err(|e| ("retype VMM TCB", e))?;
+        sel4_untyped_retype(ut, OBJ_X86_4K, 12, CAP_INIT_THREAD_CNODE, vmm_ipc, 1, ipc)
+            .map_err(|e| ("retype VMM IPC", e))?;
+        // Mint badged call-only cap (`RIGHTS_CALL_CLIENT = 0x9`, S1) to rootserver's `ep_ui_ready` loop.
+        sel4_cnode_mint(
+            CAP_INIT_THREAD_CNODE,
+            disk_ep_tx,
+            64,
+            CAP_INIT_THREAD_CNODE,
+            ep_ui_ready,
+            64,
+            crate::elf_spawn::RIGHTS_CALL_CLIENT,
+            pd_rt::proto::BADGE_LVMM_DISK,
+            ipc,
+        )
+        .map_err(|e| ("mint BADGE_LVMM_DISK", e))?;
+
+        sel4_x86_page_map(vmm_ipc, CAP_INIT_THREAD_VSPACE, vmm_ipc_va, RIGHTS_RW, 0, ipc)
+            .map_err(|e| ("map VMM IPC", e))?;
+        core::ptr::write_bytes(vmm_ipc_va as *mut u8, 0, 4096);
+        sel4_x86_pdpt_map(root_pdpt, CAP_INIT_THREAD_VSPACE, GUEST_RAM_VADDR, 0, ipc)
+            .map_err(|e| ("map root PDPT", e))?;
+        sel4_x86_page_directory_map(root_pd, CAP_INIT_THREAD_VSPACE, GUEST_RAM_VADDR, 0, ipc)
+            .map_err(|e| ("map root PD", e))?;
+        sel4_asid_pool_assign(CAP_INIT_THREAD_ASID_POOL, ept_pml4, ipc)
+            .map_err(|e| ("ASIDPoolAssign EPT", e))?;
+        ipc.caps_or_badges[0] = ept_pml4;
+        let (_d, r1, m1, _, _, _) = sel4_syscall(ept_pdpt, message_info_new(INV_X86_EPT_PDPT_MAP_VTX64, 0, 1, 2), 0, 0, 0, 0);
+        if message_info_label(r1) != 0 { return Err(("EPT_PDPT_Map", ret_err(r1, m1))); }
+        ipc.caps_or_badges[0] = ept_pml4;
+        let (_d, r2, m2, _, _, _) = sel4_syscall(ept_pd, message_info_new(INV_X86_EPT_PD_MAP_VTX64, 0, 1, 2), 0, 0, 0, 0);
+        if message_info_label(r2) != 0 { return Err(("EPT_PD_Map", ret_err(r2, m2))); }
+
+        let slave_secs = crate::app_launcher::identify_slave_disk(ipc).unwrap_or(0);
+        LVMM_DISK_SECTORS.store(slave_secs as usize, Ordering::Release);
+
+        for i in 0..TOTAL_MAP_PAGES_2M {
+            let gc = guest_2m_base + i;
+            let rc = root_2m_base + i;
+            let gpa = i * (2 * 1024 * 1024);
+            crate::meminfo::alloc_2m(gc, crate::meminfo::MemCategory::PdHeaps, ipc)
+                .map_err(|e| ("alloc 2M guest page", e))?;
+            sel4_cnode_copy(CAP_INIT_THREAD_CNODE, rc, 64, CAP_INIT_THREAD_CNODE, gc, 64, RIGHTS_RW, ipc)
+                .map_err(|e| ("copy 2M guest cap", e))?;
+            sel4_x86_page_map(rc, CAP_INIT_THREAD_VSPACE, GUEST_RAM_VADDR + gpa, RIGHTS_RW, 0, ipc)
+                .map_err(|e| ("map 2M guest to root", e))?;
+            ept_map_2m(gc, ept_pml4, gpa, ipc)
+                .map_err(|e| ("map 2M guest to EPT", e))?;
+        }
+
+        // Map guest `simpledrm` `/dev/fb0` (4 MiB) strictly READ-ONLY + NX into `ui-pd`!
+        let fb_gc0 = guest_2m_base + GUEST_RAM_PAGES_2M;
+        let fb_gc1 = fb_gc0 + 1;
+        sel4_cnode_copy(CAP_INIT_THREAD_CNODE, ui_fb_cap0, 64, CAP_INIT_THREAD_CNODE, fb_gc0, 64, crate::elf_spawn::RIGHTS_READ_RECV, ipc)
+            .map_err(|e| ("copy fb0 RO cap", e))?;
+        sel4_cnode_copy(CAP_INIT_THREAD_CNODE, ui_fb_cap1, 64, CAP_INIT_THREAD_CNODE, fb_gc1, 64, crate::elf_spawn::RIGHTS_READ_RECV, ipc)
+            .map_err(|e| ("copy fb1 RO cap", e))?;
+        sel4_x86_page_map(ui_fb_cap0, ui_pml4, pd_rt::proto::LINUX_FB_VADDR, crate::elf_spawn::RIGHTS_READ_RECV, crate::elf_spawn::SEL4_X86_EXECUTE_NEVER, ipc)
+            .map_err(|e| ("map fb0 to ui-pd", e))?;
+        sel4_x86_page_map(ui_fb_cap1, ui_pml4, pd_rt::proto::LINUX_FB_VADDR + 0x20_0000, crate::elf_spawn::RIGHTS_READ_RECV, crate::elf_spawn::SEL4_X86_EXECUTE_NEVER, ipc)
+            .map_err(|e| ("map fb1 to ui-pd", e))?;
+
+        // Zero low RAM + guest FB and stream Linux kernel + initramfs from VMMPAK1.
+        core::ptr::write_bytes(GUEST_RAM_VADDR as *mut u8, 0, 0x10_0000);
+        core::ptr::write_bytes((GUEST_RAM_VADDR + GUEST_FB_GPA) as *mut u8, 0x18, 0x0040_0000);
+        let bz_staging = (GUEST_RAM_VADDR + 0x0500_0000) as *mut u8;
+        let bz_len = crate::app_launcher::load_vmm_blob_into_ptr(1, bz_staging, 24 * 1024 * 1024, ipc)
+            .ok_or(("load vmlinuz-virt", 1))?;
+        let initrd_len = crate::app_launcher::load_vmm_blob_into_ptr(2, (GUEST_RAM_VADDR + GPA_INITRD) as *mut u8, 16 * 1024 * 1024, ipc)
+            .ok_or(("load initramfs", 2))?;
+        let bz = core::slice::from_raw_parts(bz_staging, bz_len);
+        let setup_sects = if bz[0x1F1] == 0 { 4usize } else { bz[0x1F1] as usize };
+        let payload_off = (setup_sects + 1) * 512;
+        core::ptr::copy_nonoverlapping(bz_staging.add(payload_off), (GUEST_RAM_VADDR + GPA_KERNEL_LOAD) as *mut u8, bz_len - payload_off);
+
+        let zp = (GUEST_RAM_VADDR + GPA_BOOT_PARAMS) as *mut u8;
+        core::ptr::write_volatile(zp.add(0x00F), 0x70);
+        core::ptr::write_unaligned(zp.add(0x012) as *mut u16, 1024);
+        core::ptr::write_unaligned(zp.add(0x014) as *mut u16, 768);
+        core::ptr::write_unaligned(zp.add(0x016) as *mut u16, 32);
+        core::ptr::write_unaligned(zp.add(0x018) as *mut u32, GUEST_FB_GPA as u32);
+        core::ptr::write_unaligned(zp.add(0x01C) as *mut u32, 0x0040_0000);
+        core::ptr::write_unaligned(zp.add(0x024) as *mut u16, 4096);
+        core::ptr::write_volatile(zp.add(0x026), 8);
+        core::ptr::write_volatile(zp.add(0x027), 16);
+        core::ptr::write_volatile(zp.add(0x028), 8);
+        core::ptr::write_volatile(zp.add(0x029), 8);
+        core::ptr::write_volatile(zp.add(0x02A), 8);
+        core::ptr::write_volatile(zp.add(0x02B), 0);
+        core::ptr::write_volatile(zp.add(0x02C), 8);
+        core::ptr::write_volatile(zp.add(0x02D), 24);
+        core::ptr::write_unaligned(zp.add(0x036) as *mut u16, 0x02);
+        core::ptr::write_unaligned(zp.add(0x03E) as *mut u32, 0);
+        core::ptr::copy_nonoverlapping(bz_staging.add(0x1F1), zp.add(0x1F1), 0x290 - 0x1F1);
+        core::ptr::write_volatile(zp.add(0x210), 0xFF);
+        core::ptr::write_volatile(zp.add(0x211), 0x81);
+        core::ptr::write_unaligned(zp.add(0x218) as *mut u32, GPA_INITRD as u32);
+        core::ptr::write_unaligned(zp.add(0x21C) as *mut u32, initrd_len as u32);
+        core::ptr::write_unaligned(zp.add(0x224) as *mut u16, 0xDE00);
+        core::ptr::write_unaligned(zp.add(0x228) as *mut u32, GPA_CMDLINE as u32);
+        core::ptr::write_volatile(zp.add(0x1E8), 2);
+        core::ptr::write_unaligned(zp.add(0x2D0) as *mut u64, 0);
+        core::ptr::write_unaligned(zp.add(0x2D8) as *mut u64, 0x9FC00);
+        core::ptr::write_unaligned(zp.add(0x2E0) as *mut u32, 1);
+        core::ptr::write_unaligned(zp.add(0x2E4) as *mut u64, 0x10_0000);
+        core::ptr::write_unaligned(zp.add(0x2EC) as *mut u64, (GUEST_RAM_BYTES - 0x10_0000) as u64);
+        core::ptr::write_unaligned(zp.add(0x2F4) as *mut u32, 1);
+        core::ptr::write_bytes(bz_staging, 0, bz_len);
+
+        let cmdline: &[u8] = if app_id == 2 {
+            b"console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200n8 rdinit=/init noapic nolapic pci=off 8250.nr_uarts=1 tsc=reliable lpj=2000000 mitigations=off nmi_watchdog=0 loglevel=4 virtio_mmio.device=4K@0xD0000000:5 kash_mode=interactive kash_app=lynx\0"
+        } else {
+            b"console=ttyS0,115200n8 earlycon=uart,io,0x3f8,115200n8 rdinit=/init noapic nolapic pci=off 8250.nr_uarts=1 tsc=reliable lpj=2000000 mitigations=off nmi_watchdog=0 loglevel=4 virtio_mmio.device=4K@0xD0000000:5 kash_mode=interactive kash_app=firefox\0"
+        };
+        core::ptr::copy_nonoverlapping(cmdline.as_ptr(), (GUEST_RAM_VADDR + GPA_CMDLINE) as *mut u8, cmdline.len());
+
+        let gdt = (GUEST_RAM_VADDR + GPA_GDT) as *mut u64;
+        core::ptr::write_volatile(gdt.add(0), 0);
+        core::ptr::write_volatile(gdt.add(1), 0);
+        core::ptr::write_volatile(gdt.add(2), 0x00AF_9A00_0000_FFFF);
+        core::ptr::write_volatile(gdt.add(3), 0x00CF_9200_0000_FFFF);
+        core::ptr::write_volatile(gdt.add(4), 0x0000_8900_0000_0067);
+        core::ptr::write_volatile(gdt.add(5), 0);
+
+        let pml4 = (GUEST_RAM_VADDR + GPA_PML4) as *mut u64;
+        let pdpt = (GUEST_RAM_VADDR + GPA_PDPT) as *mut u64;
+        let pd = (GUEST_RAM_VADDR + GPA_PD) as *mut u64;
+        core::ptr::write_volatile(pml4, (GPA_PDPT as u64) | 0x03);
+        core::ptr::write_volatile(pdpt, (GPA_PD as u64) | 0x03);
+        for i in 0..GUEST_RAM_PAGES_2M {
+            core::ptr::write_volatile(pd.add(i), ((i * 0x20_0000) as u64) | 0x0083);
+        }
+
+        // Priority 228 matches `ui-pd` (228) so `seL4_Yield()` round-robins cleanly on 1 core without starving the VM!
+        sel4_tcb_configure(vmm_tcb, disk_ep_tx, CAP_INIT_THREAD_CNODE, 0, CAP_INIT_THREAD_VSPACE, 0, vmm_ipc_va, vmm_ipc, ipc)
+            .map_err(|e| ("TCBConfigure LVMM", e))?;
+        sel4_tcb_set_priority(vmm_tcb, CAP_INIT_THREAD_TCB, 228, ipc)
+            .map_err(|e| ("TCBSetPriority LVMM", e))?;
+        ipc.caps_or_badges[0] = ept_pml4;
+        let (_d, rt, mt, _, _, _) = sel4_syscall(vmm_tcb, message_info_new(INV_TCB_SET_EPT_ROOT_VTX64, 0, 1, 0), 0, 0, 0, 0);
+        if message_info_label(rt) != 0 { return Err(("TCBSetEPTRoot", ret_err(rt, mt))); }
+        ipc.caps_or_badges[0] = vmm_tcb;
+        let (_d, rv, mv, _, _, _) = sel4_syscall(vcpu, message_info_new(INV_X86_VCPU_SET_TCB_VTX64, 0, 1, 0), 0, 0, 0, 0);
+        if message_info_label(rv) != 0 { return Err(("X86VCPUSetTCB", ret_err(rv, mv))); }
+
+        let ppc = PPC_HLT_EXIT | PPC_UNCOND_IO_EXIT | PPC_USE_MSR_BITMAP | PPC_ACTIVATE_SECONDARY;
+        let spc = SPC_ENABLE_EPT;
+        let wr = |f: usize, v: usize| -> Result<(), usize> {
+            let (_d, r, m, _, _, _) = sel4_syscall(vcpu, message_info_new(INV_X86_VCPU_WRITE_VMCS_VTX64, 0, 0, 2), f, v, 0, 0);
+            if message_info_label(r) == 0 { Ok(()) } else { Err(ret_err(r, m)) }
+        };
+        wr(VMX_CONTROL_PRIMARY_PROC, ppc).map_err(|e| ("VMCS PPC", e))?;
+        wr(VMX_CONTROL_SECONDARY_PROC, spc).map_err(|e| ("VMCS SPC", e))?;
+        wr(VMX_CONTROL_ENTRY_CTLS, ENTRY_IA32E_GUEST).map_err(|e| ("VMCS ENTRY", e))?;
+        wr(VMX_GUEST_CR0, 0x8000_0033).map_err(|e| ("VMCS CR0", e))?;
+        wr(VMX_GUEST_CR3, GPA_PML4).map_err(|e| ("VMCS CR3", e))?;
+        wr(VMX_GUEST_CR4, 0x0000_2020).map_err(|e| ("VMCS CR4", e))?;
+        wr(VMX_CONTROL_CR4_MASK, 0x0000_2000).map_err(|e| ("VMCS CR4 mask", e))?;
+        wr(VMX_CONTROL_CR4_SHADOW, 0x0000_0020).map_err(|e| ("VMCS CR4 shadow", e))?;
+        wr(VMX_GUEST_EFER, 0x0000_0500).map_err(|e| ("VMCS EFER", e))?;
+        wr(VMX_GUEST_RFLAGS, 0x2).map_err(|e| ("VMCS RFLAGS", e))?;
+        wr(VMX_GUEST_RIP, GPA_KERNEL_ENTRY64).map_err(|e| ("VMCS RIP", e))?;
+        wr(VMX_GUEST_RSP, GPA_STACK).map_err(|e| ("VMCS RSP", e))?;
+        wr(VMX_GUEST_INTERRUPTIBILITY, 0).map_err(|e| ("VMCS INT", e))?;
+        wr(VMX_GUEST_CS_SELECTOR, 0x10).map_err(|e| ("CS sel", e))?;
+        wr(VMX_GUEST_CS_BASE, 0).map_err(|e| ("CS base", e))?;
+        wr(VMX_GUEST_CS_LIMIT, 0xFFFF_FFFF).map_err(|e| ("CS lim", e))?;
+        wr(VMX_GUEST_CS_AR, 0xA09B).map_err(|e| ("CS ar", e))?;
+        for &(sf, bf, lf, af) in &[
+            (VMX_GUEST_ES_SELECTOR, VMX_GUEST_ES_BASE, VMX_GUEST_ES_LIMIT, VMX_GUEST_ES_AR),
+            (VMX_GUEST_SS_SELECTOR, VMX_GUEST_SS_BASE, VMX_GUEST_SS_LIMIT, VMX_GUEST_SS_AR),
+            (VMX_GUEST_DS_SELECTOR, VMX_GUEST_DS_BASE, VMX_GUEST_DS_LIMIT, VMX_GUEST_DS_AR),
+            (VMX_GUEST_FS_SELECTOR, VMX_GUEST_FS_BASE, VMX_GUEST_FS_LIMIT, VMX_GUEST_FS_AR),
+            (VMX_GUEST_GS_SELECTOR, VMX_GUEST_GS_BASE, VMX_GUEST_GS_LIMIT, VMX_GUEST_GS_AR),
+        ] {
+            wr(sf, 0x18).map_err(|e| ("SEG sel", e))?;
+            wr(bf, 0).map_err(|e| ("SEG base", e))?;
+            wr(lf, 0xFFFF_FFFF).map_err(|e| ("SEG lim", e))?;
+            wr(af, 0xC093).map_err(|e| ("SEG ar", e))?;
+        }
+        wr(VMX_GUEST_LDTR_SELECTOR, 0).map_err(|e| ("LDTR sel", e))?;
+        wr(VMX_GUEST_LDTR_BASE, 0).map_err(|e| ("LDTR base", e))?;
+        wr(VMX_GUEST_LDTR_LIMIT, 0).map_err(|e| ("LDTR lim", e))?;
+        wr(VMX_GUEST_LDTR_AR, 0x10000).map_err(|e| ("LDTR ar", e))?;
+        wr(VMX_GUEST_TR_SELECTOR, 0x20).map_err(|e| ("TR sel", e))?;
+        wr(VMX_GUEST_TR_BASE, 0).map_err(|e| ("TR base", e))?;
+        wr(VMX_GUEST_TR_LIMIT, 0x67).map_err(|e| ("TR lim", e))?;
+        wr(VMX_GUEST_TR_AR, 0x008B).map_err(|e| ("TR ar", e))?;
+        wr(VMX_GUEST_GDTR_BASE, GPA_GDT).map_err(|e| ("GDTR base", e))?;
+        wr(VMX_GUEST_GDTR_LIMIT, 0x2F).map_err(|e| ("GDTR lim", e))?;
+        wr(VMX_GUEST_IDTR_BASE, 0).map_err(|e| ("IDTR base", e))?;
+        wr(VMX_GUEST_IDTR_LIMIT, 0).map_err(|e| ("IDTR lim", e))?;
+        let mut init_regs = [0usize; 15];
+        init_regs[4] = GPA_BOOT_PARAMS;
+        for i in 4..15 { ipc.msg[i] = init_regs[i]; }
+        let (_d, rr, mr, _, _, _) = sel4_syscall(vcpu, message_info_new(INV_X86_VCPU_WRITE_REGS_VTX64, 0, 0, 15), 0, 0, 0, 0);
+        if message_info_label(rr) != 0 { return Err(("VCPUWriteRegisters", ret_err(rr, mr))); }
+
+        KBD_HEAD.store(0, Ordering::Release);
+        KBD_TAIL.store(0, Ordering::Release);
+        LVMM_INTERACTIVE.store(1, Ordering::Release);
+        LVMM_STOP_REQ.store(0, Ordering::Release);
+        LVMM_ACTIVE.store(1, Ordering::Release);
+        LVMM_DONE_EP.store(disk_ep_tx, Ordering::Release);
+        LVMM_VCPU_CAP.store(vcpu, Ordering::Release);
+        LVMM_IPC_ADDR.store(vmm_ipc_va, Ordering::Release);
+        LVMM_PPC.store(ppc, Ordering::Release);
+        LVMM_RIP.store(GPA_KERNEL_ENTRY64, Ordering::Release);
+        CON_LEN.store(0, Ordering::Release);
+        LAST_ECHO_LEN.store(0, Ordering::Release);
+        LVMM_DISK_RPC_COUNT.store(0, Ordering::Release);
+        LVMM_STATUS.store(0, Ordering::Release);
+
+        let stack_top = ((core::ptr::addr_of!(LVMM_STACK) as usize + 65536 - 16) & !0xF) - 8;
+        let mut ctx = UserContext::default();
+        ctx.rip = linux_vmm_thread_entry as *const () as usize;
+        ctx.rsp = stack_top;
+        ctx.rflags = 0x2;
+        sel4_tcb_write_registers(vmm_tcb, false, 0, &ctx, ipc).map_err(|e| ("TCBWriteRegs", e))?;
+        sel4_tcb_resume(vmm_tcb).map_err(|e| ("TCBResume", e))?;
+        Ok(())
+    })();
+
+    if let Err((stage, code)) = res {
+        LVMM_ACTIVE.store(0, Ordering::Release);
+        let _ = sel4_x86_page_unmap(ui_fb_cap0);
+        let _ = sel4_x86_page_unmap(ui_fb_cap1);
+        for i in 0..TOTAL_MAP_PAGES_2M { let _ = sel4_x86_page_unmap(root_2m_base + i); }
+        let _ = sel4_x86_page_unmap(vmm_ipc);
+        let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, ut, 64);
+        println!("[linux-vm] interactive START FAILED at {}: code={} (0x{:x})", stage, code, code);
+        if ep_ui_root_tx != 0 {
+            let _ = sel4_send(ep_ui_root_tx, message_info_new(pd_rt::proto::UI_CMD_LINUX_VM_STATE, 0, 0, 4), 0, 0, 0, app_id);
+        }
+        return false;
+    }
+
+    let vm = &mut *core::ptr::addr_of_mut!(INTERACTIVE_VM);
+    *vm = InteractiveVm {
+        active: true,
+        app_id,
+        ut,
+        vmm_tcb,
+        vmm_ipc,
+        root_2m_base,
+        ui_fb_caps: [ui_fb_cap0, ui_fb_cap1],
+        disk_ep_tx,
+    };
+    println!(
+        "[linux-vm] VMM-6 interactive STARTED app_id={} ({}) fb_ro_va=0x{:x} prio=228",
+        app_id,
+        if app_id == 2 { "lynx" } else { "firefox-esr" },
+        pd_rt::proto::LINUX_FB_VADDR
+    );
+    if ep_ui_root_tx != 0 {
+        let _ = sel4_send(ep_ui_root_tx, message_info_new(pd_rt::proto::UI_CMD_LINUX_VM_STATE, 0, 0, 4), 1, 1024, 768, app_id);
+    }
+    true
+}
+
+/// Suspend and revoke the interactive VMM-6 Linux VM and unmap its RO framebuffer from `ui-pd`.
+// SAFETY: Single-threaded rootserver event loop; only touches owned capabilities in `INTERACTIVE_VM`.
+pub unsafe fn stop_interactive_vm(ep_ui_root_tx: usize) {
+    let vm = &mut *core::ptr::addr_of_mut!(INTERACTIVE_VM);
+    if !vm.active {
+        return;
+    }
+    LVMM_STOP_REQ.store(1, Ordering::Release);
+    LVMM_ACTIVE.store(0, Ordering::Release);
+    let _ = sel4_tcb_suspend(vm.vmm_tcb);
+    let _ = sel4_x86_page_unmap(vm.ui_fb_caps[0]);
+    let _ = sel4_x86_page_unmap(vm.ui_fb_caps[1]);
+    for i in 0..TOTAL_MAP_PAGES_2M {
+        let _ = sel4_x86_page_unmap(vm.root_2m_base + i);
+    }
+    let _ = sel4_x86_page_unmap(vm.vmm_ipc);
+    let _ = sel4_cnode_revoke(CAP_INIT_THREAD_CNODE, vm.ut, 64);
+    vm.active = false;
+    flush_guest_console();
+    println!(
+        "[linux-vm] VMM-6 interactive STOPPED & revoked (status={} last_reason={} qual=0x{:x} gpa=0x{:x} rip=0x{:x})",
+        LVMM_STATUS.load(Ordering::Relaxed),
+        LVMM_LAST_REASON.load(Ordering::Relaxed),
+        LVMM_LAST_QUAL.load(Ordering::Relaxed),
+        LVMM_LAST_GPA.load(Ordering::Relaxed),
+        LVMM_LAST_RIP.load(Ordering::Relaxed),
+    );
+    if ep_ui_root_tx != 0 {
+        let _ = sel4_send(ep_ui_root_tx, message_info_new(pd_rt::proto::UI_CMD_LINUX_VM_STATE, 0, 0, 4), 0, 0, 0, 0);
     }
 }

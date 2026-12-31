@@ -1273,7 +1273,7 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 hostile_apps_test::run_hostile_apps_suite(bi, &p2h, tsc_mhz, &mut dest_slot, ipc);
             }
         }
-        #[cfg(feature = "vtx64")]
+        #[cfg(feature = "vtx64-boottest")]
         if ram_mib >= 512 {
             // SAFETY: Single-threaded rootserver after `storage-pd` lazy disk loader is initialized.
             unsafe {
@@ -1285,6 +1285,8 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                 app_launcher::bump_dest_slot(dest_slot);
             }
         }
+        #[cfg(all(feature = "vtx64", not(feature = "vtx64-boottest")))]
+        println!("[linux-vm] interactive VMM-6 ready (launch Firefox ESR / Lynx from Launchpad)");
         println!("[ROOTSERVER] KashOS Root Task operational. Dropping to event dispatch.");
 
         loop {
@@ -1295,6 +1297,10 @@ pub extern "C" fn rust_rootserver_main(bi_addr: usize) -> ! {
                     "[rootserver] ui-pd FAULT! info=0x{:x} mr0=0x{:x} mr1=0x{:x} mr2=0x{:x} mr3=0x{:x}",
                     info, mr0, mr1, mr2, mr3
                 );
+            } else if b == pd_rt::proto::BADGE_LVMM_DISK {
+                #[cfg(feature = "vtx64")]
+                // SAFETY: Dedicated interactive VMM thread requests secondary disk read via reply-gated IPC.
+                unsafe { vtx_linux::handle_disk_read_ipc(mr0, mr1, mr2, ipc) };
             } else if (0xFA10..0xFA20).contains(&b) {
                 // SAFETY: Contain faulted sandboxed `.kapp` PD cleanly (`ui-pd` keeps running!).
                 unsafe { app_launcher::handle_app_fault(b, info, mr0, mr1, ipc) };

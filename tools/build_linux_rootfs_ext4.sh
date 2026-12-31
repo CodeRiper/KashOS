@@ -54,12 +54,41 @@ if [ -f "$NS_DEB" ]; then
     fi
 fi
 
-# 4. Real Xvfb + Firefox ESR (260 MB) + GTK3/X11/fontconfig deps
+# 4. Real Xvfb + xkbcomp + Firefox ESR (260 MB) + GTK3/X11/fontconfig deps
 if [ -x /usr/bin/Xvfb ]; then
     cp /usr/bin/Xvfb "$STAGE/usr/bin/Xvfb"
     chmod 755 "$STAGE/usr/bin/Xvfb"
     copy_libs /usr/bin/Xvfb
-    [ -d /usr/share/X11/xkb ] && mkdir -p "$STAGE/usr/share/X11" && cp -a /usr/share/X11/xkb "$STAGE/usr/share/X11/"
+    if [ -x /usr/bin/xkbcomp ]; then
+        cp /usr/bin/xkbcomp "$STAGE/usr/bin/xkbcomp"
+        chmod 755 "$STAGE/usr/bin/xkbcomp"
+        copy_libs /usr/bin/xkbcomp
+    fi
+    [ -d /usr/share/xkeyboard-config-2 ] && mkdir -p "$STAGE/usr/share" && cp -a /usr/share/xkeyboard-config-2 "$STAGE/usr/share/"
+    [ -e /usr/share/X11/xkb ] && mkdir -p "$STAGE/usr/share/X11" && cp -a /usr/share/X11/xkb "$STAGE/usr/share/X11/"
+    if [ ! -e "$STAGE/usr/share/X11/xkb/rules/evdev" ] && [ -d /usr/share/X11/xkb ]; then
+        rm -rf "$STAGE/usr/share/X11/xkb"
+        cp -rL /usr/share/X11/xkb "$STAGE/usr/share/X11/xkb"
+    fi
+    mkdir -p "$STAGE/var/lib/xkb"
+    chmod 1777 "$STAGE/var/lib/xkb"
+    [ -d /usr/share/X11/locale ] && mkdir -p "$STAGE/usr/share/X11" && cp -a /usr/share/X11/locale "$STAGE/usr/share/X11/"
+    [ -d /usr/share/glib-2.0 ] && mkdir -p "$STAGE/usr/share" && cp -a /usr/share/glib-2.0 "$STAGE/usr/share/"
+    [ -d /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0 ] && mkdir -p "$STAGE/usr/lib/x86_64-linux-gnu" && cp -a /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0 "$STAGE/usr/lib/x86_64-linux-gnu/"
+    [ -d /usr/lib/x86_64-linux-gnu/gtk-3.0 ] && mkdir -p "$STAGE/usr/lib/x86_64-linux-gnu" && cp -a /usr/lib/x86_64-linux-gnu/gtk-3.0 "$STAGE/usr/lib/x86_64-linux-gnu/"
+    [ -d /usr/lib/x86_64-linux-gnu/gio ] && mkdir -p "$STAGE/usr/lib/x86_64-linux-gnu" && cp -a /usr/lib/x86_64-linux-gnu/gio "$STAGE/usr/lib/x86_64-linux-gnu/"
+    [ -d /usr/share/mime ] && mkdir -p "$STAGE/usr/share" && cp -a /usr/share/mime "$STAGE/usr/share/"
+    # Copy lightweight GTK/icon themes if present
+    for d in /usr/share/icons/hicolor /usr/share/themes/Default /usr/share/themes/Adwaita; do
+        if [ -d "$d" ]; then
+            mkdir -p "$STAGE$(dirname "$d")"
+            cp -a "$d" "$STAGE$(dirname "$d")/"
+        fi
+    done
+    # Ensure libx11 / libXcursor / libxcb / libGL/swrast deps for GTK3 + Firefox
+    for so in /usr/lib/x86_64-linux-gnu/libGL.so.1 /usr/lib/x86_64-linux-gnu/libEGL.so.1 /usr/lib/x86_64-linux-gnu/libXfixes.so.3 /usr/lib/x86_64-linux-gnu/libXcursor.so.1 /usr/lib/x86_64-linux-gnu/libXrandr.so.2 /usr/lib/x86_64-linux-gnu/libXi.so.6 /usr/lib/x86_64-linux-gnu/libXcomposite.so.1 /usr/lib/x86_64-linux-gnu/libXdamage.so.1 /usr/lib/x86_64-linux-gnu/libdbus-glib-1.so.2; do
+        [ -e "$so" ] && cp -L "$so" "$STAGE$so" 2>/dev/null || true
+    done
 fi
 
 if [ -d /usr/lib/firefox-esr ]; then

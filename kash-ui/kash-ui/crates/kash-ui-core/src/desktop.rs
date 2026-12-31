@@ -1203,6 +1203,7 @@ impl Desktop {
                     WidgetStyle::Cards => {}
                 },
                 Cmd::LinuxRun(_) => {}
+                Cmd::LaunchLinux(app) => { self.sys.pending_linux_vm = Some(app); }
                 Cmd::SetDisplayMode(_, _) => {}
             }
         }

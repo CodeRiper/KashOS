@@ -11,6 +11,7 @@ cli-only = []
 lazy-kapp = []
 q6-linux = []
 vtx64 = ["pd_rt/vtx64"]
+vtx64-boottest = ["vtx64"]
 
 [dependencies]
 pd_rt = { path = "../pd_rt" }

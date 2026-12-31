@@ -702,12 +702,22 @@ pub const UI_CMD_HW_GATE_STATE: usize = 31;
 pub const UI_CMD_LOCK_NOW: usize = 32;
 pub const UI_CMD_LINUX_RESULT: usize = 33;
 pub const UI_CMD_DISPLAY_RESIZED: usize = 34;
+/// VMM-6 live interactive Linux VM state update (`mr1=active(1/0)`, `mr2=w`, `mr3=h`).
+pub const UI_CMD_LINUX_VM_STATE: usize = 35;
 
 /// Lazy unmodified x86_64 Linux ELF pack (`LNXPAK1`) stored in ESP tail at LBA 210_000.
 pub const LNX_PAK_MAGIC: &[u8; 8] = b"LNXPAK1\0";
 pub const LNX_PAK_LBA: u64 = 210_000;
 pub const SUP_CMD_LINUX_RUN: usize = 114;
 pub const SUP_CMD_SET_DISPLAY_MODE: usize = 115;
+/// VMM-6 interactive Linux VM lifecycle (`mr1=app_id`: 1=firefox-esr, 2=lynx).
+pub const SUP_CMD_LINUX_VM_START: usize = 116;
+pub const SUP_CMD_LINUX_VM_STOP: usize = 117;
+pub const SUP_CMD_LINUX_VM_KEY: usize = 118;
+/// Read-only 4 MiB guest `simpledrm` `/dev/fb0` (1024x768x32) mapped in `ui-pd`.
+pub const LINUX_FB_VADDR: usize = 0x3B00_0000;
+/// Unique badge used by the interactive Linux VMM thread for `STATUS_DISK_READ` RPCs.
+pub const BADGE_LVMM_DISK: usize = 0xFB01;
 
 pub const GW_OP_LINK_FLAP: usize = 11;
 pub const GW_OP_GET_LAST_MAC: usize = 12;
